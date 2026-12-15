@@ -48,6 +48,7 @@
 
   <div class="toolbar">
     <button id="openAddJob" class="btn btn-primary">+ עבודה חדשה</button>
+    <button id="openAddQuote" class="btn btn-primary">📝 הצעת מחיר חדשה</button>
     <button id="openAddStaff" class="btn btn-ghost">+ עובד חדש</button>
     <button id="openSchedule" class="btn btn-ghost">📅 לוח זמנים</button>
   </div>
@@ -70,6 +71,16 @@
     </div>
     <div class="staff-list" id="staffList"></div>
     <p class="empty-state" id="staffEmpty">עדיין לא הוספתם עובדים.</p>
+  </section>
+
+  <!-- ===== Quotes awaiting approval ===== -->
+  <section class="dash-section">
+    <div class="dash-section-head">
+      <h2>הצעות מחיר ממתינות לאישור</h2>
+      <span class="count-badge" id="quotesCount">0</span>
+    </div>
+    <div class="jobs-list" id="quotesList"></div>
+    <p class="empty-state" id="quotesEmpty">אין הצעות מחיר ממתינות כרגע. לחצו על "הצעת מחיר חדשה" כדי ליצור אחת.</p>
   </section>
 
   <!-- ===== Section 2: Numbers ===== -->
@@ -181,6 +192,43 @@
     </form>
   </div>
 
+  <div class="modal modal-lg" id="quoteModal">
+    <div class="modal-head">
+      <h3 id="quoteModalTitle">הצעת מחיר חדשה</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form quote-form" id="quoteForm">
+      <input type="hidden" name="quoteId" id="quoteIdField">
+      <label>כותרת ההצעה <input type="text" name="title" placeholder="לדוגמה: צביעת דירת 4 חדרים" required></label>
+      <label>תיאור (לא חובה) <textarea name="description" rows="2" placeholder="פרטים נוספים שיופיעו בהצעה"></textarea></label>
+      <div class="form-row">
+        <label>שם הלקוח <input type="text" name="contactName" placeholder="שם הלקוח" required></label>
+        <label>טלפון <input type="tel" name="contactPhone" placeholder="050-0000000" required></label>
+      </div>
+      <label>כתובת <input type="text" name="location" placeholder="רחוב, עיר" required></label>
+      <div class="form-row">
+        <label>בתוקף עד <input type="date" name="validUntil"></label>
+        <label>תאריך ביצוע משוער <input type="date" name="jobDate"></label>
+      </div>
+
+      <div class="quote-lines-head">
+        <h4>שורות ההצעה</h4>
+        <button type="button" id="addQuoteLine" class="btn btn-ghost btn-sm">+ הוספת שורה</button>
+      </div>
+      <div class="quote-lines" id="quoteLines"></div>
+      <div class="quote-total-row">
+        <span>סה"כ</span>
+        <span id="quoteTotalDisplay">₪0</span>
+      </div>
+
+      <div class="quote-form-actions">
+        <button type="button" id="quotePdfBtn" class="btn btn-ghost">📄 הורדת PDF</button>
+        <button type="button" id="quoteShareBtn" class="btn btn-ghost">↗ שיתוף</button>
+        <button type="submit" class="btn btn-primary">שמירת הצעה ושליחה</button>
+      </div>
+    </form>
+  </div>
+
   <div class="modal modal-lg" id="scheduleModal">
     <div class="modal-head">
       <h3>לוח זמנים</h3>
@@ -205,6 +253,8 @@
 
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/dashboard.js"></script>
 </body>

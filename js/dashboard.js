@@ -41,6 +41,19 @@ function seedState() {
       { id: uid(), description: 'חומרי צבע', amount: 850, date: todayISO(-5), category: 'חומרים' },
       { id: uid(), description: 'דלק לרכב העבודה', amount: 320, date: todayISO(-3), category: 'דלק' },
       { id: uid(), description: 'מברשות וגלילים', amount: 180, date: todayISO(-10), category: 'ציוד' }
+    ],
+    quotes: [
+      {
+        id: uid(), title: 'צביעת חדר מדרגות', description: 'צביעת קירות ותקרה בחדר מדרגות משותף, כולל תיקוני שפכטל.',
+        location: 'רחוב סוקולוב 3, הרצליה', contactName: 'ועד בית סוקולוב 3', contactPhone: '0528889977',
+        validUntil: todayISO(10), jobDate: todayISO(14),
+        lines: [
+          { text: 'הכנת קירות ושפכטל', price: 900 },
+          { text: 'צביעת קירות ותקרה - שתי ידיים', price: 2600 },
+          { text: 'חומרי צבע וציוד', price: 500 }
+        ],
+        status: 'pending', createdAt: todayISO(-1)
+      }
     ]
   };
 }
@@ -48,7 +61,11 @@ function seedState() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (!parsed.quotes) parsed.quotes = [];
+      return parsed;
+    }
   } catch (e) { /* ignore corrupt storage */ }
   const seeded = seedState();
   saveState(seeded);
@@ -74,7 +91,8 @@ const modals = {
   job: document.getElementById('jobModal'),
   staff: document.getElementById('staffModal'),
   expense: document.getElementById('expenseModal'),
-  schedule: document.getElementById('scheduleModal')
+  schedule: document.getElementById('scheduleModal'),
+  quote: document.getElementById('quoteModal')
 };
 
 function openModal(name) {
@@ -329,6 +347,291 @@ function renderStats() {
   document.getElementById('statProfitCard').classList.toggle('negative', profit < 0);
 }
 
+// ---------- Quotes ----------
+function quoteTotal(q) {
+  return (q.lines || []).reduce((sum, l) => sum + (l.price || 0), 0);
+}
+
+function addQuoteLineRow(text = '', price = '') {
+  const wrap = document.getElementById('quoteLines');
+  const row = document.createElement('div');
+  row.className = 'quote-line-row';
+  row.innerHTML = `
+    <input type="text" class="quote-line-text" placeholder="תיאור הפריט" value="${escapeHtml(text)}">
+    <input type="number" class="quote-line-price" placeholder="מחיר" min="0" step="1" value="${price}">
+    <button type="button" class="quote-line-remove" title="הסרת שורה">✕</button>`;
+  wrap.appendChild(row);
+  updateQuoteTotal();
+}
+
+document.getElementById('addQuoteLine').addEventListener('click', () => addQuoteLineRow());
+
+document.getElementById('quoteLines').addEventListener('input', updateQuoteTotal);
+document.getElementById('quoteLines').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('quote-line-remove')) return;
+  const rows = document.querySelectorAll('#quoteLines .quote-line-row');
+  if (rows.length > 1) e.target.closest('.quote-line-row').remove();
+  updateQuoteTotal();
+});
+
+function getQuoteLinesFromForm() {
+  return [...document.querySelectorAll('#quoteLines .quote-line-row')]
+    .map(row => ({
+      text: row.querySelector('.quote-line-text').value.trim(),
+      price: Number(row.querySelector('.quote-line-price').value) || 0
+    }))
+    .filter(l => l.text || l.price);
+}
+
+function updateQuoteTotal() {
+  const total = getQuoteLinesFromForm().reduce((sum, l) => sum + l.price, 0);
+  document.getElementById('quoteTotalDisplay').textContent = formatCurrency(total);
+}
+
+function buildQuoteFromForm() {
+  const fd = new FormData(document.getElementById('quoteForm'));
+  return {
+    title: fd.get('title').trim() || 'הצעת מחיר',
+    description: fd.get('description').trim(),
+    contactName: fd.get('contactName').trim(),
+    contactPhone: fd.get('contactPhone').trim(),
+    location: fd.get('location').trim(),
+    validUntil: fd.get('validUntil') || '',
+    createdAt: todayISO(),
+    lines: getQuoteLinesFromForm()
+  };
+}
+
+document.getElementById('openAddQuote').addEventListener('click', () => {
+  const form = document.getElementById('quoteForm');
+  form.reset();
+  document.getElementById('quoteIdField').value = '';
+  document.getElementById('quoteModalTitle').textContent = 'הצעת מחיר חדשה';
+  document.getElementById('quoteLines').innerHTML = '';
+  addQuoteLineRow();
+  form.validUntil.value = todayISO(14);
+  form.jobDate.value = todayISO(7);
+  openModal('quote');
+});
+
+function openEditQuote(id) {
+  const q = state.quotes.find(x => x.id === id);
+  if (!q) return;
+  const form = document.getElementById('quoteForm');
+  form.reset();
+  document.getElementById('quoteIdField').value = q.id;
+  document.getElementById('quoteModalTitle').textContent = 'עריכת הצעת מחיר';
+  form.title.value = q.title;
+  form.description.value = q.description || '';
+  form.contactName.value = q.contactName;
+  form.contactPhone.value = q.contactPhone;
+  form.location.value = q.location;
+  form.validUntil.value = q.validUntil || '';
+  form.jobDate.value = q.jobDate || '';
+  document.getElementById('quoteLines').innerHTML = '';
+  (q.lines && q.lines.length ? q.lines : [{ text: '', price: '' }]).forEach(l => addQuoteLineRow(l.text, l.price));
+  openModal('quote');
+}
+
+document.getElementById('quoteForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const lines = getQuoteLinesFromForm();
+  if (lines.length === 0) {
+    alert('יש להוסיף לפחות שורה אחת עם תיאור ומחיר');
+    return;
+  }
+  const id = document.getElementById('quoteIdField').value;
+  const data = {
+    title: fd.get('title').trim(),
+    description: fd.get('description').trim(),
+    contactName: fd.get('contactName').trim(),
+    contactPhone: fd.get('contactPhone').trim(),
+    location: fd.get('location').trim(),
+    validUntil: fd.get('validUntil') || '',
+    jobDate: fd.get('jobDate') || '',
+    lines
+  };
+  if (id) {
+    const q = state.quotes.find(x => x.id === id);
+    Object.assign(q, data);
+  } else {
+    state.quotes.push({ id: uid(), status: 'pending', createdAt: todayISO(), ...data });
+  }
+  saveState(state);
+  closeModals();
+  renderAll();
+});
+
+function approveQuote(id) {
+  const q = state.quotes.find(x => x.id === id);
+  if (!q) return;
+  if (!confirm('לאשר את ההצעה וליצור עבודה חדשה מתוכה?')) return;
+  state.jobs.push({
+    id: uid(),
+    title: q.title,
+    description: q.description || '',
+    location: q.location,
+    contactName: q.contactName,
+    contactPhone: q.contactPhone,
+    date: q.jobDate || todayISO(7),
+    time: '',
+    price: quoteTotal(q),
+    staffId: null,
+    status: 'upcoming'
+  });
+  state.quotes = state.quotes.filter(x => x.id !== id);
+  saveState(state);
+  renderAll();
+}
+
+function renderQuotes() {
+  const list = document.getElementById('quotesList');
+  const empty = document.getElementById('quotesEmpty');
+  const quotes = [...state.quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  document.getElementById('quotesCount').textContent = quotes.length;
+  empty.classList.toggle('visible', quotes.length === 0);
+
+  list.innerHTML = quotes.map(q => `
+    <div class="job-card quote-card" data-id="${q.id}">
+      <div class="job-card-top">
+        <span class="job-card-title">${escapeHtml(q.title)}</span>
+        <span class="job-card-date">נשלחה ${formatDate(q.createdAt)}</span>
+      </div>
+      ${q.description ? `<p class="job-card-desc">${escapeHtml(q.description)}</p>` : ''}
+      <div class="job-card-meta">
+        <span><span class="meta-icon">👤</span>${escapeHtml(q.contactName)}</span>
+        <span><span class="meta-icon">📞</span><a href="tel:${normalizePhone(q.contactPhone)}">${escapeHtml(q.contactPhone)}</a></span>
+        <span><span class="meta-icon">📍</span>${escapeHtml(q.location)}</span>
+        <span class="job-card-price">${formatCurrency(quoteTotal(q))}</span>
+      </div>
+      <div class="job-card-actions">
+        <button class="btn btn-ghost btn-sm" data-action="pdf">📄 PDF</button>
+        <button class="btn btn-ghost btn-sm" data-action="share">↗ שיתוף</button>
+        <button class="btn btn-ghost btn-sm" data-action="edit">✎ עריכה</button>
+        <button class="btn btn-success-ghost btn-sm" data-action="approve">✓ אישור ויצירת עבודה</button>
+        <button class="btn btn-danger-ghost btn-sm" data-action="delete">🗑 מחיקה</button>
+      </div>
+    </div>`).join('');
+}
+
+document.getElementById('quotesList').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const card = e.target.closest('.quote-card');
+  const id = card.dataset.id;
+  const q = state.quotes.find(x => x.id === id);
+  if (!q) return;
+
+  if (btn.dataset.action === 'edit') {
+    openEditQuote(id);
+  } else if (btn.dataset.action === 'delete') {
+    if (!confirm('למחוק את הצעת המחיר הזו?')) return;
+    state.quotes = state.quotes.filter(x => x.id !== id);
+    saveState(state);
+    renderAll();
+  } else if (btn.dataset.action === 'approve') {
+    approveQuote(id);
+  } else if (btn.dataset.action === 'pdf') {
+    downloadQuotePdf(q);
+  } else if (btn.dataset.action === 'share') {
+    shareQuotePdf(q);
+  }
+});
+
+document.getElementById('quotePdfBtn').addEventListener('click', () => downloadQuotePdf(buildQuoteFromForm()));
+document.getElementById('quoteShareBtn').addEventListener('click', () => shareQuotePdf(buildQuoteFromForm()));
+
+// ---------- Quote document rendering (PDF / share) ----------
+function buildQuoteDocHtml(q) {
+  const lines = q.lines && q.lines.length ? q.lines : [{ text: 'אין פריטים', price: 0 }];
+  const total = quoteTotal(q);
+  return `
+    <div class="quote-doc">
+      <div class="quote-doc-head">
+        <img src="assets/logo.png" class="quote-doc-logo">
+        <div class="quote-doc-head-text">
+          <h1>הצעת מחיר</h1>
+          <p>תאריך: ${formatDate(q.createdAt || todayISO())}${q.validUntil ? ' • בתוקף עד ' + formatDate(q.validUntil) : ''}</p>
+        </div>
+      </div>
+      <div class="quote-doc-parties">
+        <div><strong>מאת:</strong> צביעה בנועם</div>
+        <div><strong>עבור:</strong> ${escapeHtml(q.contactName || '')}${q.contactPhone ? ' • ' + escapeHtml(q.contactPhone) : ''}${q.location ? ' • ' + escapeHtml(q.location) : ''}</div>
+      </div>
+      <h2 class="quote-doc-title">${escapeHtml(q.title || '')}</h2>
+      ${q.description ? `<p class="quote-doc-desc">${escapeHtml(q.description)}</p>` : ''}
+      <table class="quote-doc-table">
+        <thead><tr><th>תיאור</th><th>מחיר</th></tr></thead>
+        <tbody>${lines.map(l => `<tr><td>${escapeHtml(l.text)}</td><td>${formatCurrency(l.price)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>סה"כ לתשלום</td><td>${formatCurrency(total)}</td></tr></tfoot>
+      </table>
+      <p class="quote-doc-note">המחירים כוללים מע"מ. ההצעה כפופה לתיאום מועד ביצוע מול הלקוח.</p>
+      <div class="quote-doc-footer">צביעה בנועם • מכניסים צבע, משאירים חיוך</div>
+    </div>`;
+}
+
+async function renderQuoteToPdfBlob(q) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'quote-doc-wrapper';
+  wrapper.innerHTML = buildQuoteDocHtml(q);
+  document.body.appendChild(wrapper);
+
+  const target = wrapper.querySelector('.quote-doc');
+  const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff' });
+  document.body.removeChild(wrapper);
+
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const imgWidth = pageWidth;
+  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+  const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+  let heightLeft = imgHeight;
+  let position = 0;
+  pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
+  heightLeft -= pageHeight;
+  while (heightLeft > 0) {
+    position -= pageHeight;
+    pdf.addPage();
+    pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+  }
+
+  return pdf.output('blob');
+}
+
+async function downloadQuotePdf(q) {
+  try {
+    const blob = await renderQuoteToPdfBlob(q);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `הצעת-מחיר-${q.title || 'ללא-כותרת'}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('לא ניתן היה ליצור PDF. נסו שוב.');
+  }
+}
+
+async function shareQuotePdf(q) {
+  try {
+    const blob = await renderQuoteToPdfBlob(q);
+    const file = new File([blob], `הצעת מחיר - ${q.title || 'ללא כותרת'}.pdf`, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'הצעת מחיר', text: `הצעת מחיר מצביעה בנועם — ${q.title}` });
+    } else {
+      downloadQuotePdf(q);
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') alert('לא ניתן היה לשתף את ההצעה. הקובץ הורד במקום.');
+  }
+}
+
 // ---------- Calendar / schedule ----------
 let calCursor = new Date();
 calCursor.setDate(1);
@@ -403,6 +706,7 @@ document.getElementById('calNext').addEventListener('click', () => {
 function renderAll() {
   renderJobs();
   renderStaff();
+  renderQuotes();
   renderExpenses();
   renderStats();
 }
