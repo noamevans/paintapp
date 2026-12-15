@@ -26,7 +26,7 @@ body { background: #dbe4f1; }
 
 .logo-img-sm { height: 44px; flex-shrink: 0; }
 
-.dash-header-left { position: relative; justify-self: start; }
+.dash-header-menu-zone { position: relative; justify-self: end; }
 .dash-header-logo { justify-self: center; }
 
 .menu-btn {
@@ -59,7 +59,7 @@ body { background: #dbe4f1; }
 .dropdown-menu {
   position: absolute;
   top: calc(100% + 10px);
-  left: 0;
+  right: 0;
   min-width: 200px;
   background: var(--white);
   border-radius: var(--radius-md);
@@ -86,7 +86,7 @@ body { background: #dbe4f1; }
 }
 .dropdown-item:hover { background: var(--cream); }
 
-.dash-header-right { display: flex; align-items: center; justify-self: end; gap: 16px; min-width: 0; }
+.dash-header-auth-zone { display: flex; align-items: center; justify-self: start; gap: 16px; min-width: 0; }
 .dash-title { font-weight: 700; color: var(--ink-soft); font-size: 0.95rem; display: none; }
 
 .auth-area { display: flex; align-items: center; }

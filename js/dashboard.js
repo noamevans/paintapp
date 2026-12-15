@@ -107,7 +107,7 @@ dashMenu.addEventListener('click', (e) => {
   if (e.target.closest('button')) closeDashMenu();
 });
 document.addEventListener('click', (e) => {
-  if (!dashMenu.hidden && !e.target.closest('.dash-header-left')) closeDashMenu();
+  if (!dashMenu.hidden && !e.target.closest('.dash-header-menu-zone')) closeDashMenu();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeDashMenu();
@@ -241,9 +241,12 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
   const id = card.dataset.id;
   if (btn.dataset.action === 'complete') {
     const job = state.jobs.find(j => j.id === id);
-    job.status = 'completed';
-    saveState(state);
-    renderAll();
+    askConfirm(`לסמן את העבודה "${job.title}" כבוצעה?`, { title: 'אישור סיום עבודה', okLabel: 'סימון כבוצע' }).then(ok => {
+      if (!ok) return;
+      job.status = 'completed';
+      saveState(state);
+      renderAll();
+    });
   } else if (btn.dataset.action === 'delete') {
     const job = state.jobs.find(j => j.id === id);
     askConfirm(`למחוק את העבודה "${job ? job.title : ''}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת עבודה', okLabel: 'מחיקה', danger: true }).then(ok => {
@@ -783,6 +786,9 @@ document.querySelectorAll('.date-field').forEach(input => {
     e.stopPropagation();
     openDatePicker(input);
   });
+  input.addEventListener('focus', () => { openDatePicker(input); setTimeout(() => input.blur(), 0); });
+  input.addEventListener('keydown', (e) => e.preventDefault());
+  input.addEventListener('paste', (e) => e.preventDefault());
 });
 document.addEventListener('click', (e) => {
   if (!datePickerPop.hidden && !e.target.closest('.date-picker-pop') && !e.target.classList.contains('date-field')) {

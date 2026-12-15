@@ -22,21 +22,7 @@
 
 <header class="dash-header">
   <div class="container dash-header-inner">
-    <div class="dash-header-left">
-      <button id="menuToggle" class="menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="תפריט פעולות" title="תפריט פעולות">
-        <span></span><span></span><span></span>
-      </button>
-      <div class="dropdown-menu" id="dashMenu" hidden>
-        <button id="openAddJob" class="dropdown-item">🪣 עבודה חדשה</button>
-        <button id="openAddQuote" class="dropdown-item">📝 הצעת מחיר חדשה</button>
-        <button id="openAddStaff" class="dropdown-item">👷 עובד חדש</button>
-        <button id="openSchedule" class="dropdown-item">📅 לוח זמנים</button>
-      </div>
-    </div>
-    <a href="index.html" class="logo dash-header-logo">
-      <img src="assets/logo.png" alt="צביעה בנועם" class="logo-img logo-img-sm">
-    </a>
-    <div class="dash-header-right">
+    <div class="dash-header-auth-zone">
       <span class="dash-title">לוח בקרה לצוות</span>
       <div class="auth-area" id="authArea">
         <button class="btn btn-ghost google-btn" id="googleFallbackBtn" disabled title="התחברות עם Google דורשת הגדרת Client ID בקובץ js/auth.js">
@@ -50,6 +36,20 @@
           <span id="userName" class="user-name"></span>
           <button id="signOutBtn" class="user-signout" type="button" title="התנתקות">⏻</button>
         </div>
+      </div>
+    </div>
+    <a href="index.html" class="logo dash-header-logo">
+      <img src="assets/logo.png" alt="צביעה בנועם" class="logo-img logo-img-sm">
+    </a>
+    <div class="dash-header-menu-zone">
+      <button id="menuToggle" class="menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="תפריט פעולות" title="תפריט פעולות">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="dropdown-menu" id="dashMenu" hidden>
+        <button id="openAddJob" class="dropdown-item">🪣 עבודה חדשה</button>
+        <button id="openAddQuote" class="dropdown-item">📝 הצעת מחיר חדשה</button>
+        <button id="openAddStaff" class="dropdown-item">👷 עובד חדש</button>
+        <button id="openSchedule" class="dropdown-item">📅 לוח זמנים</button>
       </div>
     </div>
   </div>
@@ -144,7 +144,7 @@
       <div class="form-row">
         <label>תאריך
           <div class="date-field-wrap">
-            <input type="text" name="date" class="date-field" placeholder="בחרו תאריך" readonly required>
+            <input type="text" name="date" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none" required>
           </div>
         </label>
         <label>שעה (לא חובה) <input type="time" name="time"></label>
@@ -218,7 +218,7 @@
         <label>בתוקף עד <input type="date" name="validUntil"></label>
         <label>תאריך ביצוע משוער
           <div class="date-field-wrap">
-            <input type="text" name="jobDate" class="date-field" placeholder="בחרו תאריך">
+            <input type="text" name="jobDate" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
           </div>
         </label>
       </div>
