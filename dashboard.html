@@ -22,7 +22,16 @@
 
 <header class="dash-header">
   <div class="container dash-header-inner">
-    <a href="index.html" class="logo">
+    <div class="dash-header-left">
+      <button id="menuToggle" class="menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="תפריט פעולות" title="תפריט פעולות">⋮</button>
+      <div class="dropdown-menu" id="dashMenu" hidden>
+        <button id="openAddJob" class="dropdown-item">+ עבודה חדשה</button>
+        <button id="openAddQuote" class="dropdown-item">📝 הצעת מחיר חדשה</button>
+        <button id="openAddStaff" class="dropdown-item">+ עובד חדש</button>
+        <button id="openSchedule" class="dropdown-item">📅 לוח זמנים</button>
+      </div>
+    </div>
+    <a href="index.html" class="logo dash-header-logo">
       <img src="assets/logo.png" alt="צביעה בנועם" class="logo-img logo-img-sm">
     </a>
     <div class="dash-header-right">
@@ -45,13 +54,6 @@
 </header>
 
 <main class="dash-main container">
-
-  <div class="toolbar">
-    <button id="openAddJob" class="btn btn-primary">+ עבודה חדשה</button>
-    <button id="openAddQuote" class="btn btn-primary">📝 הצעת מחיר חדשה</button>
-    <button id="openAddStaff" class="btn btn-ghost">+ עובד חדש</button>
-    <button id="openSchedule" class="btn btn-ghost">📅 לוח זמנים</button>
-  </div>
 
   <!-- ===== Section 1: Upcoming jobs ===== -->
   <section class="dash-section">

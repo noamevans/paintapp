@@ -85,6 +85,33 @@ const dateFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-dig
 function formatCurrency(n) { return currencyFmt.format(n || 0); }
 function formatDate(iso) { return dateFmt.format(new Date(iso + 'T00:00:00')); }
 
+// ---------- Header dropdown menu ----------
+const menuToggle = document.getElementById('menuToggle');
+const dashMenu = document.getElementById('dashMenu');
+
+function closeDashMenu() {
+  dashMenu.hidden = true;
+  menuToggle.setAttribute('aria-expanded', 'false');
+}
+function toggleDashMenu() {
+  const willOpen = dashMenu.hidden;
+  dashMenu.hidden = !willOpen;
+  menuToggle.setAttribute('aria-expanded', String(willOpen));
+}
+menuToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleDashMenu();
+});
+dashMenu.addEventListener('click', (e) => {
+  if (e.target.closest('button')) closeDashMenu();
+});
+document.addEventListener('click', (e) => {
+  if (!dashMenu.hidden && !e.target.closest('.dash-header-left')) closeDashMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeDashMenu();
+});
+
 // ---------- Modal handling ----------
 const overlay = document.getElementById('modalOverlay');
 const modals = {
