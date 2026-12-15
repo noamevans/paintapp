@@ -2,7 +2,7 @@
    לוח בקרה — Dashboard Styles (extends style.css)
    =================================================== */
 
-body { background: var(--sand); }
+body { background: #dbe4f1; }
 
 /* ---------- Header ---------- */
 .dash-header {
@@ -10,6 +10,7 @@ body { background: var(--sand); }
   top: 0;
   z-index: 100;
   background: var(--white);
+  padding-top: env(safe-area-inset-top, 0px);
   border-bottom: 1px solid rgba(18, 42, 77, 0.08);
   box-shadow: var(--shadow-soft);
 }
@@ -136,8 +137,9 @@ body { background: var(--sand); }
 
 .dash-section {
   background: var(--white);
+  border: 1px solid rgba(18, 42, 77, 0.07);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-soft);
+  box-shadow: 0 1px 2px rgba(18, 42, 77, 0.04), var(--shadow-soft);
   padding: 20px 22px;
   margin-bottom: 16px;
 }
@@ -174,7 +176,8 @@ body { background: var(--sand); }
 .jobs-list { display: flex; flex-direction: column; gap: 12px; }
 
 .job-card {
-  border: 1.5px solid rgba(18, 42, 77, 0.08);
+  background: var(--sand);
+  border: 1.5px solid rgba(18, 42, 77, 0.07);
   border-radius: var(--radius-md);
   padding: 16px 18px;
   transition: box-shadow 0.2s ease;
@@ -239,7 +242,8 @@ body { background: var(--sand); }
   display: flex;
   align-items: center;
   gap: 12px;
-  border: 1.5px solid rgba(18, 42, 77, 0.08);
+  background: var(--sand);
+  border: 1.5px solid rgba(18, 42, 77, 0.07);
   border-radius: var(--radius-md);
   padding: 8px 14px 8px 8px;
 }
@@ -297,7 +301,7 @@ body { background: var(--sand); }
   margin-bottom: 20px;
 }
 .stat-card {
-  background: var(--cream);
+  background: var(--sand);
   border-radius: var(--radius-md);
   padding: 16px;
   display: flex;
@@ -321,7 +325,7 @@ body { background: var(--sand); }
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  background: var(--cream);
+  background: var(--sand);
   border-radius: 12px;
 }
 .expense-info { display: flex; flex-direction: column; gap: 2px; }
@@ -357,7 +361,7 @@ body { background: var(--sand); }
   padding: 10px 12px;
   border-radius: 10px;
   border: 1.5px solid rgba(18, 42, 77, 0.12);
-  background: var(--cream);
+  background: var(--sand);
   color: var(--ink);
 }
 .quote-line-remove {
@@ -496,9 +500,58 @@ body { background: var(--sand); }
   padding: 12px 14px;
   border-radius: 10px;
   border: 1.5px solid rgba(18,42,77,0.12);
-  background: var(--cream);
+  background: var(--sand);
   color: var(--ink);
 }
+
+/* ---------- Date field (custom date picker trigger) ---------- */
+.date-field-wrap { position: relative; }
+.contact-form input.date-field {
+  width: 100%;
+  cursor: pointer;
+  padding: 12px 38px 12px 14px;
+}
+.date-field-wrap::after {
+  content: '📅';
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+
+.date-picker-pop {
+  position: fixed;
+  z-index: 300;
+  width: 280px;
+  background: var(--white);
+  border: 1px solid rgba(18, 42, 77, 0.08);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-strong);
+  padding: 14px;
+}
+.date-picker-pop[hidden] { display: none; }
+.date-picker-pop .calendar-nav { margin-bottom: 10px; }
+.date-picker-pop .cal-day { font-size: 0.82rem; }
+.date-picker-hint {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* ---------- Confirmation dialog ---------- */
+.confirm-modal {
+  display: block;
+  max-width: 380px;
+  text-align: center;
+  padding: 26px;
+}
+.confirm-modal h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 10px; }
+.confirm-modal p { color: var(--ink-soft); font-size: 0.92rem; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 10px; margin-top: 20px; }
+.confirm-actions .btn { flex: 1 1 0; }
 
 /* ---------- Calendar ---------- */
 .calendar-nav {
@@ -533,7 +586,7 @@ body { background: var(--sand); }
   border-radius: 10px;
   font-size: 0.88rem;
   cursor: pointer;
-  background: var(--cream);
+  background: var(--sand);
   color: var(--ink);
   border: none;
   font-family: inherit;
@@ -554,7 +607,7 @@ body { background: var(--sand); }
 .calendar-agenda h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 10px; color: var(--ink-soft); }
 .agenda-item {
   padding: 10px 14px;
-  background: var(--cream);
+  background: var(--sand);
   border-radius: 10px;
   margin-bottom: 8px;
   font-size: 0.9rem;

@@ -81,6 +81,7 @@ let state = loadState();
 // ---------- Formatting helpers ----------
 const currencyFmt = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 });
 const dateFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 
 function formatCurrency(n) { return currencyFmt.format(n || 0); }
 function formatDate(iso) { return dateFmt.format(new Date(iso + 'T00:00:00')); }
@@ -134,6 +135,32 @@ function closeModals() {
 overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModals(); });
 document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeModals));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+
+// ---------- Confirmation dialog ----------
+const confirmOverlay = document.getElementById('confirmOverlay');
+const confirmTitleEl = document.getElementById('confirmTitle');
+const confirmMessageEl = document.getElementById('confirmMessage');
+const confirmOkBtn = document.getElementById('confirmOkBtn');
+const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+let confirmResolve = null;
+
+function askConfirm(message, { title = 'אישור פעולה', okLabel = 'אישור', danger = false } = {}) {
+  confirmTitleEl.textContent = title;
+  confirmMessageEl.textContent = message;
+  confirmOkBtn.textContent = okLabel;
+  confirmOkBtn.classList.toggle('btn-danger-ghost', danger);
+  confirmOkBtn.classList.toggle('btn-primary', !danger);
+  confirmOverlay.classList.add('open');
+  return new Promise(resolve => { confirmResolve = resolve; });
+}
+function closeConfirm(result) {
+  confirmOverlay.classList.remove('open');
+  if (confirmResolve) { confirmResolve(result); confirmResolve = null; }
+}
+confirmOkBtn.addEventListener('click', () => closeConfirm(true));
+confirmCancelBtn.addEventListener('click', () => closeConfirm(false));
+confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirm(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && confirmOverlay.classList.contains('open')) closeConfirm(false); });
 
 document.getElementById('openAddJob').addEventListener('click', () => {
   document.getElementById('jobForm').reset();
@@ -215,12 +242,17 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
   if (btn.dataset.action === 'complete') {
     const job = state.jobs.find(j => j.id === id);
     job.status = 'completed';
+    saveState(state);
+    renderAll();
   } else if (btn.dataset.action === 'delete') {
-    if (!confirm('למחוק את העבודה הזו?')) return;
-    state.jobs = state.jobs.filter(j => j.id !== id);
+    const job = state.jobs.find(j => j.id === id);
+    askConfirm(`למחוק את העבודה "${job ? job.title : ''}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת עבודה', okLabel: 'מחיקה', danger: true }).then(ok => {
+      if (!ok) return;
+      state.jobs = state.jobs.filter(j => j.id !== id);
+      saveState(state);
+      renderAll();
+    });
   }
-  saveState(state);
-  renderAll();
 });
 
 document.getElementById('jobForm').addEventListener('submit', (e) => {
@@ -266,10 +298,13 @@ document.getElementById('staffList').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action="delete"]');
   if (!btn) return;
   const chip = e.target.closest('.staff-chip');
-  if (!confirm('להסיר את העובד הזה?')) return;
-  state.staff = state.staff.filter(s => s.id !== chip.dataset.id);
-  saveState(state);
-  renderAll();
+  const s = state.staff.find(x => x.id === chip.dataset.id);
+  askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(ok => {
+    if (!ok) return;
+    state.staff = state.staff.filter(x => x.id !== chip.dataset.id);
+    saveState(state);
+    renderAll();
+  });
 });
 
 document.getElementById('staffForm').addEventListener('submit', (e) => {
@@ -310,10 +345,12 @@ document.getElementById('expensesList').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action="delete"]');
   if (!btn) return;
   const row = e.target.closest('.expense-row');
-  if (!confirm('למחוק את ההוצאה הזו?')) return;
-  state.expenses = state.expenses.filter(x => x.id !== row.dataset.id);
-  saveState(state);
-  renderAll();
+  askConfirm('למחוק את ההוצאה הזו?', { title: 'מחיקת הוצאה', okLabel: 'מחיקה', danger: true }).then(ok => {
+    if (!ok) return;
+    state.expenses = state.expenses.filter(x => x.id !== row.dataset.id);
+    saveState(state);
+    renderAll();
+  });
 });
 
 document.getElementById('expenseForm').addEventListener('submit', (e) => {
@@ -493,23 +530,25 @@ document.getElementById('quoteForm').addEventListener('submit', (e) => {
 function approveQuote(id) {
   const q = state.quotes.find(x => x.id === id);
   if (!q) return;
-  if (!confirm('לאשר את ההצעה וליצור עבודה חדשה מתוכה?')) return;
-  state.jobs.push({
-    id: uid(),
-    title: q.title,
-    description: q.description || '',
-    location: q.location,
-    contactName: q.contactName,
-    contactPhone: q.contactPhone,
-    date: q.jobDate || todayISO(7),
-    time: '',
-    price: quoteTotal(q),
-    staffId: null,
-    status: 'upcoming'
+  askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה עבודה חדשה?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת עבודה' }).then(ok => {
+    if (!ok) return;
+    state.jobs.push({
+      id: uid(),
+      title: q.title,
+      description: q.description || '',
+      location: q.location,
+      contactName: q.contactName,
+      contactPhone: q.contactPhone,
+      date: q.jobDate || todayISO(7),
+      time: '',
+      price: quoteTotal(q),
+      staffId: null,
+      status: 'upcoming'
+    });
+    state.quotes = state.quotes.filter(x => x.id !== id);
+    saveState(state);
+    renderAll();
   });
-  state.quotes = state.quotes.filter(x => x.id !== id);
-  saveState(state);
-  renderAll();
 }
 
 function renderQuotes() {
@@ -554,10 +593,12 @@ document.getElementById('quotesList').addEventListener('click', (e) => {
   if (btn.dataset.action === 'edit') {
     openEditQuote(id);
   } else if (btn.dataset.action === 'delete') {
-    if (!confirm('למחוק את הצעת המחיר הזו?')) return;
-    state.quotes = state.quotes.filter(x => x.id !== id);
-    saveState(state);
-    renderAll();
+    askConfirm(`למחוק את הצעת המחיר "${q.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת הצעת מחיר', okLabel: 'מחיקה', danger: true }).then(ok => {
+      if (!ok) return;
+      state.quotes = state.quotes.filter(x => x.id !== id);
+      saveState(state);
+      renderAll();
+    });
   } else if (btn.dataset.action === 'approve') {
     approveQuote(id);
   } else if (btn.dataset.action === 'pdf') {
@@ -659,12 +700,105 @@ async function shareQuotePdf(q) {
   }
 }
 
+// ---------- Date picker popover (shows which days already have a job) ----------
+const datePickerPop = document.createElement('div');
+datePickerPop.className = 'date-picker-pop';
+datePickerPop.hidden = true;
+datePickerPop.innerHTML = `
+  <div class="calendar-nav">
+    <button type="button" class="btn btn-ghost btn-sm" data-dp-prev>‹ קודם</button>
+    <span class="calendar-label" data-dp-label></span>
+    <button type="button" class="btn btn-ghost btn-sm" data-dp-next>הבא ›</button>
+  </div>
+  <div class="calendar-weekdays"><span>א</span><span>ב</span><span>ג</span><span>ד</span><span>ה</span><span>ו</span><span>ש</span></div>
+  <div class="calendar-grid" data-dp-grid></div>
+  <p class="date-picker-hint">נקודה מתחת ליום = כבר יש בו עבודה מתוכננת</p>`;
+document.body.appendChild(datePickerPop);
+
+let dpCursor = new Date();
+let dpInput = null;
+
+function dpRender() {
+  const grid = datePickerPop.querySelector('[data-dp-grid]');
+  datePickerPop.querySelector('[data-dp-label]').textContent = monthFmt.format(dpCursor);
+
+  const year = dpCursor.getFullYear();
+  const month = dpCursor.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const jobDates = new Set(state.jobs.map(j => j.date));
+  const today = todayISO();
+  const selected = dpInput ? dpInput.value : '';
+
+  let cells = '';
+  for (let i = 0; i < firstWeekday; i++) cells += `<button class="cal-day" disabled></button>`;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const classes = ['cal-day'];
+    if (iso === today) classes.push('today');
+    if (iso === selected) classes.push('selected');
+    cells += `<button type="button" class="${classes.join(' ')}" data-date="${iso}">${day}${jobDates.has(iso) ? '<span class="dot"></span>' : ''}</button>`;
+  }
+  grid.innerHTML = cells;
+}
+
+function positionDatePicker(input) {
+  const r = input.getBoundingClientRect();
+  const popWidth = 280;
+  const popHeight = 360;
+  let left = r.left;
+  if (left + popWidth > window.innerWidth - 10) left = window.innerWidth - popWidth - 10;
+  if (left < 10) left = 10;
+  let top = r.bottom + 6;
+  if (top + popHeight > window.innerHeight) top = Math.max(10, r.top - popHeight - 6);
+  datePickerPop.style.left = `${left}px`;
+  datePickerPop.style.top = `${top}px`;
+}
+
+function openDatePicker(input) {
+  dpInput = input;
+  dpCursor = input.value ? new Date(input.value + 'T00:00:00') : new Date();
+  dpCursor.setDate(1);
+  dpRender();
+  positionDatePicker(input);
+  datePickerPop.hidden = false;
+}
+function closeDatePicker() {
+  datePickerPop.hidden = true;
+  dpInput = null;
+}
+
+datePickerPop.addEventListener('click', (e) => {
+  if (e.target.closest('[data-dp-prev]')) { dpCursor.setMonth(dpCursor.getMonth() - 1); dpRender(); return; }
+  if (e.target.closest('[data-dp-next]')) { dpCursor.setMonth(dpCursor.getMonth() + 1); dpRender(); return; }
+  const dayBtn = e.target.closest('.cal-day[data-date]');
+  if (dayBtn && dpInput) {
+    dpInput.value = dayBtn.dataset.date;
+    dpInput.dispatchEvent(new Event('change', { bubbles: true }));
+    closeDatePicker();
+  }
+});
+document.querySelectorAll('.date-field').forEach(input => {
+  input.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openDatePicker(input);
+  });
+});
+document.addEventListener('click', (e) => {
+  if (!datePickerPop.hidden && !e.target.closest('.date-picker-pop') && !e.target.classList.contains('date-field')) {
+    closeDatePicker();
+  }
+});
+document.addEventListener('scroll', (e) => {
+  if (!datePickerPop.hidden && !datePickerPop.contains(e.target)) closeDatePicker();
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDatePicker(); });
+window.addEventListener('resize', () => { if (!datePickerPop.hidden && dpInput) positionDatePicker(dpInput); });
+
 // ---------- Calendar / schedule ----------
 let calCursor = new Date();
 calCursor.setDate(1);
 let calSelectedDate = todayISO();
-
-const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 
 function renderCalendar() {
   const grid = document.getElementById('calendarGrid');
