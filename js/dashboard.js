@@ -681,7 +681,7 @@ async function downloadQuotePdf(q) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `הצעת-מחיר-${q.title || 'ללא-כותרת'}.pdf`;
+    a.download = `הצעת-מחיר-${q.contactName || 'ללא-שם-לקוח'}.pdf`;
     a.click();
     URL.revokeObjectURL(url);
   } catch (err) {
@@ -692,7 +692,7 @@ async function downloadQuotePdf(q) {
 async function shareQuotePdf(q) {
   try {
     const blob = await renderQuoteToPdfBlob(q);
-    const file = new File([blob], `הצעת מחיר - ${q.title || 'ללא כותרת'}.pdf`, { type: 'application/pdf' });
+    const file = new File([blob], `הצעת מחיר - ${q.contactName || 'ללא שם לקוח'}.pdf`, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: 'הצעת מחיר', text: `הצעת מחיר מצביעה בנועם — ${q.title}` });
     } else {
