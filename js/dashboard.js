@@ -293,41 +293,40 @@ function startOfWeek(d) {
   return date;
 }
 
+let statsPeriod = 'month';
+
+document.getElementById('periodTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.period-tab');
+  if (!btn) return;
+  statsPeriod = btn.dataset.period;
+  document.querySelectorAll('.period-tab').forEach(t => t.classList.toggle('active', t === btn));
+  renderStats();
+});
+
 function renderStats() {
   const now = new Date();
-  const weekStart = startOfWeek(now);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const yearStart = new Date(now.getFullYear(), 0, 1);
+  const periodStart = {
+    week: startOfWeek(now),
+    month: new Date(now.getFullYear(), now.getMonth(), 1),
+    year: new Date(now.getFullYear(), 0, 1)
+  }[statsPeriod];
 
   const completed = state.jobs.filter(j => j.status === 'completed');
 
-  const sumSince = (startDate) => completed
-    .filter(j => new Date(j.date + 'T00:00:00') >= startDate)
+  const income = completed
+    .filter(j => new Date(j.date + 'T00:00:00') >= periodStart)
     .reduce((sum, j) => sum + (j.price || 0), 0);
 
-  const incomeWeek = sumSince(weekStart);
-  const incomeMonth = sumSince(monthStart);
-  const incomeYear = sumSince(yearStart);
-
-  document.getElementById('incomeWeek').textContent = formatCurrency(incomeWeek);
-  document.getElementById('incomeMonth').textContent = formatCurrency(incomeMonth);
-  document.getElementById('incomeYear').textContent = formatCurrency(incomeYear);
-
-  const expenseSince = (startDate) => state.expenses
-    .filter(x => new Date(x.date + 'T00:00:00') >= startDate)
+  const expense = state.expenses
+    .filter(x => new Date(x.date + 'T00:00:00') >= periodStart)
     .reduce((sum, x) => sum + (x.amount || 0), 0);
 
-  const expenseMonth = expenseSince(monthStart);
-  const expenseYear = expenseSince(yearStart);
-  document.getElementById('expenseMonth').textContent = formatCurrency(expenseMonth);
+  const profit = income - expense;
 
-  const profitMonth = incomeMonth - expenseMonth;
-  const profitYear = incomeYear - expenseYear;
-
-  document.getElementById('profitMonth').textContent = formatCurrency(profitMonth);
-  document.getElementById('profitYear').textContent = formatCurrency(profitYear);
-  document.getElementById('profitMonthCard').classList.toggle('negative', profitMonth < 0);
-  document.getElementById('profitYearCard').classList.toggle('negative', profitYear < 0);
+  document.getElementById('statIncome').textContent = formatCurrency(income);
+  document.getElementById('statExpense').textContent = formatCurrency(expense);
+  document.getElementById('statProfit').textContent = formatCurrency(profit);
+  document.getElementById('statProfitCard').classList.toggle('negative', profit < 0);
 }
 
 // ---------- Calendar / schedule ----------

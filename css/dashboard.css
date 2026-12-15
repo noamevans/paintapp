@@ -25,6 +25,8 @@ body { background: var(--sand); }
 .dash-header-right { display: flex; align-items: center; gap: 16px; }
 .dash-title { font-weight: 700; color: var(--ink-soft); font-size: 0.95rem; display: none; }
 
+.auth-area { display: flex; align-items: center; }
+
 .google-btn {
   position: relative;
   opacity: 0.7;
@@ -39,6 +41,31 @@ body { background: var(--sand); }
   border-radius: 999px;
   margin-right: 4px;
 }
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--cream);
+  border-radius: 999px;
+  padding: 6px 8px 6px 14px;
+}
+.user-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+.user-name { font-weight: 700; font-size: 0.88rem; color: var(--ink); }
+.user-signout {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 4px;
+}
+.user-signout:hover { color: #c2401f; }
 
 /* ---------- Layout ---------- */
 .dash-main { padding: 28px 24px 80px; max-width: 980px; }
@@ -61,6 +88,7 @@ body { background: var(--sand); }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -180,6 +208,29 @@ body { background: var(--sand); }
   margin-right: 4px;
 }
 .staff-remove:hover { color: #c2401f; }
+
+/* ---------- Period filter ---------- */
+.period-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--sand);
+  border-radius: 999px;
+  padding: 4px;
+}
+.period-tab {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.period-tab:hover { color: var(--ink); }
+.period-tab.active { background: var(--teal); color: var(--white); }
 
 /* ---------- Stats ---------- */
 .stats-grid {
@@ -347,14 +398,13 @@ body { background: var(--sand); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 720px) {
-  .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .dash-main { padding: 20px 16px 70px; }
   .dash-section { padding: 20px; }
   .dash-title { display: none; }
 }
 
 @media (max-width: 480px) {
-  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .stats-grid-3 { grid-template-columns: 1fr; }
   .job-card-top { flex-direction: column; }
   .toolbar .btn { flex: 1 1 auto; }
   .google-btn span:not(.soon-tag) { display: none; }
