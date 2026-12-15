@@ -20,9 +20,9 @@ body { background: var(--sand); }
   gap: 16px;
   height: 72px;
 }
-.logo-img-sm { height: 44px; }
+.logo-img-sm { height: 44px; flex-shrink: 0; }
 
-.dash-header-right { display: flex; align-items: center; gap: 16px; }
+.dash-header-right { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .dash-title { font-weight: 700; color: var(--ink-soft); font-size: 0.95rem; display: none; }
 
 .auth-area { display: flex; align-items: center; }
@@ -50,6 +50,7 @@ body { background: var(--sand); }
   border-radius: 999px;
   padding: 6px 8px 6px 14px;
 }
+.user-chip[hidden], #googleSignInBtn[hidden] { display: none; }
 .user-avatar {
   width: 32px; height: 32px;
   border-radius: 50%;
@@ -407,5 +408,6 @@ body { background: var(--sand); }
   .stats-grid-3 { grid-template-columns: 1fr; }
   .job-card-top { flex-direction: column; }
   .toolbar .btn { flex: 1 1 auto; }
-  .google-btn span:not(.soon-tag) { display: none; }
+  .google-btn .btn-label, .google-btn .soon-tag { display: none; }
+  .user-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
