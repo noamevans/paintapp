@@ -1,0 +1,411 @@
+// ===================================================
+// לוח בקרה — Dashboard logic (localStorage-backed)
+// ===================================================
+
+const STORAGE_KEY = 'tzviaBenoamDashboard_v1';
+
+function todayISO(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function seedState() {
+  return {
+    jobs: [
+      {
+        id: uid(), title: 'צביעת סלון ומטבח', description: 'צביעה מלאה בגוון לבן שבור, כולל שפכטל קל לפני הצבע.',
+        location: 'רחוב הרצל 12, רמת גן', contactName: 'מיכל כהן', contactPhone: '0521234567',
+        date: todayISO(3), time: '09:00', price: 3200, staffId: null, status: 'upcoming'
+      },
+      {
+        id: uid(), title: 'צביעת חזית בניין', description: 'חזית 4 קומות, צבע אקרילי עמיד לתנאי מזג אוויר.',
+        location: 'שדרות ירושלים 45, חולון', contactName: 'יוסי (ועד בית)', contactPhone: '0541112233',
+        date: todayISO(7), time: '08:00', price: 14000, staffId: null, status: 'upcoming'
+      },
+      {
+        id: uid(), title: 'חדר ילדים', description: 'קיר אחד בגוון טורקיז, שאר החדר לבן.',
+        location: 'רחוב ביאליק 8, פתח תקווה', contactName: 'דנה לוי', contactPhone: '0509998877',
+        date: todayISO(-2), time: '10:00', price: 1500, staffId: null, status: 'completed'
+      }
+    ],
+    staff: [
+      { id: uid(), name: 'איתי שמעוני', phone: '0521112233', role: 'צבע ראשי' },
+      { id: uid(), name: 'רועי אברהם', phone: '0533334455', role: 'עוזר צבע' }
+    ],
+    expenses: [
+      { id: uid(), description: 'חומרי צבע', amount: 850, date: todayISO(-5), category: 'חומרים' },
+      { id: uid(), description: 'דלק לרכב העבודה', amount: 320, date: todayISO(-3), category: 'דלק' },
+      { id: uid(), description: 'מברשות וגלילים', amount: 180, date: todayISO(-10), category: 'ציוד' }
+    ]
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* ignore corrupt storage */ }
+  const seeded = seedState();
+  saveState(seeded);
+  return seeded;
+}
+
+function saveState(state) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+
+// ---------- Formatting helpers ----------
+const currencyFmt = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 });
+const dateFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+function formatCurrency(n) { return currencyFmt.format(n || 0); }
+function formatDate(iso) { return dateFmt.format(new Date(iso + 'T00:00:00')); }
+
+// ---------- Modal handling ----------
+const overlay = document.getElementById('modalOverlay');
+const modals = {
+  job: document.getElementById('jobModal'),
+  staff: document.getElementById('staffModal'),
+  expense: document.getElementById('expenseModal'),
+  schedule: document.getElementById('scheduleModal')
+};
+
+function openModal(name) {
+  Object.values(modals).forEach(m => m.classList.remove('open'));
+  modals[name].classList.add('open');
+  overlay.classList.add('open');
+}
+function closeModals() {
+  overlay.classList.remove('open');
+  Object.values(modals).forEach(m => m.classList.remove('open'));
+}
+overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModals(); });
+document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeModals));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+
+document.getElementById('openAddJob').addEventListener('click', () => {
+  document.getElementById('jobForm').reset();
+  populateStaffSelect();
+  openModal('job');
+});
+document.getElementById('openAddStaff').addEventListener('click', () => {
+  document.getElementById('staffForm').reset();
+  openModal('staff');
+});
+document.getElementById('openAddExpense').addEventListener('click', () => {
+  const form = document.getElementById('expenseForm');
+  form.reset();
+  form.date.value = todayISO();
+  openModal('expense');
+});
+document.getElementById('openSchedule').addEventListener('click', () => {
+  renderCalendar();
+  openModal('schedule');
+});
+
+// ---------- Jobs ----------
+function populateStaffSelect() {
+  const select = document.getElementById('jobStaffSelect');
+  select.innerHTML = '<option value="">ללא שיוך</option>' +
+    state.staff.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str ?? '';
+  return div.innerHTML;
+}
+
+function normalizePhone(phone) {
+  return (phone || '').replace(/[^\d+]/g, '');
+}
+
+function renderJobs() {
+  const list = document.getElementById('jobsList');
+  const empty = document.getElementById('jobsEmpty');
+  const upcoming = state.jobs
+    .filter(j => j.status === 'upcoming')
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+
+  document.getElementById('jobsCount').textContent = upcoming.length;
+  empty.classList.toggle('visible', upcoming.length === 0);
+
+  list.innerHTML = upcoming.map(job => {
+    const staffMember = state.staff.find(s => s.id === job.staffId);
+    const mapsUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(job.location);
+    return `
+      <div class="job-card" data-id="${job.id}">
+        <div class="job-card-top">
+          <span class="job-card-title">${escapeHtml(job.title)}</span>
+          <span class="job-card-date">${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
+        </div>
+        ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
+        <div class="job-card-meta">
+          <span><span class="meta-icon">📍</span><a href="${mapsUrl}" target="_blank" rel="noopener">${escapeHtml(job.location)}</a></span>
+          <span><span class="meta-icon">👤</span>${escapeHtml(job.contactName)}</span>
+          <span><span class="meta-icon">📞</span><a href="tel:${normalizePhone(job.contactPhone)}">${escapeHtml(job.contactPhone)}</a></span>
+          ${staffMember ? `<span><span class="meta-icon">🧑‍🎨</span>${escapeHtml(staffMember.name)}</span>` : ''}
+          ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
+        </div>
+        <div class="job-card-actions">
+          <button class="btn btn-success-ghost btn-sm" data-action="complete">✓ סמן כבוצע</button>
+          <button class="btn btn-danger-ghost btn-sm" data-action="delete">🗑 מחיקה</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+document.getElementById('jobsList').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const card = e.target.closest('.job-card');
+  const id = card.dataset.id;
+  if (btn.dataset.action === 'complete') {
+    const job = state.jobs.find(j => j.id === id);
+    job.status = 'completed';
+  } else if (btn.dataset.action === 'delete') {
+    if (!confirm('למחוק את העבודה הזו?')) return;
+    state.jobs = state.jobs.filter(j => j.id !== id);
+  }
+  saveState(state);
+  renderAll();
+});
+
+document.getElementById('jobForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  state.jobs.push({
+    id: uid(),
+    title: fd.get('title').trim(),
+    description: fd.get('description').trim(),
+    location: fd.get('location').trim(),
+    contactName: fd.get('contactName').trim(),
+    contactPhone: fd.get('contactPhone').trim(),
+    date: fd.get('date'),
+    time: fd.get('time') || '',
+    price: Number(fd.get('price')) || 0,
+    staffId: fd.get('staffId') || null,
+    status: 'upcoming'
+  });
+  saveState(state);
+  closeModals();
+  renderAll();
+});
+
+// ---------- Staff ----------
+function renderStaff() {
+  const list = document.getElementById('staffList');
+  const empty = document.getElementById('staffEmpty');
+  document.getElementById('staffCount').textContent = state.staff.length;
+  empty.classList.toggle('visible', state.staff.length === 0);
+
+  list.innerHTML = state.staff.map(s => `
+    <div class="staff-chip" data-id="${s.id}">
+      <span class="staff-avatar">${escapeHtml(s.name.trim().charAt(0))}</span>
+      <span class="staff-info">
+        <span class="staff-name">${escapeHtml(s.name)}</span>
+        <span class="staff-role">${escapeHtml(s.role || '')}${s.phone ? ' • ' + escapeHtml(s.phone) : ''}</span>
+      </span>
+      <button class="staff-remove" data-action="delete" title="הסרת עובד">✕</button>
+    </div>`).join('');
+}
+
+document.getElementById('staffList').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action="delete"]');
+  if (!btn) return;
+  const chip = e.target.closest('.staff-chip');
+  if (!confirm('להסיר את העובד הזה?')) return;
+  state.staff = state.staff.filter(s => s.id !== chip.dataset.id);
+  saveState(state);
+  renderAll();
+});
+
+document.getElementById('staffForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  state.staff.push({
+    id: uid(),
+    name: fd.get('name').trim(),
+    phone: fd.get('phone').trim(),
+    role: fd.get('role').trim()
+  });
+  saveState(state);
+  closeModals();
+  renderAll();
+});
+
+// ---------- Expenses & stats ----------
+function renderExpenses() {
+  const list = document.getElementById('expensesList');
+  const empty = document.getElementById('expensesEmpty');
+  const sorted = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date));
+  empty.classList.toggle('visible', sorted.length === 0);
+
+  list.innerHTML = sorted.map(exp => `
+    <div class="expense-row" data-id="${exp.id}">
+      <div class="expense-info">
+        <span class="expense-desc">${escapeHtml(exp.description)}</span>
+        <span class="expense-meta">${formatDate(exp.date)} • ${escapeHtml(exp.category || 'אחר')}</span>
+      </div>
+      <div class="expense-row-actions">
+        <span class="expense-amount">${formatCurrency(exp.amount)}</span>
+        <button class="expense-remove" data-action="delete" title="מחיקת הוצאה">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+document.getElementById('expensesList').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action="delete"]');
+  if (!btn) return;
+  const row = e.target.closest('.expense-row');
+  if (!confirm('למחוק את ההוצאה הזו?')) return;
+  state.expenses = state.expenses.filter(x => x.id !== row.dataset.id);
+  saveState(state);
+  renderAll();
+});
+
+document.getElementById('expenseForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  state.expenses.push({
+    id: uid(),
+    description: fd.get('description').trim(),
+    amount: Number(fd.get('amount')) || 0,
+    date: fd.get('date'),
+    category: fd.get('category')
+  });
+  saveState(state);
+  closeModals();
+  renderAll();
+});
+
+function startOfWeek(d) {
+  const date = new Date(d);
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - date.getDay()); // Sunday start
+  return date;
+}
+
+function renderStats() {
+  const now = new Date();
+  const weekStart = startOfWeek(now);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const yearStart = new Date(now.getFullYear(), 0, 1);
+
+  const completed = state.jobs.filter(j => j.status === 'completed');
+
+  const sumSince = (startDate) => completed
+    .filter(j => new Date(j.date + 'T00:00:00') >= startDate)
+    .reduce((sum, j) => sum + (j.price || 0), 0);
+
+  const incomeWeek = sumSince(weekStart);
+  const incomeMonth = sumSince(monthStart);
+  const incomeYear = sumSince(yearStart);
+
+  document.getElementById('incomeWeek').textContent = formatCurrency(incomeWeek);
+  document.getElementById('incomeMonth').textContent = formatCurrency(incomeMonth);
+  document.getElementById('incomeYear').textContent = formatCurrency(incomeYear);
+
+  const expenseSince = (startDate) => state.expenses
+    .filter(x => new Date(x.date + 'T00:00:00') >= startDate)
+    .reduce((sum, x) => sum + (x.amount || 0), 0);
+
+  const expenseMonth = expenseSince(monthStart);
+  const expenseYear = expenseSince(yearStart);
+  document.getElementById('expenseMonth').textContent = formatCurrency(expenseMonth);
+
+  const profitMonth = incomeMonth - expenseMonth;
+  const profitYear = incomeYear - expenseYear;
+
+  document.getElementById('profitMonth').textContent = formatCurrency(profitMonth);
+  document.getElementById('profitYear').textContent = formatCurrency(profitYear);
+  document.getElementById('profitMonthCard').classList.toggle('negative', profitMonth < 0);
+  document.getElementById('profitYearCard').classList.toggle('negative', profitYear < 0);
+}
+
+// ---------- Calendar / schedule ----------
+let calCursor = new Date();
+calCursor.setDate(1);
+let calSelectedDate = todayISO();
+
+const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
+
+function renderCalendar() {
+  const grid = document.getElementById('calendarGrid');
+  document.getElementById('calLabel').textContent = monthFmt.format(calCursor);
+
+  const year = calCursor.getFullYear();
+  const month = calCursor.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const jobDates = new Set(state.jobs.map(j => j.date));
+  const today = todayISO();
+
+  let cells = '';
+  for (let i = 0; i < firstWeekday; i++) {
+    cells += `<button class="cal-day" disabled></button>`;
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const classes = ['cal-day'];
+    if (iso === today) classes.push('today');
+    if (iso === calSelectedDate) classes.push('selected');
+    cells += `<button class="${classes.join(' ')}" data-date="${iso}" type="button">${day}${jobDates.has(iso) ? '<span class="dot"></span>' : ''}</button>`;
+  }
+  grid.innerHTML = cells;
+  renderAgenda();
+}
+
+function renderAgenda() {
+  const title = document.getElementById('agendaTitle');
+  const list = document.getElementById('agendaList');
+  const jobsOnDay = state.jobs
+    .filter(j => j.date === calSelectedDate)
+    .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+  title.textContent = `עבודות ב-${formatDate(calSelectedDate)}`;
+
+  if (jobsOnDay.length === 0) {
+    list.innerHTML = `<p class="empty-state visible">אין עבודות מתוכננות ביום זה.</p>`;
+    return;
+  }
+  list.innerHTML = jobsOnDay.map(job => `
+    <div class="agenda-item">
+      <strong>${job.time ? job.time + ' • ' : ''}${escapeHtml(job.title)}</strong>
+      ${escapeHtml(job.location)} — ${escapeHtml(job.contactName)}
+    </div>`).join('');
+}
+
+document.getElementById('calendarGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('.cal-day[data-date]');
+  if (!btn) return;
+  calSelectedDate = btn.dataset.date;
+  renderCalendar();
+});
+
+document.getElementById('calPrev').addEventListener('click', () => {
+  calCursor.setMonth(calCursor.getMonth() - 1);
+  renderCalendar();
+});
+document.getElementById('calNext').addEventListener('click', () => {
+  calCursor.setMonth(calCursor.getMonth() + 1);
+  renderCalendar();
+});
+
+// ---------- Render all ----------
+function renderAll() {
+  renderJobs();
+  renderStaff();
+  renderExpenses();
+  renderStats();
+}
+
+renderAll();

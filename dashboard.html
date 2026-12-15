@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>לוח בקרה | צביעה בנועם</title>
+<link rel="icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+
+<header class="dash-header">
+  <div class="container dash-header-inner">
+    <a href="index.html" class="logo">
+      <img src="assets/logo.png" alt="צביעה בנועם" class="logo-img logo-img-sm">
+    </a>
+    <div class="dash-header-right">
+      <span class="dash-title">לוח בקרה לצוות</span>
+      <button class="btn btn-ghost google-btn" disabled title="התחברות עם Google תתאפשר בקרוב, כדי להוסיף עוד צבעים לצוות">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.6 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4c-7.4 0-13.8 4.2-17.7 10.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.4-1.9 14.3-5.1l-6.6-5.6C29.6 35 26.9 36 24 36c-5.3 0-9.7-3.1-11.3-7.6l-6.6 5.1C9.9 39.6 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.2 5.6l6.6 5.6C39.8 37.5 44 31.7 44 24c0-1.3-.1-2.3-.4-3.5z"/></svg>
+        התחברות עם Google
+        <span class="soon-tag">בקרוב</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="dash-main container">
+
+  <div class="toolbar">
+    <button id="openAddJob" class="btn btn-primary">+ עבודה חדשה</button>
+    <button id="openAddStaff" class="btn btn-ghost">+ עובד חדש</button>
+    <button id="openSchedule" class="btn btn-ghost">📅 לוח זמנים</button>
+  </div>
+
+  <!-- ===== Section 1: Upcoming jobs ===== -->
+  <section class="dash-section">
+    <div class="dash-section-head">
+      <h2>עבודות קרובות</h2>
+      <span class="count-badge" id="jobsCount">0</span>
+    </div>
+    <div class="jobs-list" id="jobsList"></div>
+    <p class="empty-state" id="jobsEmpty">אין עבודות מתוכננות כרגע. לחצו על "עבודה חדשה" כדי להוסיף.</p>
+  </section>
+
+  <!-- ===== Staff (supports "add staff" action) ===== -->
+  <section class="dash-section">
+    <div class="dash-section-head">
+      <h2>הצוות שלנו</h2>
+      <span class="count-badge" id="staffCount">0</span>
+    </div>
+    <div class="staff-list" id="staffList"></div>
+    <p class="empty-state" id="staffEmpty">עדיין לא הוספתם עובדים.</p>
+  </section>
+
+  <!-- ===== Section 2: Numbers ===== -->
+  <section class="dash-section">
+    <div class="dash-section-head">
+      <h2>מספרים</h2>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-card-label">הכנסות השבוע</span>
+        <span class="stat-card-value" id="incomeWeek">₪0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-label">הכנסות החודש</span>
+        <span class="stat-card-value" id="incomeMonth">₪0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-card-label">הכנסות השנה</span>
+        <span class="stat-card-value" id="incomeYear">₪0</span>
+      </div>
+      <div class="stat-card stat-card-expense">
+        <span class="stat-card-label">הוצאות החודש</span>
+        <span class="stat-card-value" id="expenseMonth">₪0</span>
+      </div>
+      <div class="stat-card stat-card-profit" id="profitMonthCard">
+        <span class="stat-card-label">רווח נקי החודש</span>
+        <span class="stat-card-value" id="profitMonth">₪0</span>
+      </div>
+      <div class="stat-card stat-card-profit" id="profitYearCard">
+        <span class="stat-card-label">רווח נקי השנה</span>
+        <span class="stat-card-value" id="profitYear">₪0</span>
+      </div>
+    </div>
+
+    <div class="expenses-block">
+      <div class="dash-section-head">
+        <h3>הוצאות</h3>
+        <button id="openAddExpense" class="btn btn-primary btn-sm">+ הוספת הוצאה</button>
+      </div>
+      <div class="expenses-list" id="expensesList"></div>
+      <p class="empty-state" id="expensesEmpty">עדיין לא נוספו הוצאות.</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===== Modals ===== -->
+<div class="modal-overlay" id="modalOverlay">
+
+  <div class="modal" id="jobModal">
+    <div class="modal-head">
+      <h3>עבודה חדשה</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="jobForm">
+      <label>שם העבודה <input type="text" name="title" placeholder="לדוגמה: צביעת סלון ומטבח" required></label>
+      <label>תיאור <textarea name="description" rows="3" placeholder="פרטים על היקף העבודה"></textarea></label>
+      <label>כתובת / מיקום <input type="text" name="location" placeholder="רחוב, עיר" required></label>
+      <div class="form-row">
+        <label>שם איש קשר <input type="text" name="contactName" placeholder="שם הלקוח" required></label>
+        <label>טלפון <input type="tel" name="contactPhone" placeholder="050-0000000" required></label>
+      </div>
+      <div class="form-row">
+        <label>תאריך <input type="date" name="date" required></label>
+        <label>שעה (לא חובה) <input type="time" name="time"></label>
+      </div>
+      <div class="form-row">
+        <label>מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0"></label>
+        <label>שיוך עובד
+          <select name="staffId" id="jobStaffSelect">
+            <option value="">ללא שיוך</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">שמירת עבודה</button>
+    </form>
+  </div>
+
+  <div class="modal" id="staffModal">
+    <div class="modal-head">
+      <h3>עובד חדש</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="staffForm">
+      <label>שם מלא <input type="text" name="name" placeholder="שם העובד" required></label>
+      <div class="form-row">
+        <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
+        <label>תפקיד <input type="text" name="role" placeholder="לדוגמה: צבע ראשי"></label>
+      </div>
+      <p class="form-note">בעתיד ניתן יהיה לחבר כאן חשבון Google כדי לתת לעובד גישה ללוח הבקרה.</p>
+      <button type="submit" class="btn btn-primary btn-full">הוספת עובד</button>
+    </form>
+  </div>
+
+  <div class="modal" id="expenseModal">
+    <div class="modal-head">
+      <h3>הוספת הוצאה</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="expenseForm">
+      <label>תיאור <input type="text" name="description" placeholder="לדוגמה: חומרי צבע" required></label>
+      <div class="form-row">
+        <label>סכום (₪) <input type="number" name="amount" min="0" step="1" required></label>
+        <label>תאריך <input type="date" name="date" required></label>
+      </div>
+      <label>קטגוריה
+        <select name="category">
+          <option value="חומרים">חומרים</option>
+          <option value="ציוד">ציוד</option>
+          <option value="דלק">דלק</option>
+          <option value="אחר">אחר</option>
+        </select>
+      </label>
+      <button type="submit" class="btn btn-primary btn-full">הוספת הוצאה</button>
+    </form>
+  </div>
+
+  <div class="modal modal-lg" id="scheduleModal">
+    <div class="modal-head">
+      <h3>לוח זמנים</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="calendar">
+      <div class="calendar-nav">
+        <button id="calPrev" class="btn btn-ghost btn-sm" type="button">‹ קודם</button>
+        <span id="calLabel" class="calendar-label"></span>
+        <button id="calNext" class="btn btn-ghost btn-sm" type="button">הבא ›</button>
+      </div>
+      <div class="calendar-weekdays">
+        <span>א</span><span>ב</span><span>ג</span><span>ד</span><span>ה</span><span>ו</span><span>ש</span>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+    </div>
+    <div class="calendar-agenda">
+      <h4 id="agendaTitle">בחרו יום כדי לראות עבודות</h4>
+      <div id="agendaList"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/dashboard.js"></script>
+</body>
+</html>
