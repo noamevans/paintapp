@@ -349,7 +349,9 @@ body { background: var(--sand); }
 }
 .quote-doc-head {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
   border-bottom: 3px solid var(--teal);
   padding-bottom: 20px;
