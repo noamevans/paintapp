@@ -4,6 +4,13 @@
 
 const STORAGE_KEY = 'tzviaBenoamDashboard_v1';
 
+// e.target.closest() is unreliable here: picking a day re-renders the calendar grid,
+// which detaches the clicked button from the DOM before this bubbles to document
+// listeners. composedPath() is captured at dispatch time, so it stays valid.
+function eventPathHasClass(e, className) {
+  return e.composedPath().some(el => el.classList && el.classList.contains(className));
+}
+
 function todayISO(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -424,7 +431,9 @@ customRangeToggle.addEventListener('click', (e) => {
   customRangePop.hidden = !customRangePop.hidden;
 });
 document.addEventListener('click', (e) => {
-  if (!customRangePop.hidden && !e.target.closest('.custom-range-wrap')) customRangePop.hidden = true;
+  if (!customRangePop.hidden && !e.target.closest('.custom-range-wrap') && !eventPathHasClass(e, 'date-picker-pop')) {
+    customRangePop.hidden = true;
+  }
 });
 document.getElementById('applyRangeBtn').addEventListener('click', () => {
   const startVal = document.getElementById('rangeStartInput').value;
@@ -817,13 +826,17 @@ function positionDatePicker(input) {
   datePickerPop.style.top = `${top}px`;
 }
 
-function openDatePicker(input) {
+const datePickerHintEl = datePickerPop.querySelector('.date-picker-hint');
+const defaultDatePickerHint = datePickerHintEl.textContent;
+
+function openDatePicker(input, { hint, cursorDate } = {}) {
   dpInput = input;
-  dpCursor = input.value ? new Date(input.value + 'T00:00:00') : new Date();
+  dpCursor = input.value ? new Date(input.value + 'T00:00:00') : new Date(cursorDate || new Date());
   dpCursor.setDate(1);
   dpRender();
   positionDatePicker(input);
   datePickerPop.hidden = false;
+  datePickerHintEl.textContent = hint || defaultDatePickerHint;
 }
 function closeDatePicker() {
   datePickerPop.hidden = true;
@@ -835,9 +848,18 @@ datePickerPop.addEventListener('click', (e) => {
   if (e.target.closest('[data-dp-next]')) { dpCursor.setMonth(dpCursor.getMonth() + 1); dpRender(); return; }
   const dayBtn = e.target.closest('.cal-day[data-date]');
   if (dayBtn && dpInput) {
-    dpInput.value = dayBtn.dataset.date;
+    const picked = dayBtn.dataset.date;
+    const isRangeStart = dpInput.id === 'rangeStartInput';
+    dpInput.value = picked;
     dpInput.dispatchEvent(new Event('change', { bubbles: true }));
-    closeDatePicker();
+    if (isRangeStart) {
+      openDatePicker(document.getElementById('rangeEndInput'), {
+        hint: 'עכשיו בחרו את תאריך הסיום',
+        cursorDate: picked + 'T00:00:00'
+      });
+    } else {
+      closeDatePicker();
+    }
   }
 });
 document.querySelectorAll('.date-field').forEach(input => {
@@ -850,7 +872,7 @@ document.querySelectorAll('.date-field').forEach(input => {
   input.addEventListener('paste', (e) => e.preventDefault());
 });
 document.addEventListener('click', (e) => {
-  if (!datePickerPop.hidden && !e.target.closest('.date-picker-pop') && !e.target.classList.contains('date-field')) {
+  if (!datePickerPop.hidden && !eventPathHasClass(e, 'date-picker-pop') && !e.target.classList.contains('date-field')) {
     closeDatePicker();
   }
 });
