@@ -348,31 +348,80 @@ body { background: #dbe4f1; }
 }
 .quote-lines-head h4 { font-size: 0.95rem; font-weight: 700; color: var(--ink-soft); }
 
+.quote-lines-table-head {
+  display: grid;
+  grid-template-columns: 22px 1fr 84px 30px;
+  gap: 6px;
+  padding: 0 2px;
+}
+.quote-lines-table-head .col-desc { grid-column: 2; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); }
+.quote-lines-table-head .col-price { grid-column: 3; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); text-align: center; }
+
 .quote-lines { display: flex; flex-direction: column; gap: 8px; }
 .quote-line-row {
   display: grid;
-  grid-template-columns: 1fr 110px auto;
-  gap: 8px;
+  grid-template-columns: 22px 1fr 84px 30px;
+  gap: 6px;
   align-items: center;
+  background: var(--sand);
+  border-radius: 12px;
+  padding: 6px;
+}
+.quote-line-index {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: var(--white);
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 .quote-line-row input {
   font-family: inherit;
   font-size: 0.92rem;
-  padding: 10px 12px;
-  border-radius: 10px;
+  min-width: 0;
+  padding: 10px 10px;
+  border-radius: 9px;
   border: 1.5px solid rgba(18, 42, 77, 0.12);
-  background: var(--sand);
+  background: var(--white);
   color: var(--ink);
 }
+.quote-line-row input.quote-line-price { padding: 10px 4px; text-align: center; }
 .quote-line-remove {
-  background: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--white);
   border: none;
   color: var(--ink-soft);
   cursor: pointer;
-  font-size: 1rem;
-  padding: 6px;
+  font-size: 0.9rem;
+  flex-shrink: 0;
 }
-.quote-line-remove:hover { color: #c2401f; }
+.quote-line-remove:hover { background: rgba(194, 64, 31, 0.12); color: #c2401f; }
+
+.quote-line-add {
+  width: 100%;
+  margin-top: 2px;
+  padding: 12px;
+  border: 1.5px dashed rgba(30, 111, 217, 0.35);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--teal);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.quote-line-add:hover { background: rgba(30, 111, 217, 0.08); border-color: var(--teal); }
 
 .quote-total-row {
   display: flex;
@@ -623,7 +672,6 @@ body { background: #dbe4f1; }
 
 @media (max-width: 480px) {
   .stats-grid-3 { grid-template-columns: 1fr; }
-  .quote-line-row { grid-template-columns: 1fr; }
   .job-card-top { flex-direction: column; }
   .google-btn .btn-label, .google-btn .soon-tag { display: none; }
   .user-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

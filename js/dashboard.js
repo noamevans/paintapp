@@ -419,15 +419,23 @@ function quoteTotal(q) {
   return (q.lines || []).reduce((sum, l) => sum + (l.price || 0), 0);
 }
 
+function renumberQuoteLines() {
+  document.querySelectorAll('#quoteLines .quote-line-row').forEach((row, i) => {
+    row.querySelector('.quote-line-index').textContent = i + 1;
+  });
+}
+
 function addQuoteLineRow(text = '', price = '') {
   const wrap = document.getElementById('quoteLines');
   const row = document.createElement('div');
   row.className = 'quote-line-row';
   row.innerHTML = `
-    <input type="text" class="quote-line-text" placeholder="תיאור הפריט" value="${escapeHtml(text)}">
-    <input type="number" class="quote-line-price" placeholder="מחיר" min="0" step="1" value="${price}">
-    <button type="button" class="quote-line-remove" title="הסרת שורה">✕</button>`;
+    <span class="quote-line-index"></span>
+    <input type="text" class="quote-line-text" placeholder="לדוגמה: צביעת קירות וגמר" value="${escapeHtml(text)}">
+    <input type="number" class="quote-line-price" placeholder="0" min="0" step="1" value="${price}">
+    <button type="button" class="quote-line-remove" title="הסרת שורה" aria-label="הסרת שורה">✕</button>`;
   wrap.appendChild(row);
+  renumberQuoteLines();
   updateQuoteTotal();
 }
 
@@ -438,6 +446,7 @@ document.getElementById('quoteLines').addEventListener('click', (e) => {
   if (!e.target.classList.contains('quote-line-remove')) return;
   const rows = document.querySelectorAll('#quoteLines .quote-line-row');
   if (rows.length > 1) e.target.closest('.quote-line-row').remove();
+  renumberQuoteLines();
   updateQuoteTotal();
 });
 
