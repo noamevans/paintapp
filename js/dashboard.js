@@ -328,7 +328,13 @@ document.getElementById('staffForm').addEventListener('submit', (e) => {
 function renderExpenses() {
   const list = document.getElementById('expensesList');
   const empty = document.getElementById('expensesEmpty');
-  const sorted = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date));
+  const { start, end } = getPeriodRange();
+  const inRange = state.expenses.filter(x => {
+    const d = new Date(x.date + 'T00:00:00');
+    return d >= start && d <= end;
+  });
+  const sorted = [...inRange].sort((a, b) => b.date.localeCompare(a.date));
+  empty.textContent = state.expenses.length === 0 ? 'עדיין לא נוספו הוצאות.' : 'אין הוצאות בטווח התאריכים שנבחר.';
   empty.classList.toggle('visible', sorted.length === 0);
 
   list.innerHTML = sorted.map(exp => `
@@ -379,31 +385,73 @@ function startOfWeek(d) {
 }
 
 let statsPeriod = 'month';
+let customRange = { start: '', end: '' };
+
+const customRangeToggle = document.getElementById('customRangeToggle');
+const customRangePop = document.getElementById('customRangePop');
+const customRangeBadge = document.getElementById('customRangeBadge');
+
+function getPeriodRange() {
+  if (statsPeriod === 'custom' && customRange.start && customRange.end) {
+    const start = new Date(customRange.start + 'T00:00:00');
+    const end = new Date(customRange.end + 'T23:59:59');
+    return start <= end ? { start, end } : { start: end, end: start };
+  }
+  const now = new Date();
+  const start = {
+    week: startOfWeek(now),
+    month: new Date(now.getFullYear(), now.getMonth(), 1),
+    year: new Date(now.getFullYear(), 0, 1)
+  }[statsPeriod];
+  const end = new Date(now);
+  end.setHours(23, 59, 59, 999);
+  return { start, end };
+}
 
 document.getElementById('periodTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.period-tab');
   if (!btn) return;
   statsPeriod = btn.dataset.period;
   document.querySelectorAll('.period-tab').forEach(t => t.classList.toggle('active', t === btn));
+  customRangeToggle.classList.remove('active');
+  customRangeBadge.hidden = true;
   renderStats();
+  renderExpenses();
+});
+
+customRangeToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  customRangePop.hidden = !customRangePop.hidden;
+});
+document.addEventListener('click', (e) => {
+  if (!customRangePop.hidden && !e.target.closest('.custom-range-wrap')) customRangePop.hidden = true;
+});
+document.getElementById('applyRangeBtn').addEventListener('click', () => {
+  const startVal = document.getElementById('rangeStartInput').value;
+  const endVal = document.getElementById('rangeEndInput').value;
+  if (!startVal || !endVal) return;
+  customRange = startVal <= endVal ? { start: startVal, end: endVal } : { start: endVal, end: startVal };
+  statsPeriod = 'custom';
+  document.querySelectorAll('.period-tab').forEach(t => t.classList.remove('active'));
+  customRangeToggle.classList.add('active');
+  customRangeBadge.textContent = `${formatDate(customRange.start)} - ${formatDate(customRange.end)}`;
+  customRangeBadge.hidden = false;
+  customRangePop.hidden = true;
+  renderStats();
+  renderExpenses();
 });
 
 function renderStats() {
-  const now = new Date();
-  const periodStart = {
-    week: startOfWeek(now),
-    month: new Date(now.getFullYear(), now.getMonth(), 1),
-    year: new Date(now.getFullYear(), 0, 1)
-  }[statsPeriod];
+  const { start, end } = getPeriodRange();
 
   const completed = state.jobs.filter(j => j.status === 'completed');
 
   const income = completed
-    .filter(j => new Date(j.date + 'T00:00:00') >= periodStart)
+    .filter(j => { const d = new Date(j.date + 'T00:00:00'); return d >= start && d <= end; })
     .reduce((sum, j) => sum + (j.price || 0), 0);
 
   const expense = state.expenses
-    .filter(x => new Date(x.date + 'T00:00:00') >= periodStart)
+    .filter(x => { const d = new Date(x.date + 'T00:00:00'); return d >= start && d <= end; })
     .reduce((sum, x) => sum + (x.amount || 0), 0);
 
   const profit = income - expense;
@@ -416,7 +464,7 @@ function renderStats() {
 
 // ---------- Quotes ----------
 function quoteTotal(q) {
-  return (q.lines || []).reduce((sum, l) => sum + (l.price || 0), 0);
+  return (q.lines || []).reduce((sum, l) => sum + (l.price || 0) * (l.qty || 1), 0);
 }
 
 function renumberQuoteLines() {
@@ -425,13 +473,14 @@ function renumberQuoteLines() {
   });
 }
 
-function addQuoteLineRow(text = '', price = '') {
+function addQuoteLineRow(text = '', qty = 1, price = '') {
   const wrap = document.getElementById('quoteLines');
   const row = document.createElement('div');
   row.className = 'quote-line-row';
   row.innerHTML = `
     <span class="quote-line-index"></span>
     <input type="text" class="quote-line-text" placeholder="לדוגמה: צביעת קירות וגמר" value="${escapeHtml(text)}">
+    <input type="number" class="quote-line-qty" placeholder="1" min="1" step="1" value="${qty || 1}">
     <input type="number" class="quote-line-price" placeholder="0" min="0" step="1" value="${price}">
     <button type="button" class="quote-line-remove" title="הסרת שורה" aria-label="הסרת שורה">✕</button>`;
   wrap.appendChild(row);
@@ -454,13 +503,14 @@ function getQuoteLinesFromForm() {
   return [...document.querySelectorAll('#quoteLines .quote-line-row')]
     .map(row => ({
       text: row.querySelector('.quote-line-text').value.trim(),
+      qty: Number(row.querySelector('.quote-line-qty').value) || 1,
       price: Number(row.querySelector('.quote-line-price').value) || 0
     }))
     .filter(l => l.text || l.price);
 }
 
 function updateQuoteTotal() {
-  const total = getQuoteLinesFromForm().reduce((sum, l) => sum + l.price, 0);
+  const total = getQuoteLinesFromForm().reduce((sum, l) => sum + l.price * l.qty, 0);
   document.getElementById('quoteTotalDisplay').textContent = formatCurrency(total);
 }
 
@@ -505,7 +555,7 @@ function openEditQuote(id) {
   form.validUntil.value = q.validUntil || '';
   form.jobDate.value = q.jobDate || '';
   document.getElementById('quoteLines').innerHTML = '';
-  (q.lines && q.lines.length ? q.lines : [{ text: '', price: '' }]).forEach(l => addQuoteLineRow(l.text, l.price));
+  (q.lines && q.lines.length ? q.lines : [{ text: '', qty: 1, price: '' }]).forEach(l => addQuoteLineRow(l.text, l.qty, l.price));
   openModal('quote');
 }
 
@@ -625,7 +675,7 @@ document.getElementById('quoteShareBtn').addEventListener('click', () => shareQu
 
 // ---------- Quote document rendering (PDF / share) ----------
 function buildQuoteDocHtml(q) {
-  const lines = q.lines && q.lines.length ? q.lines : [{ text: 'אין פריטים', price: 0 }];
+  const lines = q.lines && q.lines.length ? q.lines : [{ text: 'אין פריטים', qty: 1, price: 0 }];
   const total = quoteTotal(q);
   return `
     <div class="quote-doc">
@@ -643,9 +693,9 @@ function buildQuoteDocHtml(q) {
       <h2 class="quote-doc-title">${escapeHtml(q.title || '')}</h2>
       ${q.description ? `<p class="quote-doc-desc">${escapeHtml(q.description)}</p>` : ''}
       <table class="quote-doc-table">
-        <thead><tr><th>תיאור</th><th>מחיר</th></tr></thead>
-        <tbody>${lines.map(l => `<tr><td>${escapeHtml(l.text)}</td><td>${formatCurrency(l.price)}</td></tr>`).join('')}</tbody>
-        <tfoot><tr><td>סה"כ לתשלום</td><td>${formatCurrency(total)}</td></tr></tfoot>
+        <thead><tr><th>תיאור</th><th>כמות</th><th>מחיר יחידה</th><th>סה"כ</th></tr></thead>
+        <tbody>${lines.map(l => `<tr><td>${escapeHtml(l.text)}</td><td>${l.qty || 1}</td><td>${formatCurrency(l.price)}</td><td>${formatCurrency((l.price || 0) * (l.qty || 1))}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="3">סה"כ לתשלום</td><td>${formatCurrency(total)}</td></tr></tfoot>
       </table>
       <p class="quote-doc-note">המחירים כוללים מע"מ. ההצעה כפופה לתיאום מועד ביצוע מול הלקוח.</p>
       <div class="quote-doc-footer">צביעה בנועם • מכניסים צבע, משאירים חיוך</div>

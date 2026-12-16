@@ -2,7 +2,7 @@
    לוח בקרה — Dashboard Styles (extends style.css)
    =================================================== */
 
-body { background: #dbe4f1; }
+body { background: #1289eb; }
 
 /* ---------- Header ---------- */
 .dash-header {
@@ -271,6 +271,12 @@ body { background: #dbe4f1; }
 .staff-remove:hover { color: #c2401f; }
 
 /* ---------- Period filter ---------- */
+.period-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .period-tabs {
   display: flex;
   gap: 4px;
@@ -292,6 +298,60 @@ body { background: #dbe4f1; }
 }
 .period-tab:hover { color: var(--ink); }
 .period-tab.active { background: var(--teal); color: var(--white); }
+
+.custom-range-wrap { position: relative; display: flex; align-items: center; gap: 6px; }
+.calendar-icon-btn {
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: var(--sand);
+  color: var(--ink-soft);
+  border-radius: 50%;
+  font-size: 0.95rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.calendar-icon-btn:hover { color: var(--ink); }
+.calendar-icon-btn.active { background: var(--teal); color: var(--white); }
+
+.custom-range-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--teal);
+  background: var(--sand);
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.custom-range-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  z-index: 250;
+  width: 230px;
+  background: var(--white);
+  border: 1px solid rgba(18, 42, 77, 0.08);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-strong);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.custom-range-pop[hidden] { display: none; }
+.custom-range-pop label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.custom-range-pop .btn { width: 100%; }
 
 /* ---------- Stats ---------- */
 .stats-grid {
@@ -350,17 +410,18 @@ body { background: #dbe4f1; }
 
 .quote-lines-table-head {
   display: grid;
-  grid-template-columns: 22px 1fr 84px 30px;
+  grid-template-columns: 22px 1fr 42px 68px 30px;
   gap: 6px;
   padding: 0 2px;
 }
 .quote-lines-table-head .col-desc { grid-column: 2; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); }
-.quote-lines-table-head .col-price { grid-column: 3; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); text-align: center; }
+.quote-lines-table-head .col-qty { grid-column: 3; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); text-align: center; }
+.quote-lines-table-head .col-price { grid-column: 4; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); text-align: center; }
 
 .quote-lines { display: flex; flex-direction: column; gap: 8px; }
 .quote-line-row {
   display: grid;
-  grid-template-columns: 22px 1fr 84px 30px;
+  grid-template-columns: 22px 1fr 42px 68px 30px;
   gap: 6px;
   align-items: center;
   background: var(--sand);
@@ -390,6 +451,7 @@ body { background: #dbe4f1; }
   background: var(--white);
   color: var(--ink);
 }
+.quote-line-row input.quote-line-qty,
 .quote-line-row input.quote-line-price { padding: 10px 4px; text-align: center; }
 .quote-line-remove {
   width: 30px;

@@ -81,10 +81,29 @@
   <section class="dash-section">
     <div class="dash-section-head">
       <h2>מספרים</h2>
-      <div class="period-tabs" id="periodTabs" role="tablist">
-        <button class="period-tab" data-period="week" type="button">השבוע</button>
-        <button class="period-tab active" data-period="month" type="button">החודש</button>
-        <button class="period-tab" data-period="year" type="button">השנה</button>
+      <div class="period-controls">
+        <div class="period-tabs" id="periodTabs" role="tablist">
+          <button class="period-tab" data-period="week" type="button">השבוע</button>
+          <button class="period-tab active" data-period="month" type="button">החודש</button>
+          <button class="period-tab" data-period="year" type="button">השנה</button>
+        </div>
+        <div class="custom-range-wrap">
+          <button id="customRangeToggle" class="calendar-icon-btn" type="button" aria-haspopup="true" aria-expanded="false" title="טווח תאריכים מותאם אישית" aria-label="טווח תאריכים מותאם אישית">📅</button>
+          <span class="custom-range-badge" id="customRangeBadge" hidden></span>
+          <div class="custom-range-pop" id="customRangePop" hidden>
+            <label>מתאריך
+              <div class="date-field-wrap">
+                <input type="text" id="rangeStartInput" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
+              </div>
+            </label>
+            <label>עד תאריך
+              <div class="date-field-wrap">
+                <input type="text" id="rangeEndInput" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
+              </div>
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" id="applyRangeBtn">הצגת טווח</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -228,6 +247,7 @@
       </div>
       <div class="quote-lines-table-head">
         <span class="col-desc">תיאור הפריט</span>
+        <span class="col-qty">כמות</span>
         <span class="col-price">מחיר (₪)</span>
       </div>
       <div class="quote-lines" id="quoteLines"></div>
