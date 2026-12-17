@@ -101,46 +101,39 @@ body {
 
 .auth-area { display: flex; align-items: center; }
 
-.google-btn {
-  position: relative;
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-.soon-tag {
-  background: var(--sand);
-  color: var(--ink-soft);
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  margin-right: 4px;
-}
+#googleSignInBtn[hidden] { display: none; }
 
-.user-chip {
+.account-menu-wrap { position: relative; }
+.account-menu-wrap[hidden] { display: none; }
+.account-menu-btn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   background: var(--cream);
-  border-radius: 999px;
-  padding: 6px 8px 6px 14px;
-}
-.user-chip[hidden], #googleSignInBtn[hidden] { display: none; }
-.user-avatar {
-  width: 32px; height: 32px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  object-fit: cover;
-}
-.user-name { font-weight: 700; font-size: 0.88rem; color: var(--ink); }
-.user-signout {
-  background: none;
   border: none;
-  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 8px 10px;
+  color: var(--ink);
   cursor: pointer;
-  font-size: 1rem;
-  padding: 4px;
 }
-.user-signout:hover { color: #c2401f; }
+.account-menu-btn svg { width: 20px; height: 20px; }
+.account-menu-chevron { font-size: 0.7rem; color: var(--ink-soft); }
+
+.account-dropdown {
+  left: 0;
+  right: auto;
+  min-width: 220px;
+}
+.account-dropdown-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(18, 42, 77, 0.08);
+}
+.account-dropdown-name { font-weight: 700; font-size: 0.9rem; color: var(--ink); }
+.account-dropdown-email { font-size: 0.78rem; color: var(--ink-soft); }
 
 /* ---------- Add to Home Screen banner ---------- */
 .a2hs-banner {
@@ -1135,6 +1128,4 @@ body {
 @media (max-width: 480px) {
   .stats-grid-3 { grid-template-columns: 1fr; }
   .job-card-top { flex-direction: column; }
-  .google-btn .btn-label, .google-btn .soon-tag { display: none; }
-  .user-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

@@ -1,5 +1,5 @@
 // ===================================================
-// התחברות עם Google — Google Identity Services (client-side only)
+// התחברות עם Google — Google Identity Services
 // ===================================================
 
 const GOOGLE_CLIENT_ID = '460729421632-1cod4ocnq0v24r0bhbjvufl8um263eir.apps.googleusercontent.com';
@@ -45,30 +45,55 @@ async function signOut() {
 function renderAuth() {
   const raw = localStorage.getItem(AUTH_KEY);
   const signInBtn = document.getElementById('googleSignInBtn');
-  const chip = document.getElementById('userChip');
+  const menuWrap = document.getElementById('accountMenuWrap');
 
   if (raw) {
     const user = JSON.parse(raw);
     signInBtn.hidden = true;
-    chip.hidden = false;
-    document.getElementById('userAvatar').src = user.picture;
-    document.getElementById('userName').textContent = user.name;
+    menuWrap.hidden = false;
+    document.getElementById('accountDropdownName').textContent = user.name || '';
+    document.getElementById('accountDropdownEmail').textContent = user.email || '';
   } else {
-    chip.hidden = true;
+    menuWrap.hidden = true;
     signInBtn.hidden = false;
   }
 }
 
-window.addEventListener('load', () => {
-  if (GOOGLE_CLIENT_ID.startsWith('YOUR_') || !window.google?.accounts?.id) return;
+// ---------- Account dropdown (person icon in the header) ----------
+function closeAccountMenu() {
+  document.getElementById('accountDropdown').hidden = true;
+  document.getElementById('accountMenuToggle').setAttribute('aria-expanded', 'false');
+}
+function toggleAccountMenu() {
+  const dropdown = document.getElementById('accountDropdown');
+  const willOpen = dropdown.hidden;
+  dropdown.hidden = !willOpen;
+  document.getElementById('accountMenuToggle').setAttribute('aria-expanded', String(willOpen));
+}
+document.getElementById('accountMenuToggle').addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleAccountMenu();
+});
+document.addEventListener('click', (e) => {
+  if (!document.getElementById('accountDropdown').hidden && !e.target.closest('.account-menu-wrap')) closeAccountMenu();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAccountMenu(); });
+document.getElementById('signOutBtn').addEventListener('click', () => {
+  closeAccountMenu();
+  signOut();
+});
 
-  document.getElementById('googleFallbackBtn').hidden = true;
-  document.getElementById('signOutBtn').addEventListener('click', signOut);
-
+// ---------- Google Identity Services init (retries until the async script is ready) ----------
+function initGoogleSignIn() {
+  if (!window.google?.accounts?.id) {
+    setTimeout(initGoogleSignIn, 100);
+    return;
+  }
   google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleSignIn });
   google.accounts.id.renderButton(document.getElementById('googleSignInBtn'), {
     type: 'standard', shape: 'pill', theme: 'outline', text: 'signin_with', locale: 'he'
   });
-
   renderAuth();
-});
+}
+
+initGoogleSignIn();
