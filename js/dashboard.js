@@ -27,17 +27,17 @@ function seedState() {
       {
         id: uid(), title: 'צביעת סלון ומטבח', description: 'צביעה מלאה בגוון לבן שבור, כולל שפכטל קל לפני הצבע.',
         location: 'רחוב הרצל 12, רמת גן', contactName: 'מיכל כהן', contactPhone: '0521234567',
-        date: todayISO(3), time: '09:00', price: 3200, staffId: null, status: 'upcoming'
+        date: todayISO(3), time: '09:00', price: 3200, staffIds: [], equipment: [], status: 'upcoming'
       },
       {
         id: uid(), title: 'צביעת חזית בניין', description: 'חזית 4 קומות, צבע אקרילי עמיד לתנאי מזג אוויר.',
         location: 'שדרות ירושלים 45, חולון', contactName: 'יוסי (ועד בית)', contactPhone: '0541112233',
-        date: todayISO(7), time: '08:00', price: 14000, staffId: null, status: 'upcoming'
+        date: todayISO(7), time: '08:00', price: 14000, staffIds: [], equipment: [], status: 'upcoming'
       },
       {
         id: uid(), title: 'חדר ילדים', description: 'קיר אחד בגוון טורקיז, שאר החדר לבן.',
         location: 'רחוב ביאליק 8, פתח תקווה', contactName: 'דנה לוי', contactPhone: '0509998877',
-        date: todayISO(-2), time: '10:00', price: 1500, staffId: null, status: 'completed'
+        date: todayISO(-2), time: '10:00', price: 1500, staffIds: [], equipment: [], status: 'completed'
       }
     ],
     staff: [
@@ -71,6 +71,13 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!parsed.quotes) parsed.quotes = [];
+      parsed.jobs.forEach(j => {
+        if (!Array.isArray(j.staffIds)) {
+          j.staffIds = j.staffId ? [j.staffId] : [];
+          delete j.staffId;
+        }
+        if (!Array.isArray(j.equipment)) j.equipment = [];
+      });
       return parsed;
     }
   } catch (e) { /* ignore corrupt storage */ }
@@ -171,7 +178,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && confirmO
 
 document.getElementById('openAddJob').addEventListener('click', () => {
   document.getElementById('jobForm').reset();
-  populateStaffSelect();
+  document.getElementById('jobIdField').value = '';
+  document.getElementById('jobModalTitle').textContent = 'עבודה חדשה';
+  document.getElementById('jobSubmitBtn').textContent = 'שמירת עבודה';
+  populateStaffCheckboxes([]);
   openModal('job');
 });
 document.getElementById('openAddStaff').addEventListener('click', () => {
@@ -190,10 +200,37 @@ document.getElementById('openSchedule').addEventListener('click', () => {
 });
 
 // ---------- Jobs ----------
-function populateStaffSelect() {
-  const select = document.getElementById('jobStaffSelect');
-  select.innerHTML = '<option value="">ללא שיוך</option>' +
-    state.staff.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+function populateStaffCheckboxes(selectedIds = []) {
+  const wrap = document.getElementById('jobStaffChecks');
+  if (state.staff.length === 0) {
+    wrap.innerHTML = '<p class="empty-hint">עדיין לא הוספתם עובדים.</p>';
+    return;
+  }
+  wrap.innerHTML = state.staff.map(s => `
+    <label class="staff-check-item">
+      <input type="checkbox" name="staffIds" value="${s.id}" ${selectedIds.includes(s.id) ? 'checked' : ''}>
+      <span>${escapeHtml(s.name)}</span>
+    </label>`).join('');
+}
+
+function openEditJob(id) {
+  const job = state.jobs.find(j => j.id === id);
+  if (!job) return;
+  const form = document.getElementById('jobForm');
+  form.reset();
+  document.getElementById('jobIdField').value = job.id;
+  document.getElementById('jobModalTitle').textContent = 'עריכת עבודה';
+  document.getElementById('jobSubmitBtn').textContent = 'שמירת שינויים';
+  form.title.value = job.title;
+  form.description.value = job.description || '';
+  form.location.value = job.location;
+  form.contactName.value = job.contactName;
+  form.contactPhone.value = job.contactPhone;
+  form.date.value = job.date;
+  form.time.value = job.time || '';
+  form.price.value = job.price || '';
+  populateStaffCheckboxes(job.staffIds || []);
+  openModal('job');
 }
 
 function escapeHtml(str) {
@@ -206,6 +243,8 @@ function normalizePhone(phone) {
   return (phone || '').replace(/[^\d+]/g, '');
 }
 
+let expandedJobId = null;
+
 function renderJobs() {
   const list = document.getElementById('jobsList');
   const empty = document.getElementById('jobsEmpty');
@@ -216,60 +255,141 @@ function renderJobs() {
   document.getElementById('jobsCount').textContent = upcoming.length;
   empty.classList.toggle('visible', upcoming.length === 0);
 
-  list.innerHTML = upcoming.map(job => {
-    const staffMember = state.staff.find(s => s.id === job.staffId);
-    const mapsUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(job.location);
-    return `
-      <div class="job-card" data-id="${job.id}">
-        <div class="job-card-top">
-          <span class="job-card-title">${escapeHtml(job.title)}</span>
-          <span class="job-card-date">${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
+  list.innerHTML = upcoming.map(renderJobCard).join('');
+}
+
+function renderJobCard(job) {
+  const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
+  const wazeUrl = 'https://waze.com/ul?q=' + encodeURIComponent(job.location) + '&navigate=yes';
+  const expanded = expandedJobId === job.id;
+  return `
+    <div class="job-card ${expanded ? 'expanded' : ''}" data-id="${job.id}">
+      <div class="job-card-top">
+        <span class="job-card-title">${escapeHtml(job.title)}</span>
+        <span class="job-card-date">${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
+      </div>
+      ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
+      <div class="job-card-meta">
+        <span class="meta-item"><span class="meta-label">כתובת</span>${escapeHtml(job.location)}</span>
+        <span class="meta-item"><span class="meta-label">לקוח</span>${escapeHtml(job.contactName)}</span>
+        ${assigned.length ? `<span class="meta-item"><span class="meta-label">צוות</span>${assigned.map(s => escapeHtml(s.name)).join(', ')}</span>` : ''}
+        ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
+      </div>
+      <div class="job-card-actions" data-stop>
+        <a class="btn btn-ghost btn-sm" href="tel:${normalizePhone(job.contactPhone)}">התקשרות ללקוח</a>
+        <a class="btn btn-ghost btn-sm" href="${wazeUrl}" target="_blank" rel="noopener">ניווט בוויז</a>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="edit">עריכה</button>
+        <button type="button" class="btn btn-success-ghost btn-sm" data-action="complete">✓ סימון כבוצע</button>
+        <button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete">מחיקה</button>
+      </div>
+      <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת פרטים ▲' : 'הצגת פרטים, צוות וציוד ▼'}</button>
+      ${expanded ? renderJobExpandedPanel(job, assigned) : ''}
+    </div>`;
+}
+
+function renderJobExpandedPanel(job, assigned) {
+  const assignedIds = new Set(job.staffIds || []);
+  return `
+    <div class="job-expand-panel" data-stop>
+      <div class="job-expand-col">
+        <h4>צוות משויך</h4>
+        <div class="staff-toggle-list">
+          ${state.staff.length === 0 ? '<p class="empty-hint">אין עובדים ברשימה.</p>' : state.staff.map(s => `
+            <button type="button" class="staff-toggle-chip ${assignedIds.has(s.id) ? 'active' : ''}" data-action="toggle-staff" data-staff-id="${s.id}">${escapeHtml(s.name)}</button>
+          `).join('')}
         </div>
-        ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
-        <div class="job-card-meta">
-          <span><span class="meta-icon">📍</span><a href="${mapsUrl}" target="_blank" rel="noopener">${escapeHtml(job.location)}</a></span>
-          <span><span class="meta-icon">👤</span>${escapeHtml(job.contactName)}</span>
-          <span><span class="meta-icon">📞</span><a href="tel:${normalizePhone(job.contactPhone)}">${escapeHtml(job.contactPhone)}</a></span>
-          ${staffMember ? `<span><span class="meta-icon">🧑‍🎨</span>${escapeHtml(staffMember.name)}</span>` : ''}
-          ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
+      </div>
+      <div class="job-expand-col">
+        <h4>ציוד נדרש</h4>
+        <div class="equipment-list">
+          ${(job.equipment || []).map((item, i) => `
+            <span class="equipment-tag">${escapeHtml(item)}<button type="button" class="equipment-remove" data-action="remove-equipment" data-index="${i}">✕</button></span>
+          `).join('') || '<p class="empty-hint">לא הוגדר ציוד.</p>'}
         </div>
-        <div class="job-card-actions">
-          <button class="btn btn-success-ghost btn-sm" data-action="complete">✓ סמן כבוצע</button>
-          <button class="btn btn-danger-ghost btn-sm" data-action="delete">🗑 מחיקה</button>
-        </div>
-      </div>`;
-  }).join('');
+        <form class="equipment-add-form" data-action="add-equipment-form">
+          <input type="text" class="equipment-add-input" placeholder="הוספת פריט ציוד">
+          <button type="submit" class="btn btn-ghost btn-sm">הוספה</button>
+        </form>
+      </div>
+    </div>`;
 }
 
 document.getElementById('jobsList').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-action]');
-  if (!btn) return;
   const card = e.target.closest('.job-card');
+  if (!card) return;
   const id = card.dataset.id;
-  if (btn.dataset.action === 'complete') {
-    const job = state.jobs.find(j => j.id === id);
-    askConfirm(`לסמן את העבודה "${job.title}" כבוצעה?`, { title: 'אישור סיום עבודה', okLabel: 'סימון כבוצע' }).then(ok => {
-      if (!ok) return;
-      job.status = 'completed';
-      saveState(state);
-      renderAll();
-    });
-  } else if (btn.dataset.action === 'delete') {
-    const job = state.jobs.find(j => j.id === id);
-    askConfirm(`למחוק את העבודה "${job ? job.title : ''}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת עבודה', okLabel: 'מחיקה', danger: true }).then(ok => {
-      if (!ok) return;
-      state.jobs = state.jobs.filter(j => j.id !== id);
-      saveState(state);
-      renderAll();
-    });
+  const job = state.jobs.find(j => j.id === id);
+  if (!job) return;
+
+  const staffChip = e.target.closest('[data-action="toggle-staff"]');
+  if (staffChip) {
+    const sid = staffChip.dataset.staffId;
+    const set = new Set(job.staffIds || []);
+    set.has(sid) ? set.delete(sid) : set.add(sid);
+    job.staffIds = [...set];
+    saveState(state);
+    renderJobs();
+    return;
   }
+
+  const removeEq = e.target.closest('[data-action="remove-equipment"]');
+  if (removeEq) {
+    job.equipment.splice(Number(removeEq.dataset.index), 1);
+    saveState(state);
+    renderJobs();
+    return;
+  }
+
+  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"]');
+  if (actionBtn) {
+    const action = actionBtn.dataset.action;
+    if (action === 'complete') {
+      askConfirm(`לסמן את העבודה "${job.title}" כבוצעה?`, { title: 'אישור סיום עבודה', okLabel: 'סימון כבוצע' }).then(ok => {
+        if (!ok) return;
+        job.status = 'completed';
+        saveState(state);
+        renderAll();
+      });
+    } else if (action === 'delete') {
+      askConfirm(`למחוק את העבודה "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת עבודה', okLabel: 'מחיקה', danger: true }).then(ok => {
+        if (!ok) return;
+        state.jobs = state.jobs.filter(j => j.id !== id);
+        if (expandedJobId === id) expandedJobId = null;
+        saveState(state);
+        renderAll();
+      });
+    } else if (action === 'edit') {
+      openEditJob(id);
+    }
+    return;
+  }
+
+  if (e.target.closest('[data-stop]')) return;
+
+  expandedJobId = expandedJobId === id ? null : id;
+  renderJobs();
+});
+
+document.getElementById('jobsList').addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-action="add-equipment-form"]');
+  if (!form) return;
+  e.preventDefault();
+  const card = e.target.closest('.job-card');
+  const job = state.jobs.find(j => j.id === card.dataset.id);
+  const input = form.querySelector('.equipment-add-input');
+  const val = input.value.trim();
+  if (!val) return;
+  job.equipment = job.equipment || [];
+  job.equipment.push(val);
+  saveState(state);
+  renderJobs();
 });
 
 document.getElementById('jobForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  state.jobs.push({
-    id: uid(),
+  const id = document.getElementById('jobIdField').value;
+  const data = {
     title: fd.get('title').trim(),
     description: fd.get('description').trim(),
     location: fd.get('location').trim(),
@@ -278,43 +398,79 @@ document.getElementById('jobForm').addEventListener('submit', (e) => {
     date: fd.get('date'),
     time: fd.get('time') || '',
     price: Number(fd.get('price')) || 0,
-    staffId: fd.get('staffId') || null,
-    status: 'upcoming'
-  });
+    staffIds: fd.getAll('staffIds')
+  };
+  if (id) {
+    const job = state.jobs.find(j => j.id === id);
+    Object.assign(job, data);
+  } else {
+    state.jobs.push({ id: uid(), status: 'upcoming', equipment: [], ...data });
+  }
   saveState(state);
   closeModals();
   renderAll();
 });
 
 // ---------- Staff ----------
+let expandedStaffId = null;
+
+function toWhatsappPhone(phone) {
+  const digits = normalizePhone(phone).replace('+', '');
+  return digits.startsWith('0') ? '972' + digits.slice(1) : digits;
+}
+
 function renderStaff() {
   const list = document.getElementById('staffList');
   const empty = document.getElementById('staffEmpty');
   document.getElementById('staffCount').textContent = state.staff.length;
   empty.classList.toggle('visible', state.staff.length === 0);
 
-  list.innerHTML = state.staff.map(s => `
-    <div class="staff-chip" data-id="${s.id}">
-      <span class="staff-avatar">${escapeHtml(s.name.trim().charAt(0))}</span>
-      <span class="staff-info">
-        <span class="staff-name">${escapeHtml(s.name)}</span>
-        <span class="staff-role">${escapeHtml(s.role || '')}${s.phone ? ' • ' + escapeHtml(s.phone) : ''}</span>
-      </span>
-      <button class="staff-remove" data-action="delete" title="הסרת עובד">✕</button>
-    </div>`).join('');
+  list.innerHTML = state.staff.map(s => {
+    const expanded = expandedStaffId === s.id;
+    return `
+    <div class="staff-chip ${expanded ? 'expanded' : ''}" data-id="${s.id}">
+      <div class="staff-chip-row" data-action="toggle-expand">
+        <span class="staff-avatar">${escapeHtml(s.name.trim().charAt(0))}</span>
+        <span class="staff-info">
+          <span class="staff-name">${escapeHtml(s.name)}</span>
+          <span class="staff-role">${escapeHtml(s.role || '')}</span>
+        </span>
+        <button class="staff-remove" data-action="delete" title="הסרת עובד" data-stop>✕</button>
+      </div>
+      ${expanded ? `
+        <div class="staff-expand-panel" data-stop>
+          ${s.phone ? `
+            <a class="btn btn-ghost btn-sm" href="tel:${normalizePhone(s.phone)}">התקשרות</a>
+            <a class="btn btn-whatsapp btn-sm" href="https://wa.me/${toWhatsappPhone(s.phone)}" target="_blank" rel="noopener">וואטסאפ</a>
+          ` : `<p class="empty-hint">לא הוגדר מספר טלפון.</p>`}
+        </div>` : ''}
+    </div>`;
+  }).join('');
 }
 
 document.getElementById('staffList').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-action="delete"]');
-  if (!btn) return;
   const chip = e.target.closest('.staff-chip');
-  const s = state.staff.find(x => x.id === chip.dataset.id);
-  askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(ok => {
-    if (!ok) return;
-    state.staff = state.staff.filter(x => x.id !== chip.dataset.id);
-    saveState(state);
-    renderAll();
-  });
+  if (!chip) return;
+  const id = chip.dataset.id;
+
+  const delBtn = e.target.closest('[data-action="delete"]');
+  if (delBtn) {
+    const s = state.staff.find(x => x.id === id);
+    askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(ok => {
+      if (!ok) return;
+      state.staff = state.staff.filter(x => x.id !== id);
+      state.jobs.forEach(j => { if (j.staffIds) j.staffIds = j.staffIds.filter(sid => sid !== id); });
+      if (expandedStaffId === id) expandedStaffId = null;
+      saveState(state);
+      renderAll();
+    });
+    return;
+  }
+
+  if (e.target.closest('[data-stop]')) return;
+
+  expandedStaffId = expandedStaffId === id ? null : id;
+  renderStaff();
 });
 
 document.getElementById('staffForm').addEventListener('submit', (e) => {
@@ -613,7 +769,8 @@ function approveQuote(id) {
       date: q.jobDate || todayISO(7),
       time: '',
       price: quoteTotal(q),
-      staffId: null,
+      staffIds: [],
+      equipment: [],
       status: 'upcoming'
     });
     state.quotes = state.quotes.filter(x => x.id !== id);
@@ -638,17 +795,17 @@ function renderQuotes() {
       </div>
       ${q.description ? `<p class="job-card-desc">${escapeHtml(q.description)}</p>` : ''}
       <div class="job-card-meta">
-        <span><span class="meta-icon">👤</span>${escapeHtml(q.contactName)}</span>
-        <span><span class="meta-icon">📞</span><a href="tel:${normalizePhone(q.contactPhone)}">${escapeHtml(q.contactPhone)}</a></span>
-        <span><span class="meta-icon">📍</span>${escapeHtml(q.location)}</span>
+        <span class="meta-item"><span class="meta-label">לקוח</span>${escapeHtml(q.contactName)}</span>
+        <span class="meta-item"><span class="meta-label">כתובת</span>${escapeHtml(q.location)}</span>
         <span class="job-card-price">${formatCurrency(quoteTotal(q))}</span>
       </div>
       <div class="job-card-actions">
-        <button class="btn btn-ghost btn-sm" data-action="pdf">📄 PDF</button>
-        <button class="btn btn-ghost btn-sm" data-action="share">↗ שיתוף</button>
-        <button class="btn btn-ghost btn-sm" data-action="edit">✎ עריכה</button>
+        <a class="btn btn-ghost btn-sm" href="tel:${normalizePhone(q.contactPhone)}">התקשרות ללקוח</a>
+        <button class="btn btn-ghost btn-sm" data-action="pdf">PDF</button>
+        <button class="btn btn-ghost btn-sm" data-action="share">שיתוף</button>
+        <button class="btn btn-ghost btn-sm" data-action="edit">עריכה</button>
         <button class="btn btn-success-ghost btn-sm" data-action="approve">✓ אישור ויצירת עבודה</button>
-        <button class="btn btn-danger-ghost btn-sm" data-action="delete">🗑 מחיקה</button>
+        <button class="btn btn-danger-ghost btn-sm" data-action="delete">מחיקה</button>
       </div>
     </div>`).join('');
 }
@@ -789,6 +946,11 @@ document.body.appendChild(datePickerPop);
 let dpCursor = new Date();
 let dpInput = null;
 
+function getExcludeJobIdForInput(input) {
+  if (input.closest('#jobForm')) return document.getElementById('jobIdField').value || null;
+  return null;
+}
+
 function dpRender() {
   const grid = datePickerPop.querySelector('[data-dp-grid]');
   datePickerPop.querySelector('[data-dp-label]').textContent = monthFmt.format(dpCursor);
@@ -797,7 +959,9 @@ function dpRender() {
   const month = dpCursor.getMonth();
   const firstWeekday = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const jobDates = new Set(state.jobs.map(j => j.date));
+  const confirmBusy = dpInput && dpInput.hasAttribute('data-confirm-busy');
+  const excludeId = confirmBusy ? getExcludeJobIdForInput(dpInput) : null;
+  const jobDates = new Set(state.jobs.filter(j => j.id !== excludeId).map(j => j.date));
   const today = todayISO();
   const selected = dpInput ? dpInput.value : '';
 
@@ -808,7 +972,9 @@ function dpRender() {
     const classes = ['cal-day'];
     if (iso === today) classes.push('today');
     if (iso === selected) classes.push('selected');
-    cells += `<button type="button" class="${classes.join(' ')}" data-date="${iso}">${day}${jobDates.has(iso) ? '<span class="dot"></span>' : ''}</button>`;
+    const hasJob = jobDates.has(iso);
+    if (hasJob && confirmBusy) classes.push('busy');
+    cells += `<button type="button" class="${classes.join(' ')}" data-date="${iso}">${day}${hasJob ? '<span class="dot"></span>' : ''}</button>`;
   }
   grid.innerHTML = cells;
 }
@@ -847,11 +1013,15 @@ datePickerPop.addEventListener('click', (e) => {
   if (e.target.closest('[data-dp-prev]')) { dpCursor.setMonth(dpCursor.getMonth() - 1); dpRender(); return; }
   if (e.target.closest('[data-dp-next]')) { dpCursor.setMonth(dpCursor.getMonth() + 1); dpRender(); return; }
   const dayBtn = e.target.closest('.cal-day[data-date]');
-  if (dayBtn && dpInput) {
-    const picked = dayBtn.dataset.date;
-    const isRangeStart = dpInput.id === 'rangeStartInput';
-    dpInput.value = picked;
-    dpInput.dispatchEvent(new Event('change', { bubbles: true }));
+  if (!dayBtn || !dpInput) return;
+
+  const picked = dayBtn.dataset.date;
+  const input = dpInput;
+
+  const commitPick = () => {
+    const isRangeStart = input.id === 'rangeStartInput';
+    input.value = picked;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
     if (isRangeStart) {
       openDatePicker(document.getElementById('rangeEndInput'), {
         hint: 'עכשיו בחרו את תאריך הסיום',
@@ -860,6 +1030,19 @@ datePickerPop.addEventListener('click', (e) => {
     } else {
       closeDatePicker();
     }
+  };
+
+  const confirmBusy = input.hasAttribute('data-confirm-busy');
+  const excludeId = confirmBusy ? getExcludeJobIdForInput(input) : null;
+  const busyJobs = confirmBusy ? state.jobs.filter(j => j.date === picked && j.id !== excludeId) : [];
+
+  if (busyJobs.length > 0) {
+    const names = busyJobs.map(j => `"${j.title}"${j.time ? ' בשעה ' + j.time : ''}`).join(', ');
+    askConfirm(`ב-${formatDate(picked)} כבר קיימת עבודה מתוכננת: ${names}. להזמין עבודה נוספת באותו תאריך?`, { title: 'תאריך תפוס', okLabel: 'הזמנת עבודה נוספת' }).then(ok => {
+      if (ok) commitPick();
+    });
+  } else {
+    commitPick();
   }
 });
 document.querySelectorAll('.date-field').forEach(input => {

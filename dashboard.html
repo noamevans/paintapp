@@ -46,10 +46,10 @@
         <span></span><span></span><span></span>
       </button>
       <div class="dropdown-menu" id="dashMenu" hidden>
-        <button id="openAddJob" class="dropdown-item">🪣 עבודה חדשה</button>
-        <button id="openAddQuote" class="dropdown-item">📝 הצעת מחיר חדשה</button>
-        <button id="openAddStaff" class="dropdown-item">👷 עובד חדש</button>
-        <button id="openSchedule" class="dropdown-item">📅 לוח זמנים</button>
+        <button id="openAddJob" class="dropdown-item">עבודה חדשה</button>
+        <button id="openAddQuote" class="dropdown-item">הצעת מחיר חדשה</button>
+        <button id="openAddStaff" class="dropdown-item">עובד חדש</button>
+        <button id="openSchedule" class="dropdown-item">לוח זמנים</button>
       </div>
     </div>
   </div>
@@ -149,10 +149,11 @@
 
   <div class="modal" id="jobModal">
     <div class="modal-head">
-      <h3>עבודה חדשה</h3>
+      <h3 id="jobModalTitle">עבודה חדשה</h3>
       <button class="modal-close" data-close>✕</button>
     </div>
     <form class="contact-form" id="jobForm">
+      <input type="hidden" name="jobId" id="jobIdField">
       <label>שם העבודה <input type="text" name="title" placeholder="לדוגמה: צביעת סלון ומטבח" required></label>
       <label>תיאור <textarea name="description" rows="3" placeholder="פרטים על היקף העבודה"></textarea></label>
       <label>כתובת / מיקום <input type="text" name="location" placeholder="רחוב, עיר" required></label>
@@ -163,20 +164,16 @@
       <div class="form-row">
         <label>תאריך
           <div class="date-field-wrap">
-            <input type="text" name="date" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none" required>
+            <input type="text" name="date" class="date-field" data-confirm-busy placeholder="בחרו תאריך" readonly inputmode="none" required>
           </div>
         </label>
         <label>שעה (לא חובה) <input type="time" name="time"></label>
       </div>
-      <div class="form-row">
-        <label>מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0"></label>
-        <label>שיוך עובד
-          <select name="staffId" id="jobStaffSelect">
-            <option value="">ללא שיוך</option>
-          </select>
-        </label>
-      </div>
-      <button type="submit" class="btn btn-primary btn-full">שמירת עבודה</button>
+      <label>מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0"></label>
+      <label>צוות משויך (לא חובה)
+        <div class="staff-check-list" id="jobStaffChecks"></div>
+      </label>
+      <button type="submit" class="btn btn-primary btn-full" id="jobSubmitBtn">שמירת עבודה</button>
     </form>
   </div>
 
@@ -237,7 +234,7 @@
         <label>בתוקף עד <input type="date" name="validUntil"></label>
         <label>תאריך ביצוע משוער
           <div class="date-field-wrap">
-            <input type="text" name="jobDate" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
+            <input type="text" name="jobDate" class="date-field" data-confirm-busy placeholder="בחרו תאריך" readonly inputmode="none">
           </div>
         </label>
       </div>
@@ -258,8 +255,8 @@
       </div>
 
       <div class="quote-form-actions">
-        <button type="button" id="quotePdfBtn" class="btn btn-ghost">📄 הורדת PDF</button>
-        <button type="button" id="quoteShareBtn" class="btn btn-ghost">↗ שיתוף</button>
+        <button type="button" id="quotePdfBtn" class="btn btn-ghost">הורדת PDF</button>
+        <button type="button" id="quoteShareBtn" class="btn btn-ghost">שיתוף</button>
         <button type="submit" class="btn btn-primary">שמירת הצעה ושליחה</button>
       </div>
     </form>
