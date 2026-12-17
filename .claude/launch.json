@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "paintapp",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "5173"],
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "vercel", "dev", "--listen", "5173", "--yes"],
       "port": 5173
     }
   ]

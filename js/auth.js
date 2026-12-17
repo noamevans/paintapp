@@ -2,10 +2,7 @@
 // התחברות עם Google — Google Identity Services (client-side only)
 // ===================================================
 
-// Create an OAuth client ID at https://console.cloud.google.com/apis/credentials
-// (Web application, add this site's URL under "Authorized JavaScript origins"),
-// then paste it below. Until this is set, the "coming soon" button stays shown.
-const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = '460729421632-1cod4ocnq0v24r0bhbjvufl8um263eir.apps.googleusercontent.com';
 
 const AUTH_KEY = 'tzviaBenoamUser_v1';
 
@@ -20,17 +17,29 @@ function decodeJwt(token) {
   return JSON.parse(json);
 }
 
-function handleGoogleSignIn(response) {
+async function handleGoogleSignIn(response) {
+  const res = await fetch('/api/auth/google', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential: response.credential })
+  });
+  if (!res.ok) {
+    alert('ההתחברות נכשלה, נסו שוב.');
+    return;
+  }
   const payload = decodeJwt(response.credential);
   const user = { name: payload.name, email: payload.email, picture: payload.picture };
   localStorage.setItem(AUTH_KEY, JSON.stringify(user));
   renderAuth();
+  if (window.bootstrapApp) await window.bootstrapApp();
 }
 
-function signOut() {
+async function signOut() {
+  await fetch('/api/auth/logout', { method: 'POST' });
   localStorage.removeItem(AUTH_KEY);
   if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
   renderAuth();
+  if (window.bootstrapApp) await window.bootstrapApp();
 }
 
 function renderAuth() {

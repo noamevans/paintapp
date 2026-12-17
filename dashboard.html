@@ -38,9 +38,9 @@
         </div>
       </div>
     </div>
-    <a href="index.html" class="logo dash-header-logo">
-      <img src="assets/logo.png" alt="צביעה בנועם" class="logo-img logo-img-sm">
-    </a>
+    <div class="logo dash-header-logo">
+      <img src="assets/logo.png" alt="לוגו העסק" class="logo-img logo-img-sm" id="headerLogoImg">
+    </div>
     <div class="dash-header-menu-zone">
       <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="פעולות" title="פעולות">פעולות</button>
       <div class="dropdown-menu" id="quickAddMenu" hidden>
@@ -56,6 +56,33 @@
 <div class="a2hs-banner" id="a2hsBanner" hidden>
   <p>להפעלת התראות אמיתיות על תזכורות, הוסיפו את לוח הבקרה למסך הבית: הקישו על כפתור השיתוף ⬆️ בסרגל הדפדפן ואז על "הוספה למסך הבית".</p>
   <button type="button" id="a2hsDismiss" aria-label="סגירה">✕</button>
+</div>
+
+<div class="auth-gate-view" id="authGateView" hidden>
+  <div class="auth-gate-card">
+    <img src="assets/logo.png" class="auth-gate-logo" alt="">
+    <h2>ברוכים הבאים</h2>
+    <p>יש להתחבר עם Google (בראש העמוד) כדי להמשיך</p>
+  </div>
+</div>
+
+<div class="auth-gate-view" id="onboardingView" hidden>
+  <div class="auth-gate-card">
+    <h2>יצירת עסק חדש</h2>
+    <p class="auth-gate-sub">כמה פרטים בסיסיים כדי להתאים אישית את לוח הבקרה שלכם.</p>
+    <form class="contact-form" id="onboardingForm">
+      <label>שם העסק <input type="text" name="name" placeholder="לדוגמה: צביעה בנועם" required></label>
+      <label>כתובת <input type="text" name="address" placeholder="רחוב, עיר"></label>
+      <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
+      <label>לוגו (לא חובה)
+        <input type="file" name="logo" accept="image/*" id="onboardingLogoInput">
+      </label>
+      <div class="onboarding-logo-preview" id="onboardingLogoPreview" hidden>
+        <img id="onboardingLogoPreviewImg" alt="תצוגה מקדימה של הלוגו">
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">יצירת העסק</button>
+    </form>
+  </div>
 </div>
 
 <main class="dash-main container">

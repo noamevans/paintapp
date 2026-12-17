@@ -166,6 +166,104 @@ document.getElementById('a2hsDismiss').addEventListener('click', () => {
   document.getElementById('a2hsBanner').hidden = true;
 });
 
+// ---------- Auth gating & business onboarding ----------
+let currentBusiness = null;
+
+function applyBusinessBranding(business) {
+  currentBusiness = business;
+  document.title = `לוח בקרה | ${business?.name || ''}`.trim();
+  const headerLogo = document.getElementById('headerLogoImg');
+  if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/logo.png';
+}
+
+async function fetchMe() {
+  try {
+    const res = await fetch('/api/me');
+    return await res.json();
+  } catch (e) {
+    return { user: null, business: null };
+  }
+}
+
+async function bootstrapApp() {
+  const authGate = document.getElementById('authGateView');
+  const onboarding = document.getElementById('onboardingView');
+  const main = document.querySelector('.dash-main');
+  const nav = document.getElementById('bottomNav');
+
+  const me = await fetchMe();
+
+  if (!me.user) {
+    authGate.hidden = false;
+    onboarding.hidden = true;
+    main.hidden = true;
+    nav.hidden = true;
+    return;
+  }
+  if (!me.business) {
+    authGate.hidden = true;
+    onboarding.hidden = false;
+    main.hidden = true;
+    nav.hidden = true;
+    return;
+  }
+
+  authGate.hidden = true;
+  onboarding.hidden = true;
+  main.hidden = false;
+  nav.hidden = false;
+  applyBusinessBranding(me.business);
+}
+window.bootstrapApp = bootstrapApp;
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('onboardingLogoInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  const preview = document.getElementById('onboardingLogoPreview');
+  const img = document.getElementById('onboardingLogoPreviewImg');
+  if (!file) { preview.hidden = true; return; }
+  img.src = await readFileAsDataUrl(file);
+  preview.hidden = false;
+});
+
+document.getElementById('onboardingForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const fd = new FormData(form);
+  const file = document.getElementById('onboardingLogoInput').files[0];
+  const logoDataUrl = file ? await readFileAsDataUrl(file) : null;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    const res = await fetch('/api/business', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: fd.get('name'),
+        address: fd.get('address'),
+        phone: fd.get('phone'),
+        logoDataUrl
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'משהו השתבש, נסו שוב.');
+      return;
+    }
+    await bootstrapApp();
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
 // ---------- Quick-add header menu ----------
 const quickAddToggle = document.getElementById('quickAddToggle');
 const quickAddMenu = document.getElementById('quickAddMenu');
@@ -1199,17 +1297,20 @@ document.getElementById('quoteShareBtn').addEventListener('click', () => shareQu
 function buildQuoteDocHtml(q) {
   const lines = q.lines && q.lines.length ? q.lines : [{ text: 'אין פריטים', qty: 1, price: 0 }];
   const total = quoteTotal(q);
+  const businessName = currentBusiness?.name || 'העסק שלי';
+  const businessLogo = currentBusiness?.logo_data_url || 'assets/logo.png';
+  const businessContact = [currentBusiness?.phone, currentBusiness?.address].filter(Boolean).map(escapeHtml).join(' • ');
   return `
     <div class="quote-doc">
       <div class="quote-doc-head">
-        <img src="assets/logo.png" class="quote-doc-logo">
+        <img src="${businessLogo}" class="quote-doc-logo">
         <div class="quote-doc-head-text">
           <h1>הצעת מחיר</h1>
           <p>תאריך: ${formatDate(q.createdAt || todayISO())}${q.validUntil ? ' • בתוקף עד ' + formatDate(q.validUntil) : ''}</p>
         </div>
       </div>
       <div class="quote-doc-parties">
-        <div><strong>מאת:</strong> צביעה בנועם</div>
+        <div><strong>מאת:</strong> ${escapeHtml(businessName)}${businessContact ? ' • ' + businessContact : ''}</div>
         <div><strong>עבור:</strong> ${escapeHtml(q.contactName || '')}${q.contactPhone ? ' • ' + escapeHtml(q.contactPhone) : ''}${q.location ? ' • ' + escapeHtml(q.location) : ''}</div>
       </div>
       <h2 class="quote-doc-title">${escapeHtml(q.title || '')}</h2>
@@ -1220,7 +1321,7 @@ function buildQuoteDocHtml(q) {
         <tfoot><tr><td colspan="3">סה"כ לתשלום</td><td>${formatCurrency(total)}</td></tr></tfoot>
       </table>
       <p class="quote-doc-note">המחירים כוללים מע"מ. ההצעה כפופה לתיאום מועד ביצוע מול הלקוח.</p>
-      <div class="quote-doc-footer">צביעה בנועם • מכניסים צבע, משאירים חיוך</div>
+      <div class="quote-doc-footer">${escapeHtml(businessName)}</div>
     </div>`;
 }
 
@@ -1275,7 +1376,7 @@ async function shareQuotePdf(q) {
     const blob = await renderQuoteToPdfBlob(q);
     const file = new File([blob], `הצעת מחיר - ${q.contactName || 'ללא שם לקוח'}.pdf`, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'הצעת מחיר', text: `הצעת מחיר מצביעה בנועם — ${q.title}` });
+      await navigator.share({ files: [file], title: 'הצעת מחיר', text: `הצעת מחיר מ${currentBusiness?.name || 'העסק שלי'} — ${q.title}` });
     } else {
       downloadQuotePdf(q);
     }
@@ -1505,3 +1606,4 @@ renderAll();
 checkReminders();
 checkJobAutoStart();
 showPage(activePage);
+bootstrapApp();
