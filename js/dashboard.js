@@ -22,7 +22,15 @@ const ICONS = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
-  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-1L3 20l1-5.5A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 11.5 3 8.5 8.5 0 0 1 21 11.5Z"/></svg>'
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-1L3 20l1-5.5A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 11.5 3 8.5 8.5 0 0 1 21 11.5Z"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="16" y2="16"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M4 9h10.5A5.5 5.5 0 0 1 20 14.5v0A5.5 5.5 0 0 1 14.5 20H11"/></svg>',
+  arrowLink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>'
 };
 
 function todayISO(offsetDays = 0) {
@@ -73,6 +81,7 @@ function seedState() {
           { text: 'צביעת קירות ותקרה - שתי ידיים', price: 2600 },
           { text: 'חומרי צבע וציוד', price: 500 }
         ],
+        reminders: [],
         status: 'pending', createdAt: todayISO(-1)
       }
     ]
@@ -92,6 +101,9 @@ function loadState() {
         }
         if (!Array.isArray(j.reminders)) j.reminders = [];
         delete j.equipment;
+      });
+      parsed.quotes.forEach(q => {
+        if (!Array.isArray(q.reminders)) q.reminders = [];
       });
       return parsed;
     }
@@ -115,31 +127,44 @@ const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeri
 function formatCurrency(n) { return currencyFmt.format(n || 0); }
 function formatDate(iso) { return dateFmt.format(new Date(iso + 'T00:00:00')); }
 
-// ---------- Header dropdown menu ----------
-const menuToggle = document.getElementById('menuToggle');
-const dashMenu = document.getElementById('dashMenu');
+// ---------- Bottom nav / page switching ----------
+let activePage = localStorage.getItem('tzviaBenoamDashboard_page') || 'home';
 
-function closeDashMenu() {
-  dashMenu.hidden = true;
-  menuToggle.setAttribute('aria-expanded', 'false');
+function showPage(name) {
+  activePage = name;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === name));
+  document.querySelectorAll('.bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  localStorage.setItem('tzviaBenoamDashboard_page', name);
+  window.scrollTo({ top: 0 });
 }
-function toggleDashMenu() {
-  const willOpen = dashMenu.hidden;
-  dashMenu.hidden = !willOpen;
-  menuToggle.setAttribute('aria-expanded', String(willOpen));
-}
-menuToggle.addEventListener('click', (e) => {
-  e.stopPropagation();
-  toggleDashMenu();
+
+document.querySelectorAll('.bottom-nav-icon').forEach(span => {
+  span.innerHTML = ICONS[span.dataset.icon] || '';
 });
-dashMenu.addEventListener('click', (e) => {
-  if (e.target.closest('button')) closeDashMenu();
+document.getElementById('bottomNav').addEventListener('click', (e) => {
+  const btn = e.target.closest('.bottom-nav-btn');
+  if (!btn) return;
+  showPage(btn.dataset.page);
 });
 document.addEventListener('click', (e) => {
-  if (!dashMenu.hidden && !e.target.closest('.dash-header-menu-zone')) closeDashMenu();
+  const gotoBtn = e.target.closest('[data-goto-page]');
+  if (gotoBtn) showPage(gotoBtn.dataset.gotoPage);
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeDashMenu();
+
+// ---------- Add to Home Screen prompt (enables real notifications on iOS) ----------
+const A2HS_DISMISS_KEY = 'tzviaBenoamDashboard_a2hsDismissed';
+function isIosSafariNonStandalone() {
+  const ua = window.navigator.userAgent;
+  const isIos = /iPhone|iPad|iPod/.test(ua) && !window.MSStream;
+  const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  return isIos && !isStandalone;
+}
+if (isIosSafariNonStandalone() && !localStorage.getItem(A2HS_DISMISS_KEY)) {
+  document.getElementById('a2hsBanner').hidden = false;
+}
+document.getElementById('a2hsDismiss').addEventListener('click', () => {
+  localStorage.setItem(A2HS_DISMISS_KEY, '1');
+  document.getElementById('a2hsBanner').hidden = true;
 });
 
 // ---------- Modal handling ----------
@@ -148,7 +173,6 @@ const modals = {
   job: document.getElementById('jobModal'),
   staff: document.getElementById('staffModal'),
   expense: document.getElementById('expenseModal'),
-  schedule: document.getElementById('scheduleModal'),
   quote: document.getElementById('quoteModal'),
   reminder: document.getElementById('reminderModal')
 };
@@ -210,10 +234,6 @@ document.getElementById('openAddExpense').addEventListener('click', () => {
   form.date.value = todayISO();
   openModal('expense');
 });
-document.getElementById('openSchedule').addEventListener('click', () => {
-  renderCalendar();
-  openModal('schedule');
-});
 
 // ---------- Jobs ----------
 function populateStaffCheckboxes(selectedIds = []) {
@@ -260,21 +280,30 @@ function normalizePhone(phone) {
 }
 
 let expandedJobId = null;
+let doneJobsExpanded = false;
+
+function byDateTime(a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); }
 
 function renderJobs() {
-  const list = document.getElementById('jobsList');
-  const empty = document.getElementById('jobsEmpty');
-  const upcoming = state.jobs
-    .filter(j => j.status === 'upcoming')
-    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const ongoing = state.jobs.filter(j => j.status === 'ongoing').sort(byDateTime);
+  const upcoming = state.jobs.filter(j => j.status === 'upcoming').sort(byDateTime);
+  const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
 
-  document.getElementById('jobsCount').textContent = upcoming.length;
-  empty.classList.toggle('visible', upcoming.length === 0);
+  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing, { showStart: false });
+  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', upcoming, { showStart: true });
 
-  list.innerHTML = upcoming.map(renderJobCard).join('');
+  document.getElementById('doneJobsCount').textContent = done.length;
+  document.getElementById('doneJobsList').innerHTML = done.map(renderDoneJobRow).join('');
+  document.getElementById('doneJobsEmpty').classList.toggle('visible', doneJobsExpanded && done.length === 0);
 }
 
-function renderJobCard(job) {
+function renderJobGroup(listId, emptyId, countId, jobs, opts) {
+  document.getElementById(countId).textContent = jobs.length;
+  document.getElementById(emptyId).classList.toggle('visible', jobs.length === 0);
+  document.getElementById(listId).innerHTML = jobs.map(j => renderJobCard(j, opts)).join('');
+}
+
+function renderJobCard(job, opts = {}) {
   const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
   const wazeUrl = 'https://waze.com/ul?q=' + encodeURIComponent(job.location) + '&navigate=yes';
   const expanded = expandedJobId === job.id;
@@ -282,7 +311,7 @@ function renderJobCard(job) {
     <div class="job-card ${expanded ? 'expanded' : ''}" data-id="${job.id}">
       <div class="job-card-top">
         <span class="job-card-title">${escapeHtml(job.title)}</span>
-        <span class="job-card-date">${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
+        <span class="job-card-date">${job.status === 'ongoing' ? '<span class="job-status-tag">בעבודה</span>' : ''}${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
       </div>
       ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
       <div class="job-card-meta">
@@ -295,12 +324,42 @@ function renderJobCard(job) {
         <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
         <a class="icon-btn" href="${wazeUrl}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
         <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
+        ${opts.showStart ? `<button type="button" class="icon-btn icon-btn-success" data-action="start" title="התחלת עבודה" aria-label="התחלת עבודה">${ICONS.play}</button>` : ''}
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
-      <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת פרטים ▲' : 'הצגת פרטים, צוות וציוד ▼'}</button>
+      <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת פרטים ▲' : 'הצגת פרטים, צוות ותזכורות ▼'}</button>
       ${expanded ? renderJobExpandedPanel(job, assigned) : ''}
     </div>`;
+}
+
+function renderDoneJobRow(job) {
+  return `
+    <div class="done-job-row" data-id="${job.id}">
+      <div class="done-job-info">
+        <span class="done-job-title">${escapeHtml(job.title)}</span>
+        <span class="done-job-meta">${formatDate(job.date)}${job.price ? ' • ' + formatCurrency(job.price) : ''}</span>
+      </div>
+      <div class="done-job-actions">
+        <button type="button" class="icon-btn icon-btn-xs" data-action="undo" title="החזרה לעבודות קרובות" aria-label="החזרה לעבודות קרובות">${ICONS.undo}</button>
+        <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
+      </div>
+    </div>`;
+}
+
+function renderReminderRows(reminders) {
+  const sorted = reminders && reminders.length ? [...reminders].sort((a, b) => a.datetime.localeCompare(b.datetime)) : [];
+  if (!sorted.length) return '<p class="empty-hint">אין תזכורות מתוכננות.</p>';
+  return sorted.map(r => `
+    <div class="reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''}">
+      <span class="reminder-icon">${ICONS.bell}</span>
+      <span class="reminder-text">
+        <span class="reminder-title">${escapeHtml(r.text)}</span>
+        <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
+      </span>
+      <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="remove-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
+    </div>
+  `).join('');
 }
 
 function renderJobExpandedPanel(job, assigned) {
@@ -318,23 +377,45 @@ function renderJobExpandedPanel(job, assigned) {
       <div class="job-expand-col">
         <h4>תזכורות</h4>
         <div class="reminder-list">
-          ${(job.reminders && job.reminders.length ? [...job.reminders].sort((a, b) => a.datetime.localeCompare(b.datetime)) : []).map(r => `
-            <div class="reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''}">
-              <span class="reminder-icon">${ICONS.bell}</span>
-              <span class="reminder-text">
-                <span class="reminder-title">${escapeHtml(r.text)}</span>
-                <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
-              </span>
-              <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="remove-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
-            </div>
-          `).join('') || '<p class="empty-hint">אין תזכורות מתוכננות.</p>'}
+          ${renderReminderRows(job.reminders)}
         </div>
         <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
       </div>
     </div>`;
 }
 
-document.getElementById('jobsList').addEventListener('click', (e) => {
+function setDoneExpanded(expanded) {
+  doneJobsExpanded = expanded;
+  document.getElementById('doneJobsList').hidden = !expanded;
+  document.getElementById('doneJobsToggle').classList.toggle('open', expanded);
+  const done = state.jobs.filter(j => j.status === 'completed');
+  document.getElementById('doneJobsEmpty').classList.toggle('visible', expanded && done.length === 0);
+}
+document.getElementById('doneJobsToggle').addEventListener('click', () => setDoneExpanded(!doneJobsExpanded));
+
+document.getElementById('jobsPage').addEventListener('click', (e) => {
+  const doneRow = e.target.closest('.done-job-row');
+  if (doneRow) {
+    const id = doneRow.dataset.id;
+    const job = state.jobs.find(j => j.id === id);
+    if (!job) return;
+    const doneActionBtn = e.target.closest('[data-action="undo"], [data-action="delete"]');
+    if (!doneActionBtn) return;
+    if (doneActionBtn.dataset.action === 'undo') {
+      job.status = 'upcoming';
+      saveState(state);
+      renderAll();
+    } else {
+      askConfirm(`למחוק את העבודה "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת עבודה', okLabel: 'מחיקה', danger: true }).then(ok => {
+        if (!ok) return;
+        state.jobs = state.jobs.filter(j => j.id !== id);
+        saveState(state);
+        renderAll();
+      });
+    }
+    return;
+  }
+
   const card = e.target.closest('.job-card');
   if (!card) return;
   const id = card.dataset.id;
@@ -354,7 +435,7 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
 
   const addReminderBtn = e.target.closest('[data-action="open-add-reminder"]');
   if (addReminderBtn) {
-    openAddReminder(id);
+    openAddReminder('job', id);
     return;
   }
 
@@ -363,10 +444,11 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
     job.reminders = (job.reminders || []).filter(r => r.id !== removeReminderBtn.dataset.reminderId);
     saveState(state);
     renderJobs();
+    renderHomeReminders();
     return;
   }
 
-  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"]');
+  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"], [data-action="start"]');
   if (actionBtn) {
     const action = actionBtn.dataset.action;
     if (action === 'complete') {
@@ -386,6 +468,10 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
       });
     } else if (action === 'edit') {
       openEditJob(id);
+    } else if (action === 'start') {
+      job.status = 'ongoing';
+      saveState(state);
+      renderAll();
     }
     return;
   }
@@ -396,15 +482,22 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
   renderJobs();
 });
 
-// ---------- Reminders & notifications ----------
-let reminderTargetJobId = null;
+// ---------- Reminders & notifications (shared by jobs and quotes) ----------
+let reminderTarget = null; // { type: 'job' | 'quote', id }
 const reminderDateTimeFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function formatReminderDateTime(iso) {
   return reminderDateTimeFmt.format(new Date(iso));
 }
 
-function openAddReminder(jobId) {
-  reminderTargetJobId = jobId;
+function getReminderHost(target) {
+  if (!target) return null;
+  if (target.type === 'job') return state.jobs.find(j => j.id === target.id);
+  if (target.type === 'quote') return state.quotes.find(q => q.id === target.id);
+  return null;
+}
+
+function openAddReminder(type, id) {
+  reminderTarget = { type, id };
   const form = document.getElementById('reminderForm');
   form.reset();
   form.date.value = todayISO();
@@ -413,18 +506,20 @@ function openAddReminder(jobId) {
 
 document.getElementById('reminderForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const job = state.jobs.find(j => j.id === reminderTargetJobId);
-  if (!job) { closeModals(); return; }
+  const host = getReminderHost(reminderTarget);
+  if (!host) { closeModals(); return; }
   const fd = new FormData(e.target);
   const date = fd.get('date');
   const time = fd.get('time');
   if (!date || !time) return;
-  job.reminders = job.reminders || [];
-  job.reminders.push({ id: uid(), text: fd.get('text').trim(), datetime: `${date}T${time}`, notified: false });
+  host.reminders = host.reminders || [];
+  host.reminders.push({ id: uid(), text: fd.get('text').trim(), datetime: `${date}T${time}`, notified: false });
   saveState(state);
   closeModals();
   requestNotificationPermission();
   renderJobs();
+  renderQuotes();
+  renderHomeReminders();
 });
 
 function requestNotificationPermission() {
@@ -433,25 +528,29 @@ function requestNotificationPermission() {
   }
 }
 
-function fireReminderNotification(job, reminder) {
-  const title = 'תזכורת: ' + (reminder.text || job.title);
-  const body = `עבודה: ${job.title}${job.location ? ' • ' + job.location : ''}`;
+function fireReminderNotification(reminder, hostTitle) {
+  const title = reminder.text || hostTitle;
+  const body = hostTitle && reminder.text ? hostTitle : '';
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
-      new Notification(title, { body, icon: 'assets/apple-touch-icon.png' });
+      new Notification(title, body ? { body } : {});
       return;
     } catch (e) { /* constructing Notification directly can throw on some mobile browsers; fall through to alert */ }
   }
-  alert(`${title}\n${body}`);
+  alert(body ? `${title}\n${body}` : title);
+}
+
+function allReminderHosts() {
+  return [...state.jobs, ...state.quotes];
 }
 
 function checkReminders() {
   const now = new Date();
   let changed = false;
-  state.jobs.forEach(job => {
-    (job.reminders || []).forEach(r => {
+  allReminderHosts().forEach(host => {
+    (host.reminders || []).forEach(r => {
       if (!r.notified && new Date(r.datetime) <= now) {
-        fireReminderNotification(job, r);
+        fireReminderNotification(r, host.title);
         r.notified = true;
         changed = true;
       }
@@ -460,10 +559,73 @@ function checkReminders() {
   if (changed) {
     saveState(state);
     renderJobs();
+    renderQuotes();
+    renderHomeReminders();
   }
 }
 
 setInterval(checkReminders, 20000);
+
+// ---------- Home page: mini finance + combined reminders ----------
+function renderHomeStats() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now);
+  end.setHours(23, 59, 59, 999);
+  const completed = state.jobs.filter(j => j.status === 'completed');
+  const income = completed
+    .filter(j => { const d = new Date(j.date + 'T00:00:00'); return d >= start && d <= end; })
+    .reduce((sum, j) => sum + (j.price || 0), 0);
+  const expense = state.expenses
+    .filter(x => { const d = new Date(x.date + 'T00:00:00'); return d >= start && d <= end; })
+    .reduce((sum, x) => sum + (x.amount || 0), 0);
+  const profit = income - expense;
+  document.getElementById('homeStatIncome').textContent = formatCurrency(income);
+  document.getElementById('homeStatExpense').textContent = formatCurrency(expense);
+  document.getElementById('homeStatProfit').textContent = formatCurrency(profit);
+  document.getElementById('homeStatProfitCard').classList.toggle('negative', profit < 0);
+}
+
+function allRemindersFlat() {
+  const list = [];
+  state.jobs.forEach(j => (j.reminders || []).forEach(r => list.push({ r, type: 'job', host: j })));
+  state.quotes.forEach(q => (q.reminders || []).forEach(r => list.push({ r, type: 'quote', host: q })));
+  return list.sort((a, b) => a.r.datetime.localeCompare(b.r.datetime));
+}
+
+function renderHomeReminders() {
+  const all = allRemindersFlat();
+  document.getElementById('homeRemindersCount').textContent = all.length;
+  document.getElementById('homeRemindersEmpty').classList.toggle('visible', all.length === 0);
+  document.getElementById('homeRemindersList').innerHTML = all.map(({ r, type, host }) => `
+    <div class="home-reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''}">
+      <span class="reminder-icon">${ICONS.bell}</span>
+      <div class="home-reminder-body">
+        <span class="reminder-title">${escapeHtml(r.text)}</span>
+        <span class="home-reminder-host">${type === 'job' ? 'עבודה' : 'הצעת מחיר'}: ${escapeHtml(host.title)}</span>
+        <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
+      </div>
+      <button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${host.id}" title="מעבר ל${type === 'job' ? 'עבודה' : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>
+    </div>`).join('');
+}
+
+document.getElementById('homeRemindersList').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-goto-type]');
+  if (!btn) return;
+  const type = btn.dataset.gotoType;
+  const id = btn.dataset.gotoId;
+  if (type === 'job') {
+    expandedJobId = id;
+    renderJobs();
+    showPage('jobs');
+    requestAnimationFrame(() => document.querySelector(`#jobsPage .job-card[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  } else {
+    expandedQuoteId = id;
+    renderQuotes();
+    showPage('quotes');
+    requestAnimationFrame(() => document.querySelector(`#quotesPage .job-card[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }
+});
 
 document.getElementById('jobForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -859,6 +1021,8 @@ function approveQuote(id) {
   });
 }
 
+let expandedQuoteId = null;
+
 function renderQuotes() {
   const list = document.getElementById('quotesList');
   const empty = document.getElementById('quotesEmpty');
@@ -867,8 +1031,13 @@ function renderQuotes() {
   document.getElementById('quotesCount').textContent = quotes.length;
   empty.classList.toggle('visible', quotes.length === 0);
 
-  list.innerHTML = quotes.map(q => `
-    <div class="job-card quote-card" data-id="${q.id}">
+  list.innerHTML = quotes.map(renderQuoteCard).join('');
+}
+
+function renderQuoteCard(q) {
+  const expanded = expandedQuoteId === q.id;
+  return `
+    <div class="job-card quote-card ${expanded ? 'expanded' : ''}" data-id="${q.id}">
       <div class="job-card-top">
         <span class="job-card-title">${escapeHtml(q.title)}</span>
         <span class="job-card-date">נשלחה ${formatDate(q.createdAt)}</span>
@@ -879,7 +1048,7 @@ function renderQuotes() {
         <span class="meta-item"><span class="meta-label">כתובת</span>${escapeHtml(q.location)}</span>
         <span class="job-card-price">${formatCurrency(quoteTotal(q))}</span>
       </div>
-      <div class="job-card-actions">
+      <div class="job-card-actions" data-stop>
         <a class="icon-btn" href="tel:${normalizePhone(q.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
         <button class="icon-btn" data-action="pdf" title="הורדת PDF" aria-label="הורדת PDF">${ICONS.pdf}</button>
         <button class="icon-btn" data-action="share" title="שיתוף" aria-label="שיתוף">${ICONS.share}</button>
@@ -887,33 +1056,66 @@ function renderQuotes() {
         <button class="icon-btn icon-btn-success" data-action="approve" title="אישור ויצירת עבודה" aria-label="אישור ויצירת עבודה">${ICONS.check}</button>
         <button class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
-    </div>`).join('');
+      <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת תזכורות ▲' : 'הצגת תזכורות ▼'}</button>
+      ${expanded ? `
+      <div class="job-expand-panel quote-expand-panel" data-stop>
+        <div class="job-expand-col">
+          <h4>תזכורות</h4>
+          <div class="reminder-list">${renderReminderRows(q.reminders)}</div>
+          <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
+        </div>
+      </div>` : ''}
+    </div>`;
 }
 
-document.getElementById('quotesList').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-action]');
-  if (!btn) return;
+document.getElementById('quotesPage').addEventListener('click', (e) => {
   const card = e.target.closest('.quote-card');
+  if (!card) return;
   const id = card.dataset.id;
   const q = state.quotes.find(x => x.id === id);
   if (!q) return;
 
-  if (btn.dataset.action === 'edit') {
-    openEditQuote(id);
-  } else if (btn.dataset.action === 'delete') {
-    askConfirm(`למחוק את הצעת המחיר "${q.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת הצעת מחיר', okLabel: 'מחיקה', danger: true }).then(ok => {
-      if (!ok) return;
-      state.quotes = state.quotes.filter(x => x.id !== id);
-      saveState(state);
-      renderAll();
-    });
-  } else if (btn.dataset.action === 'approve') {
-    approveQuote(id);
-  } else if (btn.dataset.action === 'pdf') {
-    downloadQuotePdf(q);
-  } else if (btn.dataset.action === 'share') {
-    shareQuotePdf(q);
+  const addReminderBtn = e.target.closest('[data-action="open-add-reminder"]');
+  if (addReminderBtn) {
+    openAddReminder('quote', id);
+    return;
   }
+
+  const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
+  if (removeReminderBtn) {
+    q.reminders = (q.reminders || []).filter(r => r.id !== removeReminderBtn.dataset.reminderId);
+    saveState(state);
+    renderQuotes();
+    renderHomeReminders();
+    return;
+  }
+
+  const actionBtn = e.target.closest('[data-action="edit"], [data-action="delete"], [data-action="approve"], [data-action="pdf"], [data-action="share"]');
+  if (actionBtn) {
+    const action = actionBtn.dataset.action;
+    if (action === 'edit') {
+      openEditQuote(id);
+    } else if (action === 'delete') {
+      askConfirm(`למחוק את הצעת המחיר "${q.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת הצעת מחיר', okLabel: 'מחיקה', danger: true }).then(ok => {
+        if (!ok) return;
+        state.quotes = state.quotes.filter(x => x.id !== id);
+        saveState(state);
+        renderAll();
+      });
+    } else if (action === 'approve') {
+      approveQuote(id);
+    } else if (action === 'pdf') {
+      downloadQuotePdf(q);
+    } else if (action === 'share') {
+      shareQuotePdf(q);
+    }
+    return;
+  }
+
+  if (e.target.closest('[data-stop]')) return;
+
+  expandedQuoteId = expandedQuoteId === id ? null : id;
+  renderQuotes();
 });
 
 document.getElementById('quotePdfBtn').addEventListener('click', () => downloadQuotePdf(buildQuoteFromForm()));
@@ -1220,7 +1422,11 @@ function renderAll() {
   renderQuotes();
   renderExpenses();
   renderStats();
+  renderHomeStats();
+  renderCalendar();
+  renderHomeReminders();
 }
 
 renderAll();
 checkReminders();
+showPage(activePage);
