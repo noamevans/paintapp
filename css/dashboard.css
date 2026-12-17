@@ -2,7 +2,12 @@
    לוח בקרה — Dashboard Styles (extends style.css)
    =================================================== */
 
-body { background: #0d2c57; }
+html { height: 100%; }
+body {
+  background: #0d2c57;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
 
 /* ---------- Header ---------- */
 .dash-header {
@@ -213,6 +218,52 @@ body { background: #0d2c57; }
 }
 .dash-section-head h2 { font-size: 1.25rem; font-weight: 800; }
 .dash-section-head h3 { font-size: 1.05rem; font-weight: 700; }
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 4px;
+  margin: 22px 0 10px;
+}
+.page-head h2 { font-size: 1.2rem; font-weight: 800; color: var(--white); }
+.page > .page-head:first-child { margin-top: 0; }
+
+.page-add-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: var(--coral);
+  color: var(--white);
+  font-size: 1.3rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 20px -8px rgba(233, 138, 107, 0.6);
+}
+.page-add-btn:hover { background: var(--coral-dark); }
+
+.quick-add-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: none;
+  background: var(--white);
+  color: var(--coral);
+  font-size: 1.4rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+.quick-add-btn:hover { background: var(--cream); }
 
 .count-badge {
   background: var(--sand);
@@ -448,14 +499,15 @@ body { background: #0d2c57; }
 .link-btn {
   background: none;
   border: none;
-  color: var(--teal);
+  color: var(--white);
   font-family: inherit;
   font-weight: 700;
   font-size: 0.82rem;
   cursor: pointer;
   padding: 0;
+  opacity: 0.85;
 }
-.link-btn:hover { text-decoration: underline; }
+.link-btn:hover { text-decoration: underline; opacity: 1; }
 
 .home-reminders-list { display: flex; flex-direction: column; gap: 8px; }
 .home-reminder-row {

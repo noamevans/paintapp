@@ -41,7 +41,14 @@
     <a href="index.html" class="logo dash-header-logo">
       <img src="assets/logo.png" alt="צביעה בנועם" class="logo-img logo-img-sm">
     </a>
-    <div class="dash-header-menu-zone"></div>
+    <div class="dash-header-menu-zone">
+      <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="הוספה מהירה" title="הוספה מהירה">+</button>
+      <div class="dropdown-menu" id="quickAddMenu" hidden>
+        <button id="quickAddJob" class="dropdown-item">פרויקט חדש</button>
+        <button id="quickAddQuote" class="dropdown-item">הצעת מחיר חדשה</button>
+        <button id="quickAddReminder" class="dropdown-item">תזכורת חדשה</button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -55,11 +62,41 @@
   <!-- ===== Page: Home ===== -->
   <section class="page active" data-page="home">
 
-    <div class="dash-section home-finance-card">
-      <div class="dash-section-head">
-        <h2>כספים החודש</h2>
-        <button type="button" class="link-btn" data-goto-page="finance">לכל הנתונים הכספיים ›</button>
+    <div class="page-head">
+      <h2>תזכורות</h2>
+      <span class="count-badge" id="homeRemindersCount">0</span>
+    </div>
+    <div class="dash-section">
+      <div class="home-reminders-list" id="homeRemindersList"></div>
+      <p class="empty-state" id="homeRemindersEmpty">אין תזכורות מתוכננות. ניתן להוסיף תזכורות מתוך פרויקט או הצעת מחיר.</p>
+    </div>
+
+    <div class="page-head">
+      <h2>לוח זמנים</h2>
+    </div>
+    <div class="dash-section">
+      <div class="calendar">
+        <div class="calendar-nav">
+          <button id="calPrev" class="btn btn-ghost btn-sm" type="button">‹ קודם</button>
+          <span id="calLabel" class="calendar-label"></span>
+          <button id="calNext" class="btn btn-ghost btn-sm" type="button">הבא ›</button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>א</span><span>ב</span><span>ג</span><span>ד</span><span>ה</span><span>ו</span><span>ש</span>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
       </div>
+      <div class="calendar-agenda">
+        <h4 id="agendaTitle">בחרו יום כדי לראות פרויקטים</h4>
+        <div id="agendaList"></div>
+      </div>
+    </div>
+
+    <div class="page-head">
+      <h2>כספים החודש</h2>
+      <button type="button" class="link-btn" data-goto-page="finance">לכל הנתונים הכספיים ›</button>
+    </div>
+    <div class="dash-section home-finance-card">
       <div class="stats-grid stats-grid-3">
         <div class="stat-card">
           <span class="stat-card-label">הכנסות</span>
@@ -76,46 +113,16 @@
       </div>
     </div>
 
-    <div class="dash-section">
-      <div class="dash-section-head">
-        <h2>לוח זמנים</h2>
-      </div>
-      <div class="calendar">
-        <div class="calendar-nav">
-          <button id="calPrev" class="btn btn-ghost btn-sm" type="button">‹ קודם</button>
-          <span id="calLabel" class="calendar-label"></span>
-          <button id="calNext" class="btn btn-ghost btn-sm" type="button">הבא ›</button>
-        </div>
-        <div class="calendar-weekdays">
-          <span>א</span><span>ב</span><span>ג</span><span>ד</span><span>ה</span><span>ו</span><span>ש</span>
-        </div>
-        <div class="calendar-grid" id="calendarGrid"></div>
-      </div>
-      <div class="calendar-agenda">
-        <h4 id="agendaTitle">בחרו יום כדי לראות עבודות</h4>
-        <div id="agendaList"></div>
-      </div>
-    </div>
-
-    <div class="dash-section">
-      <div class="dash-section-head">
-        <h2>תזכורות</h2>
-        <span class="count-badge" id="homeRemindersCount">0</span>
-      </div>
-      <div class="home-reminders-list" id="homeRemindersList"></div>
-      <p class="empty-state" id="homeRemindersEmpty">אין תזכורות מתוכננות. ניתן להוסיף תזכורות מתוך עבודה או הצעת מחיר.</p>
-    </div>
-
   </section>
 
-  <!-- ===== Page: Jobs ===== -->
+  <!-- ===== Page: Jobs (displayed as "Projects") ===== -->
   <section class="page" data-page="jobs" id="jobsPage">
 
+    <div class="page-head">
+      <h2>פרויקטים</h2>
+      <button type="button" class="page-add-btn" id="openAddJob" aria-label="פרויקט חדש" title="פרויקט חדש">+</button>
+    </div>
     <div class="dash-section">
-      <div class="dash-section-head">
-        <h2>עבודות</h2>
-        <button type="button" class="btn btn-primary btn-sm" id="openAddJob">+ עבודה חדשה</button>
-      </div>
 
       <div class="job-group">
         <div class="job-group-head">
@@ -123,26 +130,26 @@
           <span class="count-badge" id="ongoingJobsCount">0</span>
         </div>
         <div class="jobs-list" id="ongoingJobsList"></div>
-        <p class="empty-state" id="ongoingJobsEmpty">אין עבודות בעבודה כרגע.</p>
+        <p class="empty-state" id="ongoingJobsEmpty">אין פרויקטים בעבודה כרגע.</p>
       </div>
 
       <div class="job-group">
         <div class="job-group-head">
-          <h3>עבודות קרובות</h3>
+          <h3>פרויקטים קרובים</h3>
           <span class="count-badge" id="jobsCount">0</span>
         </div>
         <div class="jobs-list" id="jobsList"></div>
-        <p class="empty-state" id="jobsEmpty">אין עבודות מתוכננות כרגע. לחצו על "עבודה חדשה" כדי להוסיף.</p>
+        <p class="empty-state" id="jobsEmpty">אין פרויקטים מתוכננים כרגע. לחצו על "+" כדי להוסיף.</p>
       </div>
 
       <div class="job-group">
         <button type="button" class="collapse-toggle" id="doneJobsToggle">
-          <span>עבודות שהושלמו</span>
+          <span>פרויקטים שהושלמו</span>
           <span class="count-badge" id="doneJobsCount">0</span>
           <span class="collapse-arrow">▾</span>
         </button>
         <div class="jobs-list done-jobs-list" id="doneJobsList" hidden></div>
-        <p class="empty-state" id="doneJobsEmpty">אין עבודות שהושלמו עדיין.</p>
+        <p class="empty-state" id="doneJobsEmpty">אין פרויקטים שהושלמו עדיין.</p>
       </div>
     </div>
 
@@ -150,24 +157,24 @@
 
   <!-- ===== Page: Quotes ===== -->
   <section class="page" data-page="quotes" id="quotesPage">
+    <div class="page-head">
+      <h2>הצעות מחיר</h2>
+      <button type="button" class="page-add-btn" id="openAddQuote" aria-label="הצעת מחיר חדשה" title="הצעת מחיר חדשה">+</button>
+    </div>
     <div class="dash-section">
-      <div class="dash-section-head">
-        <h2>הצעות מחיר ממתינות לאישור</h2>
-        <button type="button" class="btn btn-primary btn-sm" id="openAddQuote">+ הצעת מחיר חדשה</button>
-      </div>
       <span class="count-badge" id="quotesCount">0</span>
       <div class="jobs-list" id="quotesList"></div>
-      <p class="empty-state" id="quotesEmpty">אין הצעות מחיר ממתינות כרגע. לחצו על "הצעת מחיר חדשה" כדי ליצור אחת.</p>
+      <p class="empty-state" id="quotesEmpty">אין הצעות מחיר כרגע. לחצו על "+" כדי ליצור אחת.</p>
     </div>
   </section>
 
   <!-- ===== Page: Staff ===== -->
   <section class="page" data-page="staff">
+    <div class="page-head">
+      <h2>הצוות שלנו</h2>
+      <button type="button" class="page-add-btn" id="openAddStaff" aria-label="עובד חדש" title="עובד חדש">+</button>
+    </div>
     <div class="dash-section">
-      <div class="dash-section-head">
-        <h2>הצוות שלנו</h2>
-        <button type="button" class="btn btn-primary btn-sm" id="openAddStaff">+ עובד חדש</button>
-      </div>
       <span class="count-badge" id="staffCount">0</span>
       <div class="staff-list" id="staffList"></div>
       <p class="empty-state" id="staffEmpty">עדיין לא הוספתם עובדים.</p>
@@ -176,31 +183,31 @@
 
   <!-- ===== Page: Finance ===== -->
   <section class="page" data-page="finance">
+    <div class="page-head">
+      <h2>מספרים</h2>
+    </div>
     <div class="dash-section">
-      <div class="dash-section-head">
-        <h2>מספרים</h2>
-        <div class="period-controls">
-          <div class="period-tabs" id="periodTabs" role="tablist">
-            <button class="period-tab" data-period="week" type="button">השבוע</button>
-            <button class="period-tab active" data-period="month" type="button">החודש</button>
-            <button class="period-tab" data-period="year" type="button">השנה</button>
-          </div>
-          <div class="custom-range-wrap">
-            <button id="customRangeToggle" class="calendar-icon-btn" type="button" aria-haspopup="true" aria-expanded="false" title="טווח תאריכים מותאם אישית" aria-label="טווח תאריכים מותאם אישית">📅</button>
-            <span class="custom-range-badge" id="customRangeBadge" hidden></span>
-            <div class="custom-range-pop" id="customRangePop" hidden>
-              <label>מתאריך
-                <div class="date-field-wrap">
-                  <input type="text" id="rangeStartInput" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
-                </div>
-              </label>
-              <label>עד תאריך
-                <div class="date-field-wrap">
-                  <input type="text" id="rangeEndInput" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
-                </div>
-              </label>
-              <button type="button" class="btn btn-primary btn-sm" id="applyRangeBtn">הצגת טווח</button>
-            </div>
+      <div class="period-controls">
+        <div class="period-tabs" id="periodTabs" role="tablist">
+          <button class="period-tab" data-period="week" type="button">השבוע</button>
+          <button class="period-tab active" data-period="month" type="button">החודש</button>
+          <button class="period-tab" data-period="year" type="button">השנה</button>
+        </div>
+        <div class="custom-range-wrap">
+          <button id="customRangeToggle" class="calendar-icon-btn" type="button" aria-haspopup="true" aria-expanded="false" title="טווח תאריכים מותאם אישית" aria-label="טווח תאריכים מותאם אישית">📅</button>
+          <span class="custom-range-badge" id="customRangeBadge" hidden></span>
+          <div class="custom-range-pop" id="customRangePop" hidden>
+            <label>מתאריך
+              <div class="date-field-wrap">
+                <input type="text" id="rangeStartInput" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
+              </div>
+            </label>
+            <label>עד תאריך
+              <div class="date-field-wrap">
+                <input type="text" id="rangeEndInput" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
+              </div>
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" id="applyRangeBtn">הצגת טווח</button>
           </div>
         </div>
       </div>
@@ -235,7 +242,7 @@
 
 <nav class="bottom-nav" id="bottomNav">
   <button type="button" class="bottom-nav-btn active" data-page="home" aria-label="בית"><span class="bottom-nav-icon" data-icon="home"></span><span>בית</span></button>
-  <button type="button" class="bottom-nav-btn" data-page="jobs" aria-label="עבודות"><span class="bottom-nav-icon" data-icon="list"></span><span>עבודות</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="jobs" aria-label="פרויקטים"><span class="bottom-nav-icon" data-icon="list"></span><span>פרויקטים</span></button>
   <button type="button" class="bottom-nav-btn" data-page="quotes" aria-label="הצעות מחיר"><span class="bottom-nav-icon" data-icon="file"></span><span>הצעות</span></button>
   <button type="button" class="bottom-nav-btn" data-page="staff" aria-label="צוות"><span class="bottom-nav-icon" data-icon="users"></span><span>צוות</span></button>
   <button type="button" class="bottom-nav-btn" data-page="finance" aria-label="כספים"><span class="bottom-nav-icon" data-icon="wallet"></span><span>כספים</span></button>
@@ -246,13 +253,13 @@
 
   <div class="modal" id="jobModal">
     <div class="modal-head">
-      <h3 id="jobModalTitle">עבודה חדשה</h3>
+      <h3 id="jobModalTitle">פרויקט חדש</h3>
       <button class="modal-close" data-close>✕</button>
     </div>
     <form class="contact-form" id="jobForm">
       <input type="hidden" name="jobId" id="jobIdField">
-      <label>שם העבודה <input type="text" name="title" placeholder="לדוגמה: צביעת סלון ומטבח" required></label>
-      <label>תיאור <textarea name="description" rows="3" placeholder="פרטים על היקף העבודה"></textarea></label>
+      <label>שם הפרויקט <input type="text" name="title" placeholder="לדוגמה: צביעת סלון ומטבח" required></label>
+      <label>תיאור <textarea name="description" rows="3" placeholder="פרטים על היקף הפרויקט"></textarea></label>
       <label>כתובת / מיקום <input type="text" name="location" placeholder="רחוב, עיר" required></label>
       <div class="form-row">
         <label>שם איש קשר <input type="text" name="contactName" placeholder="שם הלקוח" required></label>
@@ -270,7 +277,7 @@
       <label>צוות משויך (לא חובה)
         <div class="staff-check-list" id="jobStaffChecks"></div>
       </label>
-      <button type="submit" class="btn btn-primary btn-full" id="jobSubmitBtn">שמירת עבודה</button>
+      <button type="submit" class="btn btn-primary btn-full" id="jobSubmitBtn">שמירת פרויקט</button>
     </form>
   </div>
 
@@ -319,6 +326,9 @@
       <button class="modal-close" data-close>✕</button>
     </div>
     <form class="contact-form" id="reminderForm">
+      <label id="reminderHostPicker" hidden>שיוך ל...
+        <select name="hostRef" id="reminderHostSelect"></select>
+      </label>
       <label>נושא התזכורת <input type="text" name="text" placeholder="לדוגמה: להתקשר ללקוח לתיאום" required></label>
       <div class="form-row">
         <label>תאריך

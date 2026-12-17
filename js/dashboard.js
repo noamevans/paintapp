@@ -167,6 +167,42 @@ document.getElementById('a2hsDismiss').addEventListener('click', () => {
   document.getElementById('a2hsBanner').hidden = true;
 });
 
+// ---------- Quick-add header menu ----------
+const quickAddToggle = document.getElementById('quickAddToggle');
+const quickAddMenu = document.getElementById('quickAddMenu');
+
+function closeQuickAddMenu() {
+  quickAddMenu.hidden = true;
+  quickAddToggle.setAttribute('aria-expanded', 'false');
+}
+function toggleQuickAddMenu() {
+  const willOpen = quickAddMenu.hidden;
+  quickAddMenu.hidden = !willOpen;
+  quickAddToggle.setAttribute('aria-expanded', String(willOpen));
+}
+quickAddToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleQuickAddMenu();
+});
+document.addEventListener('click', (e) => {
+  if (!quickAddMenu.hidden && !e.target.closest('.dash-header-menu-zone')) closeQuickAddMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeQuickAddMenu();
+});
+document.getElementById('quickAddJob').addEventListener('click', () => {
+  closeQuickAddMenu();
+  document.getElementById('openAddJob').click();
+});
+document.getElementById('quickAddQuote').addEventListener('click', () => {
+  closeQuickAddMenu();
+  document.getElementById('openAddQuote').click();
+});
+document.getElementById('quickAddReminder').addEventListener('click', () => {
+  closeQuickAddMenu();
+  openAddReminderGeneric();
+});
+
 // ---------- Modal handling ----------
 const overlay = document.getElementById('modalOverlay');
 const modals = {
@@ -219,8 +255,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && confirmO
 document.getElementById('openAddJob').addEventListener('click', () => {
   document.getElementById('jobForm').reset();
   document.getElementById('jobIdField').value = '';
-  document.getElementById('jobModalTitle').textContent = 'עבודה חדשה';
-  document.getElementById('jobSubmitBtn').textContent = 'שמירת עבודה';
+  document.getElementById('jobModalTitle').textContent = 'פרויקט חדש';
+  document.getElementById('jobSubmitBtn').textContent = 'שמירת פרויקט';
   populateStaffCheckboxes([]);
   openModal('job');
 });
@@ -255,7 +291,7 @@ function openEditJob(id) {
   const form = document.getElementById('jobForm');
   form.reset();
   document.getElementById('jobIdField').value = job.id;
-  document.getElementById('jobModalTitle').textContent = 'עריכת עבודה';
+  document.getElementById('jobModalTitle').textContent = 'עריכת פרויקט';
   document.getElementById('jobSubmitBtn').textContent = 'שמירת שינויים';
   form.title.value = job.title;
   form.description.value = job.description || '';
@@ -324,7 +360,7 @@ function renderJobCard(job, opts = {}) {
         <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
         <a class="icon-btn" href="${wazeUrl}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
         <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
-        ${opts.showStart ? `<button type="button" class="icon-btn icon-btn-success" data-action="start" title="התחלת עבודה" aria-label="התחלת עבודה">${ICONS.play}</button>` : ''}
+        ${opts.showStart ? `<button type="button" class="icon-btn icon-btn-success" data-action="start" title="התחלת פרויקט" aria-label="התחלת פרויקט">${ICONS.play}</button>` : ''}
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
@@ -341,7 +377,7 @@ function renderDoneJobRow(job) {
         <span class="done-job-meta">${formatDate(job.date)}${job.price ? ' • ' + formatCurrency(job.price) : ''}</span>
       </div>
       <div class="done-job-actions">
-        <button type="button" class="icon-btn icon-btn-xs" data-action="undo" title="החזרה לעבודות קרובות" aria-label="החזרה לעבודות קרובות">${ICONS.undo}</button>
+        <button type="button" class="icon-btn icon-btn-xs" data-action="undo" title="החזרה לפרויקטים קרובים" aria-label="החזרה לפרויקטים קרובים">${ICONS.undo}</button>
         <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
     </div>`;
@@ -406,7 +442,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
       saveState(state);
       renderAll();
     } else {
-      askConfirm(`למחוק את העבודה "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת עבודה', okLabel: 'מחיקה', danger: true }).then(ok => {
+      askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(ok => {
         if (!ok) return;
         state.jobs = state.jobs.filter(j => j.id !== id);
         saveState(state);
@@ -452,14 +488,14 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
   if (actionBtn) {
     const action = actionBtn.dataset.action;
     if (action === 'complete') {
-      askConfirm(`לסמן את העבודה "${job.title}" כבוצעה?`, { title: 'אישור סיום עבודה', okLabel: 'סימון כבוצע' }).then(ok => {
+      askConfirm(`לסמן את הפרויקט "${job.title}" כבוצע?`, { title: 'אישור סיום פרויקט', okLabel: 'סימון כבוצע' }).then(ok => {
         if (!ok) return;
         job.status = 'completed';
         saveState(state);
         renderAll();
       });
     } else if (action === 'delete') {
-      askConfirm(`למחוק את העבודה "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת עבודה', okLabel: 'מחיקה', danger: true }).then(ok => {
+      askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(ok => {
         if (!ok) return;
         state.jobs = state.jobs.filter(j => j.id !== id);
         if (expandedJobId === id) expandedJobId = null;
@@ -498,6 +534,32 @@ function getReminderHost(target) {
 
 function openAddReminder(type, id) {
   reminderTarget = { type, id };
+  document.getElementById('reminderHostPicker').hidden = true;
+  const form = document.getElementById('reminderForm');
+  form.reset();
+  form.date.value = todayISO();
+  openModal('reminder');
+}
+
+const reminderHostPicker = document.getElementById('reminderHostPicker');
+const reminderHostSelect = document.getElementById('reminderHostSelect');
+reminderHostSelect.addEventListener('change', () => {
+  const [type, id] = reminderHostSelect.value.split(':');
+  reminderTarget = { type, id };
+});
+
+function openAddReminderGeneric() {
+  const options = [
+    ...state.jobs.filter(j => j.status !== 'completed').map(j => ({ type: 'job', id: j.id, label: `פרויקט: ${j.title}` })),
+    ...state.quotes.map(q => ({ type: 'quote', id: q.id, label: `הצעת מחיר: ${q.title}` }))
+  ];
+  if (options.length === 0) {
+    alert('אין עדיין פרויקטים או הצעות מחיר להוסיף להם תזכורת. יש ליצור אחד קודם.');
+    return;
+  }
+  reminderHostSelect.innerHTML = options.map(o => `<option value="${o.type}:${o.id}">${escapeHtml(o.label)}</option>`).join('');
+  reminderTarget = { type: options[0].type, id: options[0].id };
+  reminderHostPicker.hidden = false;
   const form = document.getElementById('reminderForm');
   form.reset();
   form.date.value = todayISO();
@@ -602,10 +664,10 @@ function renderHomeReminders() {
       <span class="reminder-icon">${ICONS.bell}</span>
       <div class="home-reminder-body">
         <span class="reminder-title">${escapeHtml(r.text)}</span>
-        <span class="home-reminder-host">${type === 'job' ? 'עבודה' : 'הצעת מחיר'}: ${escapeHtml(host.title)}</span>
+        <span class="home-reminder-host">${type === 'job' ? 'פרויקט' : 'הצעת מחיר'}: ${escapeHtml(host.title)}</span>
         <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
       </div>
-      <button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${host.id}" title="מעבר ל${type === 'job' ? 'עבודה' : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>
+      <button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${host.id}" title="מעבר ל${type === 'job' ? 'פרויקט' : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>
     </div>`).join('');
 }
 
@@ -999,7 +1061,7 @@ document.getElementById('quoteForm').addEventListener('submit', (e) => {
 function approveQuote(id) {
   const q = state.quotes.find(x => x.id === id);
   if (!q) return;
-  askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה עבודה חדשה?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת עבודה' }).then(ok => {
+  askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה פרויקט חדש?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת פרויקט' }).then(ok => {
     if (!ok) return;
     state.jobs.push({
       id: uid(),
@@ -1053,7 +1115,7 @@ function renderQuoteCard(q) {
         <button class="icon-btn" data-action="pdf" title="הורדת PDF" aria-label="הורדת PDF">${ICONS.pdf}</button>
         <button class="icon-btn" data-action="share" title="שיתוף" aria-label="שיתוף">${ICONS.share}</button>
         <button class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
-        <button class="icon-btn icon-btn-success" data-action="approve" title="אישור ויצירת עבודה" aria-label="אישור ויצירת עבודה">${ICONS.check}</button>
+        <button class="icon-btn icon-btn-success" data-action="approve" title="אישור ויצירת פרויקט" aria-label="אישור ויצירת פרויקט">${ICONS.check}</button>
         <button class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
       <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת תזכורות ▲' : 'הצגת תזכורות ▼'}</button>
@@ -1222,7 +1284,7 @@ datePickerPop.innerHTML = `
   </div>
   <div class="calendar-weekdays"><span>א</span><span>ב</span><span>ג</span><span>ד</span><span>ה</span><span>ו</span><span>ש</span></div>
   <div class="calendar-grid" data-dp-grid></div>
-  <p class="date-picker-hint">נקודה מתחת ליום = כבר יש בו עבודה מתוכננת</p>`;
+  <p class="date-picker-hint">נקודה מתחת ליום = כבר יש בו פרויקט מתוכנן</p>`;
 document.body.appendChild(datePickerPop);
 
 let dpCursor = new Date();
@@ -1320,7 +1382,7 @@ datePickerPop.addEventListener('click', (e) => {
 
   if (busyJobs.length > 0) {
     const names = busyJobs.map(j => `"${j.title}"${j.time ? ' בשעה ' + j.time : ''}`).join(', ');
-    askConfirm(`ב-${formatDate(picked)} כבר קיימת עבודה מתוכננת: ${names}. להזמין עבודה נוספת באותו תאריך?`, { title: 'תאריך תפוס', okLabel: 'הזמנת עבודה נוספת' }).then(ok => {
+    askConfirm(`ב-${formatDate(picked)} כבר קיים פרויקט מתוכנן: ${names}. להוסיף פרויקט נוסף באותו תאריך?`, { title: 'תאריך תפוס', okLabel: 'הוספת פרויקט נוסף' }).then(ok => {
       if (ok) commitPick();
     });
   } else {
@@ -1386,10 +1448,10 @@ function renderAgenda() {
     .filter(j => j.date === calSelectedDate)
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
-  title.textContent = `עבודות ב-${formatDate(calSelectedDate)}`;
+  title.textContent = `פרויקטים ב-${formatDate(calSelectedDate)}`;
 
   if (jobsOnDay.length === 0) {
-    list.innerHTML = `<p class="empty-state visible">אין עבודות מתוכננות ביום זה.</p>`;
+    list.innerHTML = `<p class="empty-state visible">אין פרויקטים מתוכננים ביום זה.</p>`;
     return;
   }
   list.innerHTML = jobsOnDay.map(job => `
