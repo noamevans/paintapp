@@ -903,7 +903,7 @@ body {
 .quote-doc-logo { height: 64px; }
 .quote-doc-head-text h1 { font-size: 1.6rem; font-weight: 800; color: var(--teal); }
 .quote-doc-head-text p { font-size: 0.88rem; color: var(--ink-soft); margin-top: 4px; }
-.quote-doc-parties { display: flex; flex-direction: column; gap: 6px; font-size: 0.95rem; margin-bottom: 24px; }
+.quote-doc-parties { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--ink-soft); margin-bottom: 24px; }
 .quote-doc-title { font-size: 1.25rem; font-weight: 800; margin-bottom: 10px; }
 .quote-doc-desc { color: var(--ink-soft); margin-bottom: 18px; }
 .quote-doc-table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }

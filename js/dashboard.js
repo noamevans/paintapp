@@ -48,17 +48,17 @@ function seedState() {
       {
         id: uid(), title: 'צביעת סלון ומטבח', description: 'צביעה מלאה בגוון לבן שבור, כולל שפכטל קל לפני הצבע.',
         location: 'רחוב הרצל 12, רמת גן', contactName: 'מיכל כהן', contactPhone: '0521234567',
-        date: todayISO(3), time: '09:00', price: 3200, staffIds: [], reminders: [], status: 'upcoming'
+        date: todayISO(3), time: '09:00', price: 3200, staffIds: [], status: 'upcoming'
       },
       {
         id: uid(), title: 'צביעת חזית בניין', description: 'חזית 4 קומות, צבע אקרילי עמיד לתנאי מזג אוויר.',
         location: 'שדרות ירושלים 45, חולון', contactName: 'יוסי (ועד בית)', contactPhone: '0541112233',
-        date: todayISO(7), time: '08:00', price: 14000, staffIds: [], reminders: [], status: 'upcoming'
+        date: todayISO(7), time: '08:00', price: 14000, staffIds: [], status: 'upcoming'
       },
       {
         id: uid(), title: 'חדר ילדים', description: 'קיר אחד בגוון טורקיז, שאר החדר לבן.',
         location: 'רחוב ביאליק 8, פתח תקווה', contactName: 'דנה לוי', contactPhone: '0509998877',
-        date: todayISO(-2), time: '10:00', price: 1500, staffIds: [], reminders: [], status: 'completed'
+        date: todayISO(-2), time: '10:00', price: 1500, staffIds: [], status: 'completed'
       }
     ],
     staff: [
@@ -80,10 +80,10 @@ function seedState() {
           { text: 'צביעת קירות ותקרה - שתי ידיים', price: 2600 },
           { text: 'חומרי צבע וציוד', price: 500 }
         ],
-        reminders: [],
         status: 'pending', createdAt: todayISO(-1)
       }
-    ]
+    ],
+    reminders: []
   };
 }
 
@@ -93,16 +93,24 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!parsed.quotes) parsed.quotes = [];
+      if (!Array.isArray(parsed.reminders)) parsed.reminders = [];
       parsed.jobs.forEach(j => {
         if (!Array.isArray(j.staffIds)) {
           j.staffIds = j.staffId ? [j.staffId] : [];
           delete j.staffId;
         }
-        if (!Array.isArray(j.reminders)) j.reminders = [];
+        // Migrate reminders that used to live nested inside each job/quote into the flat state.reminders list.
+        if (Array.isArray(j.reminders)) {
+          j.reminders.forEach(r => parsed.reminders.push({ ...r, jobId: j.id, quoteId: null, staffId: r.staffId || null }));
+          delete j.reminders;
+        }
         delete j.equipment;
       });
       parsed.quotes.forEach(q => {
-        if (!Array.isArray(q.reminders)) q.reminders = [];
+        if (Array.isArray(q.reminders)) {
+          q.reminders.forEach(r => parsed.reminders.push({ ...r, jobId: null, quoteId: q.id, staffId: r.staffId || null }));
+          delete q.reminders;
+        }
       });
       return parsed;
     }
@@ -264,6 +272,70 @@ document.getElementById('onboardingForm').addEventListener('submit', async (e) =
   }
 });
 
+// ---------- Business settings (profile dropdown) ----------
+function openSettingsModal() {
+  if (!currentBusiness) return;
+  const form = document.getElementById('settingsForm');
+  form.reset();
+  document.getElementById('settingsName').value = currentBusiness.name || '';
+  document.getElementById('settingsAddress').value = currentBusiness.address || '';
+  document.getElementById('settingsPhone').value = currentBusiness.phone || '';
+  const preview = document.getElementById('settingsLogoPreview');
+  const img = document.getElementById('settingsLogoPreviewImg');
+  if (currentBusiness.logo_data_url) {
+    img.src = currentBusiness.logo_data_url;
+    preview.hidden = false;
+  } else {
+    preview.hidden = true;
+  }
+  openModal('settings');
+}
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  closeAccountMenu();
+  openSettingsModal();
+});
+
+document.getElementById('settingsLogoInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  const preview = document.getElementById('settingsLogoPreview');
+  const img = document.getElementById('settingsLogoPreviewImg');
+  if (!file) return;
+  img.src = await readFileAsDataUrl(file);
+  preview.hidden = false;
+});
+
+document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const fd = new FormData(form);
+  const file = document.getElementById('settingsLogoInput').files[0];
+  const logoDataUrl = file ? await readFileAsDataUrl(file) : null;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    const res = await fetch('/api/business', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: fd.get('name'),
+        address: fd.get('address'),
+        phone: fd.get('phone'),
+        logoDataUrl
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'משהו השתבש, נסו שוב.');
+      return;
+    }
+    const { business } = await res.json();
+    applyBusinessBranding(business);
+    closeModals();
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
 // ---------- Quick-add header menu ----------
 const quickAddToggle = document.getElementById('quickAddToggle');
 const quickAddMenu = document.getElementById('quickAddMenu');
@@ -311,7 +383,8 @@ const modals = {
   staff: document.getElementById('staffModal'),
   expense: document.getElementById('expenseModal'),
   quote: document.getElementById('quoteModal'),
-  reminder: document.getElementById('reminderModal')
+  reminder: document.getElementById('reminderModal'),
+  settings: document.getElementById('settingsModal')
 };
 
 function openModal(name) {
@@ -484,19 +557,28 @@ function renderDoneJobRow(job) {
     </div>`;
 }
 
+function reminderStaffName(r) {
+  if (!r.staffId) return '';
+  const s = state.staff.find(x => x.id === r.staffId);
+  return s ? s.name : '';
+}
+
 function renderReminderRows(reminders) {
   const sorted = reminders && reminders.length ? [...reminders].sort((a, b) => a.datetime.localeCompare(b.datetime)) : [];
   if (!sorted.length) return '<p class="empty-hint">אין תזכורות מתוכננות.</p>';
-  return sorted.map(r => `
+  return sorted.map(r => {
+    const staffName = reminderStaffName(r);
+    return `
     <div class="reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''}">
       <span class="reminder-icon">${ICONS.bell}</span>
       <span class="reminder-text">
         <span class="reminder-title">${escapeHtml(r.text)}</span>
-        <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
+        <span class="reminder-time">${formatReminderDateTime(r.datetime)}${staffName ? ' • ' + escapeHtml(staffName) : ''}</span>
       </span>
       <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="remove-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function renderJobExpandedPanel(job, assigned) {
@@ -514,7 +596,7 @@ function renderJobExpandedPanel(job, assigned) {
       <div class="job-expand-col">
         <h4>תזכורות</h4>
         <div class="reminder-list">
-          ${renderReminderRows(job.reminders)}
+          ${renderReminderRows(state.reminders.filter(r => r.jobId === job.id))}
         </div>
         <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
       </div>
@@ -546,6 +628,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
       askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(ok => {
         if (!ok) return;
         state.jobs = state.jobs.filter(j => j.id !== id);
+        state.reminders = state.reminders.filter(r => r.jobId !== id);
         saveState(state);
         renderAll();
       });
@@ -578,7 +661,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
 
   const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
   if (removeReminderBtn) {
-    job.reminders = (job.reminders || []).filter(r => r.id !== removeReminderBtn.dataset.reminderId);
+    state.reminders = state.reminders.filter(r => r.id !== removeReminderBtn.dataset.reminderId);
     saveState(state);
     renderJobs();
     renderHomeReminders();
@@ -599,6 +682,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
       askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(ok => {
         if (!ok) return;
         state.jobs = state.jobs.filter(j => j.id !== id);
+        state.reminders = state.reminders.filter(r => r.jobId !== id);
         if (expandedJobId === id) expandedJobId = null;
         saveState(state);
         renderAll();
@@ -615,48 +699,41 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
   renderJobs();
 });
 
-// ---------- Reminders & notifications (shared by jobs and quotes) ----------
-let reminderTarget = null; // { type: 'job' | 'quote', id }
+// ---------- Reminders & notifications (optionally linked to a job/quote and/or a staff member) ----------
 const reminderDateTimeFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function formatReminderDateTime(iso) {
   return reminderDateTimeFmt.format(new Date(iso));
 }
 
-function getReminderHost(target) {
-  if (!target) return null;
-  if (target.type === 'job') return state.jobs.find(j => j.id === target.id);
-  if (target.type === 'quote') return state.quotes.find(q => q.id === target.id);
-  return null;
+const reminderHostSelect = document.getElementById('reminderHostSelect');
+const reminderStaffSelect = document.getElementById('reminderStaffSelect');
+
+function populateReminderHostSelect(selectedType, selectedId) {
+  const options = [
+    { type: '', id: '', label: 'ללא שיוך' },
+    ...state.jobs.filter(j => j.status !== 'completed').map(j => ({ type: 'job', id: j.id, label: `פרויקט: ${j.title}` })),
+    ...state.quotes.map(q => ({ type: 'quote', id: q.id, label: `הצעת מחיר: ${q.title}` }))
+  ];
+  reminderHostSelect.innerHTML = options.map(o => `<option value="${o.type}:${o.id}" ${o.type === selectedType && o.id === selectedId ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+}
+
+function populateReminderStaffSelect(selectedId) {
+  const options = [{ id: '', name: 'ללא שיוך' }, ...state.staff];
+  reminderStaffSelect.innerHTML = options.map(s => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('');
 }
 
 function openAddReminder(type, id) {
-  reminderTarget = { type, id };
-  document.getElementById('reminderHostPicker').hidden = true;
+  populateReminderHostSelect(type, id);
+  populateReminderStaffSelect('');
   const form = document.getElementById('reminderForm');
   form.reset();
   form.date.value = todayISO();
   openModal('reminder');
 }
 
-const reminderHostPicker = document.getElementById('reminderHostPicker');
-const reminderHostSelect = document.getElementById('reminderHostSelect');
-reminderHostSelect.addEventListener('change', () => {
-  const [type, id] = reminderHostSelect.value.split(':');
-  reminderTarget = { type, id };
-});
-
 function openAddReminderGeneric() {
-  const options = [
-    ...state.jobs.filter(j => j.status !== 'completed').map(j => ({ type: 'job', id: j.id, label: `פרויקט: ${j.title}` })),
-    ...state.quotes.map(q => ({ type: 'quote', id: q.id, label: `הצעת מחיר: ${q.title}` }))
-  ];
-  if (options.length === 0) {
-    alert('אין עדיין פרויקטים או הצעות מחיר להוסיף להם תזכורת. יש ליצור אחד קודם.');
-    return;
-  }
-  reminderHostSelect.innerHTML = options.map(o => `<option value="${o.type}:${o.id}">${escapeHtml(o.label)}</option>`).join('');
-  reminderTarget = { type: options[0].type, id: options[0].id };
-  reminderHostPicker.hidden = false;
+  populateReminderHostSelect('', '');
+  populateReminderStaffSelect('');
   const form = document.getElementById('reminderForm');
   form.reset();
   form.date.value = todayISO();
@@ -665,14 +742,20 @@ function openAddReminderGeneric() {
 
 document.getElementById('reminderForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const host = getReminderHost(reminderTarget);
-  if (!host) { closeModals(); return; }
   const fd = new FormData(e.target);
   const date = fd.get('date');
   const time = fd.get('time');
   if (!date || !time) return;
-  host.reminders = host.reminders || [];
-  host.reminders.push({ id: uid(), text: fd.get('text').trim(), datetime: `${date}T${time}`, notified: false });
+  const [hostType, hostId] = (fd.get('hostRef') || ':').split(':');
+  state.reminders.push({
+    id: uid(),
+    text: fd.get('text').trim(),
+    datetime: `${date}T${time}`,
+    jobId: hostType === 'job' ? hostId : null,
+    quoteId: hostType === 'quote' ? hostId : null,
+    staffId: fd.get('staffId') || null,
+    notified: false
+  });
   saveState(state);
   closeModals();
   requestNotificationPermission();
@@ -699,21 +782,21 @@ function fireReminderNotification(reminder, hostTitle) {
   alert(body ? `${title}\n${body}` : title);
 }
 
-function allReminderHosts() {
-  return [...state.jobs, ...state.quotes];
+function reminderHostTitle(r) {
+  if (r.jobId) return state.jobs.find(j => j.id === r.jobId)?.title || '';
+  if (r.quoteId) return state.quotes.find(q => q.id === r.quoteId)?.title || '';
+  return '';
 }
 
 function checkReminders() {
   const now = new Date();
   let changed = false;
-  allReminderHosts().forEach(host => {
-    (host.reminders || []).forEach(r => {
-      if (!r.notified && new Date(r.datetime) <= now) {
-        fireReminderNotification(r, host.title);
-        r.notified = true;
-        changed = true;
-      }
-    });
+  state.reminders.forEach(r => {
+    if (!r.notified && new Date(r.datetime) <= now) {
+      fireReminderNotification(r, reminderHostTitle(r));
+      r.notified = true;
+      changed = true;
+    }
   });
   if (changed) {
     saveState(state);
@@ -767,26 +850,30 @@ function renderHomeStats() {
 }
 
 function allRemindersFlat() {
-  const list = [];
-  state.jobs.forEach(j => (j.reminders || []).forEach(r => list.push({ r, type: 'job', host: j })));
-  state.quotes.forEach(q => (q.reminders || []).forEach(r => list.push({ r, type: 'quote', host: q })));
-  return list.sort((a, b) => a.r.datetime.localeCompare(b.r.datetime));
+  return [...state.reminders].sort((a, b) => a.datetime.localeCompare(b.datetime));
 }
 
 function renderHomeReminders() {
   const all = allRemindersFlat();
   document.getElementById('homeRemindersCount').textContent = all.length;
   document.getElementById('homeRemindersEmpty').classList.toggle('visible', all.length === 0);
-  document.getElementById('homeRemindersList').innerHTML = all.map(({ r, type, host }) => `
+  document.getElementById('homeRemindersList').innerHTML = all.map(r => {
+    const type = r.jobId ? 'job' : (r.quoteId ? 'quote' : null);
+    const hostId = r.jobId || r.quoteId;
+    const hostTitle = reminderHostTitle(r);
+    const staffName = reminderStaffName(r);
+    const tags = [type ? `${type === 'job' ? 'פרויקט' : 'הצעת מחיר'}: ${escapeHtml(hostTitle)}` : null, staffName ? `עובד: ${escapeHtml(staffName)}` : null].filter(Boolean).join(' • ');
+    return `
     <div class="home-reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''}">
       <span class="reminder-icon">${ICONS.bell}</span>
       <div class="home-reminder-body">
         <span class="reminder-title">${escapeHtml(r.text)}</span>
-        <span class="home-reminder-host">${type === 'job' ? 'פרויקט' : 'הצעת מחיר'}: ${escapeHtml(host.title)}</span>
+        ${tags ? `<span class="home-reminder-host">${tags}</span>` : ''}
         <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
       </div>
-      <button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${host.id}" title="מעבר ל${type === 'job' ? 'פרויקט' : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>
-    </div>`).join('');
+      ${type ? `<button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${hostId}" title="מעבר ל${type === 'job' ? 'פרויקט' : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>` : ''}
+    </div>`;
+  }).join('');
 }
 
 document.getElementById('homeRemindersList').addEventListener('click', (e) => {
@@ -826,7 +913,7 @@ document.getElementById('jobForm').addEventListener('submit', (e) => {
     const job = state.jobs.find(j => j.id === id);
     Object.assign(job, data);
   } else {
-    state.jobs.push({ id: uid(), status: 'upcoming', reminders: [], ...data });
+    state.jobs.push({ id: uid(), status: 'upcoming', ...data });
   }
   saveState(state);
   closeModals();
@@ -872,6 +959,7 @@ document.getElementById('staffList').addEventListener('click', (e) => {
     if (!ok) return;
     state.staff = state.staff.filter(x => x.id !== id);
     state.jobs.forEach(j => { if (j.staffIds) j.staffIds = j.staffIds.filter(sid => sid !== id); });
+    state.reminders.forEach(r => { if (r.staffId === id) r.staffId = null; });
     saveState(state);
     renderAll();
   });
@@ -1173,8 +1261,9 @@ function approveQuote(id) {
   if (!q) return;
   askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה פרויקט חדש?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת פרויקט' }).then(ok => {
     if (!ok) return;
+    const newJobId = uid();
     state.jobs.push({
-      id: uid(),
+      id: newJobId,
       title: q.title,
       description: q.description || '',
       location: q.location,
@@ -1184,8 +1273,10 @@ function approveQuote(id) {
       time: '',
       price: quoteTotal(q),
       staffIds: [],
-      reminders: [],
       status: 'upcoming'
+    });
+    state.reminders.forEach(r => {
+      if (r.quoteId === id) { r.quoteId = null; r.jobId = newJobId; }
     });
     state.quotes = state.quotes.filter(x => x.id !== id);
     saveState(state);
@@ -1233,7 +1324,7 @@ function renderQuoteCard(q) {
       <div class="job-expand-panel quote-expand-panel" data-stop>
         <div class="job-expand-col">
           <h4>תזכורות</h4>
-          <div class="reminder-list">${renderReminderRows(q.reminders)}</div>
+          <div class="reminder-list">${renderReminderRows(state.reminders.filter(r => r.quoteId === q.id))}</div>
           <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
         </div>
       </div>` : ''}
@@ -1255,7 +1346,7 @@ document.getElementById('quotesPage').addEventListener('click', (e) => {
 
   const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
   if (removeReminderBtn) {
-    q.reminders = (q.reminders || []).filter(r => r.id !== removeReminderBtn.dataset.reminderId);
+    state.reminders = state.reminders.filter(r => r.id !== removeReminderBtn.dataset.reminderId);
     saveState(state);
     renderQuotes();
     renderHomeReminders();
@@ -1271,6 +1362,7 @@ document.getElementById('quotesPage').addEventListener('click', (e) => {
       askConfirm(`למחוק את הצעת המחיר "${q.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת הצעת מחיר', okLabel: 'מחיקה', danger: true }).then(ok => {
         if (!ok) return;
         state.quotes = state.quotes.filter(x => x.id !== id);
+        state.reminders = state.reminders.filter(r => r.quoteId !== id);
         saveState(state);
         renderAll();
       });

@@ -36,6 +36,7 @@
               <span class="account-dropdown-name" id="accountDropdownName"></span>
               <span class="account-dropdown-email" id="accountDropdownEmail"></span>
             </div>
+            <button type="button" class="dropdown-item" id="settingsBtn">הגדרות</button>
             <button type="button" class="dropdown-item" id="signOutBtn">התנתקות</button>
           </div>
         </div>
@@ -99,7 +100,7 @@
     </div>
     <div class="dash-section">
       <div class="home-reminders-list" id="homeRemindersList"></div>
-      <p class="empty-state" id="homeRemindersEmpty">אין תזכורות מתוכננות. ניתן להוסיף תזכורות מתוך פרויקט או הצעת מחיר.</p>
+      <p class="empty-state" id="homeRemindersEmpty">אין תזכורות מתוכננות. ניתן להוסיף תזכורת חדשה מתפריט הפעולות.</p>
     </div>
 
     <div class="page-head">
@@ -352,15 +353,31 @@
     </form>
   </div>
 
+  <div class="modal" id="settingsModal">
+    <div class="modal-head">
+      <h3>הגדרות העסק</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="settingsForm">
+      <label>שם העסק <input type="text" name="name" id="settingsName" required></label>
+      <label>כתובת <input type="text" name="address" id="settingsAddress" placeholder="רחוב, עיר"></label>
+      <label>טלפון <input type="tel" name="phone" id="settingsPhone" placeholder="050-0000000"></label>
+      <label>לוגו (לא חובה)
+        <input type="file" name="logo" accept="image/*" id="settingsLogoInput">
+      </label>
+      <div class="onboarding-logo-preview" id="settingsLogoPreview" hidden>
+        <img id="settingsLogoPreviewImg" alt="תצוגה מקדימה של הלוגו">
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">שמירת שינויים</button>
+    </form>
+  </div>
+
   <div class="modal" id="reminderModal">
     <div class="modal-head">
       <h3>הוספת תזכורת</h3>
       <button class="modal-close" data-close>✕</button>
     </div>
     <form class="contact-form" id="reminderForm">
-      <label id="reminderHostPicker" hidden>שיוך ל...
-        <select name="hostRef" id="reminderHostSelect"></select>
-      </label>
       <label>נושא התזכורת <input type="text" name="text" placeholder="לדוגמה: להתקשר ללקוח לתיאום" required></label>
       <div class="form-row">
         <label>תאריך
@@ -370,6 +387,12 @@
         </label>
         <label>שעה <input type="time" name="time" required></label>
       </div>
+      <label>שיוך לפרויקט / הצעת מחיר (לא חובה)
+        <select name="hostRef" id="reminderHostSelect"></select>
+      </label>
+      <label>שיוך לעובד (לא חובה)
+        <select name="staffId" id="reminderStaffSelect"></select>
+      </label>
       <button type="submit" class="btn btn-primary btn-full">שמירת תזכורת</button>
     </form>
   </div>
