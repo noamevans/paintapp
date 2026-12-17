@@ -218,8 +218,32 @@ body { background: #0d2c57; }
 
 .job-card-price { font-weight: 800; color: var(--coral-dark); align-self: flex-end; }
 
-.job-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.job-card-actions .btn { padding: 8px 16px; font-size: 0.85rem; }
+.job-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(18, 42, 77, 0.15);
+  background: var(--white);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.icon-btn svg { width: 15px; height: 15px; }
+.icon-btn:hover { color: var(--ink); border-color: var(--teal); }
+.icon-btn-xs { width: 26px; height: 26px; }
+.icon-btn-xs svg { width: 13px; height: 13px; }
+.icon-btn-success { color: #1d8a4a; border-color: rgba(29, 138, 74, 0.3); }
+.icon-btn-success:hover { background: rgba(29, 138, 74, 0.08); }
+.icon-btn-danger { color: #c2401f; border-color: rgba(194, 64, 31, 0.3); }
+.icon-btn-danger:hover { background: rgba(194, 64, 31, 0.08); }
+.icon-btn-whatsapp { background: #25D366; color: var(--white); border-color: #25D366; }
+.icon-btn-whatsapp:hover { background: #1fba58; color: var(--white); }
 
 .job-card-expand-toggle {
   display: block;
@@ -263,42 +287,43 @@ body { background: #0d2c57; }
 }
 .staff-toggle-chip.active { background: var(--teal); border-color: var(--teal); color: var(--white); }
 
-.equipment-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.equipment-tag {
+.reminder-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--white);
+  border: 1.5px solid rgba(18, 42, 77, 0.1);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.reminder-icon { color: var(--teal); flex-shrink: 0; display: flex; }
+.reminder-icon svg { width: 16px; height: 16px; }
+.reminder-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.reminder-title { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.reminder-time { font-size: 0.74rem; color: var(--ink-soft); }
+.reminder-row.past .reminder-icon { color: #c2401f; }
+.reminder-row.past { background: rgba(194, 64, 31, 0.06); border-color: rgba(194, 64, 31, 0.2); }
+
+.reminder-add-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--white);
-  border: 1.5px solid rgba(18, 42, 77, 0.12);
-  color: var(--ink);
-  font-size: 0.82rem;
-  font-weight: 600;
-  padding: 5px 6px 5px 12px;
-  border-radius: 999px;
-}
-.equipment-remove {
-  background: var(--sand);
-  border: none;
-  color: var(--ink-soft);
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  font-size: 0.7rem;
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-}
-.equipment-remove:hover { color: #c2401f; }
-.equipment-add-form { display: flex; gap: 6px; }
-.equipment-add-input {
-  flex: 1 1 auto;
-  min-width: 0;
+  width: 100%;
+  justify-content: center;
+  padding: 9px;
+  border: 1.5px dashed rgba(30, 111, 217, 0.35);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--teal);
   font-family: inherit;
+  font-weight: 700;
   font-size: 0.85rem;
-  padding: 8px 12px;
-  border-radius: 9px;
-  border: 1.5px solid rgba(18, 42, 77, 0.12);
-  background: var(--white);
-  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
+.reminder-add-btn svg { width: 14px; height: 14px; }
+.reminder-add-btn:hover { background: rgba(30, 111, 217, 0.08); border-color: var(--teal); }
 
 @media (max-width: 560px) {
   .job-expand-panel { grid-template-columns: 1fr; }
@@ -364,7 +389,6 @@ body { background: #0d2c57; }
   border-top: 1px solid rgba(18, 42, 77, 0.1);
   cursor: default;
 }
-.staff-expand-panel .btn { padding: 8px 14px; font-size: 0.82rem; }
 
 /* ---------- Period filter ---------- */
 .period-controls {
@@ -595,8 +619,6 @@ body { background: #0d2c57; }
 
 .quote-form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .quote-form-actions .btn-primary { flex: 1 1 auto; }
-
-.quote-card .job-card-actions .btn { padding: 8px 14px; }
 
 /* Printable quote document, rendered off-screen for PDF/share generation */
 .quote-doc-wrapper {

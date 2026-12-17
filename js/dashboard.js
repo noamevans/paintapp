@@ -11,6 +11,20 @@ function eventPathHasClass(e, className) {
   return e.composedPath().some(el => el.classList && el.classList.contains(className));
 }
 
+// Compact line-icon set used for action buttons, so rows of actions fit on a phone screen.
+const ICONS = {
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+  navigation: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="11"/><polyline points="9 15 12 18 15 15"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-1L3 20l1-5.5A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 11.5 3 8.5 8.5 0 0 1 21 11.5Z"/></svg>'
+};
+
 function todayISO(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -27,17 +41,17 @@ function seedState() {
       {
         id: uid(), title: 'צביעת סלון ומטבח', description: 'צביעה מלאה בגוון לבן שבור, כולל שפכטל קל לפני הצבע.',
         location: 'רחוב הרצל 12, רמת גן', contactName: 'מיכל כהן', contactPhone: '0521234567',
-        date: todayISO(3), time: '09:00', price: 3200, staffIds: [], equipment: [], status: 'upcoming'
+        date: todayISO(3), time: '09:00', price: 3200, staffIds: [], reminders: [], status: 'upcoming'
       },
       {
         id: uid(), title: 'צביעת חזית בניין', description: 'חזית 4 קומות, צבע אקרילי עמיד לתנאי מזג אוויר.',
         location: 'שדרות ירושלים 45, חולון', contactName: 'יוסי (ועד בית)', contactPhone: '0541112233',
-        date: todayISO(7), time: '08:00', price: 14000, staffIds: [], equipment: [], status: 'upcoming'
+        date: todayISO(7), time: '08:00', price: 14000, staffIds: [], reminders: [], status: 'upcoming'
       },
       {
         id: uid(), title: 'חדר ילדים', description: 'קיר אחד בגוון טורקיז, שאר החדר לבן.',
         location: 'רחוב ביאליק 8, פתח תקווה', contactName: 'דנה לוי', contactPhone: '0509998877',
-        date: todayISO(-2), time: '10:00', price: 1500, staffIds: [], equipment: [], status: 'completed'
+        date: todayISO(-2), time: '10:00', price: 1500, staffIds: [], reminders: [], status: 'completed'
       }
     ],
     staff: [
@@ -76,7 +90,8 @@ function loadState() {
           j.staffIds = j.staffId ? [j.staffId] : [];
           delete j.staffId;
         }
-        if (!Array.isArray(j.equipment)) j.equipment = [];
+        if (!Array.isArray(j.reminders)) j.reminders = [];
+        delete j.equipment;
       });
       return parsed;
     }
@@ -134,7 +149,8 @@ const modals = {
   staff: document.getElementById('staffModal'),
   expense: document.getElementById('expenseModal'),
   schedule: document.getElementById('scheduleModal'),
-  quote: document.getElementById('quoteModal')
+  quote: document.getElementById('quoteModal'),
+  reminder: document.getElementById('reminderModal')
 };
 
 function openModal(name) {
@@ -276,11 +292,11 @@ function renderJobCard(job) {
         ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
       </div>
       <div class="job-card-actions" data-stop>
-        <a class="btn btn-ghost btn-sm" href="tel:${normalizePhone(job.contactPhone)}">התקשרות ללקוח</a>
-        <a class="btn btn-ghost btn-sm" href="${wazeUrl}" target="_blank" rel="noopener">ניווט בוויז</a>
-        <button type="button" class="btn btn-ghost btn-sm" data-action="edit">עריכה</button>
-        <button type="button" class="btn btn-success-ghost btn-sm" data-action="complete">✓ סימון כבוצע</button>
-        <button type="button" class="btn btn-danger-ghost btn-sm" data-action="delete">מחיקה</button>
+        <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
+        <a class="icon-btn" href="${wazeUrl}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
+        <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
+        <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
+        <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
       <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת פרטים ▲' : 'הצגת פרטים, צוות וציוד ▼'}</button>
       ${expanded ? renderJobExpandedPanel(job, assigned) : ''}
@@ -300,16 +316,20 @@ function renderJobExpandedPanel(job, assigned) {
         </div>
       </div>
       <div class="job-expand-col">
-        <h4>ציוד נדרש</h4>
-        <div class="equipment-list">
-          ${(job.equipment || []).map((item, i) => `
-            <span class="equipment-tag">${escapeHtml(item)}<button type="button" class="equipment-remove" data-action="remove-equipment" data-index="${i}">✕</button></span>
-          `).join('') || '<p class="empty-hint">לא הוגדר ציוד.</p>'}
+        <h4>תזכורות</h4>
+        <div class="reminder-list">
+          ${(job.reminders && job.reminders.length ? [...job.reminders].sort((a, b) => a.datetime.localeCompare(b.datetime)) : []).map(r => `
+            <div class="reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''}">
+              <span class="reminder-icon">${ICONS.bell}</span>
+              <span class="reminder-text">
+                <span class="reminder-title">${escapeHtml(r.text)}</span>
+                <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
+              </span>
+              <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="remove-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
+            </div>
+          `).join('') || '<p class="empty-hint">אין תזכורות מתוכננות.</p>'}
         </div>
-        <form class="equipment-add-form" data-action="add-equipment-form">
-          <input type="text" class="equipment-add-input" placeholder="הוספת פריט ציוד">
-          <button type="submit" class="btn btn-ghost btn-sm">הוספה</button>
-        </form>
+        <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
       </div>
     </div>`;
 }
@@ -332,9 +352,15 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
     return;
   }
 
-  const removeEq = e.target.closest('[data-action="remove-equipment"]');
-  if (removeEq) {
-    job.equipment.splice(Number(removeEq.dataset.index), 1);
+  const addReminderBtn = e.target.closest('[data-action="open-add-reminder"]');
+  if (addReminderBtn) {
+    openAddReminder(id);
+    return;
+  }
+
+  const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
+  if (removeReminderBtn) {
+    job.reminders = (job.reminders || []).filter(r => r.id !== removeReminderBtn.dataset.reminderId);
     saveState(state);
     renderJobs();
     return;
@@ -370,20 +396,74 @@ document.getElementById('jobsList').addEventListener('click', (e) => {
   renderJobs();
 });
 
-document.getElementById('jobsList').addEventListener('submit', (e) => {
-  const form = e.target.closest('[data-action="add-equipment-form"]');
-  if (!form) return;
+// ---------- Reminders & notifications ----------
+let reminderTargetJobId = null;
+const reminderDateTimeFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function formatReminderDateTime(iso) {
+  return reminderDateTimeFmt.format(new Date(iso));
+}
+
+function openAddReminder(jobId) {
+  reminderTargetJobId = jobId;
+  const form = document.getElementById('reminderForm');
+  form.reset();
+  form.date.value = todayISO();
+  openModal('reminder');
+}
+
+document.getElementById('reminderForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const card = e.target.closest('.job-card');
-  const job = state.jobs.find(j => j.id === card.dataset.id);
-  const input = form.querySelector('.equipment-add-input');
-  const val = input.value.trim();
-  if (!val) return;
-  job.equipment = job.equipment || [];
-  job.equipment.push(val);
+  const job = state.jobs.find(j => j.id === reminderTargetJobId);
+  if (!job) { closeModals(); return; }
+  const fd = new FormData(e.target);
+  const date = fd.get('date');
+  const time = fd.get('time');
+  if (!date || !time) return;
+  job.reminders = job.reminders || [];
+  job.reminders.push({ id: uid(), text: fd.get('text').trim(), datetime: `${date}T${time}`, notified: false });
   saveState(state);
+  closeModals();
+  requestNotificationPermission();
   renderJobs();
 });
+
+function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function fireReminderNotification(job, reminder) {
+  const title = 'תזכורת: ' + (reminder.text || job.title);
+  const body = `עבודה: ${job.title}${job.location ? ' • ' + job.location : ''}`;
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body, icon: 'assets/apple-touch-icon.png' });
+      return;
+    } catch (e) { /* constructing Notification directly can throw on some mobile browsers; fall through to alert */ }
+  }
+  alert(`${title}\n${body}`);
+}
+
+function checkReminders() {
+  const now = new Date();
+  let changed = false;
+  state.jobs.forEach(job => {
+    (job.reminders || []).forEach(r => {
+      if (!r.notified && new Date(r.datetime) <= now) {
+        fireReminderNotification(job, r);
+        r.notified = true;
+        changed = true;
+      }
+    });
+  });
+  if (changed) {
+    saveState(state);
+    renderJobs();
+  }
+}
+
+setInterval(checkReminders, 20000);
 
 document.getElementById('jobForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -404,7 +484,7 @@ document.getElementById('jobForm').addEventListener('submit', (e) => {
     const job = state.jobs.find(j => j.id === id);
     Object.assign(job, data);
   } else {
-    state.jobs.push({ id: uid(), status: 'upcoming', equipment: [], ...data });
+    state.jobs.push({ id: uid(), status: 'upcoming', reminders: [], ...data });
   }
   saveState(state);
   closeModals();
@@ -440,8 +520,8 @@ function renderStaff() {
       ${expanded ? `
         <div class="staff-expand-panel" data-stop>
           ${s.phone ? `
-            <a class="btn btn-ghost btn-sm" href="tel:${normalizePhone(s.phone)}">התקשרות</a>
-            <a class="btn btn-whatsapp btn-sm" href="https://wa.me/${toWhatsappPhone(s.phone)}" target="_blank" rel="noopener">וואטסאפ</a>
+            <a class="icon-btn" href="tel:${normalizePhone(s.phone)}" title="התקשרות" aria-label="התקשרות">${ICONS.phone}</a>
+            <a class="icon-btn icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(s.phone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>
           ` : `<p class="empty-hint">לא הוגדר מספר טלפון.</p>`}
         </div>` : ''}
     </div>`;
@@ -770,7 +850,7 @@ function approveQuote(id) {
       time: '',
       price: quoteTotal(q),
       staffIds: [],
-      equipment: [],
+      reminders: [],
       status: 'upcoming'
     });
     state.quotes = state.quotes.filter(x => x.id !== id);
@@ -800,12 +880,12 @@ function renderQuotes() {
         <span class="job-card-price">${formatCurrency(quoteTotal(q))}</span>
       </div>
       <div class="job-card-actions">
-        <a class="btn btn-ghost btn-sm" href="tel:${normalizePhone(q.contactPhone)}">התקשרות ללקוח</a>
-        <button class="btn btn-ghost btn-sm" data-action="pdf">PDF</button>
-        <button class="btn btn-ghost btn-sm" data-action="share">שיתוף</button>
-        <button class="btn btn-ghost btn-sm" data-action="edit">עריכה</button>
-        <button class="btn btn-success-ghost btn-sm" data-action="approve">✓ אישור ויצירת עבודה</button>
-        <button class="btn btn-danger-ghost btn-sm" data-action="delete">מחיקה</button>
+        <a class="icon-btn" href="tel:${normalizePhone(q.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
+        <button class="icon-btn" data-action="pdf" title="הורדת PDF" aria-label="הורדת PDF">${ICONS.pdf}</button>
+        <button class="icon-btn" data-action="share" title="שיתוף" aria-label="שיתוף">${ICONS.share}</button>
+        <button class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
+        <button class="icon-btn icon-btn-success" data-action="approve" title="אישור ויצירת עבודה" aria-label="אישור ויצירת עבודה">${ICONS.check}</button>
+        <button class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
     </div>`).join('');
 }
@@ -1143,3 +1223,4 @@ function renderAll() {
 }
 
 renderAll();
+checkReminders();

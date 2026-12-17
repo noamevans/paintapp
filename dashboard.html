@@ -216,6 +216,25 @@
     </form>
   </div>
 
+  <div class="modal" id="reminderModal">
+    <div class="modal-head">
+      <h3>הוספת תזכורת</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="reminderForm">
+      <label>נושא התזכורת <input type="text" name="text" placeholder="לדוגמה: להתקשר ללקוח לתיאום" required></label>
+      <div class="form-row">
+        <label>תאריך
+          <div class="date-field-wrap">
+            <input type="text" name="date" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none" required>
+          </div>
+        </label>
+        <label>שעה <input type="time" name="time" required></label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">שמירת תזכורת</button>
+    </form>
+  </div>
+
   <div class="modal modal-lg" id="quoteModal">
     <div class="modal-head">
       <h3 id="quoteModalTitle">הצעת מחיר חדשה</h3>
