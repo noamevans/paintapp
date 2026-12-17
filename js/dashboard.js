@@ -171,7 +171,7 @@ let currentBusiness = null;
 
 function applyBusinessBranding(business) {
   currentBusiness = business;
-  document.title = `לוח בקרה | ${business?.name || ''}`.trim();
+  document.title = business?.name ? `${business.name} | מאנג׳ר` : 'מאנג׳ר | לוח בקרה';
   const headerLogo = document.getElementById('headerLogoImg');
   if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/default-logo.png';
 }
