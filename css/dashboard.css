@@ -198,7 +198,7 @@ body {
 .bottom-nav-btn.active { color: var(--teal); }
 
 /* ---------- Layout ---------- */
-.dash-main { padding: 24px 20px 92px; max-width: 980px; }
+.dash-main { padding: 24px 20px calc(96px + env(safe-area-inset-bottom, 0px)); max-width: 980px; }
 
 .dash-section {
   background: var(--white);
@@ -249,21 +249,23 @@ body {
 .page-add-btn:hover { background: var(--coral-dark); }
 
 .quick-add-btn {
-  width: 42px;
   height: 42px;
+  padding: 0 18px;
   border-radius: 12px;
   border: none;
-  background: var(--white);
-  color: var(--coral);
-  font-size: 1.4rem;
-  line-height: 1;
+  background: var(--coral);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: 0 10px 20px -8px rgba(233, 138, 107, 0.6);
+  white-space: nowrap;
 }
-.quick-add-btn:hover { background: var(--cream); }
+.quick-add-btn:hover { background: var(--coral-dark); }
 
 .count-badge {
   background: var(--sand);
@@ -631,7 +633,14 @@ body {
 .calendar-icon-btn:hover { color: var(--ink); }
 .calendar-icon-btn.active { background: var(--teal); color: var(--white); }
 
-.custom-range-badge {
+.custom-range-active {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.custom-range-active[hidden] { display: none; }
+#customRangeBadge {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--teal);
@@ -640,6 +649,20 @@ body {
   border-radius: 999px;
   white-space: nowrap;
 }
+#clearRangeBtn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: var(--sand);
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#clearRangeBtn:hover { color: #c2401f; }
 
 .custom-range-pop {
   position: absolute;
@@ -1060,7 +1083,7 @@ body {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 720px) {
-  .dash-main { padding: 18px 14px 48px; }
+  .dash-main { padding: 18px 14px calc(96px + env(safe-area-inset-bottom, 0px)); }
   .dash-section { padding: 16px; }
   .dash-title { display: none; }
 }

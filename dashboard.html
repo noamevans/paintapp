@@ -42,7 +42,7 @@
       <img src="assets/logo.png" alt="צביעה בנועם" class="logo-img logo-img-sm">
     </a>
     <div class="dash-header-menu-zone">
-      <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="הוספה מהירה" title="הוספה מהירה">+</button>
+      <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="פעולות" title="פעולות">פעולות</button>
       <div class="dropdown-menu" id="quickAddMenu" hidden>
         <button id="quickAddJob" class="dropdown-item">פרויקט חדש</button>
         <button id="quickAddQuote" class="dropdown-item">הצעת מחיר חדשה</button>
@@ -195,7 +195,6 @@
         </div>
         <div class="custom-range-wrap">
           <button id="customRangeToggle" class="calendar-icon-btn" type="button" aria-haspopup="true" aria-expanded="false" title="טווח תאריכים מותאם אישית" aria-label="טווח תאריכים מותאם אישית">📅</button>
-          <span class="custom-range-badge" id="customRangeBadge" hidden></span>
           <div class="custom-range-pop" id="customRangePop" hidden>
             <label>מתאריך
               <div class="date-field-wrap">
@@ -212,6 +211,11 @@
         </div>
       </div>
 
+      <div class="custom-range-active" id="customRangeActive" hidden>
+        <span id="customRangeBadge"></span>
+        <button type="button" id="clearRangeBtn" aria-label="ביטול סינון תאריכים" title="ביטול סינון תאריכים">✕</button>
+      </div>
+
       <div class="stats-grid stats-grid-3">
         <div class="stat-card">
           <span class="stat-card-label">הכנסות</span>
@@ -226,15 +230,15 @@
           <span class="stat-card-value" id="statProfit">₪0</span>
         </div>
       </div>
+    </div>
 
-      <div class="expenses-block">
-        <div class="dash-section-head">
-          <h3>הוצאות</h3>
-          <button id="openAddExpense" class="btn btn-primary btn-sm">+ הוספת הוצאה</button>
-        </div>
-        <div class="expenses-list" id="expensesList"></div>
-        <p class="empty-state" id="expensesEmpty">עדיין לא נוספו הוצאות.</p>
-      </div>
+    <div class="page-head">
+      <h2>הוצאות</h2>
+      <button type="button" class="page-add-btn" id="openAddExpense" aria-label="הוספת הוצאה" title="הוספת הוצאה">+</button>
+    </div>
+    <div class="dash-section">
+      <div class="expenses-list" id="expensesList"></div>
+      <p class="empty-state" id="expensesEmpty">עדיין לא נוספו הוצאות.</p>
     </div>
   </section>
 

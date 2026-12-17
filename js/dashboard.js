@@ -856,6 +856,7 @@ let customRange = { start: '', end: '' };
 
 const customRangeToggle = document.getElementById('customRangeToggle');
 const customRangePop = document.getElementById('customRangePop');
+const customRangeActive = document.getElementById('customRangeActive');
 const customRangeBadge = document.getElementById('customRangeBadge');
 
 function getPeriodRange() {
@@ -881,7 +882,7 @@ document.getElementById('periodTabs').addEventListener('click', (e) => {
   statsPeriod = btn.dataset.period;
   document.querySelectorAll('.period-tab').forEach(t => t.classList.toggle('active', t === btn));
   customRangeToggle.classList.remove('active');
-  customRangeBadge.hidden = true;
+  customRangeActive.hidden = true;
   renderStats();
   renderExpenses();
 });
@@ -904,8 +905,17 @@ document.getElementById('applyRangeBtn').addEventListener('click', () => {
   document.querySelectorAll('.period-tab').forEach(t => t.classList.remove('active'));
   customRangeToggle.classList.add('active');
   customRangeBadge.textContent = `${formatDate(customRange.start)} - ${formatDate(customRange.end)}`;
-  customRangeBadge.hidden = false;
+  customRangeActive.hidden = false;
   customRangePop.hidden = true;
+  renderStats();
+  renderExpenses();
+});
+document.getElementById('clearRangeBtn').addEventListener('click', () => {
+  statsPeriod = 'month';
+  customRange = { start: '', end: '' };
+  customRangeToggle.classList.remove('active');
+  customRangeActive.hidden = true;
+  document.querySelectorAll('.period-tab').forEach(t => t.classList.toggle('active', t.dataset.period === 'month'));
   renderStats();
   renderExpenses();
 });
