@@ -540,48 +540,60 @@ body {
 .btn-success-ghost:hover { background: rgba(29, 138, 74, 0.08); }
 
 /* ---------- Staff list ---------- */
-.staff-list { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.staff-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 14px;
+}
 .staff-chip {
+  position: relative;
   background: var(--sand);
   border: 1.5px solid rgba(18, 42, 77, 0.07);
   border-radius: var(--radius-md);
-  padding: 8px 14px 8px 8px;
+  padding: 18px 10px 14px;
+  text-align: center;
   cursor: pointer;
 }
-.staff-chip.expanded { padding-bottom: 12px; }
+.staff-chip.expanded { padding-bottom: 16px; }
 .staff-chip-row {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .staff-avatar {
-  width: 42px; height: 42px;
+  width: 52px; height: 52px;
   border-radius: 50%;
   background: var(--teal);
   color: var(--white);
   display: flex; align-items: center; justify-content: center;
   font-weight: 700;
+  font-size: 1.1rem;
   flex-shrink: 0;
 }
-.staff-info { display: flex; flex-direction: column; }
+.staff-info { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .staff-name { font-weight: 700; font-size: 0.92rem; }
-.staff-role { font-size: 0.8rem; color: var(--ink-soft); }
+.staff-role { font-size: 0.78rem; color: var(--ink-soft); }
 .staff-remove {
+  position: absolute;
+  top: 8px;
+  left: 8px;
   background: none;
   border: none;
   color: var(--ink-soft);
   cursor: pointer;
-  font-size: 1rem;
+  font-size: 0.9rem;
+  line-height: 1;
   padding: 4px;
-  margin-right: 4px;
 }
 .staff-remove:hover { color: #c2401f; }
 
 .staff-expand-panel {
   display: flex;
+  justify-content: center;
   gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid rgba(18, 42, 77, 0.1);
   cursor: default;
 }
@@ -592,6 +604,7 @@ body {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  margin-bottom: 16px;
 }
 .period-tabs {
   display: flex;
@@ -637,7 +650,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin: 0 0 18px;
 }
 .custom-range-active[hidden] { display: none; }
 #customRangeBadge {

@@ -192,11 +192,15 @@ document.addEventListener('keydown', (e) => {
 });
 document.getElementById('quickAddJob').addEventListener('click', () => {
   closeQuickAddMenu();
-  document.getElementById('openAddJob').click();
+  openAddJobModal();
 });
 document.getElementById('quickAddQuote').addEventListener('click', () => {
   closeQuickAddMenu();
-  document.getElementById('openAddQuote').click();
+  openAddQuoteModal();
+});
+document.getElementById('quickAddStaff').addEventListener('click', () => {
+  closeQuickAddMenu();
+  openAddStaffModal();
 });
 document.getElementById('quickAddReminder').addEventListener('click', () => {
   closeQuickAddMenu();
@@ -252,18 +256,19 @@ confirmCancelBtn.addEventListener('click', () => closeConfirm(false));
 confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirm(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && confirmOverlay.classList.contains('open')) closeConfirm(false); });
 
-document.getElementById('openAddJob').addEventListener('click', () => {
+function openAddJobModal() {
   document.getElementById('jobForm').reset();
   document.getElementById('jobIdField').value = '';
   document.getElementById('jobModalTitle').textContent = 'פרויקט חדש';
   document.getElementById('jobSubmitBtn').textContent = 'שמירת פרויקט';
   populateStaffCheckboxes([]);
   openModal('job');
-});
-document.getElementById('openAddStaff').addEventListener('click', () => {
+}
+
+function openAddStaffModal() {
   document.getElementById('staffForm').reset();
   openModal('staff');
-});
+}
 document.getElementById('openAddExpense').addEventListener('click', () => {
   const form = document.getElementById('expenseForm');
   form.reset();
@@ -1007,7 +1012,7 @@ function buildQuoteFromForm() {
   };
 }
 
-document.getElementById('openAddQuote').addEventListener('click', () => {
+function openAddQuoteModal() {
   const form = document.getElementById('quoteForm');
   form.reset();
   document.getElementById('quoteIdField').value = '';
@@ -1017,7 +1022,7 @@ document.getElementById('openAddQuote').addEventListener('click', () => {
   form.validUntil.value = todayISO(14);
   form.jobDate.value = todayISO(7);
   openModal('quote');
-});
+}
 
 function openEditQuote(id) {
   const q = state.quotes.find(x => x.id === id);

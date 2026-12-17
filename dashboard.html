@@ -46,6 +46,7 @@
       <div class="dropdown-menu" id="quickAddMenu" hidden>
         <button id="quickAddJob" class="dropdown-item">פרויקט חדש</button>
         <button id="quickAddQuote" class="dropdown-item">הצעת מחיר חדשה</button>
+        <button id="quickAddStaff" class="dropdown-item">עובד חדש</button>
         <button id="quickAddReminder" class="dropdown-item">תזכורת חדשה</button>
       </div>
     </div>
@@ -120,7 +121,6 @@
 
     <div class="page-head">
       <h2>פרויקטים</h2>
-      <button type="button" class="page-add-btn" id="openAddJob" aria-label="פרויקט חדש" title="פרויקט חדש">+</button>
     </div>
     <div class="dash-section">
 
@@ -159,10 +159,9 @@
   <section class="page" data-page="quotes" id="quotesPage">
     <div class="page-head">
       <h2>הצעות מחיר</h2>
-      <button type="button" class="page-add-btn" id="openAddQuote" aria-label="הצעת מחיר חדשה" title="הצעת מחיר חדשה">+</button>
+      <span class="count-badge" id="quotesCount">0</span>
     </div>
     <div class="dash-section">
-      <span class="count-badge" id="quotesCount">0</span>
       <div class="jobs-list" id="quotesList"></div>
       <p class="empty-state" id="quotesEmpty">אין הצעות מחיר כרגע. לחצו על "+" כדי ליצור אחת.</p>
     </div>
@@ -172,10 +171,9 @@
   <section class="page" data-page="staff">
     <div class="page-head">
       <h2>הצוות שלנו</h2>
-      <button type="button" class="page-add-btn" id="openAddStaff" aria-label="עובד חדש" title="עובד חדש">+</button>
+      <span class="count-badge" id="staffCount">0</span>
     </div>
     <div class="dash-section">
-      <span class="count-badge" id="staffCount">0</span>
       <div class="staff-list" id="staffList"></div>
       <p class="empty-state" id="staffEmpty">עדיין לא הוספתם עובדים.</p>
     </div>
