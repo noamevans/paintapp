@@ -173,7 +173,7 @@ function applyBusinessBranding(business) {
   currentBusiness = business;
   document.title = `לוח בקרה | ${business?.name || ''}`.trim();
   const headerLogo = document.getElementById('headerLogoImg');
-  if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/logo.png';
+  if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/default-logo.png';
 }
 
 async function fetchMe() {
@@ -1298,7 +1298,7 @@ function buildQuoteDocHtml(q) {
   const lines = q.lines && q.lines.length ? q.lines : [{ text: 'אין פריטים', qty: 1, price: 0 }];
   const total = quoteTotal(q);
   const businessName = currentBusiness?.name || 'העסק שלי';
-  const businessLogo = currentBusiness?.logo_data_url || 'assets/logo.png';
+  const businessLogo = currentBusiness?.logo_data_url || 'assets/default-logo.png';
   const businessContact = [currentBusiness?.phone, currentBusiness?.address].filter(Boolean).map(escapeHtml).join(' • ');
   return `
     <div class="quote-doc">
