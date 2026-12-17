@@ -77,6 +77,9 @@ body {
 }
 .dropdown-menu[hidden] { display: none; }
 .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   background: none;
   border: none;
   font-family: inherit;
@@ -90,6 +93,8 @@ body {
   white-space: nowrap;
 }
 .dropdown-item:hover { background: var(--cream); }
+.dropdown-item-icon { display: flex; color: var(--teal); flex-shrink: 0; }
+.dropdown-item-icon svg { width: 16px; height: 16px; }
 
 .dash-header-auth-zone { display: flex; align-items: center; justify-self: start; gap: 16px; min-width: 0; }
 .dash-title { font-weight: 700; color: var(--ink-soft); font-size: 0.95rem; display: none; }
@@ -547,19 +552,15 @@ body {
 }
 .staff-chip {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   background: var(--sand);
   border: 1.5px solid rgba(18, 42, 77, 0.07);
   border-radius: var(--radius-md);
   padding: 18px 10px 14px;
   text-align: center;
-  cursor: pointer;
-}
-.staff-chip.expanded { padding-bottom: 16px; }
-.staff-chip-row {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
 }
 .staff-avatar {
   width: 52px; height: 52px;
@@ -588,14 +589,14 @@ body {
 }
 .staff-remove:hover { color: #c2401f; }
 
-.staff-expand-panel {
+.staff-contact-row {
   display: flex;
   justify-content: center;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 2px;
   padding-top: 12px;
   border-top: 1px solid rgba(18, 42, 77, 0.1);
-  cursor: default;
+  width: 100%;
 }
 
 /* ---------- Period filter ---------- */

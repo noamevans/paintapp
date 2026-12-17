@@ -28,7 +28,6 @@ const ICONS = {
   file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>',
-  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
   undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M4 9h10.5A5.5 5.5 0 0 1 20 14.5v0A5.5 5.5 0 0 1 14.5 20H11"/></svg>',
   arrowLink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>'
 };
@@ -138,7 +137,7 @@ function showPage(name) {
   window.scrollTo({ top: 0 });
 }
 
-document.querySelectorAll('.bottom-nav-icon').forEach(span => {
+document.querySelectorAll('.bottom-nav-icon, .dropdown-item-icon').forEach(span => {
   span.innerHTML = ICONS[span.dataset.icon] || '';
 });
 document.getElementById('bottomNav').addEventListener('click', (e) => {
@@ -330,21 +329,21 @@ function renderJobs() {
   const upcoming = state.jobs.filter(j => j.status === 'upcoming').sort(byDateTime);
   const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
 
-  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing, { showStart: false });
-  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', upcoming, { showStart: true });
+  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing);
+  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', upcoming);
 
   document.getElementById('doneJobsCount').textContent = done.length;
   document.getElementById('doneJobsList').innerHTML = done.map(renderDoneJobRow).join('');
   document.getElementById('doneJobsEmpty').classList.toggle('visible', doneJobsExpanded && done.length === 0);
 }
 
-function renderJobGroup(listId, emptyId, countId, jobs, opts) {
+function renderJobGroup(listId, emptyId, countId, jobs) {
   document.getElementById(countId).textContent = jobs.length;
   document.getElementById(emptyId).classList.toggle('visible', jobs.length === 0);
-  document.getElementById(listId).innerHTML = jobs.map(j => renderJobCard(j, opts)).join('');
+  document.getElementById(listId).innerHTML = jobs.map(renderJobCard).join('');
 }
 
-function renderJobCard(job, opts = {}) {
+function renderJobCard(job) {
   const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
   const wazeUrl = 'https://waze.com/ul?q=' + encodeURIComponent(job.location) + '&navigate=yes';
   const expanded = expandedJobId === job.id;
@@ -365,7 +364,6 @@ function renderJobCard(job, opts = {}) {
         <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
         <a class="icon-btn" href="${wazeUrl}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
         <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
-        ${opts.showStart ? `<button type="button" class="icon-btn icon-btn-success" data-action="start" title="התחלת פרויקט" aria-label="התחלת פרויקט">${ICONS.play}</button>` : ''}
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
@@ -489,7 +487,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
     return;
   }
 
-  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"], [data-action="start"]');
+  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"]');
   if (actionBtn) {
     const action = actionBtn.dataset.action;
     if (action === 'complete') {
@@ -509,10 +507,6 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
       });
     } else if (action === 'edit') {
       openEditJob(id);
-    } else if (action === 'start') {
-      job.status = 'ongoing';
-      saveState(state);
-      renderAll();
     }
     return;
   }
@@ -633,6 +627,27 @@ function checkReminders() {
 
 setInterval(checkReminders, 20000);
 
+// ---------- Auto-start projects once their date/time arrives ----------
+function checkJobAutoStart() {
+  const now = new Date();
+  let changed = false;
+  state.jobs.forEach(job => {
+    if (job.status === 'upcoming') {
+      const jobDateTime = new Date(`${job.date}T${job.time || '00:00'}`);
+      if (jobDateTime <= now) {
+        job.status = 'ongoing';
+        changed = true;
+      }
+    }
+  });
+  if (changed) {
+    saveState(state);
+    renderAll();
+  }
+}
+
+setInterval(checkJobAutoStart, 20000);
+
 // ---------- Home page: mini finance + combined reminders ----------
 function renderHomeStats() {
   const now = new Date();
@@ -721,8 +736,6 @@ document.getElementById('jobForm').addEventListener('submit', (e) => {
 });
 
 // ---------- Staff ----------
-let expandedStaffId = null;
-
 function toWhatsappPhone(phone) {
   const digits = normalizePhone(phone).replace('+', '');
   return digits.startsWith('0') ? '972' + digits.slice(1) : digits;
@@ -734,52 +747,36 @@ function renderStaff() {
   document.getElementById('staffCount').textContent = state.staff.length;
   empty.classList.toggle('visible', state.staff.length === 0);
 
-  list.innerHTML = state.staff.map(s => {
-    const expanded = expandedStaffId === s.id;
-    return `
-    <div class="staff-chip ${expanded ? 'expanded' : ''}" data-id="${s.id}">
-      <div class="staff-chip-row" data-action="toggle-expand">
-        <span class="staff-avatar">${escapeHtml(s.name.trim().charAt(0))}</span>
-        <span class="staff-info">
-          <span class="staff-name">${escapeHtml(s.name)}</span>
-          <span class="staff-role">${escapeHtml(s.role || '')}</span>
-        </span>
-        <button class="staff-remove" data-action="delete" title="הסרת עובד" data-stop>✕</button>
-      </div>
-      ${expanded ? `
-        <div class="staff-expand-panel" data-stop>
-          ${s.phone ? `
-            <a class="icon-btn" href="tel:${normalizePhone(s.phone)}" title="התקשרות" aria-label="התקשרות">${ICONS.phone}</a>
-            <a class="icon-btn icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(s.phone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>
-          ` : `<p class="empty-hint">לא הוגדר מספר טלפון.</p>`}
-        </div>` : ''}
-    </div>`;
-  }).join('');
+  list.innerHTML = state.staff.map(s => `
+    <div class="staff-chip" data-id="${s.id}">
+      <button class="staff-remove" data-action="delete" title="הסרת עובד" aria-label="הסרת עובד">✕</button>
+      <span class="staff-avatar">${escapeHtml(s.name.trim().charAt(0))}</span>
+      <span class="staff-info">
+        <span class="staff-name">${escapeHtml(s.name)}</span>
+        <span class="staff-role">${escapeHtml(s.role || '')}</span>
+      </span>
+      ${s.phone ? `
+        <div class="staff-contact-row">
+          <a class="icon-btn" href="tel:${normalizePhone(s.phone)}" title="התקשרות" aria-label="התקשרות">${ICONS.phone}</a>
+          <a class="icon-btn icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(s.phone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>
+        </div>
+      ` : `<p class="empty-hint">לא הוגדר מספר טלפון.</p>`}
+    </div>`).join('');
 }
 
 document.getElementById('staffList').addEventListener('click', (e) => {
-  const chip = e.target.closest('.staff-chip');
-  if (!chip) return;
-  const id = chip.dataset.id;
-
   const delBtn = e.target.closest('[data-action="delete"]');
-  if (delBtn) {
-    const s = state.staff.find(x => x.id === id);
-    askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(ok => {
-      if (!ok) return;
-      state.staff = state.staff.filter(x => x.id !== id);
-      state.jobs.forEach(j => { if (j.staffIds) j.staffIds = j.staffIds.filter(sid => sid !== id); });
-      if (expandedStaffId === id) expandedStaffId = null;
-      saveState(state);
-      renderAll();
-    });
-    return;
-  }
-
-  if (e.target.closest('[data-stop]')) return;
-
-  expandedStaffId = expandedStaffId === id ? null : id;
-  renderStaff();
+  if (!delBtn) return;
+  const chip = e.target.closest('.staff-chip');
+  const id = chip.dataset.id;
+  const s = state.staff.find(x => x.id === id);
+  askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(ok => {
+    if (!ok) return;
+    state.staff = state.staff.filter(x => x.id !== id);
+    state.jobs.forEach(j => { if (j.staffIds) j.staffIds = j.staffIds.filter(sid => sid !== id); });
+    saveState(state);
+    renderAll();
+  });
 });
 
 document.getElementById('staffForm').addEventListener('submit', (e) => {
@@ -1506,4 +1503,5 @@ function renderAll() {
 
 renderAll();
 checkReminders();
+checkJobAutoStart();
 showPage(activePage);
