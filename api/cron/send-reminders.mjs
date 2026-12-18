@@ -59,6 +59,13 @@ export const POST = handleSchedule(async () => {
         pushesSent += 1;
       } catch (err) {
         pushesFailed += 1;
+        console.error(JSON.stringify({
+          pushError: true,
+          subscriptionId: sub.id,
+          statusCode: err.statusCode,
+          body: err.body,
+          message: err.message
+        }));
         if (err.statusCode === 404 || err.statusCode === 410) {
           await query('delete from push_subscriptions where id = $1', [sub.id]);
           subscriptionsPruned += 1;
