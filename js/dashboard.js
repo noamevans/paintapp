@@ -3,7 +3,7 @@
 // ===================================================
 
 const STORAGE_KEY = 'tzviaBenoamDashboard_v1';
-const VAPID_PUBLIC_KEY = 'BFf-p60XIF-sQps7KmoOFymgG5zqbUnG4EH6xLvdhIrkQ-xlKHhKEohfikOcgggeyvSmVagaiMJwPg3K5F5_Dv4';
+const VAPID_PUBLIC_KEY = 'BDRrMD3VS1ZqQBqkq7wyTouC_5_c_eMWGNv2AcmNIdWrqjHTW8COeBUu1dnOvqiGZLApr-OLsd7HTC78LVSb0dI';
 
 // e.target.closest() is unreliable here: picking a day re-renders the calendar grid,
 // which detaches the clicked button from the DOM before this bubbles to document
@@ -959,12 +959,25 @@ async function ensurePushSubscribed(regParam) {
     if (Notification.permission !== 'granted') return false;
 
     const reg = regParam || await navigator.serviceWorker.ready;
+    const desiredKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
     let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const existingKey = sub.options && sub.options.applicationServerKey
+        ? new Uint8Array(sub.options.applicationServerKey)
+        : null;
+      const keyChanged = !existingKey || existingKey.length !== desiredKey.length ||
+        !existingKey.every((b, i) => b === desiredKey[i]);
+      if (keyChanged) {
+        await sub.unsubscribe();
+        sub = null;
+      }
+    }
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        applicationServerKey: desiredKey
       });
+      pushSyncedThisSession = false;
     }
     if (!pushSyncedThisSession) {
       await fetch('/api/push?action=subscribe', {
