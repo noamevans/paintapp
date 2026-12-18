@@ -254,6 +254,7 @@ async function bootstrapApp() {
   const nav = document.getElementById('bottomNav');
 
   const me = await fetchMe();
+  if (window.renderAuth) window.renderAuth(me.user);
 
   if (!me.user) {
     authGate.hidden = false;
@@ -1143,11 +1144,18 @@ document.getElementById('staffList').addEventListener('click', (e) => {
   });
 });
 
-function openInviteModal(url, name) {
+function openInviteModal(url, name, email) {
   document.getElementById('inviteStaffName').textContent = name;
   document.getElementById('inviteLinkInput').value = url;
   document.getElementById('inviteWhatsappBtn').href =
     `https://wa.me/?text=${encodeURIComponent(`היי ${name}, הצטרף/י אליי בניהול העסק דרך הקישור הבא: ${url}`)}`;
+  const emailBtn = document.getElementById('inviteEmailBtn');
+  if (email) {
+    emailBtn.hidden = false;
+    emailBtn.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('הזמנה לניהול העסק')}&body=${encodeURIComponent(`היי ${name},\n\nהצטרף/י אליי בניהול העסק דרך הקישור הבא (התחברות עם חשבון Google):\n${url}`)}`;
+  } else {
+    emailBtn.hidden = true;
+  }
   openModal('invite');
 }
 
@@ -1165,6 +1173,7 @@ document.getElementById('staffForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const name = fd.get('name').trim();
+  const email = fd.get('email').trim();
   const accessRole = fd.get('accessRole');
   const res = await fetch('/api/staff', {
     method: 'POST',
@@ -1184,7 +1193,7 @@ document.getElementById('staffForm').addEventListener('submit', async (e) => {
     });
     if (inviteRes.ok) {
       const { url } = await inviteRes.json();
-      openInviteModal(url, name);
+      openInviteModal(url, name, email);
     }
   }
 });

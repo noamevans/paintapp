@@ -325,6 +325,7 @@
         <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
         <label>תפקיד <input type="text" name="role" placeholder="לדוגמה: צבע ראשי"></label>
       </div>
+      <label>אימייל (אופציונלי, לשליחת ההזמנה) <input type="email" name="email" placeholder="name@example.com"></label>
       <label>רמת גישה ללוח הבקרה
         <select name="accessRole" id="staffAccessRole">
           <option value="worker" disabled>עובד — גישה מוגבלת (בקרוב)</option>
@@ -343,12 +344,13 @@
       <button class="modal-close" data-close>✕</button>
     </div>
     <div class="contact-form">
-      <p class="form-note">שלחו את הקישור הזה ל<strong id="inviteStaffName"></strong> כדי שיוכל/תוכל להתחבר ולקבל גישה מלאה לעסק.</p>
+      <p class="form-note">שלחו את הקישור הזה ל<strong id="inviteStaffName"></strong> כדי שיוכל/תוכל להתחבר ולקבל גישה מלאה לעסק. ההתחברות נעשית עם חשבון Google של העובד/ת עצמו/ה — אין צורך בסיסמה.</p>
       <label>קישור הזמנה <input type="text" id="inviteLinkInput" readonly></label>
       <div class="form-row">
         <button type="button" class="btn btn-ghost btn-full" id="inviteCopyBtn">העתקת קישור</button>
         <a class="btn btn-primary btn-full" id="inviteWhatsappBtn" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
       </div>
+      <a class="btn btn-ghost btn-full" id="inviteEmailBtn" hidden>שליחה במייל</a>
     </div>
   </div>
 

@@ -5,7 +5,7 @@ const { getBusinessForUser } = require('./_lib/business');
 async function handleCollection(req, res, business) {
   if (req.method === 'GET') {
     const { rows } = await query(
-      'select id, description, amount, date, category from expenses where business_id = $1 order by created_at asc',
+      'select id, description, amount::float8 as amount, date, category from expenses where business_id = $1 order by created_at asc',
       [business.id]
     );
     res.status(200).json({ expenses: rows });
@@ -24,7 +24,7 @@ async function handleCollection(req, res, business) {
     }
     const { rows } = await query(
       `insert into expenses (business_id, description, amount, date, category) values ($1, $2, $3, $4, $5)
-       returning id, description, amount, date, category`,
+       returning id, description, amount::float8 as amount, date, category`,
       [business.id, description.trim(), Number(amount) || 0, date, category || null]
     );
     res.status(200).json({ expense: rows[0] });

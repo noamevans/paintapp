@@ -3,7 +3,7 @@ const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 
 const JOB_SELECT = `id, title, description, location, contact_name as "contactName",
-  contact_phone as "contactPhone", date, time, price, status, staff_ids as "staffIds"`;
+  contact_phone as "contactPhone", date, time, price::float8 as price, status, staff_ids as "staffIds"`;
 
 async function handleCollection(req, res, business) {
   if (req.method === 'GET') {

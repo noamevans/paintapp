@@ -4,19 +4,6 @@
 
 const GOOGLE_CLIENT_ID = '460729421632-1cod4ocnq0v24r0bhbjvufl8um263eir.apps.googleusercontent.com';
 
-const AUTH_KEY = 'tzviaBenoamUser_v1';
-
-function decodeJwt(token) {
-  const payload = token.split('.')[1];
-  const json = decodeURIComponent(
-    atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
-      .split('')
-      .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-      .join('')
-  );
-  return JSON.parse(json);
-}
-
 async function handleGoogleSignIn(response) {
   const res = await fetch('/api/auth?action=google', {
     method: 'POST',
@@ -27,28 +14,25 @@ async function handleGoogleSignIn(response) {
     alert('ההתחברות נכשלה, נסו שוב.');
     return;
   }
-  const payload = decodeJwt(response.credential);
-  const user = { name: payload.name, email: payload.email, picture: payload.picture };
-  localStorage.setItem(AUTH_KEY, JSON.stringify(user));
-  renderAuth();
   if (window.bootstrapApp) await window.bootstrapApp();
 }
 
 async function signOut() {
   await fetch('/api/auth?action=logout', { method: 'POST' });
-  localStorage.removeItem(AUTH_KEY);
   if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
-  renderAuth();
+  renderAuth(null);
   if (window.bootstrapApp) await window.bootstrapApp();
 }
 
-function renderAuth() {
-  const raw = localStorage.getItem(AUTH_KEY);
+// Driven solely by the server session (via /api/me in bootstrapApp), never by
+// client-side storage — a stale localStorage flag previously could disagree with
+// the real cookie-based session (e.g. in standalone PWA mode) and leave the
+// Google sign-in button shown on top of the account menu despite being signed in.
+function renderAuth(user) {
   const signInBtn = document.getElementById('googleSignInBtn');
   const menuWrap = document.getElementById('accountMenuWrap');
 
-  if (raw) {
-    const user = JSON.parse(raw);
+  if (user) {
     signInBtn.hidden = true;
     menuWrap.hidden = false;
     document.getElementById('accountDropdownName').textContent = user.name || '';
@@ -58,6 +42,7 @@ function renderAuth() {
     signInBtn.hidden = false;
   }
 }
+window.renderAuth = renderAuth;
 
 // ---------- Account dropdown (person icon in the header) ----------
 function closeAccountMenu() {
