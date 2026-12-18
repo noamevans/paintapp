@@ -3,6 +3,7 @@
 // ===================================================
 
 const STORAGE_KEY = 'tzviaBenoamDashboard_v1';
+const VAPID_PUBLIC_KEY = 'BFf-p60XIF-sQps7KmoOFymgG5zqbUnG4EH6xLvdhIrkQ-xlKHhKEohfikOcgggeyvSmVagaiMJwPg3K5F5_Dv4';
 
 // e.target.closest() is unreliable here: picking a day re-renders the calendar grid,
 // which detaches the clicked button from the DOM before this bubbles to document
@@ -221,6 +222,27 @@ async function bootstrapApp() {
   main.hidden = false;
   nav.hidden = false;
   applyBusinessBranding(me.business);
+
+  const migratedFlag = STORAGE_KEY + '_remindersMigrated';
+  if (!localStorage.getItem(migratedFlag) && state.reminders.length > 0) {
+    await Promise.all(state.reminders.map(r => fetch('/api/reminders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: r.text, datetime: r.datetime, jobId: r.jobId, quoteId: r.quoteId, staffId: r.staffId })
+    })));
+  }
+  localStorage.setItem(migratedFlag, '1');
+  await fetchReminders();
+  renderJobs();
+  renderQuotes();
+  renderHomeReminders();
+
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      if (Notification.permission === 'granted') await ensurePushSubscribed(reg);
+    } catch (e) { /* unsupported or blocked — push just won't be available this session */ }
+  }
 }
 window.bootstrapApp = bootstrapApp;
 
@@ -288,6 +310,11 @@ function openSettingsModal() {
   } else {
     preview.hidden = true;
   }
+  const pushBtn = document.getElementById('enablePushBtn');
+  pushBtn.disabled = false;
+  pushBtn.textContent = ('Notification' in window && Notification.permission === 'granted')
+    ? 'התראות מופעלות ✓'
+    : 'הפעלת התראות בנייד';
   openModal('settings');
 }
 document.getElementById('settingsBtn').addEventListener('click', () => {
@@ -333,6 +360,18 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     closeModals();
   } finally {
     submitBtn.disabled = false;
+  }
+});
+
+document.getElementById('enablePushBtn').addEventListener('click', async (e) => {
+  const btn = e.target;
+  btn.disabled = true;
+  const ok = await ensurePushSubscribed();
+  btn.disabled = false;
+  if (ok) {
+    btn.textContent = 'התראות מופעלות ✓';
+  } else {
+    alert('לא ניתן להפעיל התראות בדפדפן/מכשיר זה, או שההרשאה נדחתה.');
   }
 });
 
@@ -625,10 +664,10 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
       saveState(state);
       renderAll();
     } else {
-      askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(ok => {
+      askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
         state.jobs = state.jobs.filter(j => j.id !== id);
-        state.reminders = state.reminders.filter(r => r.jobId !== id);
+        await deleteRemindersMatching(r => r.jobId === id);
         saveState(state);
         renderAll();
       });
@@ -661,10 +700,12 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
 
   const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
   if (removeReminderBtn) {
-    state.reminders = state.reminders.filter(r => r.id !== removeReminderBtn.dataset.reminderId);
-    saveState(state);
-    renderJobs();
-    renderHomeReminders();
+    (async () => {
+      await fetch(`/api/reminders/${removeReminderBtn.dataset.reminderId}`, { method: 'DELETE' });
+      await fetchReminders();
+      renderJobs();
+      renderHomeReminders();
+    })();
     return;
   }
 
@@ -679,10 +720,10 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
         renderAll();
       });
     } else if (action === 'delete') {
-      askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(ok => {
+      askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
         state.jobs = state.jobs.filter(j => j.id !== id);
-        state.reminders = state.reminders.filter(r => r.jobId !== id);
+        await deleteRemindersMatching(r => r.jobId === id);
         if (expandedJobId === id) expandedJobId = null;
         saveState(state);
         renderAll();
@@ -740,47 +781,36 @@ function openAddReminderGeneric() {
   openModal('reminder');
 }
 
-document.getElementById('reminderForm').addEventListener('submit', (e) => {
+document.getElementById('reminderForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const date = fd.get('date');
   const time = fd.get('time');
   if (!date || !time) return;
   const [hostType, hostId] = (fd.get('hostRef') || ':').split(':');
-  state.reminders.push({
-    id: uid(),
-    text: fd.get('text').trim(),
-    datetime: `${date}T${time}`,
-    jobId: hostType === 'job' ? hostId : null,
-    quoteId: hostType === 'quote' ? hostId : null,
-    staffId: fd.get('staffId') || null,
-    notified: false
+  const res = await fetch('/api/reminders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text: fd.get('text').trim(),
+      datetime: `${date}T${time}`,
+      jobId: hostType === 'job' ? hostId : null,
+      quoteId: hostType === 'quote' ? hostId : null,
+      staffId: fd.get('staffId') || null
+    })
   });
-  saveState(state);
+  if (!res.ok) {
+    alert('לא ניתן היה לשמור את התזכורת, נסו שוב.');
+    return;
+  }
+  const { reminder } = await res.json();
+  state.reminders.push(reminder);
   closeModals();
-  requestNotificationPermission();
+  ensurePushSubscribed();
   renderJobs();
   renderQuotes();
   renderHomeReminders();
 });
-
-function requestNotificationPermission() {
-  if ('Notification' in window && Notification.permission === 'default') {
-    Notification.requestPermission();
-  }
-}
-
-function fireReminderNotification(reminder, hostTitle) {
-  const title = reminder.text || hostTitle;
-  const body = hostTitle && reminder.text ? hostTitle : '';
-  if ('Notification' in window && Notification.permission === 'granted') {
-    try {
-      new Notification(title, body ? { body } : {});
-      return;
-    } catch (e) { /* constructing Notification directly can throw on some mobile browsers; fall through to alert */ }
-  }
-  alert(body ? `${title}\n${body}` : title);
-}
 
 function reminderHostTitle(r) {
   if (r.jobId) return state.jobs.find(j => j.id === r.jobId)?.title || '';
@@ -788,25 +818,77 @@ function reminderHostTitle(r) {
   return '';
 }
 
-function checkReminders() {
-  const now = new Date();
-  let changed = false;
-  state.reminders.forEach(r => {
-    if (!r.notified && new Date(r.datetime) <= now) {
-      fireReminderNotification(r, reminderHostTitle(r));
-      r.notified = true;
-      changed = true;
-    }
-  });
-  if (changed) {
-    saveState(state);
-    renderJobs();
-    renderQuotes();
-    renderHomeReminders();
-  }
+// Notifications now arrive via a real Web Push subscription (see below), delivered by a
+// server-side schedule even when the app is closed. This just keeps "past" styling fresh.
+function refreshReminderDisplays() {
+  renderJobs();
+  renderQuotes();
+  renderHomeReminders();
 }
 
-setInterval(checkReminders, 20000);
+setInterval(refreshReminderDisplays, 20000);
+
+async function fetchReminders() {
+  try {
+    const res = await fetch('/api/reminders');
+    const data = await res.json();
+    state.reminders = data.reminders || [];
+  } catch (e) { /* keep whatever was already in state.reminders */ }
+}
+
+async function deleteRemindersMatching(matchFn) {
+  await Promise.all(state.reminders.filter(matchFn).map(r => fetch(`/api/reminders/${r.id}`, { method: 'DELETE' })));
+  await fetchReminders();
+}
+
+async function patchRemindersMatching(matchFn, patch) {
+  await Promise.all(state.reminders.filter(matchFn).map(r => fetch(`/api/reminders/${r.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch)
+  })));
+  await fetchReminders();
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
+}
+
+let pushSyncedThisSession = false;
+async function ensurePushSubscribed(regParam) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+  if (Notification.permission === 'denied') return false;
+  try {
+    if (Notification.permission === 'default') {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') return false;
+    }
+    if (Notification.permission !== 'granted') return false;
+
+    const reg = regParam || await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+    if (!pushSyncedThisSession) {
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sub.toJSON())
+      });
+      pushSyncedThisSession = true;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 
 // ---------- Auto-start projects once their date/time arrives ----------
 function checkJobAutoStart() {
@@ -955,11 +1037,11 @@ document.getElementById('staffList').addEventListener('click', (e) => {
   const chip = e.target.closest('.staff-chip');
   const id = chip.dataset.id;
   const s = state.staff.find(x => x.id === id);
-  askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(ok => {
+  askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(async ok => {
     if (!ok) return;
     state.staff = state.staff.filter(x => x.id !== id);
     state.jobs.forEach(j => { if (j.staffIds) j.staffIds = j.staffIds.filter(sid => sid !== id); });
-    state.reminders.forEach(r => { if (r.staffId === id) r.staffId = null; });
+    await patchRemindersMatching(r => r.staffId === id, { staffId: null });
     saveState(state);
     renderAll();
   });
@@ -1259,7 +1341,7 @@ document.getElementById('quoteForm').addEventListener('submit', (e) => {
 function approveQuote(id) {
   const q = state.quotes.find(x => x.id === id);
   if (!q) return;
-  askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה פרויקט חדש?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת פרויקט' }).then(ok => {
+  askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה פרויקט חדש?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת פרויקט' }).then(async ok => {
     if (!ok) return;
     const newJobId = uid();
     state.jobs.push({
@@ -1275,9 +1357,7 @@ function approveQuote(id) {
       staffIds: [],
       status: 'upcoming'
     });
-    state.reminders.forEach(r => {
-      if (r.quoteId === id) { r.quoteId = null; r.jobId = newJobId; }
-    });
+    await patchRemindersMatching(r => r.quoteId === id, { quoteId: null, jobId: newJobId });
     state.quotes = state.quotes.filter(x => x.id !== id);
     saveState(state);
     renderAll();
@@ -1346,10 +1426,12 @@ document.getElementById('quotesPage').addEventListener('click', (e) => {
 
   const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
   if (removeReminderBtn) {
-    state.reminders = state.reminders.filter(r => r.id !== removeReminderBtn.dataset.reminderId);
-    saveState(state);
-    renderQuotes();
-    renderHomeReminders();
+    (async () => {
+      await fetch(`/api/reminders/${removeReminderBtn.dataset.reminderId}`, { method: 'DELETE' });
+      await fetchReminders();
+      renderQuotes();
+      renderHomeReminders();
+    })();
     return;
   }
 
@@ -1359,10 +1441,10 @@ document.getElementById('quotesPage').addEventListener('click', (e) => {
     if (action === 'edit') {
       openEditQuote(id);
     } else if (action === 'delete') {
-      askConfirm(`למחוק את הצעת המחיר "${q.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת הצעת מחיר', okLabel: 'מחיקה', danger: true }).then(ok => {
+      askConfirm(`למחוק את הצעת המחיר "${q.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת הצעת מחיר', okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
         state.quotes = state.quotes.filter(x => x.id !== id);
-        state.reminders = state.reminders.filter(r => r.quoteId !== id);
+        await deleteRemindersMatching(r => r.quoteId === id);
         saveState(state);
         renderAll();
       });
@@ -1695,7 +1777,6 @@ function renderAll() {
 }
 
 renderAll();
-checkReminders();
 checkJobAutoStart();
 showPage(activePage);
 bootstrapApp();

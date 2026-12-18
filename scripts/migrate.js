@@ -25,6 +25,34 @@ create table if not exists businesses (
 );
 
 create unique index if not exists businesses_owner_user_id_idx on businesses(owner_user_id);
+
+create table if not exists reminders (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid references users(id) not null,
+  text text not null,
+  datetime text not null,
+  job_id text,
+  quote_id text,
+  staff_id text,
+  notified boolean not null default false,
+  notified_at timestamptz,
+  created_at timestamptz default now()
+);
+
+create index if not exists reminders_owner_user_id_idx on reminders(owner_user_id);
+create index if not exists reminders_due_idx on reminders(datetime) where notified = false;
+
+create table if not exists push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) not null,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz default now()
+);
+
+create index if not exists push_subscriptions_user_id_idx on push_subscriptions(user_id);
 `;
 
 async function main() {

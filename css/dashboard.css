@@ -977,6 +977,13 @@ body {
 .modal-close:hover { color: var(--ink); }
 
 .modal .contact-form { padding: 0; box-shadow: none; gap: 14px; }
+.settings-notifications {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(18,42,77,0.1);
+}
+.settings-notifications h4 { margin: 0 0 4px; font-size: 0.95rem; }
+.settings-notifications .empty-hint { margin: 0 0 12px; }
 .modal select {
   font-family: inherit;
   font-size: 0.98rem;
