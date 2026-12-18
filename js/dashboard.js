@@ -577,6 +577,14 @@ document.getElementById('quickAddReminder').addEventListener('click', () => {
   closeQuickAddMenu();
   openAddReminderGeneric();
 });
+document.getElementById('quickAddTask').addEventListener('click', () => {
+  closeQuickAddMenu();
+  openAddTask();
+});
+document.getElementById('quickAddExpense').addEventListener('click', () => {
+  closeQuickAddMenu();
+  openAddExpenseModal();
+});
 
 // ---------- Modal handling ----------
 const overlay = document.getElementById('modalOverlay');
@@ -645,13 +653,14 @@ function openAddStaffModal() {
   document.getElementById('staffForm').reset();
   openModal('staff');
 }
-document.getElementById('openAddExpense').addEventListener('click', () => {
+function openAddExpenseModal() {
   const form = document.getElementById('expenseForm');
   form.reset();
   form.date.value = todayISO();
   expenseReceiptDropzone.reset();
   openModal('expense');
-});
+}
+document.getElementById('openAddExpense').addEventListener('click', openAddExpenseModal);
 
 document.getElementById('expenseReceiptInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];

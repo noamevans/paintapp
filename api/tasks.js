@@ -51,6 +51,8 @@ async function handleItem(req, res, business, id) {
     if (Object.prototype.hasOwnProperty.call(body, 'dueDate')) {
       params.push(body.dueDate || null);
       setClauses.push(`due_date = $${params.length}`);
+      // Re-arm the 5-day/1-day due-soon push reminders whenever the due date changes.
+      setClauses.push('notified_5d = false', 'notified_1d = false');
     }
     if (Object.prototype.hasOwnProperty.call(body, 'staffIds')) {
       params.push(JSON.stringify(body.staffIds || []));

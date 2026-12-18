@@ -65,7 +65,7 @@ async function handleItem(req, res, business, id) {
     }
     const { rows } = await query(
       `update jobs set title = $3, description = $4, location = $5, contact_name = $6, contact_phone = $7,
-         date = $8, time = $9, price = $10, staff_ids = $11
+         date = $8, time = $9, price = $10, staff_ids = $11, notified_5d = false, notified_1d = false
        where id = $1 and business_id = $2
        returning ${JOB_SELECT}`,
       [

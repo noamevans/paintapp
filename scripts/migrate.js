@@ -163,6 +163,11 @@ create index if not exists tasks_business_id_idx on tasks(business_id);
 
 alter table tasks add column if not exists due_date text;
 alter table tasks add column if not exists staff_ids jsonb not null default '[]';
+alter table tasks add column if not exists notified_5d boolean not null default false;
+alter table tasks add column if not exists notified_1d boolean not null default false;
+
+alter table jobs add column if not exists notified_5d boolean not null default false;
+alter table jobs add column if not exists notified_1d boolean not null default false;
 
 alter table expenses add column if not exists receipt_data_url text;
 `;

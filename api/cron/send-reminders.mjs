@@ -17,70 +17,159 @@ function nowIsraelString() {
   return parts.replace(' ', 'T');
 }
 
+// Calendar-day-only arithmetic in Israel's timezone, used for the "N days before due date"
+// task/job reminders (which only ever store a plain YYYY-MM-DD date, no time).
+function israelDateStringOffset(days) {
+  const d = new Date(Date.now() + days * 86400000);
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Jerusalem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(d);
+}
+
+const subscriptionsByBusiness = new Map();
+async function getSubscriptionsForBusiness(businessId) {
+  if (!subscriptionsByBusiness.has(businessId)) {
+    const { rows } = await query(
+      `select ps.* from push_subscriptions ps
+       join business_members bm on bm.user_id = ps.user_id
+       where bm.business_id = $1`,
+      [businessId]
+    );
+    subscriptionsByBusiness.set(businessId, rows);
+  }
+  return subscriptionsByBusiness.get(businessId);
+}
+
+async function sendPushToBusiness(businessId, payload, stats) {
+  const subs = await getSubscriptionsForBusiness(businessId);
+  for (const sub of subs) {
+    try {
+      await sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        payload
+      );
+      stats.pushesSent += 1;
+    } catch (err) {
+      stats.pushesFailed += 1;
+      console.error(JSON.stringify({
+        pushError: true,
+        subscriptionId: sub.id,
+        statusCode: err.statusCode,
+        body: err.body,
+        message: err.message
+      }));
+      const isVapidMismatch = err.statusCode === 400 && /VapidPkHashMismatch/.test(err.body || '');
+      if (err.statusCode === 404 || err.statusCode === 410 || isVapidMismatch) {
+        await query('delete from push_subscriptions where id = $1', [sub.id]);
+        stats.subscriptionsPruned += 1;
+      }
+    }
+  }
+}
+
 export const POST = handleSchedule(async () => {
   const nowStr = nowIsraelString();
+  const in5Days = israelDateStringOffset(5);
+  const in1Day = israelDateStringOffset(1);
+
+  const stats = {
+    remindersProcessed: 0,
+    tasksNotified: 0,
+    jobsNotified: 0,
+    pushesSent: 0,
+    pushesFailed: 0,
+    subscriptionsPruned: 0
+  };
+
+  // --- Manual reminders (exact date/time) ---
   const { rows: dueReminders } = await query(
     'select id, text, business_id as "businessId" from reminders where notified = false and datetime <= $1',
     [nowStr]
   );
-
-  let pushesSent = 0;
-  let pushesFailed = 0;
-  let subscriptionsPruned = 0;
-
-  const subscriptionsByBusiness = new Map();
   for (const reminder of dueReminders) {
-    if (!subscriptionsByBusiness.has(reminder.businessId)) {
-      const { rows } = await query(
-        `select ps.* from push_subscriptions ps
-         join business_members bm on bm.user_id = ps.user_id
-         where bm.business_id = $1`,
-        [reminder.businessId]
-      );
-      subscriptionsByBusiness.set(reminder.businessId, rows);
-    }
-  }
-
-  for (const reminder of dueReminders) {
-    const subs = subscriptionsByBusiness.get(reminder.businessId) || [];
     const payload = JSON.stringify({
       title: 'מאנג׳ר — תזכורת',
       body: reminder.text,
       tag: 'reminder-' + reminder.id,
       url: '/dashboard.html'
     });
-
-    for (const sub of subs) {
-      try {
-        await sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          payload
-        );
-        pushesSent += 1;
-      } catch (err) {
-        pushesFailed += 1;
-        console.error(JSON.stringify({
-          pushError: true,
-          subscriptionId: sub.id,
-          statusCode: err.statusCode,
-          body: err.body,
-          message: err.message
-        }));
-        const isVapidMismatch = err.statusCode === 400 && /VapidPkHashMismatch/.test(err.body || '');
-        if (err.statusCode === 404 || err.statusCode === 410 || isVapidMismatch) {
-          await query('delete from push_subscriptions where id = $1', [sub.id]);
-          subscriptionsPruned += 1;
-        }
-      }
-    }
-
+    await sendPushToBusiness(reminder.businessId, payload, stats);
     await query('update reminders set notified = true, notified_at = now() where id = $1', [reminder.id]);
   }
+  stats.remindersProcessed = dueReminders.length;
 
-  console.log(JSON.stringify({
-    remindersProcessed: dueReminders.length,
-    pushesSent,
-    pushesFailed,
-    subscriptionsPruned
-  }));
+  // --- Tasks: due-soon reminders at 5 days and 1 day before the due date ---
+  const { rows: tasks5d } = await query(
+    `select id, text, business_id as "businessId" from tasks
+     where done = false and notified_5d = false and due_date is not null and due_date <= $1`,
+    [in5Days]
+  );
+  for (const task of tasks5d) {
+    const payload = JSON.stringify({
+      title: 'מאנג׳ר — משימה מתקרבת',
+      body: `${task.text} — בעוד 5 ימים או פחות`,
+      tag: 'task-5d-' + task.id,
+      url: '/dashboard.html'
+    });
+    await sendPushToBusiness(task.businessId, payload, stats);
+    await query('update tasks set notified_5d = true where id = $1', [task.id]);
+    stats.tasksNotified += 1;
+  }
+
+  const { rows: tasks1d } = await query(
+    `select id, text, business_id as "businessId" from tasks
+     where done = false and notified_1d = false and due_date is not null and due_date <= $1`,
+    [in1Day]
+  );
+  for (const task of tasks1d) {
+    const payload = JSON.stringify({
+      title: 'מאנג׳ר — משימה דחופה',
+      body: `${task.text} — מחר או היום`,
+      tag: 'task-1d-' + task.id,
+      url: '/dashboard.html'
+    });
+    await sendPushToBusiness(task.businessId, payload, stats);
+    await query('update tasks set notified_1d = true where id = $1', [task.id]);
+    stats.tasksNotified += 1;
+  }
+
+  // --- Jobs: starting-soon reminders at 5 days and 1 day before the job date ---
+  const { rows: jobs5d } = await query(
+    `select id, title, business_id as "businessId" from jobs
+     where status <> 'completed' and notified_5d = false and date is not null and date <= $1`,
+    [in5Days]
+  );
+  for (const job of jobs5d) {
+    const payload = JSON.stringify({
+      title: 'מאנג׳ר — פרויקט מתקרב',
+      body: `${job.title} — בעוד 5 ימים או פחות`,
+      tag: 'job-5d-' + job.id,
+      url: '/dashboard.html'
+    });
+    await sendPushToBusiness(job.businessId, payload, stats);
+    await query('update jobs set notified_5d = true where id = $1', [job.id]);
+    stats.jobsNotified += 1;
+  }
+
+  const { rows: jobs1d } = await query(
+    `select id, title, business_id as "businessId" from jobs
+     where status <> 'completed' and notified_1d = false and date is not null and date <= $1`,
+    [in1Day]
+  );
+  for (const job of jobs1d) {
+    const payload = JSON.stringify({
+      title: 'מאנג׳ר — פרויקט מחר',
+      body: `${job.title} — מתחיל מחר או היום`,
+      tag: 'job-1d-' + job.id,
+      url: '/dashboard.html'
+    });
+    await sendPushToBusiness(job.businessId, payload, stats);
+    await query('update jobs set notified_1d = true where id = $1', [job.id]);
+    stats.jobsNotified += 1;
+  }
+
+  console.log(JSON.stringify(stats));
 });
