@@ -1269,8 +1269,14 @@ body {
 .checkbox-field input { width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
 
 /* A worker/restricted-manager can't see money anywhere; an edit-less member can't mutate anything.
-   Quick-add menu items are gated directly via their `hidden` property in applyRoleGating(). */
-body.no-money .job-price-field { display: none !important; }
+   Quick-add menu items are gated directly via their `hidden` property in applyRoleGating().
+   The body starts with these classes already applied (see dashboard.html) and applyRoleGating()
+   only ever removes them once real permissions are confirmed — fail-safe default, not fail-open,
+   so a locally-cached job price can never flash on screen before the server responds. */
+body.no-money .job-price-field,
+body.no-money .job-card-price,
+body.no-money #homeFinanceHead,
+body.no-money #homeFinanceCard { display: none !important; }
 
 body.no-edit .page-add-btn,
 body.no-edit .home-task-actions [data-action="edit-task"],

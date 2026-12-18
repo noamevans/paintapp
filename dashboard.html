@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="css/dashboard.css">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
-<body>
+<body class="no-money no-edit no-task-toggle">
 
 <header class="dash-header">
   <div class="container dash-header-inner">
@@ -144,11 +144,11 @@
       </div>
     </div>
 
-    <div class="page-head">
+    <div class="page-head" id="homeFinanceHead">
       <h2>כספים החודש</h2>
       <button type="button" class="link-btn" data-goto-page="finance">לכל הנתונים הכספיים ›</button>
     </div>
-    <div class="dash-section home-finance-card">
+    <div class="dash-section home-finance-card" id="homeFinanceCard">
       <div class="stats-grid stats-grid-3">
         <div class="stat-card">
           <span class="stat-card-label">הכנסות</span>

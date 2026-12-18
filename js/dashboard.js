@@ -139,7 +139,9 @@ let currentBusiness = null;
 
 // Mirrors api/_lib/permissions.js: owner/partner always have full access; a manager's
 // breadth/edit rights depend on the two flags set at invite time; a worker never does.
-let perms = { role: null, fullAccess: true, canEdit: true, canManageShifts: true, isAdmin: true, staffId: null };
+// Starts locked down (matches the body's default classes in dashboard.html) so a flash of
+// cached local data before the server responds can never show money to a restricted role.
+let perms = { role: null, fullAccess: false, canEdit: false, canManageShifts: false, isAdmin: false, staffId: null };
 
 function computePerms(business) {
   const role = business?.role || null;
