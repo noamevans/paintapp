@@ -172,6 +172,11 @@ function applyRoleGating() {
   document.getElementById('quickAddExpense').hidden = !(perms.fullAccess && perms.canEdit);
   document.getElementById('quickAddStaff').hidden = !perms.isAdmin;
 
+  document.getElementById('openAddJobBtn').hidden = !perms.canEdit;
+  document.getElementById('openAddTask').hidden = !perms.canEdit;
+  document.getElementById('openAddReminderBtn').hidden = !perms.canEdit;
+  document.getElementById('openAddQuoteBtn').hidden = !(perms.fullAccess && perms.canEdit);
+
   const menuItemsVisible = [...document.querySelectorAll('#quickAddMenu .dropdown-item')].some(btn => !btn.hidden);
   document.getElementById('quickAddToggle').hidden = !menuItemsVisible;
 }
@@ -1402,6 +1407,9 @@ function openEditTask(id) {
 }
 
 document.getElementById('openAddTask').addEventListener('click', openAddTask);
+document.getElementById('openAddReminderBtn').addEventListener('click', openAddReminderGeneric);
+document.getElementById('openAddJobBtn').addEventListener('click', openAddJobModal);
+document.getElementById('openAddQuoteBtn').addEventListener('click', openAddQuoteModal);
 
 document.getElementById('taskForm').addEventListener('submit', async (e) => {
   e.preventDefault();

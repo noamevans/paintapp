@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>מאנג׳ר | לוח בקרה</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/dashboard-favicon-32.png">
 <link rel="apple-touch-icon" href="assets/dashboard-apple-touch-icon.png" id="appleTouchIcon">
@@ -103,8 +103,11 @@
   <section class="page active" data-page="home">
 
     <div class="page-head">
-      <h2>תזכורות</h2>
-      <span class="count-badge" id="homeRemindersCount">0</span>
+      <div class="page-head-title">
+        <h2>תזכורות</h2>
+        <span class="count-badge" id="homeRemindersCount">0</span>
+      </div>
+      <button type="button" class="link-btn" id="openAddReminderBtn">הוספת תזכורת ›</button>
     </div>
     <div class="dash-section">
       <div class="home-reminders-list" id="homeRemindersList"></div>
@@ -116,7 +119,7 @@
         <h2>משימות</h2>
         <span class="count-badge" id="homeTasksCount">0</span>
       </div>
-      <button type="button" class="page-add-btn" id="openAddTask" aria-label="הוספת משימה" title="הוספת משימה">+</button>
+      <button type="button" class="link-btn" id="openAddTask" aria-label="הוספת משימה" title="הוספת משימה">הוספת משימה ›</button>
     </div>
     <div class="dash-section">
       <div class="home-tasks-list" id="homeTasksList"></div>
@@ -172,6 +175,7 @@
 
     <div class="page-head">
       <h2>פרויקטים</h2>
+      <button type="button" class="link-btn" id="openAddJobBtn">הוספת פרויקט ›</button>
     </div>
     <div class="dash-section">
 
@@ -209,8 +213,11 @@
   <!-- ===== Page: Quotes ===== -->
   <section class="page" data-page="quotes" id="quotesPage">
     <div class="page-head">
-      <h2>הצעות מחיר</h2>
-      <span class="count-badge" id="quotesCount">0</span>
+      <div class="page-head-title">
+        <h2>הצעות מחיר</h2>
+        <span class="count-badge" id="quotesCount">0</span>
+      </div>
+      <button type="button" class="link-btn" id="openAddQuoteBtn">הוספת הצעת מחיר ›</button>
     </div>
     <div class="dash-section">
       <div class="jobs-list" id="quotesList"></div>
