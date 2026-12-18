@@ -843,29 +843,36 @@ document.getElementById('reminderForm').addEventListener('submit', async (e) => 
   const date = fd.get('date');
   const time = fd.get('time');
   if (!date || !time) return;
-  const [hostType, hostId] = (fd.get('hostRef') || ':').split(':');
-  const res = await fetch('/api/reminders', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text: fd.get('text').trim(),
-      datetime: `${date}T${time}`,
-      jobId: hostType === 'job' ? hostId : null,
-      quoteId: hostType === 'quote' ? hostId : null,
-      staffId: fd.get('staffId') || null
-    })
-  });
-  if (!res.ok) {
-    alert('לא ניתן היה לשמור את התזכורת, נסו שוב.');
-    return;
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn.disabled) return;
+  submitBtn.disabled = true;
+  try {
+    const [hostType, hostId] = (fd.get('hostRef') || ':').split(':');
+    const res = await fetch('/api/reminders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: fd.get('text').trim(),
+        datetime: `${date}T${time}`,
+        jobId: hostType === 'job' ? hostId : null,
+        quoteId: hostType === 'quote' ? hostId : null,
+        staffId: fd.get('staffId') || null
+      })
+    });
+    if (!res.ok) {
+      alert('לא ניתן היה לשמור את התזכורת, נסו שוב.');
+      return;
+    }
+    const { reminder } = await res.json();
+    state.reminders.push(reminder);
+    closeModals();
+    ensurePushSubscribed();
+    renderJobs();
+    renderQuotes();
+    renderHomeReminders();
+  } finally {
+    submitBtn.disabled = false;
   }
-  const { reminder } = await res.json();
-  state.reminders.push(reminder);
-  closeModals();
-  ensurePushSubscribed();
-  renderJobs();
-  renderQuotes();
-  renderHomeReminders();
 });
 
 function reminderHostTitle(r) {
@@ -1070,35 +1077,42 @@ document.getElementById('homeRemindersList').addEventListener('click', (e) => {
 
 document.getElementById('jobForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
-  const id = document.getElementById('jobIdField').value;
-  const data = {
-    title: fd.get('title').trim(),
-    description: fd.get('description').trim(),
-    location: fd.get('location').trim(),
-    contactName: fd.get('contactName').trim(),
-    contactPhone: fd.get('contactPhone').trim(),
-    date: fd.get('date'),
-    time: fd.get('time') || '',
-    price: Number(fd.get('price')) || 0,
-    staffIds: fd.getAll('staffIds')
-  };
-  if (id) {
-    await fetch(`/api/jobs/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  } else {
-    await fetch('/api/jobs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn.disabled) return;
+  submitBtn.disabled = true;
+  try {
+    const fd = new FormData(e.target);
+    const id = document.getElementById('jobIdField').value;
+    const data = {
+      title: fd.get('title').trim(),
+      description: fd.get('description').trim(),
+      location: fd.get('location').trim(),
+      contactName: fd.get('contactName').trim(),
+      contactPhone: fd.get('contactPhone').trim(),
+      date: fd.get('date'),
+      time: fd.get('time') || '',
+      price: Number(fd.get('price')) || 0,
+      staffIds: fd.getAll('staffIds')
+    };
+    if (id) {
+      await fetch(`/api/jobs/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    } else {
+      await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    }
+    await fetchJobs();
+    closeModals();
+    renderAll();
+  } finally {
+    submitBtn.disabled = false;
   }
-  await fetchJobs();
-  closeModals();
-  renderAll();
 });
 
 // ---------- Staff ----------
@@ -1171,30 +1185,37 @@ document.getElementById('inviteCopyBtn').addEventListener('click', async () => {
 
 document.getElementById('staffForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
-  const name = fd.get('name').trim();
-  const email = fd.get('email').trim();
-  const accessRole = fd.get('accessRole');
-  const res = await fetch('/api/staff', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, phone: fd.get('phone').trim(), role: fd.get('role').trim() })
-  });
-  await res.json();
-  await fetchStaff();
-  closeModals();
-  renderAll();
-
-  if (accessRole === 'partner') {
-    const inviteRes = await fetch('/api/invites', {
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn.disabled) return;
+  submitBtn.disabled = true;
+  try {
+    const fd = new FormData(e.target);
+    const name = fd.get('name').trim();
+    const email = fd.get('email').trim();
+    const accessRole = fd.get('accessRole');
+    const res = await fetch('/api/staff', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'partner' })
+      body: JSON.stringify({ name, phone: fd.get('phone').trim(), role: fd.get('role').trim() })
     });
-    if (inviteRes.ok) {
-      const { url } = await inviteRes.json();
-      openInviteModal(url, name, email);
+    await res.json();
+    await fetchStaff();
+    closeModals();
+    renderAll();
+
+    if (accessRole === 'partner') {
+      const inviteRes = await fetch('/api/invites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'partner' })
+      });
+      if (inviteRes.ok) {
+        const { url } = await inviteRes.json();
+        openInviteModal(url, name, email);
+      }
     }
+  } finally {
+    submitBtn.disabled = false;
   }
 });
 
@@ -1238,20 +1259,27 @@ document.getElementById('expensesList').addEventListener('click', (e) => {
 
 document.getElementById('expenseForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
-  await fetch('/api/expenses', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      description: fd.get('description').trim(),
-      amount: Number(fd.get('amount')) || 0,
-      date: fd.get('date'),
-      category: fd.get('category')
-    })
-  });
-  await fetchExpenses();
-  closeModals();
-  renderAll();
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn.disabled) return;
+  submitBtn.disabled = true;
+  try {
+    const fd = new FormData(e.target);
+    await fetch('/api/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        description: fd.get('description').trim(),
+        amount: Number(fd.get('amount')) || 0,
+        date: fd.get('date'),
+        category: fd.get('category')
+      })
+    });
+    await fetchExpenses();
+    closeModals();
+    renderAll();
+  } finally {
+    submitBtn.disabled = false;
+  }
 });
 
 function startOfWeek(d) {
@@ -1450,39 +1478,46 @@ function openEditQuote(id) {
 
 document.getElementById('quoteForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
   const lines = getQuoteLinesFromForm();
   if (lines.length === 0) {
     alert('יש להוסיף לפחות שורה אחת עם תיאור ומחיר');
     return;
   }
-  const id = document.getElementById('quoteIdField').value;
-  const data = {
-    title: fd.get('title').trim(),
-    description: fd.get('description').trim(),
-    contactName: fd.get('contactName').trim(),
-    contactPhone: fd.get('contactPhone').trim(),
-    location: fd.get('location').trim(),
-    validUntil: fd.get('validUntil') || '',
-    jobDate: fd.get('jobDate') || '',
-    lines
-  };
-  if (id) {
-    await fetch(`/api/quotes/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  } else {
-    await fetch('/api/quotes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn.disabled) return;
+  submitBtn.disabled = true;
+  try {
+    const fd = new FormData(e.target);
+    const id = document.getElementById('quoteIdField').value;
+    const data = {
+      title: fd.get('title').trim(),
+      description: fd.get('description').trim(),
+      contactName: fd.get('contactName').trim(),
+      contactPhone: fd.get('contactPhone').trim(),
+      location: fd.get('location').trim(),
+      validUntil: fd.get('validUntil') || '',
+      jobDate: fd.get('jobDate') || '',
+      lines
+    };
+    if (id) {
+      await fetch(`/api/quotes/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    } else {
+      await fetch('/api/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    }
+    await fetchQuotes();
+    closeModals();
+    renderAll();
+  } finally {
+    submitBtn.disabled = false;
   }
-  await fetchQuotes();
-  closeModals();
-  renderAll();
 });
 
 function approveQuote(id) {
