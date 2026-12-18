@@ -4,14 +4,16 @@ const { Pool } = require('pg');
 
 // Reuse a single pool across warm serverless invocations instead of opening
 // a new connection per request.
+function connectionOptions() {
+  return {
+    connectionString: (process.env.POSTGRES_URL || '').replace('sslmode=require', 'sslmode=no-verify'),
+    ssl: { rejectUnauthorized: false }
+  };
+}
+
 let pool;
 function getPool() {
-  if (!pool) {
-    pool = new Pool({
-      connectionString: (process.env.POSTGRES_URL || '').replace('sslmode=require', 'sslmode=no-verify'),
-      ssl: { rejectUnauthorized: false }
-    });
-  }
+  if (!pool) pool = new Pool(connectionOptions());
   return pool;
 }
 
@@ -19,4 +21,23 @@ function query(text, params) {
   return getPool().query(text, params);
 }
 
-module.exports = { query };
+// The /api/health probe gets its own one-connection pool with hard deadlines, so a
+// stalled database can't make probes queue up in the pool real requests use.
+// pg discards a client whose query timed out.
+const HEALTH_TIMEOUT_MS = 3000;
+let healthPool;
+function healthQuery(text) {
+  if (!healthPool) {
+    healthPool = new Pool({
+      ...connectionOptions(),
+      max: 1,
+      connectionTimeoutMillis: HEALTH_TIMEOUT_MS,
+      query_timeout: HEALTH_TIMEOUT_MS,
+      idleTimeoutMillis: 10000
+    });
+    healthPool.on('error', () => {}); // An idle client dying must not crash the function.
+  }
+  return healthPool.query(text);
+}
+
+module.exports = { query, healthQuery };

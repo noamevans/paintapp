@@ -55,13 +55,25 @@ function takeColdStart() {
   return value;
 }
 
+// Public routes that vercel.json rewrites onto another function, keyed by
+// function name and the `resource` query value the rewrite adds.
+const REWRITTEN_ROUTES = {
+  me: { health: '/api/health' },
+  staff: { shifts: '/api/shifts' }
+};
+
+function publicRoute(name, q) {
+  const base = (REWRITTEN_ROUTES[name] && REWRITTEN_ROUTES[name][q.resource]) || `/api/${name}`;
+  return q.id ? `${base}/:id` : base;
+}
+
 // Wrap a Vercel (req, res) handler in a SERVER span. `name` is the function's
 // route segment, e.g. 'jobs' for /api/jobs.
 function withTracing(name, handler) {
   if (!enabled) return handler;
   return async function tracedHandler(req, res) {
     const q = req.query || {};
-    const route = `/api/${name}${q.id ? '/:id' : ''}`;
+    const route = publicRoute(name, q);
     const method = req.method || 'GET';
     const parent = propagation.extract(context.active(), req.headers || {});
     const span = tracer.startSpan(`${method} ${route}`, {
@@ -76,14 +88,18 @@ function withTracing(name, handler) {
       }
     }, parent);
 
+    let thrown = false;
     try {
       return await context.with(trace.setSpan(parent, span), () => handler(req, res));
     } catch (err) {
+      thrown = true;
       span.recordException(err);
       span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
       throw err;
     } finally {
-      const status = res.statusCode || 200;
+      // A throw before anything was sent becomes a 500 from Vercel, even though
+      // res.statusCode still says 200.
+      const status = thrown && !res.headersSent ? 500 : res.statusCode || 200;
       span.setAttribute('http.response.status_code', status);
       if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
       span.end();
