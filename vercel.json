@@ -5,7 +5,8 @@
     { "source": "/api/expenses/:id", "destination": "/api/expenses?id=:id" },
     { "source": "/api/quotes/:id", "destination": "/api/quotes?id=:id" },
     { "source": "/api/staff/:id", "destination": "/api/staff?id=:id" },
-    { "source": "/api/reminders/:id", "destination": "/api/reminders?id=:id" }
+    { "source": "/api/reminders/:id", "destination": "/api/reminders?id=:id" },
+    { "source": "/api/tasks/:id", "destination": "/api/tasks?id=:id" }
   ],
   "functions": {
     "api/cron/send-reminders.mjs": {

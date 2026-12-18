@@ -66,7 +66,8 @@ export const POST = handleSchedule(async () => {
           body: err.body,
           message: err.message
         }));
-        if (err.statusCode === 404 || err.statusCode === 410) {
+        const isVapidMismatch = err.statusCode === 400 && /VapidPkHashMismatch/.test(err.body || '');
+        if (err.statusCode === 404 || err.statusCode === 410 || isVapidMismatch) {
           await query('delete from push_subscriptions where id = $1', [sub.id]);
           subscriptionsPruned += 1;
         }

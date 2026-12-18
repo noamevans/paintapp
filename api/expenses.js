@@ -2,10 +2,12 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 
+const MAX_RECEIPT_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
+
 async function handleCollection(req, res, business) {
   if (req.method === 'GET') {
     const { rows } = await query(
-      'select id, description, amount::float8 as amount, date, category from expenses where business_id = $1 order by created_at asc',
+      'select id, description, amount::float8 as amount, date, category, receipt_data_url as "receiptDataUrl" from expenses where business_id = $1 order by created_at asc',
       [business.id]
     );
     res.status(200).json({ expenses: rows });
@@ -13,7 +15,7 @@ async function handleCollection(req, res, business) {
   }
 
   if (req.method === 'POST') {
-    const { description, amount, date, category } = req.body || {};
+    const { description, amount, date, category, receiptDataUrl } = req.body || {};
     if (!description || !description.trim()) {
       res.status(400).json({ error: 'Description is required' });
       return;
@@ -22,10 +24,14 @@ async function handleCollection(req, res, business) {
       res.status(400).json({ error: 'Date is required' });
       return;
     }
+    if (receiptDataUrl && receiptDataUrl.length > MAX_RECEIPT_BYTES) {
+      res.status(400).json({ error: 'Receipt image is too large' });
+      return;
+    }
     const { rows } = await query(
-      `insert into expenses (business_id, description, amount, date, category) values ($1, $2, $3, $4, $5)
-       returning id, description, amount::float8 as amount, date, category`,
-      [business.id, description.trim(), Number(amount) || 0, date, category || null]
+      `insert into expenses (business_id, description, amount, date, category, receipt_data_url) values ($1, $2, $3, $4, $5, $6)
+       returning id, description, amount::float8 as amount, date, category, receipt_data_url as "receiptDataUrl"`,
+      [business.id, description.trim(), Number(amount) || 0, date, category || null, receiptDataUrl || null]
     );
     res.status(200).json({ expense: rows[0] });
     return;

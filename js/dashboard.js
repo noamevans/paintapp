@@ -30,7 +30,8 @@ const ICONS = {
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>',
   undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M4 9h10.5A5.5 5.5 0 0 1 20 14.5v0A5.5 5.5 0 0 1 14.5 20H11"/></svg>',
-  arrowLink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>'
+  arrowLink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>'
 };
 
 function todayISO(offsetDays = 0) {
@@ -40,7 +41,7 @@ function todayISO(offsetDays = 0) {
 }
 
 function emptyState() {
-  return { jobs: [], staff: [], expenses: [], quotes: [], reminders: [] };
+  return { jobs: [], staff: [], expenses: [], quotes: [], reminders: [], tasks: [] };
 }
 
 function loadState() {
@@ -50,6 +51,7 @@ function loadState() {
       const parsed = JSON.parse(raw);
       if (!parsed.quotes) parsed.quotes = [];
       if (!Array.isArray(parsed.reminders)) parsed.reminders = [];
+      if (!Array.isArray(parsed.tasks)) parsed.tasks = [];
       parsed.jobs.forEach(j => {
         if (!Array.isArray(j.staffIds)) {
           j.staffIds = j.staffId ? [j.staffId] : [];
@@ -283,7 +285,7 @@ async function bootstrapApp() {
   applyBusinessBranding(me.business);
 
   await migrateLocalDataToServer();
-  await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders()]);
+  await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders(), fetchTasks()]);
   renderAll();
 
   if ('serviceWorker' in navigator) {
@@ -304,13 +306,78 @@ function readFileAsDataUrl(file) {
   });
 }
 
+// Receipt photos come straight from a phone camera and can be several MB — downscale
+// and re-encode as JPEG client-side so the payload stays well under the serverless
+// function body-size limit and doesn't bloat the database.
+function readImageAsCompressedDataUrl(file, maxDim = 1400, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) { height = Math.round(height * maxDim / width); width = maxDim; }
+        else { width = Math.round(width * maxDim / height); height = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// Modern upload affordance shared by the logo (onboarding + settings) and receipt-photo
+// inputs: a dashed dropzone that swaps to an image preview with a round remove button,
+// instead of the browser's bare "Choose File" control.
+function setupImageDropzone({ inputId, placeholderId, previewId, imgId, removeBtnId }) {
+  const input = document.getElementById(inputId);
+  const placeholder = document.getElementById(placeholderId);
+  const preview = document.getElementById(previewId);
+  const img = document.getElementById(imgId);
+  const removeBtn = document.getElementById(removeBtnId);
+
+  function showPreview(src) {
+    img.src = src;
+    preview.hidden = false;
+    placeholder.hidden = true;
+  }
+  function reset() {
+    input.value = '';
+    img.src = '';
+    preview.hidden = true;
+    placeholder.hidden = false;
+  }
+  removeBtn.addEventListener('click', (e) => {
+    // The input/preview live inside a <label>, which forwards clicks to the file input —
+    // stop that here so removing the image doesn't immediately reopen the file picker.
+    e.preventDefault();
+    e.stopPropagation();
+    reset();
+  });
+  return { showPreview, reset };
+}
+
+const onboardingLogoDropzone = setupImageDropzone({
+  inputId: 'onboardingLogoInput', placeholderId: 'onboardingLogoPlaceholder',
+  previewId: 'onboardingLogoPreview', imgId: 'onboardingLogoPreviewImg', removeBtnId: 'onboardingLogoRemoveBtn'
+});
+const settingsLogoDropzone = setupImageDropzone({
+  inputId: 'settingsLogoInput', placeholderId: 'settingsLogoPlaceholder',
+  previewId: 'settingsLogoPreview', imgId: 'settingsLogoPreviewImg', removeBtnId: 'settingsLogoRemoveBtn'
+});
+const expenseReceiptDropzone = setupImageDropzone({
+  inputId: 'expenseReceiptInput', placeholderId: 'expenseReceiptPlaceholder',
+  previewId: 'expenseReceiptPreview', imgId: 'expenseReceiptPreviewImg', removeBtnId: 'expenseReceiptRemoveBtn'
+});
+
 document.getElementById('onboardingLogoInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
-  const preview = document.getElementById('onboardingLogoPreview');
-  const img = document.getElementById('onboardingLogoPreviewImg');
-  if (!file) { preview.hidden = true; return; }
-  img.src = await readFileAsDataUrl(file);
-  preview.hidden = false;
+  if (!file) { onboardingLogoDropzone.reset(); return; }
+  onboardingLogoDropzone.showPreview(await readFileAsDataUrl(file));
 });
 
 document.getElementById('onboardingForm').addEventListener('submit', async (e) => {
@@ -351,14 +418,8 @@ function openSettingsModal() {
   document.getElementById('settingsName').value = currentBusiness.name || '';
   document.getElementById('settingsAddress').value = currentBusiness.address || '';
   document.getElementById('settingsPhone').value = currentBusiness.phone || '';
-  const preview = document.getElementById('settingsLogoPreview');
-  const img = document.getElementById('settingsLogoPreviewImg');
-  if (currentBusiness.logo_data_url) {
-    img.src = currentBusiness.logo_data_url;
-    preview.hidden = false;
-  } else {
-    preview.hidden = true;
-  }
+  if (currentBusiness.logo_data_url) settingsLogoDropzone.showPreview(currentBusiness.logo_data_url);
+  else settingsLogoDropzone.reset();
   const pushBtn = document.getElementById('enablePushBtn');
   pushBtn.disabled = false;
   pushBtn.textContent = ('Notification' in window && Notification.permission === 'granted')
@@ -366,6 +427,62 @@ function openSettingsModal() {
     : 'הפעלת התראות בנייד';
   openModal('settings');
 }
+
+// ---------- Receipts (filterable gallery + PDF export, under Settings) ----------
+function getFilteredReceiptExpenses() {
+  const start = document.getElementById('receiptsFilterStart').value;
+  const end = document.getElementById('receiptsFilterEnd').value;
+  return state.expenses
+    .filter(x => x.receiptDataUrl)
+    .filter(x => (!start || x.date >= start) && (!end || x.date <= end))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function renderReceiptsGallery() {
+  const filtered = getFilteredReceiptExpenses();
+  document.getElementById('receiptsEmpty').hidden = filtered.length > 0;
+  document.getElementById('receiptsGallery').innerHTML = filtered.map(exp => `
+    <button type="button" class="receipt-thumb" data-receipt-id="${exp.id}" title="${escapeHtml(exp.description)} • ${formatDate(exp.date)}">
+      <img src="${exp.receiptDataUrl}" alt="קבלה: ${escapeHtml(exp.description)}">
+    </button>`).join('');
+}
+
+function openReceiptsModal() {
+  renderReceiptsGallery();
+  openModal('receipts');
+}
+
+document.getElementById('openReceiptsModalBtn').addEventListener('click', openReceiptsModal);
+document.getElementById('receiptsFilterStart').addEventListener('change', renderReceiptsGallery);
+document.getElementById('receiptsFilterEnd').addEventListener('change', renderReceiptsGallery);
+document.getElementById('receiptsFilterClearBtn').addEventListener('click', () => {
+  document.getElementById('receiptsFilterStart').value = '';
+  document.getElementById('receiptsFilterEnd').value = '';
+  renderReceiptsGallery();
+});
+document.getElementById('receiptsExportBtn').addEventListener('click', async () => {
+  const filtered = getFilteredReceiptExpenses();
+  if (filtered.length === 0) {
+    alert('אין קבלות להצגה בטווח התאריכים שנבחר.');
+    return;
+  }
+  const btn = document.getElementById('receiptsExportBtn');
+  btn.disabled = true;
+  try {
+    await downloadReceiptsPdf(filtered);
+  } catch (err) {
+    alert('לא ניתן היה ליצור PDF. נסו שוב.');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('receiptsGallery').addEventListener('click', (e) => {
+  const btn = e.target.closest('.receipt-thumb');
+  if (!btn) return;
+  const exp = state.expenses.find(x => x.id === btn.dataset.receiptId);
+  if (exp?.receiptDataUrl) openReceiptView(exp.receiptDataUrl);
+});
 document.getElementById('settingsBtn').addEventListener('click', () => {
   closeAccountMenu();
   openSettingsModal();
@@ -373,11 +490,8 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
 
 document.getElementById('settingsLogoInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
-  const preview = document.getElementById('settingsLogoPreview');
-  const img = document.getElementById('settingsLogoPreviewImg');
-  if (!file) return;
-  img.src = await readFileAsDataUrl(file);
-  preview.hidden = false;
+  if (!file) { settingsLogoDropzone.reset(); return; }
+  settingsLogoDropzone.showPreview(await readFileAsDataUrl(file));
 });
 
 document.getElementById('settingsForm').addEventListener('submit', async (e) => {
@@ -473,7 +587,10 @@ const modals = {
   quote: document.getElementById('quoteModal'),
   reminder: document.getElementById('reminderModal'),
   settings: document.getElementById('settingsModal'),
-  invite: document.getElementById('inviteModal')
+  invite: document.getElementById('inviteModal'),
+  receiptView: document.getElementById('receiptViewModal'),
+  receipts: document.getElementById('receiptsModal'),
+  task: document.getElementById('taskModal')
 };
 
 function openModal(name) {
@@ -532,12 +649,24 @@ document.getElementById('openAddExpense').addEventListener('click', () => {
   const form = document.getElementById('expenseForm');
   form.reset();
   form.date.value = todayISO();
+  expenseReceiptDropzone.reset();
   openModal('expense');
 });
 
+document.getElementById('expenseReceiptInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) { expenseReceiptDropzone.reset(); return; }
+  expenseReceiptDropzone.showPreview(await readImageAsCompressedDataUrl(file));
+});
+
+function openReceiptView(dataUrl) {
+  document.getElementById('receiptViewImg').src = dataUrl;
+  openModal('receiptView');
+}
+
 // ---------- Jobs ----------
-function populateStaffCheckboxes(selectedIds = []) {
-  const wrap = document.getElementById('jobStaffChecks');
+function populateStaffCheckboxes(selectedIds = [], wrapId = 'jobStaffChecks') {
+  const wrap = document.getElementById(wrapId);
   if (state.staff.length === 0) {
     wrap.innerHTML = '<p class="empty-hint">עדיין לא הוספתם עובדים.</p>';
     return;
@@ -899,6 +1028,14 @@ async function fetchReminders() {
   } catch (e) { /* keep whatever was already in state.reminders */ }
 }
 
+async function fetchTasks() {
+  try {
+    const res = await fetch('/api/tasks');
+    const data = await res.json();
+    state.tasks = data.tasks || [];
+  } catch (e) { /* keep whatever was already in state.tasks */ }
+}
+
 async function fetchStaff() {
   try {
     const res = await fetch('/api/staff');
@@ -1088,6 +1225,114 @@ document.getElementById('homeRemindersList').addEventListener('click', (e) => {
   }
 });
 
+// ---------- Home page: tasks ----------
+function taskStaffNames(t) {
+  return (t.staffIds || []).map(id => state.staff.find(s => s.id === id)?.name).filter(Boolean).join(', ');
+}
+function isTaskOverdue(t) {
+  return !t.done && !!t.dueDate && t.dueDate <= todayISO();
+}
+
+function renderHomeTasks() {
+  const sorted = [...state.tasks].sort((a, b) => Number(a.done) - Number(b.done));
+  const openCount = state.tasks.filter(t => !t.done).length;
+  document.getElementById('homeTasksCount').textContent = openCount;
+  document.getElementById('homeTasksEmpty').classList.toggle('visible', sorted.length === 0);
+  document.getElementById('homeTasksList').innerHTML = sorted.map(t => {
+    const staffNames = taskStaffNames(t);
+    const tags = [t.dueDate ? `יעד: ${formatDate(t.dueDate)}` : null, staffNames ? `שיוך: ${escapeHtml(staffNames)}` : null].filter(Boolean).join(' • ');
+    return `
+    <div class="home-task-row ${t.done ? 'done' : ''} ${isTaskOverdue(t) ? 'overdue' : ''}">
+      <input type="checkbox" class="home-task-checkbox" data-task-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="סימון כהושלם">
+      <div class="home-task-body">
+        <span class="home-task-text">${escapeHtml(t.text)}</span>
+        ${tags ? `<span class="home-task-meta">${tags}</span>` : ''}
+      </div>
+      <div class="home-task-actions">
+        <button type="button" class="icon-btn icon-btn-xs" data-action="edit-task" data-task-id="${t.id}" title="עריכת משימה" aria-label="עריכת משימה">${ICONS.edit}</button>
+        <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="delete-task" data-task-id="${t.id}" title="מחיקת משימה" aria-label="מחיקת משימה">${ICONS.trash}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openAddTask() {
+  const form = document.getElementById('taskForm');
+  form.reset();
+  document.getElementById('taskIdField').value = '';
+  document.getElementById('taskModalTitle').textContent = 'משימה חדשה';
+  document.getElementById('taskSubmitBtn').textContent = 'שמירת משימה';
+  populateStaffCheckboxes([], 'taskStaffChecks');
+  openModal('task');
+}
+
+function openEditTask(id) {
+  const task = state.tasks.find(t => t.id === id);
+  if (!task) return;
+  const form = document.getElementById('taskForm');
+  form.reset();
+  document.getElementById('taskIdField').value = task.id;
+  document.getElementById('taskModalTitle').textContent = 'עריכת משימה';
+  document.getElementById('taskSubmitBtn').textContent = 'שמירת שינויים';
+  form.text.value = task.text;
+  form.dueDate.value = task.dueDate || '';
+  populateStaffCheckboxes(task.staffIds || [], 'taskStaffChecks');
+  openModal('task');
+}
+
+document.getElementById('openAddTask').addEventListener('click', openAddTask);
+
+document.getElementById('taskForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  if (submitBtn.disabled) return;
+  submitBtn.disabled = true;
+  try {
+    const fd = new FormData(e.target);
+    const id = document.getElementById('taskIdField').value;
+    const body = {
+      text: fd.get('text').trim(),
+      dueDate: fd.get('dueDate') || null,
+      staffIds: fd.getAll('staffIds')
+    };
+    await fetch(id ? `/api/tasks/${id}` : '/api/tasks', {
+      method: id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    await fetchTasks();
+    closeModals();
+    renderHomeTasks();
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+document.getElementById('homeTasksList').addEventListener('change', async (e) => {
+  const checkbox = e.target.closest('.home-task-checkbox');
+  if (!checkbox) return;
+  await fetch(`/api/tasks/${checkbox.dataset.taskId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ done: checkbox.checked })
+  });
+  await fetchTasks();
+  renderHomeTasks();
+});
+
+document.getElementById('homeTasksList').addEventListener('click', async (e) => {
+  const editBtn = e.target.closest('[data-action="edit-task"]');
+  if (editBtn) {
+    openEditTask(editBtn.dataset.taskId);
+    return;
+  }
+  const deleteBtn = e.target.closest('[data-action="delete-task"]');
+  if (!deleteBtn) return;
+  await fetch(`/api/tasks/${deleteBtn.dataset.taskId}`, { method: 'DELETE' });
+  await fetchTasks();
+  renderHomeTasks();
+});
+
 document.getElementById('jobForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -1252,6 +1497,7 @@ function renderExpenses() {
         <span class="expense-meta">${formatDate(exp.date)} • ${escapeHtml(exp.category || 'אחר')}</span>
       </div>
       <div class="expense-row-actions">
+        ${exp.receiptDataUrl ? `<button type="button" class="expense-receipt-btn" data-action="view-receipt" title="הצגת קבלה" aria-label="הצגת קבלה">${ICONS.camera}</button>` : ''}
         <span class="expense-amount">${formatCurrency(exp.amount)}</span>
         <button class="expense-remove" data-action="delete" title="מחיקת הוצאה">✕</button>
       </div>
@@ -1259,9 +1505,15 @@ function renderExpenses() {
 }
 
 document.getElementById('expensesList').addEventListener('click', (e) => {
+  const row = e.target.closest('.expense-row');
+  if (!row) return;
+  if (e.target.closest('[data-action="view-receipt"]')) {
+    const exp = state.expenses.find(x => x.id === row.dataset.id);
+    if (exp?.receiptDataUrl) openReceiptView(exp.receiptDataUrl);
+    return;
+  }
   const btn = e.target.closest('button[data-action="delete"]');
   if (!btn) return;
-  const row = e.target.closest('.expense-row');
   askConfirm('למחוק את ההוצאה הזו?', { title: 'מחיקת הוצאה', okLabel: 'מחיקה', danger: true }).then(async ok => {
     if (!ok) return;
     await fetch(`/api/expenses/${row.dataset.id}`, { method: 'DELETE' });
@@ -1277,6 +1529,8 @@ document.getElementById('expenseForm').addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   try {
     const fd = new FormData(e.target);
+    const receiptFile = document.getElementById('expenseReceiptInput').files[0];
+    const receiptDataUrl = receiptFile ? await readImageAsCompressedDataUrl(receiptFile) : null;
     await fetch('/api/expenses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1284,7 +1538,8 @@ document.getElementById('expenseForm').addEventListener('submit', async (e) => {
         description: fd.get('description').trim(),
         amount: Number(fd.get('amount')) || 0,
         date: fd.get('date'),
-        category: fd.get('category')
+        category: fd.get('category'),
+        receiptDataUrl
       })
     });
     await fetchExpenses();
@@ -1695,15 +1950,11 @@ function buildQuoteDocHtml(q) {
     </div>`;
 }
 
-async function renderQuoteToPdfBlob(q) {
-  const wrapper = document.createElement('div');
-  wrapper.className = 'quote-doc-wrapper';
-  wrapper.innerHTML = buildQuoteDocHtml(q);
-  document.body.appendChild(wrapper);
-
-  const target = wrapper.querySelector('.quote-doc');
+// Hebrew text needs to be rendered by the browser (jsPDF's built-in fonts are Latin-only),
+// so every exported PDF in this app renders an off-screen HTML element to a canvas via
+// html2canvas first, then paginates that single tall image across as many A4 pages as needed.
+async function renderElementToPdfBlob(target) {
   const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff' });
-  document.body.removeChild(wrapper);
 
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -1725,6 +1976,53 @@ async function renderQuoteToPdfBlob(q) {
   }
 
   return pdf.output('blob');
+}
+
+async function renderQuoteToPdfBlob(q) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'quote-doc-wrapper';
+  wrapper.innerHTML = buildQuoteDocHtml(q);
+  document.body.appendChild(wrapper);
+  const blob = await renderElementToPdfBlob(wrapper.querySelector('.quote-doc'));
+  document.body.removeChild(wrapper);
+  return blob;
+}
+
+function buildReceiptsDocHtml(expenses) {
+  const total = expenses.reduce((sum, x) => sum + x.amount, 0);
+  const dates = expenses.map(x => x.date).sort();
+  const rangeLabel = dates.length ? `${formatDate(dates[0])} – ${formatDate(dates[dates.length - 1])}` : '';
+  return `
+    <div class="receipts-doc">
+      <div class="receipts-doc-head">
+        <h1>קבלות — ${escapeHtml(currentBusiness?.name || 'העסק שלי')}</h1>
+        <p>${rangeLabel} • ${expenses.length} קבלות • סה"כ ${formatCurrency(total)}</p>
+      </div>
+      ${expenses.map(exp => `
+        <div class="receipts-doc-item">
+          <img src="${exp.receiptDataUrl}" alt="">
+          <div class="receipts-doc-caption">
+            <strong>${escapeHtml(exp.description)}</strong>
+            <span>${formatDate(exp.date)} • ${escapeHtml(exp.category || 'אחר')} • ${formatCurrency(exp.amount)}</span>
+          </div>
+        </div>`).join('')}
+    </div>`;
+}
+
+async function downloadReceiptsPdf(expenses) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'quote-doc-wrapper';
+  wrapper.innerHTML = buildReceiptsDocHtml(expenses);
+  document.body.appendChild(wrapper);
+  const blob = await renderElementToPdfBlob(wrapper.querySelector('.receipts-doc'));
+  document.body.removeChild(wrapper);
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'קבלות.pdf';
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 async function downloadQuotePdf(q) {
@@ -1970,6 +2268,8 @@ function renderAll() {
   renderHomeStats();
   renderCalendar();
   renderHomeReminders();
+  renderHomeTasks();
+  renderReceiptsGallery();
 }
 
 renderAll();

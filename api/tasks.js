@@ -1,0 +1,104 @@
+const { query } = require('./_lib/db');
+const { getUserIdFromRequest } = require('./_lib/session');
+const { getBusinessForUser } = require('./_lib/business');
+
+const TASK_SELECT = 'id, text, done, due_date as "dueDate", staff_ids as "staffIds"';
+
+async function handleCollection(req, res, business, userId) {
+  if (req.method === 'GET') {
+    const { rows } = await query(
+      `select ${TASK_SELECT} from tasks where business_id = $1
+       order by done asc, due_date asc nulls last, created_at asc`,
+      [business.id]
+    );
+    res.status(200).json({ tasks: rows });
+    return;
+  }
+
+  if (req.method === 'POST') {
+    const { text, dueDate, staffIds } = req.body || {};
+    if (!text || !text.trim()) {
+      res.status(400).json({ error: 'Task text is required' });
+      return;
+    }
+    const { rows } = await query(
+      `insert into tasks (business_id, owner_user_id, text, due_date, staff_ids)
+       values ($1, $2, $3, $4, $5)
+       returning ${TASK_SELECT}`,
+      [business.id, userId, text.trim(), dueDate || null, JSON.stringify(staffIds || [])]
+    );
+    res.status(200).json({ task: rows[0] });
+    return;
+  }
+
+  res.status(405).json({ error: 'Method not allowed' });
+}
+
+async function handleItem(req, res, business, id) {
+  if (req.method === 'PATCH') {
+    const body = req.body || {};
+    const setClauses = [];
+    const params = [id, business.id];
+
+    if (Object.prototype.hasOwnProperty.call(body, 'text')) {
+      params.push((body.text || '').trim());
+      setClauses.push(`text = $${params.length}`);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'done')) {
+      params.push(!!body.done);
+      setClauses.push(`done = $${params.length}`);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'dueDate')) {
+      params.push(body.dueDate || null);
+      setClauses.push(`due_date = $${params.length}`);
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'staffIds')) {
+      params.push(JSON.stringify(body.staffIds || []));
+      setClauses.push(`staff_ids = $${params.length}`);
+    }
+    if (setClauses.length === 0) {
+      res.status(400).json({ error: 'No fields to update' });
+      return;
+    }
+
+    const { rows } = await query(
+      `update tasks set ${setClauses.join(', ')} where id = $1 and business_id = $2 returning ${TASK_SELECT}`,
+      params
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: 'Task not found' });
+      return;
+    }
+    res.status(200).json({ task: rows[0] });
+    return;
+  }
+
+  if (req.method === 'DELETE') {
+    const { rowCount } = await query('delete from tasks where id = $1 and business_id = $2', [id, business.id]);
+    if (rowCount === 0) {
+      res.status(404).json({ error: 'Task not found' });
+      return;
+    }
+    res.status(200).json({ ok: true });
+    return;
+  }
+
+  res.status(405).json({ error: 'Method not allowed' });
+}
+
+module.exports = async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) {
+    res.status(401).json({ error: 'Not signed in' });
+    return;
+  }
+  const business = await getBusinessForUser(userId);
+  if (!business) {
+    res.status(404).json({ error: 'No business found for this user' });
+    return;
+  }
+
+  const { id } = req.query;
+  if (id) return handleItem(req, res, business, id);
+  return handleCollection(req, res, business, userId);
+};

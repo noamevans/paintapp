@@ -148,6 +148,23 @@ update reminders r set business_id = b.id
 from businesses b
 where r.business_id is null and b.owner_user_id = r.owner_user_id;
 create index if not exists reminders_business_id_idx on reminders(business_id);
+
+create table if not exists tasks (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  owner_user_id uuid references users(id) not null,
+  text text not null,
+  done boolean not null default false,
+  due_date text,
+  staff_ids jsonb not null default '[]',
+  created_at timestamptz default now()
+);
+create index if not exists tasks_business_id_idx on tasks(business_id);
+
+alter table tasks add column if not exists due_date text;
+alter table tasks add column if not exists staff_ids jsonb not null default '[]';
+
+alter table expenses add column if not exists receipt_data_url text;
 `;
 
 async function main() {

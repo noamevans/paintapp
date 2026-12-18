@@ -78,12 +78,18 @@
       <label>שם העסק <input type="text" name="name" placeholder="לדוגמה: העסק שלי" required></label>
       <label>כתובת <input type="text" name="address" placeholder="רחוב, עיר"></label>
       <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
-      <label>לוגו (לא חובה)
-        <input type="file" name="logo" accept="image/*" id="onboardingLogoInput">
+      <label class="upload-dropzone">
+        <span class="upload-dropzone-label-text">לוגו (לא חובה)</span>
+        <input type="file" name="logo" accept="image/*" id="onboardingLogoInput" class="upload-dropzone-input">
+        <span class="upload-dropzone-placeholder" id="onboardingLogoPlaceholder">
+          <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          <span>הקישו להעלאת תמונה</span>
+        </span>
+        <span class="upload-dropzone-preview" id="onboardingLogoPreview" hidden>
+          <img id="onboardingLogoPreviewImg" alt="תצוגה מקדימה של הלוגו">
+          <button type="button" class="upload-dropzone-remove" id="onboardingLogoRemoveBtn" aria-label="הסרת תמונה" title="הסרת תמונה">✕</button>
+        </span>
       </label>
-      <div class="onboarding-logo-preview" id="onboardingLogoPreview" hidden>
-        <img id="onboardingLogoPreviewImg" alt="תצוגה מקדימה של הלוגו">
-      </div>
       <button type="submit" class="btn btn-primary btn-full">יצירת העסק</button>
     </form>
   </div>
@@ -101,6 +107,18 @@
     <div class="dash-section">
       <div class="home-reminders-list" id="homeRemindersList"></div>
       <p class="empty-state" id="homeRemindersEmpty">אין תזכורות מתוכננות. ניתן להוסיף תזכורת חדשה מתפריט הפעולות.</p>
+    </div>
+
+    <div class="page-head">
+      <div class="page-head-title">
+        <h2>משימות</h2>
+        <span class="count-badge" id="homeTasksCount">0</span>
+      </div>
+      <button type="button" class="page-add-btn" id="openAddTask" aria-label="הוספת משימה" title="הוספת משימה">+</button>
+    </div>
+    <div class="dash-section">
+      <div class="home-tasks-list" id="homeTasksList"></div>
+      <p class="empty-state" id="homeTasksEmpty">אין משימות פתוחות. ניתן להוסיף משימה חדשה בלחיצה על "+".</p>
     </div>
 
     <div class="page-head">
@@ -373,6 +391,18 @@
           <option value="אחר">אחר</option>
         </select>
       </label>
+      <label class="upload-dropzone">
+        <span class="upload-dropzone-label-text">תמונת קבלה (לא חובה)</span>
+        <input type="file" name="receipt" accept="image/*" capture="environment" id="expenseReceiptInput" class="upload-dropzone-input">
+        <span class="upload-dropzone-placeholder" id="expenseReceiptPlaceholder">
+          <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          <span>הקישו לצילום או העלאת קבלה</span>
+        </span>
+        <span class="upload-dropzone-preview" id="expenseReceiptPreview" hidden>
+          <img id="expenseReceiptPreviewImg" alt="תצוגה מקדימה של הקבלה">
+          <button type="button" class="upload-dropzone-remove" id="expenseReceiptRemoveBtn" aria-label="הסרת תמונה" title="הסרת תמונה">✕</button>
+        </span>
+      </label>
       <button type="submit" class="btn btn-primary btn-full">הוספת הוצאה</button>
     </form>
   </div>
@@ -386,12 +416,18 @@
       <label>שם העסק <input type="text" name="name" id="settingsName" required></label>
       <label>כתובת <input type="text" name="address" id="settingsAddress" placeholder="רחוב, עיר"></label>
       <label>טלפון <input type="tel" name="phone" id="settingsPhone" placeholder="050-0000000"></label>
-      <label>לוגו (לא חובה)
-        <input type="file" name="logo" accept="image/*" id="settingsLogoInput">
+      <label class="upload-dropzone">
+        <span class="upload-dropzone-label-text">לוגו (לא חובה)</span>
+        <input type="file" name="logo" accept="image/*" id="settingsLogoInput" class="upload-dropzone-input">
+        <span class="upload-dropzone-placeholder" id="settingsLogoPlaceholder">
+          <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          <span>הקישו להעלאת תמונה</span>
+        </span>
+        <span class="upload-dropzone-preview" id="settingsLogoPreview" hidden>
+          <img id="settingsLogoPreviewImg" alt="תצוגה מקדימה של הלוגו">
+          <button type="button" class="upload-dropzone-remove" id="settingsLogoRemoveBtn" aria-label="הסרת תמונה" title="הסרת תמונה">✕</button>
+        </span>
       </label>
-      <div class="onboarding-logo-preview" id="settingsLogoPreview" hidden>
-        <img id="settingsLogoPreviewImg" alt="תצוגה מקדימה של הלוגו">
-      </div>
       <button type="submit" class="btn btn-primary btn-full">שמירת שינויים</button>
     </form>
     <div class="settings-notifications">
@@ -399,6 +435,58 @@
       <p class="empty-hint">הפעילו התראות כדי לקבל תזכורות גם כשהאפליקציה סגורה.</p>
       <button type="button" class="btn btn-ghost btn-full" id="enablePushBtn">הפעלת התראות בנייד</button>
     </div>
+    <div class="settings-notifications">
+      <h4>קבלות</h4>
+      <p class="empty-hint">צפו, סננו לפי תאריך וייצאו את כל תמונות הקבלות שצורפו להוצאות.</p>
+      <button type="button" class="btn btn-ghost btn-full" id="openReceiptsModalBtn">קבלות</button>
+    </div>
+  </div>
+
+  <div class="modal modal-lg" id="receiptsModal">
+    <div class="modal-head">
+      <h3>קבלות</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="contact-form">
+      <div class="form-row">
+        <label>מתאריך <input type="date" id="receiptsFilterStart"></label>
+        <label>עד תאריך <input type="date" id="receiptsFilterEnd"></label>
+      </div>
+      <div class="form-row">
+        <button type="button" class="btn btn-ghost btn-full" id="receiptsFilterClearBtn">ניקוי סינון</button>
+        <button type="button" class="btn btn-primary btn-full" id="receiptsExportBtn">ייצוא ל-PDF</button>
+      </div>
+    </div>
+    <p class="empty-hint" id="receiptsEmpty">עדיין לא צורפו תמונות קבלה להוצאות.</p>
+    <div class="receipts-gallery" id="receiptsGallery"></div>
+  </div>
+
+  <div class="modal" id="receiptViewModal">
+    <div class="modal-head">
+      <h3>קבלה</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <img class="receipt-view-img" id="receiptViewImg" alt="קבלה">
+  </div>
+
+  <div class="modal" id="taskModal">
+    <div class="modal-head">
+      <h3 id="taskModalTitle">משימה חדשה</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="taskForm">
+      <input type="hidden" name="taskId" id="taskIdField">
+      <label>תיאור המשימה <input type="text" name="text" placeholder="לדוגמה: להזמין חומרי צבע" required maxlength="200"></label>
+      <label>תאריך יעד (לא חובה, לסימון דחיפות)
+        <div class="date-field-wrap">
+          <input type="text" name="dueDate" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none">
+        </div>
+      </label>
+      <label>שיוך לעובדים (לא חובה)
+        <div class="staff-check-list" id="taskStaffChecks"></div>
+      </label>
+      <button type="submit" class="btn btn-primary btn-full" id="taskSubmitBtn">שמירת משימה</button>
+    </form>
   </div>
 
   <div class="modal" id="reminderModal">
