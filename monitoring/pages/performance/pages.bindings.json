@@ -91,46 +91,46 @@
     }
   },
   "apiRequests": {
-    "title": "API requests handled by the backend in range",
+    "title": "API requests handled by the backend in range, excluding uptime probes",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server} | count_over_time()",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\"} | count_over_time()",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
   },
   "apiErrors": {
-    "title": "API requests that failed (5xx or exception) in range",
+    "title": "API requests that failed (5xx or exception) in range, excluding uptime probes",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && status=error} | count_over_time()",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\" && status=error} | count_over_time()",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
   },
   "apiP95": {
-    "title": "Backend time per API request, 95th percentile in range (s)",
+    "title": "Backend time per API request, 95th percentile in range, excluding uptime probes (s)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server} | quantile_over_time(duration, .95)",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\"} | quantile_over_time(duration, .95)",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
   },
   "coldStarts": {
-    "title": "API requests that started a new function instance in range",
+    "title": "API requests that started a new function instance in range, excluding uptime probes",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.faas.coldstart=true} | count_over_time()",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\" && span.faas.coldstart=true} | count_over_time()",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
   },
   "dbP95": {
-    "title": "Postgres query time, 95th percentile in range (s)",
+    "title": "Postgres query time, 95th percentile in range, excluding the health-check ping (s)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\"} | quantile_over_time(duration, .95)",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\" && span.db.query.text != \"select 1\"} | quantile_over_time(duration, .95)",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }

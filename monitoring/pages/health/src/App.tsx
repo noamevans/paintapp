@@ -2,7 +2,11 @@ import { useEffect } from 'react';
 import { GrafanaPanel, TimeRangePicker, grafana, useQuery, useTimeRange } from '@grafana/pages';
 import type { FieldConfigSource } from '@grafana/data';
 import './page.css';
-import { type Level, StatusRow, Verdict, fmtPct, isSettled, lastValue, worst } from './status';
+import { type Level, StatusRow, Verdict, fmtPct, isSettled, lastValue, listOf, summarize } from './status';
+
+// Current-state queries always look at the last 5 minutes, whatever range the
+// viewer picked, so an old outage is never shown as current.
+const NOW = { range: { from: 'now-5m', to: 'now' } };
 
 const ts = (min?: number, max?: number, thresholds?: [number, number]): FieldConfigSource => JSON.parse(JSON.stringify({
   defaults: {
@@ -18,15 +22,15 @@ export function App() {
   const { setRange } = useTimeRange();
   useEffect(() => { setRange({ from: 'now-6h', to: 'now' }); }, []);
 
-  const siteNow = useQuery('siteNow');
+  const siteNow = useQuery('siteNow', NOW);
   const siteUptime = useQuery('siteUptime');
-  const apiNow = useQuery('apiNow');
+  const apiNow = useQuery('apiNow', NOW);
   const apiUptime = useQuery('apiUptime');
-  const pgUp = useQuery('pgUp');
-  const diskPct = useQuery('diskPct');
-  const cpuPct = useQuery('cpuPct');
-  const memPct = useQuery('memPct');
-  const connPct = useQuery('connPct');
+  const pgUp = useQuery('pgUp', NOW);
+  const diskPct = useQuery('diskPct', NOW);
+  const cpuPct = useQuery('cpuPct', NOW);
+  const memPct = useQuery('memPct', NOW);
+  const connPct = useQuery('connPct', NOW);
 
   // Website
   let site: { level: Level; headline: string; detail: string };
@@ -69,18 +73,24 @@ export function App() {
     const c = lastValue(cpuPct), m = lastValue(memPct), k = lastValue(connPct);
     const detail = `CPU ${fmtPct(c)} · memory ${fmtPct(m)} · connections ${fmtPct(k)} of the limit`;
     const peak = Math.max(c ?? 0, m ?? 0, k ?? 0);
-    if (c === undefined && m === undefined) load = { level: 'idle', headline: 'No data', detail: 'Supabase has not reported load.' };
+    if (c === undefined && m === undefined && k === undefined) load = { level: 'idle', headline: 'No data', detail: 'Supabase has not reported load.' };
     else if (peak > 95) load = { level: 'bad', headline: 'The database is overloaded', detail };
     else if (peak > 80) load = { level: 'warn', headline: 'The database is busy', detail };
     else load = { level: 'ok', headline: 'The database is coping easily', detail };
   }
 
-  const overall = worst([site.level, app.level, storage.level, load.level]);
+  const { level: overall, missing } = summarize([
+    { topic: 'Website', level: site.level },
+    { topic: 'Team app & data', level: app.level },
+    { topic: 'Storage space', level: storage.level },
+    { topic: 'Database load', level: load.level },
+  ]);
   const verdict = {
     ok: ['Everything is working.', 'The website, the team app and the database are healthy.'],
+    partial: ['Partly checked.', `What reported is healthy, but there is no recent data for ${listOf(missing)}.`],
     warn: ['Working, but something needs attention.', 'See the item marked “Needs attention” below.'],
     bad: ['Something is down.', 'See the item marked “Problem” below for what is affected.'],
-    idle: ['No recent data.', 'The checks have not reported in the selected time.'],
+    idle: ['No recent data.', 'None of the checks reported in the last 5 minutes.'],
     loading: ['', ''],
   }[overall];
 
@@ -106,7 +116,7 @@ export function App() {
 
       <section className="details" aria-labelledby="details-title">
         <h2 id="details-title">Details</h2>
-        <p>For troubleshooting. “Now” above means the last 5 minutes; the charts follow the selected time range.</p>
+        <p>For troubleshooting. The status above is always the last 5 minutes; uptime totals and the charts follow the selected time range.</p>
         <div className="panel-grid">
           <GrafanaPanel binding="probeSuccess" pluginId="timeseries" title="Uptime checks passing" unit="percent" height={240} options={legend} fieldConfig={ts(0, 100)} />
           <GrafanaPanel binding="probeLatency" pluginId="timeseries" title="Response time seen by the checks" unit="s" height={240} options={legend} fieldConfig={ts(0)} />

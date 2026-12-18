@@ -22,9 +22,23 @@ export function isSettled(...results: QueryResult[]) {
   return results.every((r) => r.state === 'done' || r.state === 'error' || (r.state === 'streaming' && r.frames.length > 0));
 }
 
-export function worst(levels: Level[]): Level {
-  for (const l of ['loading', 'bad', 'warn', 'ok'] as Level[]) if (levels.includes(l)) return l;
-  return 'idle';
+export type Overall = Level | 'partial';
+
+/**
+ * The page's overall state. Problems and warnings always win. "ok" needs every
+ * area to have data: when some areas are good and others have none, the result
+ * is "partial" and `missing` names the areas without data.
+ */
+export function summarize(rows: { topic: string; level: Level }[]): { level: Overall; missing: string[] } {
+  const levels = rows.map((r) => r.level);
+  const missing = rows.filter((r) => r.level === 'idle').map((r) => r.topic.toLowerCase());
+  for (const l of ['loading', 'bad', 'warn'] as Level[]) if (levels.includes(l)) return { level: l, missing };
+  if (missing.length === rows.length) return { level: 'idle', missing };
+  return { level: missing.length ? 'partial' : 'ok', missing };
+}
+
+export function listOf(items: string[]) {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 const LEVEL_LABEL: Record<Level, string> = { ok: 'Good', warn: 'Needs attention', bad: 'Problem', idle: 'No data', loading: 'Checking' };
@@ -58,9 +72,9 @@ export function StatusRow({ topic, level, headline, detail, sources }: StatusRow
   );
 }
 
-export function Verdict({ level, title, text, sources }: { level: Level; title: string; text: string; sources: string[] }) {
+export function Verdict({ level, title, text, sources }: { level: Overall; title: string; text: string; sources: string[] }) {
   return (
-    <p className={`verdict ${level}`} data-page-sources={JSON.stringify(sources)}>
+    <p className={`verdict ${level === 'partial' ? 'idle' : level}`} data-page-sources={JSON.stringify(sources)}>
       {level === 'loading' ? <LoadingIndicator size="sm" /> : <span className="dot" aria-hidden />}
       <strong>{level === 'loading' ? 'Checking…' : title}</strong>
       {level !== 'loading' && <span className="verdict-text">{text}</span>}

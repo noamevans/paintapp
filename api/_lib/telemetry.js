@@ -11,8 +11,38 @@ const enabled = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 let provider;
 let coldStart = true;
 
+// Error messages and stack headers can echo user input (Postgres errors quote the
+// offending value), so exported spans keep only the error type and code.
+function safeErrorText(status) {
+  return status && status.message ? 'error (details redacted)' : undefined;
+}
+function redactEvent(event) {
+  if (event.name !== 'exception' || !event.attributes) return event;
+  const { 'exception.type': type, 'exception.stacktrace': stack } = event.attributes;
+  const attributes = {};
+  if (type !== undefined) attributes['exception.type'] = type;
+  // Keep only the stack frames: the first line repeats the message.
+  if (typeof stack === 'string') attributes['exception.stacktrace'] = stack.split('\n').filter((l) => /^\s+at /.test(l)).join('\n');
+  return { ...event, attributes };
+}
+function redacting(exporter) {
+  return {
+    export(spans, done) {
+      const clean = spans.map((span) => {
+        const copy = Object.create(span);
+        copy.status = { ...span.status, message: safeErrorText(span.status) };
+        copy.events = span.events.map(redactEvent);
+        return copy;
+      });
+      exporter.export(clean, done);
+    },
+    shutdown: () => exporter.shutdown(),
+    forceFlush: () => (exporter.forceFlush ? exporter.forceFlush() : Promise.resolve())
+  };
+}
+
 if (enabled) {
-  const { NodeTracerProvider, BatchSpanProcessor } = require('@opentelemetry/sdk-trace-node');
+  const { NodeTracerProvider, BatchSpanProcessor, AlwaysOnSampler } = require('@opentelemetry/sdk-trace-node');
   const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-proto');
   const { resourceFromAttributes } = require('@opentelemetry/resources');
   const { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } = require('@opentelemetry/semantic-conventions');
@@ -27,7 +57,10 @@ if (enabled) {
       'cloud.provider': 'vercel',
       'cloud.region': process.env.VERCEL_REGION || 'unknown'
     }),
-    spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter())]
+    // Record every request regardless of the browser's sampling decision, so
+    // request and error counts are complete.
+    sampler: new AlwaysOnSampler(),
+    spanProcessors: [new BatchSpanProcessor(redacting(new OTLPTraceExporter()))]
   });
   provider.register();
   registerInstrumentations({
@@ -83,7 +116,6 @@ function withTracing(name, handler) {
         'http.route': route,
         'url.path': (req.url || '').split('?')[0],
         'app.function': name,
-        'app.resource': q.resource || q.action || q.view || '',
         'faas.coldstart': takeColdStart()
       }
     }, parent);
@@ -94,7 +126,7 @@ function withTracing(name, handler) {
     } catch (err) {
       thrown = true;
       span.recordException(err);
-      span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+      span.setStatus({ code: SpanStatusCode.ERROR });
       throw err;
     } finally {
       // A throw before anything was sent becomes a 500 from Vercel, even though
@@ -126,7 +158,7 @@ async function traceJob(name, fn) {
     return result;
   } catch (err) {
     span.recordException(err);
-    span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+    span.setStatus({ code: SpanStatusCode.ERROR });
     throw err;
   } finally {
     span.end();

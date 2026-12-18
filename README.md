@@ -41,9 +41,16 @@ Files:
 - `monitoring/dashboards/*.json`: the dashboards. After editing, run `npm run push-dashboards`.
 - `monitoring/synthetic/*.yaml`: uptime checks (every 2 min from Frankfurt and Paris). The health
   dashboard finds them by job name. To change one: `gcx sm checks update <id> -f <file>`.
-- `monitoring/pages/<name>/`: Grafana Page projects (React). Edit `src/` or `pages.bindings.json`, then
-  `gcx pages drafts push --dir monitoring/pages/<name>` and `gcx pages drafts publish --dir monitoring/pages/<name>`.
-  Only the page's own files are in git. Restore the SDK with `gcx pages drafts pull <page-url> --dir <dir>`.
+- `monitoring/pages/<name>/`: Grafana Page projects (React). Only the page's own files (`src/`,
+  `pages.bindings.json`, `page.json`) are in git. The SDK and tooling are not, so **never push from a fresh
+  checkout of this folder**, because that would delete them from the draft. To change a page instead:
+  ```
+  gcx pages drafts pull <page-url> --dir /tmp/<name>   # into an empty directory: a complete copy
+  cp -r monitoring/pages/<name>/src monitoring/pages/<name>/pages.bindings.json /tmp/<name>/
+  # edit in /tmp/<name>, then:
+  gcx pages drafts push --dir /tmp/<name> && gcx pages drafts publish --dir /tmp/<name>
+  cp -r /tmp/<name>/src /tmp/<name>/pages.bindings.json monitoring/pages/<name>/   # back into git
+  ```
 - `monitoring/frontend/paintapp.yaml`: the Frontend Observability (Faro) app.
 - `monitoring/grafana/access-policy-otlp.yaml`: the write-only access policy the API uses to send traces.
 

@@ -6,7 +6,12 @@
     var sdk = window.GrafanaFaroWebSdk;
     var tracing = window.GrafanaFaroWebTracing;
     if (!sdk) return;
-    var isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    // Same names as VERCEL_ENV on the backend. Preview deployments live at
+    // paintapp-<hash|git-branch>-noam-evans-projects.vercel.app.
+    var host = location.hostname;
+    var environment = /^(localhost|127\.0\.0\.1)$/.test(host) ? 'development'
+      : /^paintapp-.+-noam-evans-projects\.vercel\.app$/.test(host) ? 'preview'
+      : 'production';
     // URLs can carry secrets (e.g. the ?invite= token on dashboard.html), so drop
     // every query string and fragment before anything leaves the browser.
     var URL_WITH_QUERY = /(https?:\/\/[^"?#\s]*)[?#][^"\s]*/g;
@@ -20,7 +25,7 @@
     sdk.initializeFaro({
       beforeSend: scrubUrls,
       url: 'https://faro-collector-prod-eu-west-4.grafana.net/collect/9d6f58af03543b31111ac9a89df6c705',
-      app: { name: 'paintapp', environment: isLocal ? 'development' : 'production' },
+      app: { name: 'paintapp', environment: environment },
       sessionTracking: { enabled: true, persistent: true },
       instrumentations: sdk.getWebInstrumentations({ captureConsole: false }).concat(
         // Same-origin fetches (our /api) get a traceparent header, so the

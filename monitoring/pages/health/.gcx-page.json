@@ -4,7 +4,7 @@
   "pageId": "1980c3f8-4cdb-47af-9c7b-1492cbe6d09b",
   "project": "paintapp-health",
   "title": "Paintapp — Health",
-  "releaseId": "78cf69ed-eb56-4a34-b566-90b64b79d444",
+  "releaseId": "e188ad02-3f21-485f-a3e8-671d41a66571",
   "files": {
     ".agents/skills/page-design/SKILL.md": "644d35887ed0d4f2941f15001357a539155cf4af5e0609c5cfd32723926563dd",
     "AGENTS.md": "ee0c86371af996a9c5fb3afa5ef832f687252434d9ddab61d0872081c689e82a",
@@ -2191,14 +2191,14 @@
     "pages.bindings.json": "f9618fe84d47ca179cb62a54e1ada41641422a50c2b76c88e3dd888a737fef8c",
     "pnpm-lock.yaml": "db27a6c16e3033a726841a248e28162b93cf0631929391dc1f8478d71b07f9a6",
     "pnpm-workspace.yaml": "d98c0dc2f3c7cd340d1c7d2430710ffabc2e0b65a2613c595760a8dc2090c7cc",
-    "src/App.tsx": "b3254b41e31ef7e9ddfd5585470f91f58086585c533eb0c8d84cbdd1e8fa98ed",
+    "src/App.tsx": "57db191fc91acbb1bd7d4cd26fdcf0e8fe197e49b27ac3bf4b764fde00be2028",
     "src/main.tsx": "ec4262c5f696efc8850e5a5bb97fedf839a3f0152a7b50d51e8f0e5177d6065c",
-    "src/page.css": "ce0aba7ca3925724c113d1cea14c0c63fcc465daaca02aa7217de77a7edd7e53",
-    "src/status.tsx": "6ed10ca87d343b7b61a3da12f9ca442934a9586aec94097d8560fe31e67b5a04",
+    "src/page.css": "eaec8ebdae8a80f75c9484bb66d81a496f6b8df25d1cd6ab65982c9372d2e23b",
+    "src/status.tsx": "857405c133081e1d810312073500b8f298f0fd57fab598d5664e693516ae9301",
     "tsconfig.json": "9b34583c0cc3cf492ceae2edfa0212bf579c9c18175086f7c42074e215fcbc87"
   },
   "publication": {
     "id": "1980c3f8-4cdb-47af-9c7b-1492cbe6d09b",
-    "version": 1
+    "version": 2
   }
 }

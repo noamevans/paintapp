@@ -1,10 +1,12 @@
 apiVersion: faro.ext.grafana.app/v1alpha1
 kind: FaroApp
 metadata:
-  name: paintapp
+  name: paintapp-143
 spec:
   name: paintapp
   appType: web
   corsOrigins:
     - url: https://paintapp-kohl.vercel.app
+    # Vercel preview deployments of this project only.
+    - url: https://paintapp-*-noam-evans-projects.vercel.app
     - url: http://localhost:5173

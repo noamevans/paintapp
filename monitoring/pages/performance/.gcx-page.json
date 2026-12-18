@@ -4,7 +4,7 @@
   "pageId": "f4633c54-e1f4-4f0e-b96b-98d7119234ea",
   "project": "paintapp-performance",
   "title": "Paintapp — Performance",
-  "releaseId": "cd2915ed-451a-48af-8fe6-f10569853829",
+  "releaseId": "67432437-7af2-4cf8-8e4c-de77c52c426f",
   "files": {
     ".agents/skills/page-design/SKILL.md": "644d35887ed0d4f2941f15001357a539155cf4af5e0609c5cfd32723926563dd",
     "AGENTS.md": "ee0c86371af996a9c5fb3afa5ef832f687252434d9ddab61d0872081c689e82a",
@@ -2188,17 +2188,17 @@
     "packages/theme-providers/src/hooks/useThemeNameChange.ts": "1a103d61caa5756f66afa5d4ecf3226e3e7eb7fbc0efd684f5131c8e5cd6a246",
     "packages/theme-providers/src/index.ts": "11dada1b25d95efbf6a65f3e2ce41ab3636467ff15eb17c95164094c8d803c05",
     "page.json": "9d89cb9de90a42d3a9567e4f558f7b3b8a20adb8e89265c5cd5a8f78c5ba6a50",
-    "pages.bindings.json": "ca2992dd830eb13c68102b597b1f01a43a8bccc5b09ed38421df67ccbbfbf2e9",
+    "pages.bindings.json": "b4f928d531e5558e906d57b9cf37e2878abeb9939f3d2e307991c5661e4b6a80",
     "pnpm-lock.yaml": "db27a6c16e3033a726841a248e28162b93cf0631929391dc1f8478d71b07f9a6",
     "pnpm-workspace.yaml": "d98c0dc2f3c7cd340d1c7d2430710ffabc2e0b65a2613c595760a8dc2090c7cc",
-    "src/App.tsx": "c3e30504332824a0077a5d8602fa80ce17a7415396168866fe1cceca3545c68f",
+    "src/App.tsx": "f99e05643c5fd78a2158abc899eeaae2d914bd2eb296c2a6b6490680a145acdc",
     "src/main.tsx": "ec4262c5f696efc8850e5a5bb97fedf839a3f0152a7b50d51e8f0e5177d6065c",
-    "src/page.css": "b2042186c018b8062cf800a8e550015e7a79c1ec03fccd628392c0df1d672cf1",
-    "src/status.tsx": "6ed10ca87d343b7b61a3da12f9ca442934a9586aec94097d8560fe31e67b5a04",
+    "src/page.css": "5fbb3fe2ad13bd6a351abaefa9fa5c24724e3bd6f238681fad9e0b69d19cd60c",
+    "src/status.tsx": "857405c133081e1d810312073500b8f298f0fd57fab598d5664e693516ae9301",
     "tsconfig.json": "9b34583c0cc3cf492ceae2edfa0212bf579c9c18175086f7c42074e215fcbc87"
   },
   "publication": {
     "id": "f4633c54-e1f4-4f0e-b96b-98d7119234ea",
-    "version": 1
+    "version": 2
   }
 }

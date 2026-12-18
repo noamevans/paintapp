@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { FieldConfigSource } from '@grafana/data';
 import { GrafanaPanel, TimeRangePicker, grafana, useQuery, useTimeRange, useUrlState } from '@grafana/pages';
 import './page.css';
-import { type Level, StatusRow, Verdict, fmtMs, isSettled, lastValue, worst } from './status';
+import { type Level, StatusRow, Verdict, fmtMs, isSettled, lastValue, listOf, summarize } from './status';
 
 const ENVS = ['production', 'preview', 'development'] as const;
 
@@ -78,28 +78,47 @@ export function App() {
   let serverRow: Row = loading;
   if (isSettled(reqs, p95, db, cold)) {
     const n = lastValue(reqs), v = lastValue(p95), d = lastValue(db), c = lastValue(cold);
-    serverRow = !n
-      ? { level: 'idle', headline: 'The API is not reporting yet', detail: 'No backend traces in this time range.' }
-      : { level: grade(v ?? 0, 0.8, 2),
-          headline: { ok: `The server answers in ${fmtMs((v ?? 0) * 1000)}`, warn: `The server is slowish (${fmtMs((v ?? 0) * 1000)})`, bad: `The server is slow (${fmtMs((v ?? 0) * 1000)})` }[grade(v ?? 0, 0.8, 2) as 'ok'],
-          detail: `p95 ${fmtMs((v ?? 0) * 1000)} · database p95 ${fmtMs(d === undefined ? undefined : d * 1000)} · ${n} requests, ${c ?? 0} cold starts` };
+    const ms = v === undefined ? undefined : v * 1000;
+    const usage = `${n} requests, ${c ?? 0} cold starts · uptime probes excluded`;
+    if (!n) serverRow = { level: 'idle', headline: 'The API is not reporting yet', detail: 'No backend traces in this time range.' };
+    else if (ms === undefined) serverRow = { level: 'idle', headline: 'Server timing unavailable', detail: `${p95.state === 'error' ? 'The latency query failed' : 'No latency sample'} · ${usage}` };
+    else {
+      const level = grade(ms, 800, 2000);
+      serverRow = { level,
+        headline: { ok: `The server answers in ${fmtMs(ms)}`, warn: `The server is slowish (${fmtMs(ms)})`, bad: `The server is slow (${fmtMs(ms)})` }[level as 'ok'],
+        detail: `p95 ${fmtMs(ms)} · database p95 ${fmtMs(d === undefined ? undefined : d * 1000)} · ${usage}` };
+    }
   }
   // Errors
   let errorRow: Row = loading;
   if (isSettled(jsErr, errs, reqs, loads)) {
-    const j = lastValue(jsErr) ?? 0, e = lastValue(errs) ?? 0, n = lastValue(reqs), l = lastValue(loads);
-    const level: Level = j === 0 && e === 0 ? 'ok' : j > 20 || e > 10 ? 'bad' : 'warn';
+    // A failed count is unknown, not zero. An empty result from a successful
+    // query does mean zero (no matching events).
+    const j = jsErr.state === 'error' ? undefined : lastValue(jsErr) ?? 0;
+    const e = errs.state === 'error' ? undefined : lastValue(errs) ?? 0;
+    const n = lastValue(reqs), l = lastValue(loads);
+    const counted = [j, e].filter((x): x is number => x !== undefined);
+    const level: Level = (j ?? 0) > 20 || (e ?? 0) > 10 ? 'bad' : counted.some((x) => x > 0) ? 'warn' : counted.length < 2 ? 'idle' : 'ok';
+    const part = (x: number | undefined, one: string, many: string) => (x === undefined ? `${many}: unavailable` : `${x} ${x === 1 ? one : many}`);
+    const counts = `${part(j, 'app error', 'app errors')}, ${part(e, 'failed server request', 'failed server requests')}`;
+    const detail = `JavaScript errors in the browser · 5xx responses${n ? ` (of ${n} requests, uptime probes excluded)` : ''}`;
+    if (level === 'idle') errorRow = { level, headline: 'Error counts unavailable', detail: counts };
     // "No errors" only means something when the app was actually used.
-    errorRow = !n && !l && level === 'ok' ? { level: 'idle', headline: 'No activity to check', detail: 'No page loads or API requests in this time range.' } : {
-      level,
-      headline: level === 'ok' ? 'No errors' : `${j} app error${j === 1 ? '' : 's'}, ${e} failed server request${e === 1 ? '' : 's'}`,
-      detail: `JavaScript errors in the browser · 5xx responses${n ? ` (of ${n} requests)` : ''}`,
-    };
+    else if (level === 'ok' && !n && !l) errorRow = { level: 'idle', headline: 'No activity to check', detail: 'No page loads or API requests in this time range.' };
+    else errorRow = { level, headline: level === 'ok' ? 'No errors' : counts, detail };
   }
 
-  const overall = worst([loadRow.level, tapRow.level, shiftRow.level, deviceRow.level, serverRow.level, errorRow.level]);
+  const { level: overall, missing } = summarize([
+    { topic: 'Page loading', level: loadRow.level },
+    { topic: 'Responsiveness', level: tapRow.level },
+    { topic: 'Visual stability', level: shiftRow.level },
+    { topic: 'Data loading', level: deviceRow.level },
+    { topic: 'Server', level: serverRow.level },
+    { topic: 'Errors', level: errorRow.level },
+  ]);
   const verdict = {
-    ok: ['The app is fast for its users.', 'Pages, taps and data loading are all within good limits.'],
+    ok: ['The app is fast for its users.', 'Pages, taps, data loading and the server are all within good limits.'],
+    partial: ['Fast so far, but not everything reported.', `What was measured is within good limits; there is no data for ${listOf(missing)}.`],
     warn: ['Mostly fast, with something to look at.', 'See the item marked “Needs attention” below.'],
     bad: ['Users are getting a slow or broken experience.', 'See the item marked “Problem” below.'],
     idle: ['No activity in this time range.', 'Nobody used the app, or it is not reporting.'],
