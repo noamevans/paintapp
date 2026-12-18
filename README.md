@@ -32,17 +32,24 @@ Everything lives in Grafana Cloud in the **paintapp** folder
 |---|---|---|
 | [Health](https://punynautilus2473.grafana.net/d/paintapp-health) | Is the site, API and database up? | Supabase metrics, uptime checks |
 | [Performance](https://punynautilus2473.grafana.net/d/paintapp-performance) | Is it fast for users, and where is it slow? | Faro (browser), OpenTelemetry traces (API) |
+| [Health page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/1980c3f8-4cdb-47af-9c7b-1492cbe6d09b) | The same as Health, in plain language: one verdict plus a line per area | same as Health |
+| [Performance page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/f4633c54-e1f4-4f0e-b96b-98d7119234ea) | The same as Performance, in plain language, with production / preview / development | same as Performance |
+
+The pages suit sharing with non-technical people; the dashboards are for digging in.
 
 Files:
 - `monitoring/dashboards/*.json`: the dashboards. After editing, run `npm run push-dashboards`.
 - `monitoring/synthetic/*.yaml`: uptime checks (every 2 min from Frankfurt and Paris). The health
   dashboard finds them by job name. To change one: `gcx sm checks update <id> -f <file>`.
+- `monitoring/pages/<name>/`: Grafana Page projects (React). Edit `src/` or `pages.bindings.json`, then
+  `gcx pages drafts push --dir monitoring/pages/<name>` and `gcx pages drafts publish --dir monitoring/pages/<name>`.
+  Only the page's own files are in git. Restore the SDK with `gcx pages drafts pull <page-url> --dir <dir>`.
 - `monitoring/frontend/paintapp.yaml`: the Frontend Observability (Faro) app.
 - `monitoring/grafana/access-policy-otlp.yaml`: the write-only access policy the API uses to send traces.
 
 UI: `js/faro.js` (with the pinned Faro bundles in `js/vendor/`) runs on both pages. It reports
 Web Vitals, JS errors and how long each `/api` call takes, and adds a `traceparent` header so
-the backend trace joins the browser one. On localhost it reports as environment `dev`.
+the backend trace joins the browser one. On localhost it reports as environment `development`.
 
 Backend: `api/_lib/telemetry.js` sets up OpenTelemetry. Every function is wrapped with
 `withTracing(name, handler)`, Postgres queries are traced automatically, and the cron is wrapped

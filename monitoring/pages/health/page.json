@@ -1,0 +1,8 @@
+{
+  "apiVersion": "grafana.ai/v0alpha1",
+  "kind": "Page",
+  "metadata": {
+    "name": "Paintapp — Health",
+    "uid": "1980c3f8-4cdb-47af-9c7b-1492cbe6d09b"
+  }
+}

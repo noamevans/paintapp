@@ -60,7 +60,7 @@
         "hide": 0,
         "multi": false,
         "includeAll": false,
-        "query": "production : production,preview : preview,dev : dev|development",
+        "query": "production,preview,development",
         "current": {
           "text": "production",
           "value": "production"
@@ -77,8 +77,8 @@
             "selected": false
           },
           {
-            "text": "dev",
-            "value": "dev|development",
+            "text": "development",
+            "value": "development",
             "selected": false
           }
         ]

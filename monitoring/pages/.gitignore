@@ -1,0 +1,8 @@
+# Each page project is mirrored by gcx. Keep only the page's own files in git;
+# `gcx pages drafts pull <page-url> --dir <dir>` restores the SDK and tooling.
+/*/*
+/*/.*
+!/*/src/
+!/*/page.json
+!/*/pages.bindings.json
+!/*/.gcx-page.json

@@ -9,7 +9,7 @@
     var isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     sdk.initializeFaro({
       url: 'https://faro-collector-prod-eu-west-4.grafana.net/collect/9d6f58af03543b31111ac9a89df6c705',
-      app: { name: 'paintapp', environment: isLocal ? 'dev' : 'production' },
+      app: { name: 'paintapp', environment: isLocal ? 'development' : 'production' },
       sessionTracking: { enabled: true, persistent: true },
       instrumentations: sdk.getWebInstrumentations({ captureConsole: false }).concat(
         // Same-origin fetches (our /api) get a traceparent header, so the
