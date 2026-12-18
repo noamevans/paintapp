@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>מאנג׳ר | לוח בקרה</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/dashboard-favicon-32.png">
-<link rel="apple-touch-icon" href="assets/dashboard-apple-touch-icon.png">
-<link rel="manifest" href="dashboard.webmanifest">
+<link rel="apple-touch-icon" href="assets/dashboard-apple-touch-icon.png" id="appleTouchIcon">
+<link rel="manifest" href="/api/manifest">
 <meta name="theme-color" content="#122a4d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -325,9 +325,31 @@
         <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
         <label>תפקיד <input type="text" name="role" placeholder="לדוגמה: צבע ראשי"></label>
       </div>
-      <p class="form-note">בעתיד ניתן יהיה לחבר כאן חשבון Google כדי לתת לעובד גישה ללוח הבקרה.</p>
+      <label>רמת גישה ללוח הבקרה
+        <select name="accessRole" id="staffAccessRole">
+          <option value="worker" disabled>עובד — גישה מוגבלת (בקרוב)</option>
+          <option value="manager" disabled>מנהל (בקרוב)</option>
+          <option value="partner" selected>שותף — גישה מלאה לכל הנתונים</option>
+        </select>
+      </label>
+      <p class="form-note">בחירה ב"שותף" תיצור קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מלאה לכל פרטי העסק, בדיוק כמוך.</p>
       <button type="submit" class="btn btn-primary btn-full">הוספת עובד</button>
     </form>
+  </div>
+
+  <div class="modal" id="inviteModal">
+    <div class="modal-head">
+      <h3>קישור הזמנה</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="contact-form">
+      <p class="form-note">שלחו את הקישור הזה ל<strong id="inviteStaffName"></strong> כדי שיוכל/תוכל להתחבר ולקבל גישה מלאה לעסק.</p>
+      <label>קישור הזמנה <input type="text" id="inviteLinkInput" readonly></label>
+      <div class="form-row">
+        <button type="button" class="btn btn-ghost btn-full" id="inviteCopyBtn">העתקת קישור</button>
+        <a class="btn btn-primary btn-full" id="inviteWhatsappBtn" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
+      </div>
+    </div>
   </div>
 
   <div class="modal" id="expenseModal">

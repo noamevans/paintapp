@@ -552,6 +552,7 @@ body {
 .home-reminder-row.past .reminder-icon { color: #c2401f; }
 .home-reminder-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .home-reminder-host { font-size: 0.78rem; color: var(--ink-soft); }
+.home-reminder-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 .btn-sm { padding: 9px 16px; font-size: 0.85rem; }
 .btn-danger-ghost {

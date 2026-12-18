@@ -20,7 +20,7 @@ function nowIsraelString() {
 export const POST = handleSchedule(async () => {
   const nowStr = nowIsraelString();
   const { rows: dueReminders } = await query(
-    'select id, text, owner_user_id as "ownerUserId" from reminders where notified = false and datetime <= $1',
+    'select id, text, business_id as "businessId" from reminders where notified = false and datetime <= $1',
     [nowStr]
   );
 
@@ -28,16 +28,21 @@ export const POST = handleSchedule(async () => {
   let pushesFailed = 0;
   let subscriptionsPruned = 0;
 
-  const subscriptionsByOwner = new Map();
+  const subscriptionsByBusiness = new Map();
   for (const reminder of dueReminders) {
-    if (!subscriptionsByOwner.has(reminder.ownerUserId)) {
-      const { rows } = await query('select * from push_subscriptions where user_id = $1', [reminder.ownerUserId]);
-      subscriptionsByOwner.set(reminder.ownerUserId, rows);
+    if (!subscriptionsByBusiness.has(reminder.businessId)) {
+      const { rows } = await query(
+        `select ps.* from push_subscriptions ps
+         join business_members bm on bm.user_id = ps.user_id
+         where bm.business_id = $1`,
+        [reminder.businessId]
+      );
+      subscriptionsByBusiness.set(reminder.businessId, rows);
     }
   }
 
   for (const reminder of dueReminders) {
-    const subs = subscriptionsByOwner.get(reminder.ownerUserId) || [];
+    const subs = subscriptionsByBusiness.get(reminder.businessId) || [];
     const payload = JSON.stringify({
       title: 'מאנג׳ר — תזכורת',
       body: reminder.text,

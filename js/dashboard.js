@@ -39,10 +39,6 @@ function todayISO(offsetDays = 0) {
   return d.toISOString().slice(0, 10);
 }
 
-function uid() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-}
-
 function emptyState() {
   return { jobs: [], staff: [], expenses: [], quotes: [], reminders: [] };
 }
@@ -142,6 +138,8 @@ function applyBusinessBranding(business) {
   document.title = business?.name ? `${business.name} | מאנג׳ר` : 'מאנג׳ר | לוח בקרה';
   const headerLogo = document.getElementById('headerLogoImg');
   if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/default-logo.png';
+  const appleIcon = document.getElementById('appleTouchIcon');
+  if (appleIcon) appleIcon.href = business?.logo_data_url ? '/api/business-logo' : 'assets/dashboard-apple-touch-icon.png';
 }
 
 async function fetchMe() {
@@ -151,6 +149,102 @@ async function fetchMe() {
   } catch (e) {
     return { user: null, business: null };
   }
+}
+
+async function redeemPendingInvite() {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('invite');
+  if (!token) return false;
+  try {
+    const res = await fetch('/api/invites/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'קישור ההזמנה אינו תקין או שכבר נוצל.');
+      return false;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function migrateLocalDataToServer() {
+  const migratedFlag = STORAGE_KEY + '_serverMigrated';
+  if (localStorage.getItem(migratedFlag)) return;
+
+  const staffIdMap = {};
+  for (const s of state.staff) {
+    const res = await fetch('/api/staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: s.name, phone: s.phone, role: s.role })
+    });
+    const { staff } = await res.json();
+    staffIdMap[s.id] = staff.id;
+  }
+
+  const jobIdMap = {};
+  for (const j of state.jobs) {
+    const res = await fetch('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: j.title, description: j.description, location: j.location,
+        contactName: j.contactName, contactPhone: j.contactPhone, date: j.date, time: j.time,
+        price: j.price, staffIds: (j.staffIds || []).map(id => staffIdMap[id]).filter(Boolean)
+      })
+    });
+    const { job } = await res.json();
+    if (j.status && j.status !== 'upcoming') {
+      await fetch(`/api/jobs/${job.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: j.status })
+      });
+    }
+    jobIdMap[j.id] = job.id;
+  }
+
+  const quoteIdMap = {};
+  for (const q of state.quotes) {
+    const res = await fetch('/api/quotes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: q.title, description: q.description, contactName: q.contactName,
+        contactPhone: q.contactPhone, location: q.location, validUntil: q.validUntil,
+        jobDate: q.jobDate, lines: q.lines
+      })
+    });
+    const { quote } = await res.json();
+    quoteIdMap[q.id] = quote.id;
+  }
+
+  for (const x of state.expenses) {
+    await fetch('/api/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: x.description, amount: x.amount, date: x.date, category: x.category })
+    });
+  }
+
+  await Promise.all(state.reminders.map(r => fetch('/api/reminders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text: r.text,
+      datetime: r.datetime,
+      jobId: r.jobId ? (jobIdMap[r.jobId] || null) : null,
+      quoteId: r.quoteId ? (quoteIdMap[r.quoteId] || null) : null,
+      staffId: r.staffId ? (staffIdMap[r.staffId] || null) : null
+    })
+  })));
+
+  localStorage.setItem(migratedFlag, '1');
 }
 
 async function bootstrapApp() {
@@ -169,6 +263,11 @@ async function bootstrapApp() {
     return;
   }
   if (!me.business) {
+    const redeemed = await redeemPendingInvite();
+    if (redeemed) {
+      history.replaceState(null, '', window.location.pathname);
+      return bootstrapApp();
+    }
     authGate.hidden = true;
     onboarding.hidden = false;
     main.hidden = true;
@@ -182,19 +281,9 @@ async function bootstrapApp() {
   nav.hidden = false;
   applyBusinessBranding(me.business);
 
-  const migratedFlag = STORAGE_KEY + '_remindersMigrated';
-  if (!localStorage.getItem(migratedFlag) && state.reminders.length > 0) {
-    await Promise.all(state.reminders.map(r => fetch('/api/reminders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: r.text, datetime: r.datetime, jobId: r.jobId, quoteId: r.quoteId, staffId: r.staffId })
-    })));
-  }
-  localStorage.setItem(migratedFlag, '1');
-  await fetchReminders();
-  renderJobs();
-  renderQuotes();
-  renderHomeReminders();
+  await migrateLocalDataToServer();
+  await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders()]);
+  renderAll();
 
   if ('serviceWorker' in navigator) {
     try {
@@ -382,7 +471,8 @@ const modals = {
   expense: document.getElementById('expenseModal'),
   quote: document.getElementById('quoteModal'),
   reminder: document.getElementById('reminderModal'),
-  settings: document.getElementById('settingsModal')
+  settings: document.getElementById('settingsModal'),
+  invite: document.getElementById('inviteModal')
 };
 
 function openModal(name) {
@@ -610,6 +700,21 @@ function setDoneExpanded(expanded) {
 }
 document.getElementById('doneJobsToggle').addEventListener('click', () => setDoneExpanded(!doneJobsExpanded));
 
+async function patchJob(id, patch) {
+  await fetch(`/api/jobs/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch)
+  });
+  await fetchJobs();
+}
+
+async function deleteJob(id) {
+  await fetch(`/api/jobs/${id}`, { method: 'DELETE' });
+  await fetchJobs();
+  await fetchReminders();
+}
+
 document.getElementById('jobsPage').addEventListener('click', (e) => {
   const doneRow = e.target.closest('.done-job-row');
   if (doneRow) {
@@ -619,15 +724,11 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
     const doneActionBtn = e.target.closest('[data-action="undo"], [data-action="delete"]');
     if (!doneActionBtn) return;
     if (doneActionBtn.dataset.action === 'undo') {
-      job.status = 'upcoming';
-      saveState(state);
-      renderAll();
+      patchJob(id, { status: 'upcoming' }).then(renderAll);
     } else {
       askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
-        state.jobs = state.jobs.filter(j => j.id !== id);
-        await deleteRemindersMatching(r => r.jobId === id);
-        saveState(state);
+        await deleteJob(id);
         renderAll();
       });
     }
@@ -645,9 +746,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
     const sid = staffChip.dataset.staffId;
     const set = new Set(job.staffIds || []);
     set.has(sid) ? set.delete(sid) : set.add(sid);
-    job.staffIds = [...set];
-    saveState(state);
-    renderJobs();
+    patchJob(id, { staffIds: [...set] }).then(renderJobs);
     return;
   }
 
@@ -672,19 +771,16 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
   if (actionBtn) {
     const action = actionBtn.dataset.action;
     if (action === 'complete') {
-      askConfirm(`לסמן את הפרויקט "${job.title}" כבוצע?`, { title: 'אישור סיום פרויקט', okLabel: 'סימון כבוצע' }).then(ok => {
+      askConfirm(`לסמן את הפרויקט "${job.title}" כבוצע?`, { title: 'אישור סיום פרויקט', okLabel: 'סימון כבוצע' }).then(async ok => {
         if (!ok) return;
-        job.status = 'completed';
-        saveState(state);
+        await patchJob(id, { status: 'completed' });
         renderAll();
       });
     } else if (action === 'delete') {
       askConfirm(`למחוק את הפרויקט "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת פרויקט', okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
-        state.jobs = state.jobs.filter(j => j.id !== id);
-        await deleteRemindersMatching(r => r.jobId === id);
+        await deleteJob(id);
         if (expandedJobId === id) expandedJobId = null;
-        saveState(state);
         renderAll();
       });
     } else if (action === 'edit') {
@@ -795,9 +891,36 @@ async function fetchReminders() {
   } catch (e) { /* keep whatever was already in state.reminders */ }
 }
 
-async function deleteRemindersMatching(matchFn) {
-  await Promise.all(state.reminders.filter(matchFn).map(r => fetch(`/api/reminders/${r.id}`, { method: 'DELETE' })));
-  await fetchReminders();
+async function fetchStaff() {
+  try {
+    const res = await fetch('/api/staff');
+    const data = await res.json();
+    state.staff = data.staff || [];
+  } catch (e) { /* keep whatever was already in state.staff */ }
+}
+
+async function fetchJobs() {
+  try {
+    const res = await fetch('/api/jobs');
+    const data = await res.json();
+    state.jobs = data.jobs || [];
+  } catch (e) { /* keep whatever was already in state.jobs */ }
+}
+
+async function fetchExpenses() {
+  try {
+    const res = await fetch('/api/expenses');
+    const data = await res.json();
+    state.expenses = data.expenses || [];
+  } catch (e) { /* keep whatever was already in state.expenses */ }
+}
+
+async function fetchQuotes() {
+  try {
+    const res = await fetch('/api/quotes');
+    const data = await res.json();
+    state.quotes = data.quotes || [];
+  } catch (e) { /* keep whatever was already in state.quotes */ }
 }
 
 async function patchRemindersMatching(matchFn, patch) {
@@ -850,22 +973,16 @@ async function ensurePushSubscribed(regParam) {
 }
 
 // ---------- Auto-start projects once their date/time arrives ----------
-function checkJobAutoStart() {
+async function checkJobAutoStart() {
   const now = new Date();
-  let changed = false;
-  state.jobs.forEach(job => {
-    if (job.status === 'upcoming') {
-      const jobDateTime = new Date(`${job.date}T${job.time || '00:00'}`);
-      if (jobDateTime <= now) {
-        job.status = 'ongoing';
-        changed = true;
-      }
-    }
+  const dueJobs = state.jobs.filter(job => {
+    if (job.status !== 'upcoming') return false;
+    const jobDateTime = new Date(`${job.date}T${job.time || '00:00'}`);
+    return jobDateTime <= now;
   });
-  if (changed) {
-    saveState(state);
-    renderAll();
-  }
+  if (dueJobs.length === 0) return;
+  await Promise.all(dueJobs.map(job => patchJob(job.id, { status: 'ongoing' })));
+  renderAll();
 }
 
 setInterval(checkJobAutoStart, 20000);
@@ -912,12 +1029,27 @@ function renderHomeReminders() {
         ${tags ? `<span class="home-reminder-host">${tags}</span>` : ''}
         <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
       </div>
-      ${type ? `<button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${hostId}" title="מעבר ל${type === 'job' ? 'פרויקט' : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>` : ''}
+      <div class="home-reminder-actions">
+        ${type ? `<button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${hostId}" title="מעבר ל${type === 'job' ? 'פרויקט' : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>` : ''}
+        <button type="button" class="icon-btn icon-btn-danger" data-action="delete-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
+      </div>
     </div>`;
   }).join('');
 }
 
 document.getElementById('homeRemindersList').addEventListener('click', (e) => {
+  const deleteBtn = e.target.closest('[data-action="delete-reminder"]');
+  if (deleteBtn) {
+    askConfirm('למחוק את התזכורת?', { title: 'מחיקת תזכורת', okLabel: 'מחיקה' }).then(async (ok) => {
+      if (!ok) return;
+      await fetch(`/api/reminders/${deleteBtn.dataset.reminderId}`, { method: 'DELETE' });
+      await fetchReminders();
+      renderHomeReminders();
+      renderJobs();
+      renderQuotes();
+    });
+    return;
+  }
   const btn = e.target.closest('[data-goto-type]');
   if (!btn) return;
   const type = btn.dataset.gotoType;
@@ -935,7 +1067,7 @@ document.getElementById('homeRemindersList').addEventListener('click', (e) => {
   }
 });
 
-document.getElementById('jobForm').addEventListener('submit', (e) => {
+document.getElementById('jobForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const id = document.getElementById('jobIdField').value;
@@ -951,12 +1083,19 @@ document.getElementById('jobForm').addEventListener('submit', (e) => {
     staffIds: fd.getAll('staffIds')
   };
   if (id) {
-    const job = state.jobs.find(j => j.id === id);
-    Object.assign(job, data);
+    await fetch(`/api/jobs/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
   } else {
-    state.jobs.push({ id: uid(), status: 'upcoming', ...data });
+    await fetch('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
   }
-  saveState(state);
+  await fetchJobs();
   closeModals();
   renderAll();
 });
@@ -998,26 +1137,56 @@ document.getElementById('staffList').addEventListener('click', (e) => {
   const s = state.staff.find(x => x.id === id);
   askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(async ok => {
     if (!ok) return;
-    state.staff = state.staff.filter(x => x.id !== id);
-    state.jobs.forEach(j => { if (j.staffIds) j.staffIds = j.staffIds.filter(sid => sid !== id); });
-    await patchRemindersMatching(r => r.staffId === id, { staffId: null });
-    saveState(state);
+    await fetch(`/api/staff/${id}`, { method: 'DELETE' });
+    await Promise.all([fetchStaff(), fetchJobs(), fetchReminders()]);
     renderAll();
   });
 });
 
-document.getElementById('staffForm').addEventListener('submit', (e) => {
+function openInviteModal(url, name) {
+  document.getElementById('inviteStaffName').textContent = name;
+  document.getElementById('inviteLinkInput').value = url;
+  document.getElementById('inviteWhatsappBtn').href =
+    `https://wa.me/?text=${encodeURIComponent(`היי ${name}, הצטרף/י אליי בניהול העסק דרך הקישור הבא: ${url}`)}`;
+  openModal('invite');
+}
+
+document.getElementById('inviteCopyBtn').addEventListener('click', async () => {
+  const input = document.getElementById('inviteLinkInput');
+  try {
+    await navigator.clipboard.writeText(input.value);
+  } catch (e) {
+    input.select();
+    document.execCommand('copy');
+  }
+});
+
+document.getElementById('staffForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  state.staff.push({
-    id: uid(),
-    name: fd.get('name').trim(),
-    phone: fd.get('phone').trim(),
-    role: fd.get('role').trim()
+  const name = fd.get('name').trim();
+  const accessRole = fd.get('accessRole');
+  const res = await fetch('/api/staff', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, phone: fd.get('phone').trim(), role: fd.get('role').trim() })
   });
-  saveState(state);
+  await res.json();
+  await fetchStaff();
   closeModals();
   renderAll();
+
+  if (accessRole === 'partner') {
+    const inviteRes = await fetch('/api/invites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'partner' })
+    });
+    if (inviteRes.ok) {
+      const { url } = await inviteRes.json();
+      openInviteModal(url, name);
+    }
+  }
 });
 
 // ---------- Expenses & stats ----------
@@ -1050,25 +1219,28 @@ document.getElementById('expensesList').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action="delete"]');
   if (!btn) return;
   const row = e.target.closest('.expense-row');
-  askConfirm('למחוק את ההוצאה הזו?', { title: 'מחיקת הוצאה', okLabel: 'מחיקה', danger: true }).then(ok => {
+  askConfirm('למחוק את ההוצאה הזו?', { title: 'מחיקת הוצאה', okLabel: 'מחיקה', danger: true }).then(async ok => {
     if (!ok) return;
-    state.expenses = state.expenses.filter(x => x.id !== row.dataset.id);
-    saveState(state);
+    await fetch(`/api/expenses/${row.dataset.id}`, { method: 'DELETE' });
+    await fetchExpenses();
     renderAll();
   });
 });
 
-document.getElementById('expenseForm').addEventListener('submit', (e) => {
+document.getElementById('expenseForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  state.expenses.push({
-    id: uid(),
-    description: fd.get('description').trim(),
-    amount: Number(fd.get('amount')) || 0,
-    date: fd.get('date'),
-    category: fd.get('category')
+  await fetch('/api/expenses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      description: fd.get('description').trim(),
+      amount: Number(fd.get('amount')) || 0,
+      date: fd.get('date'),
+      category: fd.get('category')
+    })
   });
-  saveState(state);
+  await fetchExpenses();
   closeModals();
   renderAll();
 });
@@ -1267,7 +1439,7 @@ function openEditQuote(id) {
   openModal('quote');
 }
 
-document.getElementById('quoteForm').addEventListener('submit', (e) => {
+document.getElementById('quoteForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   const lines = getQuoteLinesFromForm();
@@ -1287,12 +1459,19 @@ document.getElementById('quoteForm').addEventListener('submit', (e) => {
     lines
   };
   if (id) {
-    const q = state.quotes.find(x => x.id === id);
-    Object.assign(q, data);
+    await fetch(`/api/quotes/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
   } else {
-    state.quotes.push({ id: uid(), status: 'pending', createdAt: todayISO(), ...data });
+    await fetch('/api/quotes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
   }
-  saveState(state);
+  await fetchQuotes();
   closeModals();
   renderAll();
 });
@@ -1302,23 +1481,25 @@ function approveQuote(id) {
   if (!q) return;
   askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה פרויקט חדש?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת פרויקט' }).then(async ok => {
     if (!ok) return;
-    const newJobId = uid();
-    state.jobs.push({
-      id: newJobId,
-      title: q.title,
-      description: q.description || '',
-      location: q.location,
-      contactName: q.contactName,
-      contactPhone: q.contactPhone,
-      date: q.jobDate || todayISO(7),
-      time: '',
-      price: quoteTotal(q),
-      staffIds: [],
-      status: 'upcoming'
+    const jobRes = await fetch('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: q.title,
+        description: q.description || '',
+        location: q.location,
+        contactName: q.contactName,
+        contactPhone: q.contactPhone,
+        date: q.jobDate || todayISO(7),
+        time: '',
+        price: quoteTotal(q),
+        staffIds: []
+      })
     });
-    await patchRemindersMatching(r => r.quoteId === id, { quoteId: null, jobId: newJobId });
-    state.quotes = state.quotes.filter(x => x.id !== id);
-    saveState(state);
+    const { job: newJob } = await jobRes.json();
+    await patchRemindersMatching(r => r.quoteId === id, { quoteId: null, jobId: newJob.id });
+    await fetch(`/api/quotes/${id}`, { method: 'DELETE' });
+    await Promise.all([fetchJobs(), fetchQuotes()]);
     renderAll();
   });
 }
@@ -1402,9 +1583,8 @@ document.getElementById('quotesPage').addEventListener('click', (e) => {
     } else if (action === 'delete') {
       askConfirm(`למחוק את הצעת המחיר "${q.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: 'מחיקת הצעת מחיר', okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
-        state.quotes = state.quotes.filter(x => x.id !== id);
-        await deleteRemindersMatching(r => r.quoteId === id);
-        saveState(state);
+        await fetch(`/api/quotes/${id}`, { method: 'DELETE' });
+        await Promise.all([fetchQuotes(), fetchReminders()]);
         renderAll();
       });
     } else if (action === 'approve') {

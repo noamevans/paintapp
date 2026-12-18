@@ -1,5 +1,6 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
+const { getBusinessForUser } = require('./_lib/business');
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -11,8 +12,8 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === 'POST') {
-    const { rows: existing } = await query('select id from businesses where owner_user_id = $1', [userId]);
-    if (existing.length > 0) {
+    const existing = await getBusinessForUser(userId);
+    if (existing) {
       res.status(400).json({ error: 'Business already exists for this user' });
       return;
     }
@@ -33,14 +34,19 @@ module.exports = async (req, res) => {
        returning id, name, address, phone, logo_data_url`,
       [userId, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null]
     );
+    const business = rows[0];
+    await query(
+      `insert into business_members (business_id, user_id, role) values ($1, $2, 'owner')`,
+      [business.id, userId]
+    );
 
-    res.status(200).json({ business: rows[0] });
+    res.status(200).json({ business });
     return;
   }
 
   if (req.method === 'PUT') {
-    const { rows: existing } = await query('select id from businesses where owner_user_id = $1', [userId]);
-    if (existing.length === 0) {
+    const existing = await getBusinessForUser(userId);
+    if (!existing) {
       res.status(404).json({ error: 'No business found for this user' });
       return;
     }
@@ -60,7 +66,7 @@ module.exports = async (req, res) => {
        set name = $2, address = $3, phone = $4, logo_data_url = coalesce($5, logo_data_url)
        where id = $1
        returning id, name, address, phone, logo_data_url`,
-      [existing[0].id, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null]
+      [existing.id, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null]
     );
 
     res.status(200).json({ business: rows[0] });

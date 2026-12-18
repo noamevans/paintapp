@@ -1,5 +1,6 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
+const { getBusinessForUser } = require('./_lib/business');
 
 module.exports = async (req, res) => {
   const userId = getUserIdFromRequest(req);
@@ -18,11 +19,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const { rows: businessRows } = await query(
-    'select id, name, address, phone, logo_data_url from businesses where owner_user_id = $1',
-    [userId]
-  );
-  const business = businessRows[0] || null;
+  const business = await getBusinessForUser(userId);
 
   res.status(200).json({ user, business });
 };

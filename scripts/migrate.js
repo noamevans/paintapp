@@ -53,6 +53,101 @@ create table if not exists push_subscriptions (
 );
 
 create index if not exists push_subscriptions_user_id_idx on push_subscriptions(user_id);
+
+-- Multi-user businesses: every business has one or more members (the creator is 'owner',
+-- invited collaborators are 'partner' and get identical access). This lets a friend sign in
+-- with their own Google account and see the same jobs/quotes/staff/expenses/reminders.
+create table if not exists business_members (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  user_id uuid references users(id) not null,
+  role text not null default 'partner',
+  created_at timestamptz default now(),
+  unique (business_id, user_id)
+);
+
+create index if not exists business_members_user_id_idx on business_members(user_id);
+create index if not exists business_members_business_id_idx on business_members(business_id);
+
+insert into business_members (business_id, user_id, role)
+select id, owner_user_id, 'owner' from businesses
+on conflict (business_id, user_id) do nothing;
+
+create table if not exists business_invites (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  role text not null default 'partner',
+  token text unique not null,
+  created_by uuid references users(id) not null,
+  used_by uuid references users(id),
+  used_at timestamptz,
+  created_at timestamptz default now()
+);
+
+create index if not exists business_invites_token_idx on business_invites(token);
+
+create table if not exists staff (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  name text not null,
+  phone text,
+  role text,
+  created_at timestamptz default now()
+);
+create index if not exists staff_business_id_idx on staff(business_id);
+
+create table if not exists jobs (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  title text not null,
+  description text,
+  location text,
+  contact_name text,
+  contact_phone text,
+  date text,
+  time text,
+  price numeric not null default 0,
+  status text not null default 'upcoming',
+  staff_ids jsonb not null default '[]',
+  created_at timestamptz default now()
+);
+create index if not exists jobs_business_id_idx on jobs(business_id);
+
+create table if not exists expenses (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  description text not null,
+  amount numeric not null default 0,
+  date text not null,
+  category text,
+  created_at timestamptz default now()
+);
+create index if not exists expenses_business_id_idx on expenses(business_id);
+
+create table if not exists quotes (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  title text not null,
+  description text,
+  contact_name text,
+  contact_phone text,
+  location text,
+  valid_until text,
+  job_date text,
+  status text not null default 'pending',
+  lines jsonb not null default '[]',
+  created_date text not null,
+  created_at timestamptz default now()
+);
+create index if not exists quotes_business_id_idx on quotes(business_id);
+
+-- Reminders used to be scoped to the single creating user; move them to the business so every
+-- member (owner + partners) sees and gets pushed the same reminders.
+alter table reminders add column if not exists business_id uuid references businesses(id);
+update reminders r set business_id = b.id
+from businesses b
+where r.business_id is null and b.owner_user_id = r.owner_user_id;
+create index if not exists reminders_business_id_idx on reminders(business_id);
 `;
 
 async function main() {
