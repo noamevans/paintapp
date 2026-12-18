@@ -1,3 +1,5 @@
+// Load tracing before pg so the pg instrumentation can patch it.
+require('./telemetry');
 const { Pool } = require('pg');
 
 // Reuse a single pool across warm serverless invocations instead of opening

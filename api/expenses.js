@@ -2,6 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { canEditBusiness, hasFullAccess } = require('./_lib/permissions');
+const { withTracing } = require('./_lib/telemetry');
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -63,7 +64,7 @@ async function handleItem(req, res, business, id) {
   res.status(405).json({ error: 'Method not allowed' });
 }
 
-module.exports = async (req, res) => {
+module.exports = withTracing('expenses', async (req, res) => {
   const userId = getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
@@ -82,4 +83,4 @@ module.exports = async (req, res) => {
   const { id } = req.query;
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business);
-};
+});

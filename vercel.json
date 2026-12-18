@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/api/health", "destination": "/api/me?resource=health" },
     { "source": "/api/jobs/:id", "destination": "/api/jobs?id=:id" },
     { "source": "/api/expenses/:id", "destination": "/api/expenses?id=:id" },
     { "source": "/api/quotes/:id", "destination": "/api/quotes?id=:id" },

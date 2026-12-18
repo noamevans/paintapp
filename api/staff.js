@@ -2,6 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin, canManageShifts } = require('./_lib/permissions');
+const { withTracing } = require('./_lib/telemetry');
 
 const SHIFT_FIELDS = `id, staff_id as "staffId", clock_in as "clockIn", clock_out as "clockOut"`;
 const SHIFT_SELECT = `sh.id, sh.staff_id as "staffId", sh.clock_in as "clockIn", sh.clock_out as "clockOut"`;
@@ -195,7 +196,7 @@ async function handleShiftsItem(req, res, business, id) {
   res.status(405).json({ error: 'Method not allowed' });
 }
 
-module.exports = async (req, res) => {
+module.exports = withTracing('staff', async (req, res) => {
   const userId = getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
@@ -215,4 +216,4 @@ module.exports = async (req, res) => {
 
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business);
-};
+});

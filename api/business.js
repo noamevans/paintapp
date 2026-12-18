@@ -1,6 +1,7 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
+const { withTracing } = require('./_lib/telemetry');
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -54,7 +55,7 @@ async function handleManifest(req, res) {
   res.status(200).json(manifest);
 }
 
-module.exports = async (req, res) => {
+module.exports = withTracing('business', async (req, res) => {
   if (req.query.view === 'logo') return handleLogo(req, res);
   if (req.query.view === 'manifest') return handleManifest(req, res);
 
@@ -127,4 +128,4 @@ module.exports = async (req, res) => {
   }
 
   res.status(405).json({ error: 'Method not allowed' });
-};
+});
