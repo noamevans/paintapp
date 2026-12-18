@@ -848,6 +848,25 @@ body {
 .stat-card-profit.negative { background: rgba(194, 64, 31, 0.08); border-color: rgba(194, 64, 31, 0.18); }
 .stat-card-profit.negative .stat-card-value { color: #c2401f; }
 
+.stats-grid-compact { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+.stats-grid-compact .stat-card { padding: 10px 12px; gap: 2px; }
+.stats-grid-compact .stat-card-label { font-size: 0.7rem; }
+.stats-grid-compact .stat-card-value { font-size: 1.15rem; }
+
+/* ---------- Event card ticket stats (bolder, but same palette as the rest of the card) ---------- */
+.job-card-ticket-stats { font-weight: 800; color: var(--teal); font-size: 0.95rem; }
+.job-card-ticket-stats .meta-label { color: var(--teal); opacity: 0.75; }
+
+/* ---------- Live QR scanner ---------- */
+.scan-video-wrap { position: relative; border-radius: var(--radius-md); overflow: hidden; background: #000; }
+#scanVideo { width: 100%; display: block; max-height: 60vh; object-fit: cover; }
+.scan-result-banner {
+  margin-top: 12px; padding: 12px; border-radius: var(--radius-md);
+  background: var(--sand); font-weight: 700; text-align: center; min-height: 1.3em;
+}
+.scan-result-success { background: rgba(37, 211, 102, 0.15); color: #1a8a44; }
+.scan-result-error { background: rgba(194, 64, 31, 0.1); color: #c2401f; }
+
 /* ---------- Expenses ---------- */
 .expenses-list { display: flex; flex-direction: column; gap: 8px; }
 .expense-row {

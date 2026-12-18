@@ -48,8 +48,11 @@
     <div class="dash-header-menu-zone">
       <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="פעולות" title="פעולות">פעולות</button>
       <div class="dropdown-menu" id="quickAddMenu" hidden>
-        <button id="quickAddJob" class="dropdown-item"><span class="dropdown-item-icon" data-icon="list"></span>יצירת פרויקט</button>
+        <button id="quickAddJob" class="dropdown-item"><span class="dropdown-item-icon" data-icon="list"></span><span id="quickAddJobLabel">יצירת פרויקט</span></button>
         <button id="quickAddQuote" class="dropdown-item"><span class="dropdown-item-icon" data-icon="file"></span>יצירת הצעת מחיר</button>
+        <button id="quickAddScan" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="camera"></span>פתיחת סורק כרטיסים</button>
+        <button id="quickAddTicket" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="ticket"></span>הוספת כרטיס</button>
+        <button id="quickAddCoupon" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="percent"></span>יצירת קוד הנחה</button>
         <button id="quickAddTask" class="dropdown-item"><span class="dropdown-item-icon" data-icon="check"></span>יצירת משימה</button>
         <button id="quickAddReminder" class="dropdown-item"><span class="dropdown-item-icon" data-icon="bell"></span>קביעת תזכורת</button>
         <button id="quickAddExpense" class="dropdown-item"><span class="dropdown-item-icon" data-icon="wallet"></span>הוספת הוצאה</button>
@@ -77,6 +80,13 @@
     <h2>יצירת עסק חדש</h2>
     <p class="auth-gate-sub">כמה פרטים בסיסיים כדי להתאים אישית את לוח הבקרה שלכם.</p>
     <form class="contact-form" id="onboardingForm">
+      <label>סוג העסק</label>
+      <div class="form-row" id="onboardingTypeRow">
+        <button type="button" class="btn btn-primary btn-full" data-business-type="service" id="onboardingTypeService">עסק שירות</button>
+        <button type="button" class="btn btn-ghost btn-full" data-business-type="event_production" id="onboardingTypeEvent">הפקת אירועים</button>
+      </div>
+      <p class="form-note">עסק שירות: צביעה, שיפוצים, בנייה ותחזוקה. הפקת אירועים: מסיבות, פסטיבלים, הופעות ואירועים פרטיים. ניתן להוסיף עסק נוסף מאוחר יותר בהגדרות.</p>
+      <input type="hidden" name="businessType" id="onboardingBusinessType" value="service">
       <label>שם העסק <input type="text" name="name" placeholder="לדוגמה: העסק שלי" required></label>
       <label>כתובת <input type="text" name="address" placeholder="רחוב, עיר"></label>
       <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
@@ -174,7 +184,7 @@
   <section class="page" data-page="jobs" id="jobsPage">
 
     <div class="page-head">
-      <h2>פרויקטים</h2>
+      <h2 id="jobsPageTitle">פרויקטים</h2>
       <button type="button" class="link-btn" id="openAddJobBtn">הוספת פרויקט ›</button>
     </div>
     <div class="dash-section">
@@ -190,7 +200,7 @@
 
       <div class="job-group">
         <div class="job-group-head">
-          <h3>פרויקטים קרובים</h3>
+          <h3 id="upcomingJobsTitle">פרויקטים קרובים</h3>
           <span class="count-badge" id="jobsCount">0</span>
         </div>
         <div class="jobs-list" id="jobsList"></div>
@@ -199,7 +209,7 @@
 
       <div class="job-group">
         <button type="button" class="collapse-toggle" id="doneJobsToggle">
-          <span>פרויקטים שהושלמו</span>
+          <span id="doneJobsLabel">פרויקטים שהושלמו</span>
           <span class="count-badge" id="doneJobsCount">0</span>
           <span class="collapse-arrow">▾</span>
         </button>
@@ -222,6 +232,65 @@
     <div class="dash-section">
       <div class="jobs-list" id="quotesList"></div>
       <p class="empty-state" id="quotesEmpty">אין הצעות מחיר כרגע. ניתן ליצור הצעת מחיר חדשה מתפריט הפעולות.</p>
+    </div>
+  </section>
+
+  <!-- ===== Page: Tickets (event production only) ===== -->
+  <section class="page" data-page="tickets" id="ticketsPage">
+    <div class="page-head">
+      <h2>כרטיסים</h2>
+      <button type="button" class="link-btn" id="openAddTicketOrderBtn">הוספת כרטיס ›</button>
+    </div>
+    <div class="dash-section">
+      <label>בחירת אירוע
+        <select id="ticketsEventSelect"></select>
+      </label>
+    </div>
+
+    <div class="dash-section">
+      <div class="stats-grid stats-grid-compact">
+        <div class="stat-card"><span class="stat-card-label">כרטיסים שנמכרו</span><span class="stat-card-value" id="ticketsStatSold">0</span></div>
+        <div class="stat-card"><span class="stat-card-label">סה"כ מכירות</span><span class="stat-card-value" id="ticketsStatTotal">₪0</span></div>
+        <div class="stat-card"><span class="stat-card-label">ממתינים לאישור</span><span class="stat-card-value" id="ticketsStatPending">0</span></div>
+        <div class="stat-card"><span class="stat-card-label">מאזן מגדרי</span><span class="stat-card-value" id="ticketsStatGender">—</span></div>
+      </div>
+    </div>
+
+    <div class="page-head">
+      <div class="page-head-title">
+        <h2>ממתינים לאישור</h2>
+        <span class="count-badge" id="ticketsPendingCount">0</span>
+      </div>
+    </div>
+    <div class="dash-section">
+      <div class="jobs-list" id="ticketsPendingList"></div>
+      <p class="empty-state" id="ticketsPendingEmpty">אין כרטיסים ממתינים לאישור.</p>
+    </div>
+
+    <div class="page-head">
+      <div class="page-head-title">
+        <h2>מאושרים</h2>
+        <span class="count-badge" id="ticketsApprovedCount">0</span>
+      </div>
+    </div>
+    <div class="dash-section">
+      <div class="jobs-list" id="ticketsApprovedList"></div>
+      <p class="empty-state" id="ticketsApprovedEmpty">אין עדיין כרטיסים מאושרים.</p>
+    </div>
+
+    <div class="page-head">
+      <h2>אימות כניסה</h2>
+    </div>
+    <div class="dash-section">
+      <form class="form-row" id="ticketCheckinForm">
+        <label>קוד כרטיס <input type="text" name="code" id="ticketCheckinCode" placeholder="הדביקו קוד" required></label>
+        <button type="submit" class="btn btn-primary">אימות כניסה</button>
+      </form>
+      <button type="button" class="btn btn-ghost btn-full" id="openScanBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+        פתיחת סורק כרטיסים
+      </button>
+      <p class="form-note" id="ticketCheckinResult"></p>
     </div>
   </section>
 
@@ -327,8 +396,9 @@
 
 <nav class="bottom-nav" id="bottomNav">
   <button type="button" class="bottom-nav-btn active" data-page="home" aria-label="בית"><span class="bottom-nav-icon" data-icon="home"></span><span>בית</span></button>
-  <button type="button" class="bottom-nav-btn" data-page="jobs" aria-label="פרויקטים"><span class="bottom-nav-icon" data-icon="list"></span><span>פרויקטים</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="jobs" aria-label="פרויקטים"><span class="bottom-nav-icon" data-icon="list"></span><span id="jobsNavLabel">פרויקטים</span></button>
   <button type="button" class="bottom-nav-btn" data-page="quotes" aria-label="הצעות מחיר"><span class="bottom-nav-icon" data-icon="file"></span><span>הצעות</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="tickets" aria-label="כרטיסים" id="ticketsNavBtn" hidden><span class="bottom-nav-icon" data-icon="ticket"></span><span>כרטיסים</span></button>
   <button type="button" class="bottom-nav-btn" data-page="staff" aria-label="צוות"><span class="bottom-nav-icon" data-icon="users"></span><span>צוות</span></button>
   <button type="button" class="bottom-nav-btn" data-page="finance" aria-label="כספים"><span class="bottom-nav-icon" data-icon="wallet"></span><span>כספים</span></button>
   <button type="button" class="bottom-nav-btn" data-page="hours" aria-label="שעות" id="hoursNavBtn" hidden><span class="bottom-nav-icon" data-icon="clock"></span><span>שעות</span></button>
@@ -344,7 +414,7 @@
     </div>
     <form class="contact-form" id="jobForm">
       <input type="hidden" name="jobId" id="jobIdField">
-      <label>שם הפרויקט <input type="text" name="title" placeholder="לדוגמה: צביעת סלון ומטבח" required></label>
+      <label><span id="jobNameLabel">שם הפרויקט</span> <input type="text" name="title" placeholder="לדוגמה: צביעת סלון ומטבח" required></label>
       <label>תיאור <textarea name="description" rows="3" placeholder="פרטים על היקף הפרויקט"></textarea></label>
       <label>כתובת / מיקום <input type="text" name="location" placeholder="רחוב, עיר" required></label>
       <div class="form-row">
@@ -381,14 +451,14 @@
       <label>אימייל (אופציונלי, לשליחת ההזמנה) <input type="email" name="email" placeholder="name@example.com"></label>
       <label>רמת גישה ללוח הבקרה
         <select name="accessRole" id="staffAccessRole">
-          <option value="worker">עובד — גישה מוגבלת (משימות, תזכורות, פרויקטים ללא מחיר, שעות)</option>
+          <option value="worker" id="staffAccessRoleWorkerOption">עובד — גישה מוגבלת (משימות, תזכורות, פרויקטים ללא מחיר, שעות)</option>
           <option value="manager">מנהל — גישה מותאמת אישית</option>
           <option value="partner" selected>שותף — גישה מלאה לכל הנתונים</option>
         </select>
       </label>
       <div id="managerAccessOptions" hidden>
         <label class="checkbox-field"><input type="checkbox" name="canViewMoney" id="managerCanViewMoney"> חשיפה לנתונים כספיים (מחירים, הצעות מחיר, כספים) — ללא סימון יקבל תצוגה כמו עובד</label>
-        <label class="checkbox-field"><input type="checkbox" name="canEdit" id="managerCanEdit"> אפשרות להוסיף ולערוך פרויקטים, משימות ותזכורות</label>
+        <label class="checkbox-field"><input type="checkbox" name="canEdit" id="managerCanEdit"> <span id="canEditLabelText">אפשרות להוסיף ולערוך פרויקטים, משימות ותזכורות</span></label>
       </div>
       <p class="form-note" id="staffAccessNote">בחירה ב"שותף" תיצור קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מלאה לכל פרטי העסק, בדיוק כמוך.</p>
       <button type="submit" class="btn btn-primary btn-full">הוספת עובד</button>
@@ -509,6 +579,30 @@
       <p class="empty-hint">צפו, סננו לפי תאריך וייצאו את כל תמונות הקבלות שצורפו להוצאות.</p>
       <button type="button" class="btn btn-ghost btn-full" id="openReceiptsModalBtn">קבלות</button>
     </div>
+    <div class="settings-notifications">
+      <h4>העסקים שלי</h4>
+      <div class="jobs-list" id="businessList"></div>
+      <button type="button" class="btn btn-ghost btn-full" id="openAddBusinessBtn">הוספת עסק ›</button>
+    </div>
+  </div>
+
+  <div class="modal" id="addBusinessModal">
+    <div class="modal-head">
+      <h3>עסק חדש</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="addBusinessForm">
+      <label>סוג העסק</label>
+      <div class="form-row" id="addBusinessTypeRow">
+        <button type="button" class="btn btn-primary btn-full" data-business-type="service" id="addBusinessTypeService">עסק שירות</button>
+        <button type="button" class="btn btn-ghost btn-full" data-business-type="event_production" id="addBusinessTypeEvent">הפקת אירועים</button>
+      </div>
+      <input type="hidden" name="businessType" id="addBusinessTypeField" value="service">
+      <label>שם העסק <input type="text" name="name" placeholder="לדוגמה: העסק שלי" required></label>
+      <label>כתובת <input type="text" name="address" placeholder="רחוב, עיר"></label>
+      <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
+      <button type="submit" class="btn btn-primary btn-full">יצירת העסק</button>
+    </form>
   </div>
 
   <div class="modal modal-lg" id="receiptsModal">
@@ -573,7 +667,7 @@
         </label>
         <label>שעה <input type="time" name="time" required></label>
       </div>
-      <label>שיוך לפרויקט / הצעת מחיר (לא חובה)
+      <label><span id="reminderHostLabel">שיוך לפרויקט / הצעת מחיר (לא חובה)</span>
         <select name="hostRef" id="reminderHostSelect"></select>
       </label>
       <label>שיוך לעובד (לא חובה)
@@ -629,6 +723,104 @@
     </form>
   </div>
 
+  <div class="modal" id="ticketCategoryModal">
+    <div class="modal-head">
+      <h3 id="ticketCategoryModalTitle">סבב כרטיסים חדש</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="ticketCategoryForm">
+      <input type="hidden" name="categoryId" id="ticketCategoryIdField">
+      <label>שם הסבב <input type="text" name="name" placeholder="לדוגמה: סבב מוקדם" required></label>
+      <div class="form-row">
+        <label>מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0" required></label>
+        <label>כמות כרטיסים <input type="number" name="quantity" min="1" step="1" placeholder="100" required></label>
+      </div>
+      <p class="form-note" id="ticketCategoryFeeNote"></p>
+      <button type="submit" class="btn btn-primary btn-full" id="ticketCategorySubmitBtn">שמירת סבב</button>
+    </form>
+  </div>
+
+  <div class="modal" id="ticketOrderModal">
+    <div class="modal-head">
+      <h3>הוספת כרטיס ממתין לאישור</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="ticketOrderForm">
+      <input type="hidden" name="ticketCategoryId" id="ticketOrderCategoryIdField">
+      <label>סבב כרטיסים
+        <select name="ticketCategoryId" id="ticketOrderCategorySelect" required></select>
+      </label>
+      <label>שם מלא <input type="text" name="buyerName" placeholder="שם מלא" required></label>
+      <div class="form-row">
+        <label>גיל <input type="number" name="buyerAge" min="0" step="1" placeholder="25"></label>
+        <label>מגדר
+          <select name="buyerGender">
+            <option value="">לא צוין</option>
+            <option value="female">אישה</option>
+            <option value="male">גבר</option>
+            <option value="other">אחר</option>
+          </select>
+        </label>
+      </div>
+      <label>טלפון <input type="tel" name="buyerPhone" placeholder="050-0000000"></label>
+      <label>קוד קופון (לא חובה) <input type="text" name="couponCode" placeholder="לדוגמה: EARLY10"></label>
+      <label class="upload-dropzone">
+        <span class="upload-dropzone-label-text">תמונת פרופיל (לא חובה)</span>
+        <input type="file" accept="image/*" id="ticketOrderPhotoInput" class="upload-dropzone-input">
+        <span class="upload-dropzone-placeholder" id="ticketOrderPhotoPlaceholder">
+          <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          <span>הקישו להעלאת תמונה</span>
+        </span>
+        <span class="upload-dropzone-preview" id="ticketOrderPhotoPreview" hidden>
+          <img id="ticketOrderPhotoPreviewImg" alt="תצוגה מקדימה">
+          <button type="button" class="upload-dropzone-remove" id="ticketOrderPhotoRemoveBtn" aria-label="הסרת תמונה" title="הסרת תמונה">✕</button>
+        </span>
+      </label>
+      <button type="submit" class="btn btn-primary btn-full">הוספה לרשימת ממתינים</button>
+    </form>
+  </div>
+
+  <div class="modal" id="ticketQrModal">
+    <div class="modal-head">
+      <h3>קודי כרטיסים</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="contact-form" id="ticketQrList"></div>
+  </div>
+
+  <div class="modal" id="couponModal">
+    <div class="modal-head">
+      <h3>קודי הנחה</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <form class="contact-form" id="couponForm">
+      <label>קוד <input type="text" name="code" placeholder="לדוגמה: EARLY10" required></label>
+      <div class="form-row">
+        <label>סוג הנחה
+          <select name="discountType">
+            <option value="percentage">אחוזים</option>
+            <option value="amount">סכום קבוע (₪)</option>
+          </select>
+        </label>
+        <label>ערך ההנחה <input type="number" name="discountValue" min="0" step="1" placeholder="10" required></label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">יצירת קוד</button>
+    </form>
+    <div class="jobs-list" id="couponsList"></div>
+    <p class="empty-state" id="couponsEmpty">עדיין לא נוצרו קודי הנחה לאירוע זה.</p>
+  </div>
+
+  <div class="modal" id="scanModal">
+    <div class="modal-head">
+      <h3>סריקת כרטיסים</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="scan-video-wrap">
+      <video id="scanVideo" autoplay playsinline muted></video>
+    </div>
+    <p class="scan-result-banner" id="scanResultBanner">מכוונים את המצלמה לקוד ה-QR שבכרטיס</p>
+  </div>
+
 </div>
 
 <!-- ===== Confirmation dialog ===== -->
@@ -645,6 +837,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/dashboard.js"></script>
 </body>

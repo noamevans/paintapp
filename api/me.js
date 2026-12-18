@@ -1,5 +1,5 @@
 const { query } = require('./_lib/db');
-const { getUserIdFromRequest } = require('./_lib/session');
+const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 
 module.exports = async (req, res) => {
@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const business = await getBusinessForUser(userId);
+  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
 
   res.status(200).json({ user, business });
 };

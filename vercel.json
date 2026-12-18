@@ -8,7 +8,17 @@
     { "source": "/api/reminders/:id", "destination": "/api/reminders?id=:id" },
     { "source": "/api/tasks/:id", "destination": "/api/tasks?id=:id" },
     { "source": "/api/shifts", "destination": "/api/staff?resource=shifts" },
-    { "source": "/api/shifts/:id", "destination": "/api/staff?resource=shifts&id=:id" }
+    { "source": "/api/shifts/:id", "destination": "/api/staff?resource=shifts&id=:id" },
+    { "source": "/api/ticket-categories", "destination": "/api/ticketing?resource=categories" },
+    { "source": "/api/ticket-categories/:id", "destination": "/api/ticketing?resource=categories&id=:id" },
+    { "source": "/api/ticket-orders", "destination": "/api/ticketing?resource=orders" },
+    { "source": "/api/ticket-orders/:id", "destination": "/api/ticketing?resource=orders&id=:id" },
+    { "source": "/api/tickets", "destination": "/api/ticketing?resource=tickets" },
+    { "source": "/api/ticket-guests", "destination": "/api/ticketing?resource=guests" },
+    { "source": "/api/ticket-guests/:id", "destination": "/api/ticketing?resource=guests&id=:id" },
+    { "source": "/api/ticket-summary", "destination": "/api/ticketing?resource=summary" },
+    { "source": "/api/coupons", "destination": "/api/ticketing?resource=coupons" },
+    { "source": "/api/coupons/:id", "destination": "/api/ticketing?resource=coupons&id=:id" }
   ],
   "functions": {
     "api/cron/send-reminders.mjs": {

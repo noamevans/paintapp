@@ -17,8 +17,9 @@ function parseCookies(req) {
   return cookies;
 }
 
-function setSessionCookie(res, userId) {
-  const token = jwt.sign({ userId }, process.env.SESSION_SECRET, { expiresIn: MAX_AGE_SECONDS });
+function setSessionCookie(res, userId, businessId) {
+  const payload = businessId ? { userId, businessId } : { userId };
+  const token = jwt.sign(payload, process.env.SESSION_SECRET, { expiresIn: MAX_AGE_SECONDS });
   const cookie = [
     `${COOKIE_NAME}=${token}`,
     'Path=/',
@@ -34,16 +35,25 @@ function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', `${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
 }
 
-function getUserIdFromRequest(req) {
+function getSessionPayload(req) {
   const cookies = parseCookies(req);
   const token = cookies[COOKIE_NAME];
   if (!token) return null;
   try {
-    const payload = jwt.verify(token, process.env.SESSION_SECRET);
-    return payload.userId;
+    return jwt.verify(token, process.env.SESSION_SECRET);
   } catch (e) {
     return null;
   }
 }
 
-module.exports = { setSessionCookie, clearSessionCookie, getUserIdFromRequest };
+function getUserIdFromRequest(req) {
+  return getSessionPayload(req)?.userId || null;
+}
+
+// The active business a multi-business user last switched to — a hint only; every caller
+// still re-checks membership via business_members before trusting it (see getBusinessForUser).
+function getActiveBusinessIdFromRequest(req) {
+  return getSessionPayload(req)?.businessId || null;
+}
+
+module.exports = { setSessionCookie, clearSessionCookie, getUserIdFromRequest, getActiveBusinessIdFromRequest };

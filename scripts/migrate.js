@@ -193,6 +193,113 @@ create table if not exists shifts (
 create index if not exists shifts_business_id_idx on shifts(business_id);
 create index if not exists shifts_staff_id_idx on shifts(staff_id);
 alter table shifts enable row level security;
+
+-- Multi-industry support: a business now has a type ('service' or 'event_production') that
+-- drives terminology/navigation, and a billing model ('subscription' or 'commission') plus a
+-- configurable platform fee for future payment processing. Enum-like values are validated at
+-- the API layer, matching how role/status columns are already handled elsewhere in this schema.
+alter table businesses add column if not exists business_type text not null default 'service';
+alter table businesses add column if not exists billing_model text not null default 'subscription';
+alter table businesses add column if not exists platform_fee_bps integer not null default 0;
+
+-- An owner may now run more than one business (e.g. a painting business and an event-
+-- production business side by side). The old unique index capped one business per owner;
+-- replace it with a plain index since business_members already supports many-to-many.
+drop index if exists businesses_owner_user_id_idx;
+create index if not exists businesses_owner_user_id_idx on businesses(owner_user_id);
+
+-- Event production reuses jobs as "events" so tasks/reminders/expenses/staff assignment stay
+-- shared between business types instead of duplicating that infrastructure.
+alter table jobs add column if not exists cover_image_data_url text;
+alter table jobs add column if not exists event_datetime_end text;
+
+-- Optional link from an expense to the job/event it belongs to (event expenses); nullable so
+-- existing general business expenses are unaffected.
+alter table expenses add column if not exists job_id uuid references jobs(id);
+create index if not exists expenses_job_id_idx on expenses(job_id);
+
+-- Ticketing (event-production businesses only). A ticket category belongs to one job/event;
+-- orders group one or more tickets bought together; each ticket carries its own unique QR
+-- code and check-in state. Guest-list entries are comps that bypass ticket purchase entirely.
+create table if not exists ticket_categories (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  job_id uuid references jobs(id) not null,
+  name text not null,
+  price_cents integer not null default 0,
+  quantity integer not null default 0,
+  sales_start text,
+  sales_end text,
+  created_at timestamptz default now()
+);
+create index if not exists ticket_categories_business_id_idx on ticket_categories(business_id);
+create index if not exists ticket_categories_job_id_idx on ticket_categories(job_id);
+
+create table if not exists ticket_orders (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  job_id uuid references jobs(id) not null,
+  buyer_name text,
+  buyer_email text,
+  buyer_phone text,
+  status text not null default 'pending',
+  gross_amount_cents integer not null default 0,
+  platform_fee_cents integer not null default 0,
+  created_at timestamptz default now()
+);
+create index if not exists ticket_orders_business_id_idx on ticket_orders(business_id);
+create index if not exists ticket_orders_job_id_idx on ticket_orders(job_id);
+
+create table if not exists tickets (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid references ticket_orders(id) not null,
+  ticket_category_id uuid references ticket_categories(id) not null,
+  code text unique not null,
+  checked_in_at timestamptz,
+  checked_in_by uuid references users(id),
+  created_at timestamptz default now()
+);
+create index if not exists tickets_order_id_idx on tickets(order_id);
+create index if not exists tickets_ticket_category_id_idx on tickets(ticket_category_id);
+
+create table if not exists ticket_guests (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  job_id uuid references jobs(id) not null,
+  name text not null,
+  note text,
+  checked_in_at timestamptz,
+  checked_in_by uuid references users(id),
+  created_at timestamptz default now()
+);
+create index if not exists ticket_guests_business_id_idx on ticket_guests(business_id);
+create index if not exists ticket_guests_job_id_idx on ticket_guests(job_id);
+
+-- Orders now go through a pending -> approved/denied review step (the producer vets each
+-- registrant's photo/age/gender before letting them in), so the order needs to carry its
+-- intended round + quantity up front; the actual ticket rows (with QR codes) are only created
+-- once an order is approved, not at submission time.
+alter table ticket_orders add column if not exists ticket_category_id uuid references ticket_categories(id);
+alter table ticket_orders add column if not exists quantity integer not null default 1;
+alter table ticket_orders add column if not exists buyer_age integer;
+alter table ticket_orders add column if not exists buyer_gender text;
+alter table ticket_orders add column if not exists buyer_photo_data_url text;
+create index if not exists ticket_orders_ticket_category_id_idx on ticket_orders(ticket_category_id);
+
+-- Discount codes, applied at registration time to reduce an order's gross amount.
+create table if not exists coupons (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  job_id uuid references jobs(id) not null,
+  code text not null,
+  discount_type text not null default 'percentage',
+  discount_value integer not null default 0,
+  active boolean not null default true,
+  created_at timestamptz default now(),
+  unique (job_id, code)
+);
+create index if not exists coupons_business_id_idx on coupons(business_id);
+create index if not exists coupons_job_id_idx on coupons(job_id);
 `;
 
 async function main() {

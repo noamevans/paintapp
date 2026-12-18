@@ -1,6 +1,6 @@
 const { query } = require('./_lib/db');
-const { getUserIdFromRequest } = require('./_lib/session');
-const { getBusinessForUser } = require('./_lib/business');
+const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
+const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -11,7 +11,7 @@ const DEFAULT_ICONS = [
 
 async function handleLogo(req, res) {
   const userId = getUserIdFromRequest(req);
-  const business = userId ? await getBusinessForUser(userId) : null;
+  const business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
   if (!business || !business.logo_data_url) {
     res.status(404).end();
     return;
@@ -29,7 +29,7 @@ async function handleLogo(req, res) {
 
 async function handleManifest(req, res) {
   const userId = getUserIdFromRequest(req);
-  const business = userId ? await getBusinessForUser(userId) : null;
+  const business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
 
   const icons = business && business.logo_data_url
     ? [{ src: '/api/business?view=logo', sizes: 'any', type: 'image/png', purpose: 'any maskable' }]
@@ -64,14 +64,28 @@ module.exports = async (req, res) => {
     return;
   }
 
-  if (req.method === 'POST') {
-    const existing = await getBusinessForUser(userId);
-    if (existing) {
-      res.status(400).json({ error: 'Business already exists for this user' });
+  if (req.method === 'GET') {
+    const businesses = await getBusinessesForUser(userId);
+    res.status(200).json({ businesses });
+    return;
+  }
+
+  if (req.method === 'POST' && req.query.action === 'switch') {
+    const { businessId } = req.body || {};
+    const business = businessId ? await getBusinessForUser(userId, businessId) : null;
+    if (!business || business.id !== businessId) {
+      res.status(403).json({ error: 'Not a member of this business' });
       return;
     }
+    setSessionCookie(res, userId, business.id);
+    res.status(200).json({ business });
+    return;
+  }
 
-    const { name, address, phone, logoDataUrl } = req.body || {};
+  if (req.method === 'POST') {
+    // Always creates a new business — this is both the first-business onboarding flow and
+    // "add another business" from Settings. A user may own/belong to several businesses.
+    const { name, address, phone, logoDataUrl, businessType } = req.body || {};
     if (!name || !name.trim()) {
       res.status(400).json({ error: 'Business name is required' });
       return;
@@ -80,12 +94,13 @@ module.exports = async (req, res) => {
       res.status(400).json({ error: 'Logo image is too large' });
       return;
     }
+    const type = BUSINESS_TYPES.includes(businessType) ? businessType : 'service';
 
     const { rows } = await query(
-      `insert into businesses (owner_user_id, name, address, phone, logo_data_url)
-       values ($1, $2, $3, $4, $5)
-       returning id, name, address, phone, logo_data_url`,
-      [userId, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null]
+      `insert into businesses (owner_user_id, name, address, phone, logo_data_url, business_type)
+       values ($1, $2, $3, $4, $5, $6)
+       returning id, name, address, phone, logo_data_url, business_type as "businessType"`,
+      [userId, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null, type]
     );
     const business = rows[0];
     await query(
@@ -93,12 +108,13 @@ module.exports = async (req, res) => {
       [business.id, userId]
     );
 
+    setSessionCookie(res, userId, business.id);
     res.status(200).json({ business });
     return;
   }
 
   if (req.method === 'PUT') {
-    const existing = await getBusinessForUser(userId);
+    const existing = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
     if (!existing) {
       res.status(404).json({ error: 'No business found for this user' });
       return;
@@ -118,7 +134,7 @@ module.exports = async (req, res) => {
       `update businesses
        set name = $2, address = $3, phone = $4, logo_data_url = coalesce($5, logo_data_url)
        where id = $1
-       returning id, name, address, phone, logo_data_url`,
+       returning id, name, address, phone, logo_data_url, business_type as "businessType"`,
       [existing.id, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null]
     );
 
