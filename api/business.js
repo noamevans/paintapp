@@ -4,7 +4,60 @@ const { getBusinessForUser } = require('./_lib/business');
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
+const DEFAULT_ICONS = [
+  { src: '/assets/dashboard-icon-192.png', sizes: '192x192', type: 'image/png' },
+  { src: '/assets/dashboard-icon-512.png', sizes: '512x512', type: 'image/png' }
+];
+
+async function handleLogo(req, res) {
+  const userId = getUserIdFromRequest(req);
+  const business = userId ? await getBusinessForUser(userId) : null;
+  if (!business || !business.logo_data_url) {
+    res.status(404).end();
+    return;
+  }
+  const match = /^data:([^;]+);base64,(.+)$/.exec(business.logo_data_url);
+  if (!match) {
+    res.status(404).end();
+    return;
+  }
+  const [, mimeType, base64] = match;
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.status(200).send(Buffer.from(base64, 'base64'));
+}
+
+async function handleManifest(req, res) {
+  const userId = getUserIdFromRequest(req);
+  const business = userId ? await getBusinessForUser(userId) : null;
+
+  const icons = business && business.logo_data_url
+    ? [{ src: '/api/business?view=logo', sizes: 'any', type: 'image/png', purpose: 'any maskable' }]
+    : DEFAULT_ICONS;
+
+  const manifest = {
+    name: business?.name ? `${business.name} | מאנג׳ר` : 'מאנג׳ר',
+    short_name: business?.name || 'מאנג׳ר',
+    description: 'לוח בקרה לניהול עסק',
+    start_url: '/dashboard.html',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#0d2c57',
+    theme_color: '#122a4d',
+    lang: 'he',
+    dir: 'rtl',
+    icons
+  };
+
+  res.setHeader('Content-Type', 'application/manifest+json');
+  res.setHeader('Cache-Control', 'private, max-age=60');
+  res.status(200).json(manifest);
+}
+
 module.exports = async (req, res) => {
+  if (req.query.view === 'logo') return handleLogo(req, res);
+  if (req.query.view === 'manifest') return handleManifest(req, res);
+
   const userId = getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });

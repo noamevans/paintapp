@@ -139,7 +139,7 @@ function applyBusinessBranding(business) {
   const headerLogo = document.getElementById('headerLogoImg');
   if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/default-logo.png';
   const appleIcon = document.getElementById('appleTouchIcon');
-  if (appleIcon) appleIcon.href = business?.logo_data_url ? '/api/business-logo' : 'assets/dashboard-apple-touch-icon.png';
+  if (appleIcon) appleIcon.href = business?.logo_data_url ? '/api/business?view=logo' : 'assets/dashboard-apple-touch-icon.png';
 }
 
 async function fetchMe() {
@@ -156,7 +156,7 @@ async function redeemPendingInvite() {
   const token = params.get('invite');
   if (!token) return false;
   try {
-    const res = await fetch('/api/invites/redeem', {
+    const res = await fetch('/api/invites?action=redeem', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token })
@@ -959,7 +959,7 @@ async function ensurePushSubscribed(regParam) {
       });
     }
     if (!pushSyncedThisSession) {
-      await fetch('/api/push/subscribe', {
+      await fetch('/api/push?action=subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(sub.toJSON())

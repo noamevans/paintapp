@@ -1,10 +1,10 @@
 const { OAuth2Client } = require('google-auth-library');
-const { query } = require('../_lib/db');
-const { setSessionCookie } = require('../_lib/session');
+const { query } = require('./_lib/db');
+const { setSessionCookie, clearSessionCookie } = require('./_lib/session');
 
 const client = new OAuth2Client();
 
-module.exports = async (req, res) => {
+async function handleGoogle(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
@@ -41,4 +41,20 @@ module.exports = async (req, res) => {
   const userId = rows[0].id;
   setSessionCookie(res, userId);
   res.status(200).json({ ok: true });
+}
+
+function handleLogout(req, res) {
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+  clearSessionCookie(res);
+  res.status(200).json({ ok: true });
+}
+
+module.exports = async (req, res) => {
+  const action = req.query.action;
+  if (action === 'google') return handleGoogle(req, res);
+  if (action === 'logout') return handleLogout(req, res);
+  res.status(404).json({ error: 'Not found' });
 };

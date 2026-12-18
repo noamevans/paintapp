@@ -1,5 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/jobs/:id", "destination": "/api/jobs?id=:id" },
+    { "source": "/api/expenses/:id", "destination": "/api/expenses?id=:id" },
+    { "source": "/api/quotes/:id", "destination": "/api/quotes?id=:id" },
+    { "source": "/api/staff/:id", "destination": "/api/staff?id=:id" },
+    { "source": "/api/reminders/:id", "destination": "/api/reminders?id=:id" }
+  ],
   "functions": {
     "api/cron/send-reminders.mjs": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]

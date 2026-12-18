@@ -9,18 +9,7 @@ function israelTodayISO() {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jerusalem' }).format(new Date());
 }
 
-module.exports = async (req, res) => {
-  const userId = getUserIdFromRequest(req);
-  if (!userId) {
-    res.status(401).json({ error: 'Not signed in' });
-    return;
-  }
-  const business = await getBusinessForUser(userId);
-  if (!business) {
-    res.status(404).json({ error: 'No business found for this user' });
-    return;
-  }
-
+async function handleCollection(req, res, business) {
   if (req.method === 'GET') {
     const { rows } = await query(
       `select ${QUOTE_SELECT} from quotes where business_id = $1 order by created_at asc`,
@@ -58,4 +47,68 @@ module.exports = async (req, res) => {
   }
 
   res.status(405).json({ error: 'Method not allowed' });
+}
+
+async function handleItem(req, res, business, id) {
+  if (req.method === 'DELETE') {
+    const { rowCount } = await query('delete from quotes where id = $1 and business_id = $2', [id, business.id]);
+    if (rowCount === 0) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    await query('delete from reminders where quote_id = $1 and business_id = $2', [id, business.id]);
+    res.status(200).json({ ok: true });
+    return;
+  }
+
+  if (req.method === 'PUT') {
+    const { title, description, contactName, contactPhone, location, validUntil, jobDate, lines } = req.body || {};
+    if (!Array.isArray(lines) || lines.length === 0) {
+      res.status(400).json({ error: 'At least one line is required' });
+      return;
+    }
+    const { rows } = await query(
+      `update quotes set title = $3, description = $4, contact_name = $5, contact_phone = $6, location = $7,
+         valid_until = $8, job_date = $9, lines = $10
+       where id = $1 and business_id = $2
+       returning ${QUOTE_SELECT}`,
+      [
+        id,
+        business.id,
+        (title || '').trim() || 'הצעת מחיר',
+        (description || '').trim(),
+        (contactName || '').trim(),
+        (contactPhone || '').trim(),
+        (location || '').trim(),
+        validUntil || '',
+        jobDate || '',
+        JSON.stringify(lines)
+      ]
+    );
+    if (rows.length === 0) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    res.status(200).json({ quote: rows[0] });
+    return;
+  }
+
+  res.status(405).json({ error: 'Method not allowed' });
+}
+
+module.exports = async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) {
+    res.status(401).json({ error: 'Not signed in' });
+    return;
+  }
+  const business = await getBusinessForUser(userId);
+  if (!business) {
+    res.status(404).json({ error: 'No business found for this user' });
+    return;
+  }
+
+  const { id } = req.query;
+  if (id) return handleItem(req, res, business, id);
+  return handleCollection(req, res, business);
 };

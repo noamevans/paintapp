@@ -18,7 +18,7 @@ function decodeJwt(token) {
 }
 
 async function handleGoogleSignIn(response) {
-  const res = await fetch('/api/auth/google', {
+  const res = await fetch('/api/auth?action=google', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ credential: response.credential })
@@ -35,7 +35,7 @@ async function handleGoogleSignIn(response) {
 }
 
 async function signOut() {
-  await fetch('/api/auth/logout', { method: 'POST' });
+  await fetch('/api/auth?action=logout', { method: 'POST' });
   localStorage.removeItem(AUTH_KEY);
   if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
   renderAuth();
