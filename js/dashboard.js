@@ -31,7 +31,8 @@ const ICONS = {
   wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>',
   undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M4 9h10.5A5.5 5.5 0 0 1 20 14.5v0A5.5 5.5 0 0 1 14.5 20H11"/></svg>',
   arrowLink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>',
-  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>'
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
 };
 
 function todayISO(offsetDays = 0) {
@@ -41,7 +42,7 @@ function todayISO(offsetDays = 0) {
 }
 
 function emptyState() {
-  return { jobs: [], staff: [], expenses: [], quotes: [], reminders: [], tasks: [] };
+  return { jobs: [], staff: [], expenses: [], quotes: [], reminders: [], tasks: [], shifts: [] };
 }
 
 function loadState() {
@@ -52,6 +53,7 @@ function loadState() {
       if (!parsed.quotes) parsed.quotes = [];
       if (!Array.isArray(parsed.reminders)) parsed.reminders = [];
       if (!Array.isArray(parsed.tasks)) parsed.tasks = [];
+      if (!Array.isArray(parsed.shifts)) parsed.shifts = [];
       parsed.jobs.forEach(j => {
         if (!Array.isArray(j.staffIds)) {
           j.staffIds = j.staffId ? [j.staffId] : [];
@@ -135,13 +137,52 @@ document.getElementById('a2hsDismiss').addEventListener('click', () => {
 // ---------- Auth gating & business onboarding ----------
 let currentBusiness = null;
 
+// Mirrors api/_lib/permissions.js: owner/partner always have full access; a manager's
+// breadth/edit rights depend on the two flags set at invite time; a worker never does.
+let perms = { role: null, fullAccess: true, canEdit: true, canManageShifts: true, isAdmin: true, staffId: null };
+
+function computePerms(business) {
+  const role = business?.role || null;
+  const fullAccess = role === 'owner' || role === 'partner' || (role === 'manager' && !!business.canViewMoney);
+  const canEdit = role === 'owner' || role === 'partner' || (role === 'manager' && !!business.canEdit);
+  const canManageShifts = role === 'owner' || role === 'partner' || role === 'manager';
+  const isAdmin = role === 'owner' || role === 'partner';
+  return { role, fullAccess, canEdit, canManageShifts, isAdmin, staffId: business?.staffId || null };
+}
+
+function applyRoleGating() {
+  document.body.classList.toggle('no-money', !perms.fullAccess);
+  document.body.classList.toggle('no-edit', !perms.canEdit);
+  document.body.classList.toggle('no-task-toggle', perms.fullAccess && !perms.canEdit);
+
+  const restrictedLevel = perms.role === 'worker' || (perms.role === 'manager' && !perms.fullAccess);
+  document.querySelector('.bottom-nav-btn[data-page="quotes"]').hidden = !perms.fullAccess;
+  document.querySelector('.bottom-nav-btn[data-page="finance"]').hidden = !perms.fullAccess;
+  document.getElementById('hoursNavBtn').hidden = !restrictedLevel;
+
+  document.getElementById('settingsBtn').hidden = !perms.isAdmin;
+  document.getElementById('openShiftsManageBtn').hidden = !perms.canManageShifts;
+
+  document.getElementById('quickAddJob').hidden = !perms.canEdit;
+  document.getElementById('quickAddTask').hidden = !perms.canEdit;
+  document.getElementById('quickAddReminder').hidden = !perms.canEdit;
+  document.getElementById('quickAddQuote').hidden = !(perms.fullAccess && perms.canEdit);
+  document.getElementById('quickAddExpense').hidden = !(perms.fullAccess && perms.canEdit);
+  document.getElementById('quickAddStaff').hidden = !perms.isAdmin;
+
+  const menuItemsVisible = [...document.querySelectorAll('#quickAddMenu .dropdown-item')].some(btn => !btn.hidden);
+  document.getElementById('quickAddToggle').hidden = !menuItemsVisible;
+}
+
 function applyBusinessBranding(business) {
   currentBusiness = business;
+  perms = computePerms(business);
   document.title = business?.name ? `${business.name} | מאנג׳ר` : 'מאנג׳ר | לוח בקרה';
   const headerLogo = document.getElementById('headerLogoImg');
   if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/default-logo.png';
   const appleIcon = document.getElementById('appleTouchIcon');
   if (appleIcon) appleIcon.href = business?.logo_data_url ? '/api/business?view=logo' : 'assets/dashboard-apple-touch-icon.png';
+  applyRoleGating();
 }
 
 async function fetchMe() {
@@ -285,7 +326,7 @@ async function bootstrapApp() {
   applyBusinessBranding(me.business);
 
   await migrateLocalDataToServer();
-  await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders(), fetchTasks()]);
+  await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders(), fetchTasks(), fetchShifts()]);
   renderAll();
 
   if ('serviceWorker' in navigator) {
@@ -369,9 +410,43 @@ const settingsLogoDropzone = setupImageDropzone({
   inputId: 'settingsLogoInput', placeholderId: 'settingsLogoPlaceholder',
   previewId: 'settingsLogoPreview', imgId: 'settingsLogoPreviewImg', removeBtnId: 'settingsLogoRemoveBtn'
 });
-const expenseReceiptDropzone = setupImageDropzone({
-  inputId: 'expenseReceiptInput', placeholderId: 'expenseReceiptPlaceholder',
-  previewId: 'expenseReceiptPreview', imgId: 'expenseReceiptPreviewImg', removeBtnId: 'expenseReceiptRemoveBtn'
+
+// The receipt dropzone offers two separate entry points (camera or file picker) instead of
+// one implicit click target, so the file system is always reachable alongside the camera.
+function setupDualImageDropzone({ cameraInputId, fileInputId, choicesId, previewId, imgId, removeBtnId }) {
+  const cameraInput = document.getElementById(cameraInputId);
+  const fileInput = document.getElementById(fileInputId);
+  const choices = document.getElementById(choicesId);
+  const preview = document.getElementById(previewId);
+  const img = document.getElementById(imgId);
+  const removeBtn = document.getElementById(removeBtnId);
+
+  function showPreview(src) {
+    img.src = src;
+    preview.hidden = false;
+    choices.hidden = true;
+  }
+  function reset() {
+    cameraInput.value = '';
+    fileInput.value = '';
+    img.src = '';
+    preview.hidden = true;
+    choices.hidden = false;
+  }
+  function currentFile() {
+    return cameraInput.files[0] || fileInput.files[0] || null;
+  }
+  removeBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    reset();
+  });
+  return { showPreview, reset, currentFile };
+}
+
+const expenseReceiptDropzone = setupDualImageDropzone({
+  cameraInputId: 'expenseReceiptCameraInput', fileInputId: 'expenseReceiptFileInput',
+  choicesId: 'expenseReceiptChoices', previewId: 'expenseReceiptPreview', imgId: 'expenseReceiptPreviewImg', removeBtnId: 'expenseReceiptRemoveBtn'
 });
 
 document.getElementById('onboardingLogoInput').addEventListener('change', async (e) => {
@@ -598,7 +673,8 @@ const modals = {
   invite: document.getElementById('inviteModal'),
   receiptView: document.getElementById('receiptViewModal'),
   receipts: document.getElementById('receiptsModal'),
-  task: document.getElementById('taskModal')
+  task: document.getElementById('taskModal'),
+  shiftsManage: document.getElementById('shiftsManageModal')
 };
 
 function openModal(name) {
@@ -649,8 +725,22 @@ function openAddJobModal() {
   openModal('job');
 }
 
+const ACCESS_ROLE_NOTES = {
+  worker: 'יתקבל קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מוגבלת: המשימות והתזכורות שלו, פרויקטים ללא מחיר, רשימת הצוות, ושעות עבודה עם אפשרות לדיווח שעון נוכחות.',
+  manager: 'יתקבל קישור הזמנה לשליחה למנהל. לאחר שיתחבר עם חשבון Google משלו, הגישה שלו תיקבע לפי הסימונים למטה.',
+  partner: 'בחירה ב"שותף" תיצור קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מלאה לכל פרטי העסק, בדיוק כמוך.'
+};
+
+function updateStaffAccessOptions() {
+  const role = document.getElementById('staffAccessRole').value;
+  document.getElementById('managerAccessOptions').hidden = role !== 'manager';
+  document.getElementById('staffAccessNote').textContent = ACCESS_ROLE_NOTES[role] || '';
+}
+document.getElementById('staffAccessRole').addEventListener('change', updateStaffAccessOptions);
+
 function openAddStaffModal() {
   document.getElementById('staffForm').reset();
+  updateStaffAccessOptions();
   openModal('staff');
 }
 function openAddExpenseModal() {
@@ -662,11 +752,16 @@ function openAddExpenseModal() {
 }
 document.getElementById('openAddExpense').addEventListener('click', openAddExpenseModal);
 
-document.getElementById('expenseReceiptInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) { expenseReceiptDropzone.reset(); return; }
-  expenseReceiptDropzone.showPreview(await readImageAsCompressedDataUrl(file));
-});
+function handleReceiptInputChange(otherInputId) {
+  return async (e) => {
+    const file = e.target.files[0];
+    if (!file) { expenseReceiptDropzone.reset(); return; }
+    document.getElementById(otherInputId).value = '';
+    expenseReceiptDropzone.showPreview(await readImageAsCompressedDataUrl(file));
+  };
+}
+document.getElementById('expenseReceiptCameraInput').addEventListener('change', handleReceiptInputChange('expenseReceiptFileInput'));
+document.getElementById('expenseReceiptFileInput').addEventListener('change', handleReceiptInputChange('expenseReceiptCameraInput'));
 
 function openReceiptView(dataUrl) {
   document.getElementById('receiptViewImg').src = dataUrl;
@@ -1077,6 +1172,14 @@ async function fetchQuotes() {
   } catch (e) { /* keep whatever was already in state.quotes */ }
 }
 
+async function fetchShifts() {
+  try {
+    const res = await fetch('/api/shifts');
+    const data = await res.json();
+    state.shifts = data.shifts || [];
+  } catch (e) { /* keep whatever was already in state.shifts */ }
+}
+
 async function patchRemindersMatching(matchFn, patch) {
   await Promise.all(state.reminders.filter(matchFn).map(r => fetch(`/api/reminders/${r.id}`, {
     method: 'PATCH',
@@ -1189,7 +1292,7 @@ function renderHomeReminders() {
     const staffName = reminderStaffName(r);
     const tags = [type ? `${type === 'job' ? 'פרויקט' : 'הצעת מחיר'}: ${escapeHtml(hostTitle)}` : null, staffName ? `עובד: ${escapeHtml(staffName)}` : null].filter(Boolean).join(' • ');
     return `
-    <div class="home-reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''}">
+    <div class="home-reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''} ${isMine(r.staffId ? [r.staffId] : []) ? 'mine' : ''}">
       <span class="reminder-icon">${ICONS.bell}</span>
       <div class="home-reminder-body">
         <span class="reminder-title">${escapeHtml(r.text)}</span>
@@ -1242,8 +1345,15 @@ function isTaskOverdue(t) {
   return !t.done && !!t.dueDate && t.dueDate <= todayISO();
 }
 
+// A full-access manager sees every task (unfiltered), so their own assigned ones are
+// surfaced to the top and highlighted rather than hidden. Owner/partner see no change at
+// all; a restricted worker/manager's list is already server-filtered down to just theirs.
+function isMine(staffIds) {
+  return perms.role === 'manager' && perms.fullAccess && perms.staffId && (staffIds || []).includes(perms.staffId);
+}
+
 function renderHomeTasks() {
-  const sorted = [...state.tasks].sort((a, b) => Number(a.done) - Number(b.done));
+  const sorted = [...state.tasks].sort((a, b) => Number(a.done) - Number(b.done) || Number(isMine(b.staffIds)) - Number(isMine(a.staffIds)));
   const openCount = state.tasks.filter(t => !t.done).length;
   document.getElementById('homeTasksCount').textContent = openCount;
   document.getElementById('homeTasksEmpty').classList.toggle('visible', sorted.length === 0);
@@ -1251,7 +1361,7 @@ function renderHomeTasks() {
     const staffNames = taskStaffNames(t);
     const tags = [t.dueDate ? `יעד: ${formatDate(t.dueDate)}` : null, staffNames ? `שיוך: ${escapeHtml(staffNames)}` : null].filter(Boolean).join(' • ');
     return `
-    <div class="home-task-row ${t.done ? 'done' : ''} ${isTaskOverdue(t) ? 'overdue' : ''}">
+    <div class="home-task-row ${t.done ? 'done' : ''} ${isTaskOverdue(t) ? 'overdue' : ''} ${isMine(t.staffIds) ? 'mine' : ''}">
       <input type="checkbox" class="home-task-checkbox" data-task-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="סימון כהושלם">
       <div class="home-task-body">
         <span class="home-task-text">${escapeHtml(t.text)}</span>
@@ -1396,7 +1506,7 @@ function renderStaff() {
 
   list.innerHTML = state.staff.map(s => `
     <div class="staff-chip" data-id="${s.id}">
-      <button class="staff-remove" data-action="delete" title="הסרת עובד" aria-label="הסרת עובד">✕</button>
+      ${perms.isAdmin ? `<button class="staff-remove" data-action="delete" title="הסרת עובד" aria-label="הסרת עובד">✕</button>` : ''}
       <span class="staff-avatar">${escapeHtml(s.name.trim().charAt(0))}</span>
       <span class="staff-info">
         <span class="staff-name">${escapeHtml(s.name)}</span>
@@ -1465,16 +1575,21 @@ document.getElementById('staffForm').addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, phone: fd.get('phone').trim(), role: fd.get('role').trim() })
     });
-    await res.json();
+    const { staff: newStaff } = await res.json();
     await fetchStaff();
     closeModals();
     renderAll();
 
-    if (accessRole === 'partner') {
+    if (newStaff) {
       const inviteRes = await fetch('/api/invites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'partner' })
+        body: JSON.stringify({
+          role: accessRole,
+          staffId: newStaff.id,
+          canViewMoney: fd.get('canViewMoney') === 'on',
+          canEdit: fd.get('canEdit') === 'on'
+        })
       });
       if (inviteRes.ok) {
         const { url } = await inviteRes.json();
@@ -1538,7 +1653,7 @@ document.getElementById('expenseForm').addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   try {
     const fd = new FormData(e.target);
-    const receiptFile = document.getElementById('expenseReceiptInput').files[0];
+    const receiptFile = expenseReceiptDropzone.currentFile();
     const receiptDataUrl = receiptFile ? await readImageAsCompressedDataUrl(receiptFile) : null;
     await fetch('/api/expenses', {
       method: 'POST',
@@ -2267,6 +2382,134 @@ document.getElementById('calNext').addEventListener('click', () => {
   renderCalendar();
 });
 
+// ---------- Hours (worker / restricted-manager clock in/out) ----------
+function shiftDurationMs(shift, now = new Date()) {
+  const start = new Date(shift.clockIn);
+  const end = shift.clockOut ? new Date(shift.clockOut) : now;
+  return Math.max(0, end - start);
+}
+function formatHours(ms) {
+  return (ms / 3600000).toFixed(1);
+}
+const shiftDateTimeFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+function formatShiftTime(iso) { return shiftDateTimeFmt.format(new Date(iso)); }
+
+function myOpenShift() {
+  return state.shifts.find(s => !s.clockOut && s.staffId === perms.staffId);
+}
+
+function renderHoursPage() {
+  const mine = state.shifts.filter(s => s.staffId === perms.staffId).sort((a, b) => b.clockIn.localeCompare(a.clockIn));
+  const open = myOpenShift();
+  const toggleBtn = document.getElementById('clockToggleBtn');
+  toggleBtn.textContent = open ? 'סיום משמרת' : 'התחלת משמרת';
+  toggleBtn.classList.toggle('btn-danger-ghost', !!open);
+  toggleBtn.classList.toggle('btn-primary', !open);
+
+  document.getElementById('shiftsEmpty').classList.toggle('visible', mine.length === 0);
+  document.getElementById('shiftsList').innerHTML = mine.map(s => `
+    <div class="shift-row ${!s.clockOut ? 'open' : ''}">
+      <div class="shift-row-body">
+        <span class="shift-row-name">${formatShiftTime(s.clockIn)} ${s.clockOut ? '– ' + formatShiftTime(s.clockOut) : '(פעיל)'}</span>
+      </div>
+      <span class="shift-row-duration">${formatHours(shiftDurationMs(s))} שעות</span>
+    </div>`).join('');
+
+  const totalMs = mine.reduce((sum, s) => sum + shiftDurationMs(s), 0);
+  document.getElementById('hoursSummaryTotal').textContent = formatHours(totalMs);
+}
+
+document.getElementById('clockToggleBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('clockToggleBtn');
+  btn.disabled = true;
+  try {
+    const open = myOpenShift();
+    if (open) {
+      await fetch(`/api/shifts/${open.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clockOut: true })
+      });
+    } else {
+      const res = await fetch('/api/shifts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן היה להתחיל משמרת.');
+        return;
+      }
+    }
+    await fetchShifts();
+    renderHoursPage();
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------- Shift management (staff page, owner/partner/manager) ----------
+function shiftsManageSelectedStaffId() {
+  return document.getElementById('shiftsManageStaffSelect').value;
+}
+
+function renderShiftsManage() {
+  const select = document.getElementById('shiftsManageStaffSelect');
+  const prev = select.value;
+  select.innerHTML = state.staff.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  if (prev && state.staff.some(s => s.id === prev)) select.value = prev;
+
+  const staffId = select.value;
+  const mine = state.shifts.filter(s => s.staffId === staffId).sort((a, b) => b.clockIn.localeCompare(a.clockIn));
+  document.getElementById('shiftsManageEmpty').classList.toggle('visible', mine.length === 0);
+  document.getElementById('shiftsManageList').innerHTML = mine.map(s => `
+    <div class="shift-row ${!s.clockOut ? 'open' : ''}" data-id="${s.id}">
+      <div class="shift-row-body">
+        <span class="shift-row-name">${formatShiftTime(s.clockIn)} ${s.clockOut ? '– ' + formatShiftTime(s.clockOut) : '(פעיל)'}</span>
+      </div>
+      <span class="shift-row-duration">${formatHours(shiftDurationMs(s))} שעות</span>
+      <div class="shift-row-actions">
+        <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="delete-shift" data-id="${s.id}" title="מחיקת משמרת" aria-label="מחיקת משמרת">${ICONS.trash}</button>
+      </div>
+    </div>`).join('');
+
+  const totalMs = mine.reduce((sum, s) => sum + shiftDurationMs(s), 0);
+  document.getElementById('shiftsManageTotal').textContent = formatHours(totalMs);
+}
+
+function openShiftsManageModal() {
+  renderShiftsManage();
+  openModal('shiftsManage');
+}
+document.getElementById('openShiftsManageBtn').addEventListener('click', openShiftsManageModal);
+document.getElementById('shiftsManageStaffSelect').addEventListener('change', renderShiftsManage);
+
+document.getElementById('shiftAddForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const staffId = shiftsManageSelectedStaffId();
+  if (!staffId) return;
+  const clockIn = document.getElementById('shiftAddClockIn').value;
+  const clockOut = document.getElementById('shiftAddClockOut').value;
+  if (!clockIn) return;
+  await fetch('/api/shifts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, clockIn: new Date(clockIn).toISOString(), clockOut: clockOut ? new Date(clockOut).toISOString() : null })
+  });
+  e.target.reset();
+  await fetchShifts();
+  renderShiftsManage();
+  renderHoursPage();
+});
+
+document.getElementById('shiftsManageList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-action="delete-shift"]');
+  if (!btn) return;
+  const ok = await askConfirm('למחוק את המשמרת?', { title: 'מחיקת משמרת', okLabel: 'מחיקה', danger: true });
+  if (!ok) return;
+  await fetch(`/api/shifts/${btn.dataset.id}`, { method: 'DELETE' });
+  await fetchShifts();
+  renderShiftsManage();
+  renderHoursPage();
+});
+
 // ---------- Render all ----------
 function renderAll() {
   renderJobs();
@@ -2279,6 +2522,7 @@ function renderAll() {
   renderHomeReminders();
   renderHomeTasks();
   renderReceiptsGallery();
+  renderHoursPage();
 }
 
 renderAll();

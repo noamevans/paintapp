@@ -1,21 +1,39 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
+const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 
 const TASK_SELECT = 'id, text, done, due_date as "dueDate", staff_ids as "staffIds"';
 
 async function handleCollection(req, res, business, userId) {
   if (req.method === 'GET') {
+    if (hasFullAccess(business)) {
+      const { rows } = await query(
+        `select ${TASK_SELECT} from tasks where business_id = $1
+         order by done asc, due_date asc nulls last, created_at asc`,
+        [business.id]
+      );
+      res.status(200).json({ tasks: rows });
+      return;
+    }
+    if (!business.staffId) {
+      res.status(200).json({ tasks: [] });
+      return;
+    }
     const { rows } = await query(
-      `select ${TASK_SELECT} from tasks where business_id = $1
+      `select ${TASK_SELECT} from tasks where business_id = $1 and staff_ids @> $2::jsonb
        order by done asc, due_date asc nulls last, created_at asc`,
-      [business.id]
+      [business.id, JSON.stringify([business.staffId])]
     );
     res.status(200).json({ tasks: rows });
     return;
   }
 
   if (req.method === 'POST') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to create tasks' });
+      return;
+    }
     const { text, dueDate, staffIds } = req.body || {};
     if (!text || !text.trim()) {
       res.status(400).json({ error: 'Task text is required' });
@@ -37,6 +55,26 @@ async function handleCollection(req, res, business, userId) {
 async function handleItem(req, res, business, id) {
   if (req.method === 'PATCH') {
     const body = req.body || {};
+    const bodyKeys = Object.keys(body);
+    const isDoneOnlyToggle = bodyKeys.length === 1 && bodyKeys[0] === 'done';
+
+    if (!canEditBusiness(business)) {
+      if (!isDoneOnlyToggle || !business.staffId) {
+        res.status(403).json({ error: 'Not allowed to edit tasks' });
+        return;
+      }
+      const { rows } = await query(
+        `update tasks set done = $3 where id = $1 and business_id = $2 and staff_ids @> $4::jsonb returning ${TASK_SELECT}`,
+        [id, business.id, !!body.done, JSON.stringify([business.staffId])]
+      );
+      if (rows.length === 0) {
+        res.status(404).json({ error: 'Task not found' });
+        return;
+      }
+      res.status(200).json({ task: rows[0] });
+      return;
+    }
+
     const setClauses = [];
     const params = [id, business.id];
 
@@ -76,6 +114,10 @@ async function handleItem(req, res, business, id) {
   }
 
   if (req.method === 'DELETE') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to delete tasks' });
+      return;
+    }
     const { rowCount } = await query('delete from tasks where id = $1 and business_id = $2', [id, business.id]);
     if (rowCount === 0) {
       res.status(404).json({ error: 'Task not found' });

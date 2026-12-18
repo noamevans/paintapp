@@ -221,8 +221,11 @@
   <!-- ===== Page: Staff ===== -->
   <section class="page" data-page="staff">
     <div class="page-head">
-      <h2>הצוות שלנו</h2>
-      <span class="count-badge" id="staffCount">0</span>
+      <div class="page-head-title">
+        <h2>הצוות שלנו</h2>
+        <span class="count-badge" id="staffCount">0</span>
+      </div>
+      <button type="button" class="link-btn" id="openShiftsManageBtn" hidden>ניהול משמרות ›</button>
     </div>
     <div class="dash-section">
       <div class="staff-list" id="staffList"></div>
@@ -291,6 +294,28 @@
     </div>
   </section>
 
+  <!-- ===== Page: Hours (worker / restricted-manager clock in/out) ===== -->
+  <section class="page" data-page="hours" id="hoursPage">
+    <div class="page-head">
+      <h2>שעות עבודה</h2>
+    </div>
+    <div class="dash-section">
+      <button type="button" class="btn btn-primary btn-full" id="clockToggleBtn">התחלת משמרת</button>
+    </div>
+
+    <div class="page-head">
+      <h2>משמרות אחרונות</h2>
+    </div>
+    <div class="dash-section">
+      <div class="shifts-list" id="shiftsList"></div>
+      <p class="empty-state" id="shiftsEmpty">עדיין אין משמרות רשומות.</p>
+      <div class="hours-summary-bar">
+        <span>סה"כ שעות</span>
+        <strong id="hoursSummaryTotal">0</strong>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <nav class="bottom-nav" id="bottomNav">
@@ -299,6 +324,7 @@
   <button type="button" class="bottom-nav-btn" data-page="quotes" aria-label="הצעות מחיר"><span class="bottom-nav-icon" data-icon="file"></span><span>הצעות</span></button>
   <button type="button" class="bottom-nav-btn" data-page="staff" aria-label="צוות"><span class="bottom-nav-icon" data-icon="users"></span><span>צוות</span></button>
   <button type="button" class="bottom-nav-btn" data-page="finance" aria-label="כספים"><span class="bottom-nav-icon" data-icon="wallet"></span><span>כספים</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="hours" aria-label="שעות" id="hoursNavBtn" hidden><span class="bottom-nav-icon" data-icon="clock"></span><span>שעות</span></button>
 </nav>
 
 <!-- ===== Modals ===== -->
@@ -326,7 +352,7 @@
         </label>
         <label>שעה (לא חובה) <input type="time" name="time"></label>
       </div>
-      <label>מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0"></label>
+      <label class="job-price-field">מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0"></label>
       <label>צוות משויך (לא חובה)
         <div class="staff-check-list" id="jobStaffChecks"></div>
       </label>
@@ -348,12 +374,16 @@
       <label>אימייל (אופציונלי, לשליחת ההזמנה) <input type="email" name="email" placeholder="name@example.com"></label>
       <label>רמת גישה ללוח הבקרה
         <select name="accessRole" id="staffAccessRole">
-          <option value="worker" disabled>עובד — גישה מוגבלת (בקרוב)</option>
-          <option value="manager" disabled>מנהל (בקרוב)</option>
+          <option value="worker">עובד — גישה מוגבלת (משימות, תזכורות, פרויקטים ללא מחיר, שעות)</option>
+          <option value="manager">מנהל — גישה מותאמת אישית</option>
           <option value="partner" selected>שותף — גישה מלאה לכל הנתונים</option>
         </select>
       </label>
-      <p class="form-note">בחירה ב"שותף" תיצור קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מלאה לכל פרטי העסק, בדיוק כמוך.</p>
+      <div id="managerAccessOptions" hidden>
+        <label class="checkbox-field"><input type="checkbox" name="canViewMoney" id="managerCanViewMoney"> חשיפה לנתונים כספיים (מחירים, הצעות מחיר, כספים) — ללא סימון יקבל תצוגה כמו עובד</label>
+        <label class="checkbox-field"><input type="checkbox" name="canEdit" id="managerCanEdit"> אפשרות להוסיף ולערוך פרויקטים, משימות ותזכורות</label>
+      </div>
+      <p class="form-note" id="staffAccessNote">בחירה ב"שותף" תיצור קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מלאה לכל פרטי העסק, בדיוק כמוך.</p>
       <button type="submit" class="btn btn-primary btn-full">הוספת עובד</button>
     </form>
   </div>
@@ -371,6 +401,29 @@
         <a class="btn btn-primary btn-full" id="inviteWhatsappBtn" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
       </div>
       <a class="btn btn-ghost btn-full" id="inviteEmailBtn" hidden>שליחה במייל</a>
+    </div>
+  </div>
+
+  <div class="modal modal-lg" id="shiftsManageModal">
+    <div class="modal-head">
+      <h3>ניהול משמרות</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="contact-form">
+      <label>בחירת עובד
+        <select id="shiftsManageStaffSelect"></select>
+      </label>
+      <form class="form-row" id="shiftAddForm">
+        <label>התחלה <input type="datetime-local" name="clockIn" id="shiftAddClockIn" required></label>
+        <label>סיום (לא חובה) <input type="datetime-local" name="clockOut" id="shiftAddClockOut"></label>
+        <button type="submit" class="btn btn-primary">הוספת משמרת</button>
+      </form>
+    </div>
+    <p class="empty-state" id="shiftsManageEmpty">לעובד זה עדיין אין משמרות רשומות.</p>
+    <div class="shifts-list" id="shiftsManageList"></div>
+    <div class="hours-summary-bar">
+      <span>סה"כ שעות לעובד זה</span>
+      <strong id="shiftsManageTotal">0</strong>
     </div>
   </div>
 
@@ -393,18 +446,25 @@
           <option value="אחר">אחר</option>
         </select>
       </label>
-      <label class="upload-dropzone">
+      <div class="upload-dropzone upload-dropzone-dual">
         <span class="upload-dropzone-label-text">תמונת קבלה (לא חובה)</span>
-        <input type="file" name="receipt" accept="image/*" capture="environment" id="expenseReceiptInput" class="upload-dropzone-input">
-        <span class="upload-dropzone-placeholder" id="expenseReceiptPlaceholder">
-          <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
-          <span>הקישו לצילום או העלאת קבלה</span>
-        </span>
         <span class="upload-dropzone-preview" id="expenseReceiptPreview" hidden>
           <img id="expenseReceiptPreviewImg" alt="תצוגה מקדימה של הקבלה">
           <button type="button" class="upload-dropzone-remove" id="expenseReceiptRemoveBtn" aria-label="הסרת תמונה" title="הסרת תמונה">✕</button>
         </span>
-      </label>
+        <div class="upload-dropzone-choices" id="expenseReceiptChoices">
+          <label class="upload-dropzone-choice">
+            <input type="file" name="receiptCamera" accept="image/*" capture="environment" id="expenseReceiptCameraInput" class="upload-dropzone-input">
+            <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+            <span>צילום תמונה</span>
+          </label>
+          <label class="upload-dropzone-choice">
+            <input type="file" name="receiptFile" accept="image/*" id="expenseReceiptFileInput" class="upload-dropzone-input">
+            <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+            <span>בחירת קובץ</span>
+          </label>
+        </div>
+      </div>
       <button type="submit" class="btn btn-primary btn-full">הוספת הוצאה</button>
     </form>
   </div>

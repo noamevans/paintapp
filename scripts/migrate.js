@@ -170,6 +170,29 @@ alter table jobs add column if not exists notified_5d boolean not null default f
 alter table jobs add column if not exists notified_1d boolean not null default false;
 
 alter table expenses add column if not exists receipt_data_url text;
+
+-- Worker/manager roles: business_members (and business_invites, carried at invite time) gain
+-- money visibility + edit-rights flags for managers, plus a link to the staff roster row so a
+-- worker/manager's own tasks/reminders/shifts can be found.
+alter table business_members add column if not exists can_view_money boolean not null default false;
+alter table business_members add column if not exists can_edit boolean not null default false;
+alter table business_members add column if not exists staff_id uuid references staff(id);
+
+alter table business_invites add column if not exists can_view_money boolean not null default false;
+alter table business_invites add column if not exists can_edit boolean not null default false;
+alter table business_invites add column if not exists staff_id uuid references staff(id);
+
+create table if not exists shifts (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  staff_id uuid references staff(id) not null,
+  clock_in timestamptz not null,
+  clock_out timestamptz,
+  created_at timestamptz default now()
+);
+create index if not exists shifts_business_id_idx on shifts(business_id);
+create index if not exists shifts_staff_id_idx on shifts(staff_id);
+alter table shifts enable row level security;
 `;
 
 async function main() {

@@ -1,6 +1,7 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
+const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const PATCHABLE_FIELDS = {
@@ -11,16 +12,28 @@ const PATCHABLE_FIELDS = {
 
 async function handleCollection(req, res, business, userId) {
   if (req.method === 'GET') {
-    const { rows } = await query(
-      `select id, text, datetime, job_id as "jobId", quote_id as "quoteId", staff_id as "staffId", notified
-       from reminders where business_id = $1 order by datetime asc`,
-      [business.id]
-    );
+    // Full-access members see every assigned reminder plus their own private (unassigned) ones,
+    // never another member's private one. Restricted members only see reminders assigned to them.
+    const sql = hasFullAccess(business)
+      ? `select id, text, datetime, job_id as "jobId", quote_id as "quoteId", staff_id as "staffId", notified
+         from reminders where business_id = $1 and (staff_id is not null or owner_user_id = $2) order by datetime asc`
+      : `select id, text, datetime, job_id as "jobId", quote_id as "quoteId", staff_id as "staffId", notified
+         from reminders where business_id = $1 and staff_id = $2 order by datetime asc`;
+    const param2 = hasFullAccess(business) ? userId : business.staffId;
+    if (!hasFullAccess(business) && !business.staffId) {
+      res.status(200).json({ reminders: [] });
+      return;
+    }
+    const { rows } = await query(sql, [business.id, param2]);
     res.status(200).json({ reminders: rows });
     return;
   }
 
   if (req.method === 'POST') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to create reminders' });
+      return;
+    }
     const { text, datetime, jobId, quoteId, staffId } = req.body || {};
     if (!text || !text.trim()) {
       res.status(400).json({ error: 'Reminder text is required' });
@@ -46,6 +59,10 @@ async function handleCollection(req, res, business, userId) {
 
 async function handleItem(req, res, business, id) {
   if (req.method === 'DELETE') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to delete reminders' });
+      return;
+    }
     const { rowCount } = await query(
       'delete from reminders where id = $1 and business_id = $2',
       [id, business.id]
@@ -59,6 +76,10 @@ async function handleItem(req, res, business, id) {
   }
 
   if (req.method === 'PATCH') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to edit reminders' });
+      return;
+    }
     const body = req.body || {};
     const setClauses = [];
     const params = [id, business.id];

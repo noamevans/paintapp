@@ -1257,3 +1257,88 @@ body {
   .stats-grid-3 { grid-template-columns: 1fr; }
   .job-card-top { flex-direction: column; }
 }
+
+/* ---------- Roles: worker/manager gating ---------- */
+/* .bottom-nav-btn/.dropdown-item/.btn all set their own `display`, which otherwise beats the
+   [hidden] attribute's default display:none in the cascade (same specificity, author wins). */
+.bottom-nav-btn[hidden],
+.dropdown-item[hidden],
+.btn[hidden] { display: none; }
+
+.checkbox-field { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.checkbox-field input { width: 18px; height: 18px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
+
+/* A worker/restricted-manager can't see money anywhere; an edit-less member can't mutate anything.
+   Quick-add menu items are gated directly via their `hidden` property in applyRoleGating(). */
+body.no-money .job-price-field { display: none !important; }
+
+body.no-edit .page-add-btn,
+body.no-edit .home-task-actions [data-action="edit-task"],
+body.no-edit .home-task-actions [data-action="delete-task"],
+body.no-edit .home-reminder-actions [data-action="delete-reminder"],
+body.no-edit .job-card-actions [data-action="edit"],
+body.no-edit .job-card-actions [data-action="delete"],
+body.no-edit .job-card-actions [data-action="complete"],
+body.no-edit .expense-remove { display: none !important; }
+
+/* A full-access manager without edit rights is fully read-only, even for marking off their
+   own tasks; a restricted worker/manager can still toggle their own (every task they see IS
+   their own, since the server already filtered the list down to just those). */
+body.no-task-toggle .home-task-checkbox { display: none !important; }
+
+/* A money-visible manager's own tasks/reminders are surfaced, not hidden. */
+.home-task-row.mine,
+.home-reminder-row.mine { box-shadow: inset 3px 0 0 var(--teal); }
+
+/* ---------- Dual-choice receipt upload (camera or file) ---------- */
+.upload-dropzone-dual { cursor: default; }
+.upload-dropzone-choices { display: flex; gap: 10px; }
+.upload-dropzone-choice {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 96px;
+  border: 1.5px dashed rgba(30, 111, 217, 0.35);
+  border-radius: 14px;
+  background: rgba(30, 111, 217, 0.04);
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.upload-dropzone-choice:hover { background: rgba(30, 111, 217, 0.09); border-color: var(--teal); }
+.upload-dropzone-choices[hidden] { display: none; }
+
+/* ---------- Shifts / hours ---------- */
+.shifts-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.shift-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--sand);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.shift-row.open { box-shadow: inset 3px 0 0 var(--teal); }
+.shift-row-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.shift-row-name { font-size: 0.88rem; font-weight: 700; color: var(--ink); }
+.shift-row-time { font-size: 0.8rem; color: var(--ink-soft); }
+.shift-row-duration { font-weight: 800; color: var(--teal); white-space: nowrap; }
+.shift-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.hours-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: rgba(30, 111, 217, 0.08);
+  border-radius: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.hours-summary-bar strong { font-size: 1.2rem; color: var(--teal); }

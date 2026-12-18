@@ -1,6 +1,7 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
+const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 
 const QUOTE_SELECT = `id, title, description, contact_name as "contactName", contact_phone as "contactPhone",
   location, valid_until as "validUntil", job_date as "jobDate", status, lines, created_date as "createdAt"`;
@@ -20,6 +21,10 @@ async function handleCollection(req, res, business) {
   }
 
   if (req.method === 'POST') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to create quotes' });
+      return;
+    }
     const { title, description, contactName, contactPhone, location, validUntil, jobDate, lines } = req.body || {};
     if (!Array.isArray(lines) || lines.length === 0) {
       res.status(400).json({ error: 'At least one line is required' });
@@ -51,6 +56,10 @@ async function handleCollection(req, res, business) {
 
 async function handleItem(req, res, business, id) {
   if (req.method === 'DELETE') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to delete quotes' });
+      return;
+    }
     const { rowCount } = await query('delete from quotes where id = $1 and business_id = $2', [id, business.id]);
     if (rowCount === 0) {
       res.status(404).json({ error: 'Not found' });
@@ -62,6 +71,10 @@ async function handleItem(req, res, business, id) {
   }
 
   if (req.method === 'PUT') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to edit quotes' });
+      return;
+    }
     const { title, description, contactName, contactPhone, location, validUntil, jobDate, lines } = req.body || {};
     if (!Array.isArray(lines) || lines.length === 0) {
       res.status(400).json({ error: 'At least one line is required' });
@@ -105,6 +118,10 @@ module.exports = async (req, res) => {
   const business = await getBusinessForUser(userId);
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
+    return;
+  }
+  if (!hasFullAccess(business)) {
+    res.status(403).json({ error: 'Not allowed to view quotes' });
     return;
   }
 

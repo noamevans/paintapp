@@ -1,6 +1,7 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
+const { canEditBusiness, hasFullAccess } = require('./_lib/permissions');
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -15,6 +16,10 @@ async function handleCollection(req, res, business) {
   }
 
   if (req.method === 'POST') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to add expenses' });
+      return;
+    }
     const { description, amount, date, category, receiptDataUrl } = req.body || {};
     if (!description || !description.trim()) {
       res.status(400).json({ error: 'Description is required' });
@@ -42,6 +47,10 @@ async function handleCollection(req, res, business) {
 
 async function handleItem(req, res, business, id) {
   if (req.method === 'DELETE') {
+    if (!canEditBusiness(business)) {
+      res.status(403).json({ error: 'Not allowed to delete expenses' });
+      return;
+    }
     const { rowCount } = await query('delete from expenses where id = $1 and business_id = $2', [id, business.id]);
     if (rowCount === 0) {
       res.status(404).json({ error: 'Not found' });
@@ -63,6 +72,10 @@ module.exports = async (req, res) => {
   const business = await getBusinessForUser(userId);
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
+    return;
+  }
+  if (!hasFullAccess(business)) {
+    res.status(403).json({ error: 'Not allowed to view finances' });
     return;
   }
 
