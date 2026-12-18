@@ -1030,7 +1030,7 @@ function renderExpenses() {
     return d >= start && d <= end;
   });
   const sorted = [...inRange].sort((a, b) => b.date.localeCompare(a.date));
-  empty.textContent = state.expenses.length === 0 ? 'עדיין לא נוספו הוצאות.' : 'אין הוצאות בטווח התאריכים שנבחר.';
+  empty.textContent = state.expenses.length === 0 ? 'עדיין לא נוספו הוצאות. לחצו על "+" כדי להוסיף.' : 'אין הוצאות בטווח התאריכים שנבחר.';
   empty.classList.toggle('visible', sorted.length === 0);
 
   list.innerHTML = sorted.map(exp => `
