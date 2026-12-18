@@ -43,49 +43,8 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-function seedState() {
-  return {
-    jobs: [
-      {
-        id: uid(), title: 'צביעת סלון ומטבח', description: 'צביעה מלאה בגוון לבן שבור, כולל שפכטל קל לפני הצבע.',
-        location: 'רחוב הרצל 12, רמת גן', contactName: 'מיכל כהן', contactPhone: '0521234567',
-        date: todayISO(3), time: '09:00', price: 3200, staffIds: [], status: 'upcoming'
-      },
-      {
-        id: uid(), title: 'צביעת חזית בניין', description: 'חזית 4 קומות, צבע אקרילי עמיד לתנאי מזג אוויר.',
-        location: 'שדרות ירושלים 45, חולון', contactName: 'יוסי (ועד בית)', contactPhone: '0541112233',
-        date: todayISO(7), time: '08:00', price: 14000, staffIds: [], status: 'upcoming'
-      },
-      {
-        id: uid(), title: 'חדר ילדים', description: 'קיר אחד בגוון טורקיז, שאר החדר לבן.',
-        location: 'רחוב ביאליק 8, פתח תקווה', contactName: 'דנה לוי', contactPhone: '0509998877',
-        date: todayISO(-2), time: '10:00', price: 1500, staffIds: [], status: 'completed'
-      }
-    ],
-    staff: [
-      { id: uid(), name: 'איתי שמעוני', phone: '0521112233', role: 'צבע ראשי' },
-      { id: uid(), name: 'רועי אברהם', phone: '0533334455', role: 'עוזר צבע' }
-    ],
-    expenses: [
-      { id: uid(), description: 'חומרי צבע', amount: 850, date: todayISO(-5), category: 'חומרים' },
-      { id: uid(), description: 'דלק לרכב העבודה', amount: 320, date: todayISO(-3), category: 'דלק' },
-      { id: uid(), description: 'מברשות וגלילים', amount: 180, date: todayISO(-10), category: 'ציוד' }
-    ],
-    quotes: [
-      {
-        id: uid(), title: 'צביעת חדר מדרגות', description: 'צביעת קירות ותקרה בחדר מדרגות משותף, כולל תיקוני שפכטל.',
-        location: 'רחוב סוקולוב 3, הרצליה', contactName: 'ועד בית סוקולוב 3', contactPhone: '0528889977',
-        validUntil: todayISO(10), jobDate: todayISO(14),
-        lines: [
-          { text: 'הכנת קירות ושפכטל', price: 900 },
-          { text: 'צביעת קירות ותקרה - שתי ידיים', price: 2600 },
-          { text: 'חומרי צבע וציוד', price: 500 }
-        ],
-        status: 'pending', createdAt: todayISO(-1)
-      }
-    ],
-    reminders: []
-  };
+function emptyState() {
+  return { jobs: [], staff: [], expenses: [], quotes: [], reminders: [] };
 }
 
 function loadState() {
@@ -116,9 +75,9 @@ function loadState() {
       return parsed;
     }
   } catch (e) { /* ignore corrupt storage */ }
-  const seeded = seedState();
-  saveState(seeded);
-  return seeded;
+  const empty = emptyState();
+  saveState(empty);
+  return empty;
 }
 
 function saveState(state) {
