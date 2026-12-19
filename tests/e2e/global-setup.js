@@ -8,6 +8,7 @@ module.exports = async () => {
   assertDisposableDatabase();
   const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
   try {
+    await pool.query('delete from reminders where business_id = $1', [businessId]);
     await pool.query('delete from jobs where business_id = $1', [businessId]);
     await pool.query('delete from quotes where business_id = $1', [businessId]);
     await pool.query('delete from expenses where business_id = $1', [businessId]);
