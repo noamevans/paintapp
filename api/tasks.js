@@ -2,7 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
-const { withTracing } = require('./_lib/telemetry');
+const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 
 const TASK_SELECT = 'id, text, done, due_date as "dueDate", staff_ids as "staffIds"';
 
@@ -138,6 +138,7 @@ module.exports = withTracing('tasks', async (req, res) => {
     return;
   }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
     return;

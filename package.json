@@ -4,22 +4,32 @@
   "private": true,
   "description": "צביעה בנועם dashboard backend (Vercel serverless functions)",
   "scripts": {
-    "push-dashboards": "for f in monitoring/dashboards/*.json; do gcx dashboards install -f \"$f\" --folder paintapp --force || exit 1; done"
+    "push-dashboards": "for f in monitoring/dashboards/*.json; do gcx dashboards install -f \"$f\" --folder paintapp --force || exit 1; done",
+    "vendor": "node scripts/vendor.js"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/api-logs": "^0.223.3",
+    "@opentelemetry/exporter-logs-otlp-proto": "^0.223.3",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.223.3",
     "@opentelemetry/instrumentation": "^0.223.3",
     "@opentelemetry/instrumentation-pg": "^0.76.0",
     "@opentelemetry/resources": "^2.12.2",
+    "@opentelemetry/sdk-logs": "^0.223.3",
     "@opentelemetry/sdk-trace-node": "^2.12.2",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@vercel/functions": "^3.13.0",
     "@vercel/schedules": "^0.1.0",
     "google-auth-library": "^9.14.1",
+    "html2canvas": "^1.4.1",
     "jsonwebtoken": "^9.0.2",
+    "jspdf": "^4.2.1",
+    "jsqr": "^1.4.0",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",
     "web-push": "^4.0.0"
+  },
+  "overrides": {
+    "zod": "^4.6.6"
   }
 }

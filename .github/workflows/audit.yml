@@ -1,0 +1,55 @@
+name: npm audit
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 3 * * 0" # weekly, Sunday 03:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - name: Audit production dependencies
+        run: npm audit --audit-level=high --omit=dev
+
+  # js/vendor holds browser libraries copied from node_modules (npm run vendor).
+  # Fails when a dependency bump (e.g. from Dependabot) hasn't been re-vendored,
+  # or when dashboard.html points at a vendored file that doesn't exist.
+  vendor-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - run: npm ci --ignore-scripts
+      - name: Vendored files match package-lock.json
+        run: |
+          npm run vendor
+          if [ -n "$(git status --porcelain js/vendor)" ]; then
+            git status --short js/vendor
+            echo "::error::js/vendor is out of date. Run 'npm run vendor', update the <script> tags in dashboard.html, and commit."
+            exit 1
+          fi
+      - name: dashboard.html loads the vendored versions
+        run: |
+          status=0
+          for f in js/vendor/jspdf-*.js js/vendor/html2canvas-*.js js/vendor/jsqr-*.js; do
+            grep -q "src=\"$f\"" dashboard.html || { echo "::error::dashboard.html does not load $f"; status=1; }
+          done
+          exit $status

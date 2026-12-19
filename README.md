@@ -7,6 +7,11 @@ Static Hebrew/RTL site for the painting business, plus an internal team dashboar
 - `index.html` — public marketing landing page
 - `dashboard.html` — internal dashboard (jobs, staff, schedule, finances). Data is stored in the browser via `localStorage`; no backend yet.
 - `css/`, `js/`, `assets/` — styles, scripts, and the logo
+- `js/vendor/` — third-party browser libraries, self-hosted (no CDN). jsPDF and html2canvas
+  (PDF export) and jsQR (ticket check-in scanning) come from npm: after changing their versions in `package.json`, run
+  `npm run vendor`, update the `<script>` tags in `dashboard.html`, and commit. CI
+  (`vendor-check` in `audit.yml`) fails until you do, so Dependabot bumps can't be merged
+  half-done. The Faro bundles are pinned by hand (see Monitoring).
 
 ## Local development
 
@@ -32,10 +37,14 @@ Everything lives in Grafana Cloud in the **paintapp** folder
 |---|---|---|
 | [Health](https://punynautilus2473.grafana.net/d/paintapp-health) | Is the site, API and database up? | Supabase metrics, uptime checks |
 | [Performance](https://punynautilus2473.grafana.net/d/paintapp-performance) | Is it fast for users, and where is it slow? | Faro (browser), OpenTelemetry traces (API) |
+| [Security](https://punynautilus2473.grafana.net/d/paintapp-security) | Who is failing to sign in, getting denied, forging cookies or guessing invites? Who joined, and with what rights? | Security events in Loki (OpenTelemetry logs) |
 | [Health page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/1980c3f8-4cdb-47af-9c7b-1492cbe6d09b) | The same as Health, in plain language: one verdict plus a line per area | same as Health |
 | [Performance page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/f4633c54-e1f4-4f0e-b96b-98d7119234ea) | The same as Performance, in plain language, with production / preview / development | same as Performance |
 
 The pages suit sharing with non-technical people; the dashboards are for digging in.
+
+Code and dependency risk (CodeQL, Dependabot, secret scanning) lives in GitHub's **Security** tab;
+see `.github/` and `SECURITY.md`.
 
 Files:
 - `monitoring/dashboards/*.json`: the dashboards. After editing, run `npm run push-dashboards`.
@@ -52,7 +61,7 @@ Files:
   cp -r /tmp/<name>/src /tmp/<name>/pages.bindings.json monitoring/pages/<name>/   # back into git
   ```
 - `monitoring/frontend/paintapp.yaml`: the Frontend Observability (Faro) app.
-- `monitoring/grafana/access-policy-otlp.yaml`: the write-only access policy the API uses to send traces.
+- `monitoring/grafana/access-policy-otlp.yaml`: the write-only access policy the API uses to send traces and logs.
 
 UI: `js/faro.js` (with the pinned Faro bundles in `js/vendor/`) runs on both pages. It reports
 Web Vitals, JS errors and how long each `/api` call takes, and adds a `traceparent` header so
@@ -69,6 +78,33 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic <base64 of "1970770:<token>">
 ```
 
 The token comes from grafana.com → Access Policies → `paintapp-otlp-write` → Add token.
+
+### Security events
+
+`securityEvent(req, name, attrs)` in `api/_lib/telemetry.js` sends a structured log record to Loki
+(and marks the request's trace with the event name; the log carries the trace id). Every 401/403 from a wrapped function is recorded
+automatically as `authz.denied`; handlers call `setRequestIdentity(req, { userId, business })` so
+events carry the user, business and role. Events never include emails, cookies, tokens, buyer
+details, ticket codes or coupon codes.
+
+| Event | When | Notable attributes |
+|---|---|---|
+| `auth.login.success` / `auth.login.failure` / `auth.logout` | Google sign-in, sign-out | `app.new_user`, `app.reason` |
+| `session.invalid` | A session cookie failed to verify | `app.reason`: `expired`, `bad_signature` (forged), `malformed` |
+| `authz.denied` | Any 401/403 response | `http.route`, `http.response.status_code` |
+| `invite.created` / `invite.accepted` | Invite made / redeemed | `app.invite.role`, `app.invite.can_view_money`, `app.invite.can_edit`, `app.invite.joined` (false = was already a member) |
+| `invite.rejected` | Redeem refused | `app.reason`: `not_found`, `already_used` |
+| `business.created` / `business.settings_updated` | Business created / edited | `app.business.type`, `app.logo_changed` |
+| `business.switched` | User switched their active business | `app.business.from_id` (refused switches are `authz.denied`) |
+| `staff.deleted` / `shift.deleted` / `guest.deleted` | Admin deletes | `app.target.id` |
+| `ticket.checked_in` / `ticket.checkin_rejected` | Door check-in | `app.ticket.id`, `app.reason`: `invalid_code`, `already_checked_in` (a copied QR) |
+| `guest.checked_in` / `guest.checkin_rejected` | Guest-list check-in | `app.target.id` |
+| `order.status_changed` | Ticket order confirmed / denied / cancelled / refunded (real transitions only; retries are not logged) | `app.order.status`, `app.order.previous_status`, `app.order.tickets_issued`, `app.order.tickets_voided` |
+| `coupon.created` / `coupon.deleted` / `coupon.rejected` | Coupon made / removed / invalid code on an order | `app.coupon.discount_type`, `app.coupon.discount_value` (100% is WARN) |
+
+Every event also has `app.user.id`, `app.business.id`, `app.role`, `client.address`, `url.path` and
+`user_agent.original`. In Loki the dots become underscores:
+`{service_name="paintapp-api"} | app_security="true" | event_name="authz.denied"`.
 
 `GET /api/health` is the public health endpoint (a DB ping, 200 or 503). It's served from
 `api/me.js` to stay within Vercel Hobby's 12-function limit.

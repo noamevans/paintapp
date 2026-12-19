@@ -1,4 +1,4 @@
-// OpenTelemetry tracing for the API functions, exported to Grafana Cloud (Tempo).
+// OpenTelemetry for the API functions: traces (Tempo) and security events (Loki), exported to Grafana Cloud.
 //
 // Enabled only when OTEL_EXPORTER_OTLP_ENDPOINT is set (production/preview on
 // Vercel); otherwise withTracing/traceJob just run the handler.
@@ -9,6 +9,7 @@ const { trace, context, propagation, SpanKind, SpanStatusCode } = require('@open
 
 const enabled = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 let provider;
+let loggerProvider;
 let coldStart = true;
 
 // Error messages and stack headers can echo user input (Postgres errors quote the
@@ -47,14 +48,15 @@ if (enabled) {
   const { registerInstrumentations } = require('@opentelemetry/instrumentation');
   const { PgInstrumentation } = require('@opentelemetry/instrumentation-pg');
 
+  const resource = resourceFromAttributes({
+    [ATTR_SERVICE_NAME]: 'paintapp-api',
+    [ATTR_SERVICE_VERSION]: (process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 7),
+    'deployment.environment.name': process.env.VERCEL_ENV || 'development',
+    'cloud.provider': 'vercel',
+    'cloud.region': process.env.VERCEL_REGION || 'unknown'
+  });
   provider = new NodeTracerProvider({
-    resource: resourceFromAttributes({
-      [ATTR_SERVICE_NAME]: 'paintapp-api',
-      [ATTR_SERVICE_VERSION]: (process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 7),
-      'deployment.environment.name': process.env.VERCEL_ENV || 'development',
-      'cloud.provider': 'vercel',
-      'cloud.region': process.env.VERCEL_REGION || 'unknown'
-    }),
+    resource,
     // Record every request regardless of the browser's sampling decision, so
     // request and error counts are complete.
     sampler: new AlwaysOnSampler(),
@@ -65,6 +67,18 @@ if (enabled) {
     tracerProvider: provider,
     instrumentations: [new PgInstrumentation({ enhancedDatabaseReporting: false })]
   });
+
+  // Security events go to Loki as OTel log records, sent with the same
+  // endpoint/credentials as the traces.
+  const { LoggerProvider, BatchLogRecordProcessor } = require('@opentelemetry/sdk-logs');
+  const { OTLPLogExporter } = require('@opentelemetry/exporter-logs-otlp-proto');
+  loggerProvider = new LoggerProvider({
+    resource,
+    // sdk-logs 0.2xx takes an options object ({ exporter }), unlike BatchSpanProcessor.
+    // Passing the exporter directly leaves it undefined and silently drops every log.
+    processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })]
+  });
+  require('@opentelemetry/api-logs').logs.setGlobalLoggerProvider(loggerProvider);
 }
 
 const tracer = trace.getTracer('paintapp-api');
@@ -72,7 +86,10 @@ const tracer = trace.getTracer('paintapp-api');
 // Export finished spans after the response is sent, so tracing adds no latency.
 function flushLater() {
   if (!provider) return;
-  const flush = provider.forceFlush().catch(() => {});
+  const flush = Promise.all([
+    provider.forceFlush().catch(() => {}),
+    loggerProvider ? loggerProvider.forceFlush().catch(() => {}) : null
+  ]);
   try {
     require('@vercel/functions').waitUntil(flush);
   } catch (e) {
@@ -141,6 +158,10 @@ function withTracing(name, handler) {
       const status = thrown && !res.headersSent ? 500 : res.statusCode || 200;
       span.setAttribute('http.response.status_code', status);
       if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
+      if (status === 401 || status === 403) {
+        context.with(trace.setSpan(parent, span), () =>
+          securityEvent(req, 'authz.denied', { 'http.route': route, 'http.response.status_code': status }, 'WARN'));
+      }
       span.end();
       flushLater();
     }
@@ -173,4 +194,66 @@ async function traceJob(name, fn) {
   }
 }
 
-module.exports = { withTracing, traceJob };
+// --- Security events -------------------------------------------------------
+
+const SEVERITY = { INFO: 9, WARN: 13, ERROR: 17 }; // OTel SeverityNumber values
+
+// Remember who is making the request so security events (including the
+// automatic authz.denied one) can say which user/business/role it was.
+function setRequestIdentity(req, { userId, business } = {}) {
+  if (!req) return;
+  req.securityIdentity = {
+    userId: userId || (req.securityIdentity && req.securityIdentity.userId) || null,
+    business: business || null
+  };
+}
+
+function clientAddress(req) {
+  const h = (req && req.headers) || {};
+  const fwd = h['x-forwarded-for'];
+  if (fwd) return String(fwd).split(',')[0].trim();
+  return h['x-real-ip'] || '';
+}
+
+// Emit a structured security event (a log record in Loki, plus an event on the
+// current span). Never pass secrets, tokens, cookies or emails in attrs.
+function securityEvent(req, name, attrs = {}, severity = 'INFO') {
+  if (!enabled) return;
+  try {
+    const id = (req && req.securityIdentity) || {};
+    const business = id.business || {};
+    const q = (req && req.query) || {};
+    const attributes = {
+      'event.name': name,
+      'app.security': true,
+      'app.user.id': id.userId ? String(id.userId) : '',
+      'app.business.id': business.id ? String(business.id) : '',
+      'app.role': business.role || '',
+      'http.request.method': (req && req.method) || '',
+      'url.path': ((req && req.url) || '').split('?')[0],
+      'app.resource': q.resource || q.action || '',
+      'client.address': clientAddress(req),
+      'user_agent.original': ((req && req.headers && req.headers['user-agent']) || '').slice(0, 300)
+    };
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value === undefined || value === null) continue;
+      attributes[key] = typeof value === 'object' ? JSON.stringify(value) : value;
+    }
+    require('@opentelemetry/api-logs').logs.getLogger('paintapp-security').emit({
+      eventName: name,
+      body: name,
+      severityText: severity,
+      severityNumber: SEVERITY[severity] || SEVERITY.INFO,
+      attributes
+    });
+    // The span only gets the event name: attributes like the user agent and IP come
+    // from the request, and AGENTS.md keeps user input out of span attributes. The
+    // log record above carries the trace id, so Loki and Tempo still link up.
+    const span = trace.getActiveSpan();
+    if (span) span.addEvent(name, { 'event.name': name });
+  } catch (e) {
+    // Monitoring must never break a request.
+  }
+}
+
+module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity };

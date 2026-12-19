@@ -2,7 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
-const { withTracing } = require('./_lib/telemetry');
+const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 
 const QUOTE_SELECT = `id, title, description, contact_name as "contactName", contact_phone as "contactPhone",
   location, valid_until as "validUntil", job_date as "jobDate", status, lines, created_date as "createdAt"`;
@@ -117,6 +117,7 @@ module.exports = withTracing('quotes', async (req, res) => {
     return;
   }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
     return;

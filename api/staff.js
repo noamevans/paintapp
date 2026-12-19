@@ -4,7 +4,7 @@ const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin, canManageShifts, hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 const { generateTicketCode, qrDataUrl } = require('./_lib/qr');
 const { computePlatformFee } = require('./_lib/billing');
-const { withTracing } = require('./_lib/telemetry');
+const { withTracing, setRequestIdentity, securityEvent } = require('./_lib/telemetry');
 
 const SHIFT_FIELDS = `id, staff_id as "staffId", clock_in as "clockIn", clock_out as "clockOut"`;
 const SHIFT_SELECT = `sh.id, sh.staff_id as "staffId", sh.clock_in as "clockIn", sh.clock_out as "clockOut"`;
@@ -59,13 +59,20 @@ async function handleItem(req, res, business, id) {
       res.status(403).json({ error: 'Not allowed to manage staff' });
       return;
     }
-    const { rowCount } = await query('delete from staff where id = $1 and business_id = $2', [id, business.id]);
-    if (rowCount === 0) {
+    // One transaction: removing the staff member and clearing their job/reminder
+    // assignments commit together, and the event is emitted only after the commit.
+    const deleted = await withTransaction(async (client) => {
+      const { rowCount } = await client.query('delete from staff where id = $1 and business_id = $2', [id, business.id]);
+      if (rowCount === 0) return false;
+      await client.query('update jobs set staff_ids = staff_ids - $1 where business_id = $2', [id, business.id]);
+      await client.query('update reminders set staff_id = null where staff_id = $1 and business_id = $2', [id, business.id]);
+      return true;
+    });
+    if (!deleted) {
       res.status(404).json({ error: 'Not found' });
       return;
     }
-    await query('update jobs set staff_ids = staff_ids - $1 where business_id = $2', [id, business.id]);
-    await query('update reminders set staff_id = null where staff_id = $1 and business_id = $2', [id, business.id]);
+    securityEvent(req, 'staff.deleted', { 'app.target.id': String(id) });
     res.status(200).json({ ok: true });
     return;
   }
@@ -203,6 +210,7 @@ async function handleShiftsItem(req, res, business, id) {
       res.status(404).json({ error: 'Shift not found' });
       return;
     }
+    securityEvent(req, 'shift.deleted', { 'app.target.id': String(id) });
     res.status(200).json({ ok: true });
     return;
   }
@@ -341,7 +349,11 @@ async function handleOrders(req, res, business) {
       return;
     }
     const coupon = await findActiveCoupon(jobId, couponCode);
-    if (couponCode && couponCode.trim() && !coupon) { res.status(400).json({ error: 'קוד קופון לא תקין' }); return; }
+    if (couponCode && couponCode.trim() && !coupon) {
+      securityEvent(req, 'coupon.rejected', { 'app.reason': 'invalid_code' }, 'WARN');
+      res.status(400).json({ error: 'קוד קופון לא תקין' });
+      return;
+    }
 
     // A new registration is reserved as "pending" right away (holding its spot against the
     // round's capacity) so the producer can take their time reviewing the photo/age/gender
@@ -373,7 +385,7 @@ async function handleOrders(req, res, business) {
           if (staffRes.rows[0]) soldByStaffIdValue = soldByStaffId;
         }
         const orderRes = await client.query(
-          `insert into ticket_orders (business_id, job_id, ticket_category_id, quantity, buyer_name, buyer_email,
+          `insert into ticket_orders as o (business_id, job_id, ticket_category_id, quantity, buyer_name, buyer_email,
              buyer_phone, buyer_instagram, buyer_age, buyer_gender, buyer_photo_data_url, coupon_code, sold_by_staff_id,
              status, gross_amount_cents, platform_fee_cents)
            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending', $14, $15)
@@ -421,11 +433,12 @@ async function handleOrderItem(req, res, business, id) {
           );
           const order = orderRes.rows[0];
           if (!order) throw new HttpError(404, 'Not found');
-          if (order.status === 'confirmed') return { order, tickets: [] };
+          // Already confirmed (a retry or double-click): succeed without issuing tickets again.
+          if (order.status === 'confirmed') return { order, tickets: [], changed: false };
           if (!order.ticketCategoryId) throw new HttpError(400, 'Order has no ticket round assigned');
 
           const updated = await client.query(
-            `update ticket_orders set status = 'confirmed' where id = $1 returning ${ORDER_SELECT}`,
+            `update ticket_orders o set status = 'confirmed' where o.id = $1 returning ${ORDER_SELECT}`,
             [id]
           );
           const tickets = [];
@@ -437,26 +450,59 @@ async function handleOrderItem(req, res, business, id) {
             );
             tickets.push(tRes.rows[0]);
           }
-          return { order: updated.rows[0], tickets };
+          return { order: updated.rows[0], tickets, changed: true, previousStatus: order.status };
         });
       } catch (err) {
         if (err instanceof HttpError) { res.status(err.status).json({ error: err.message }); return; }
         throw err;
+      }
+      if (result.changed) {
+        securityEvent(req, 'order.status_changed', {
+          'app.order.id': String(id),
+          'app.order.status': 'confirmed',
+          'app.order.previous_status': result.previousStatus,
+          'app.order.tickets_issued': result.tickets.length
+        });
       }
       const ticketsWithQr = await Promise.all(result.tickets.map(async (tkt) => ({ ...tkt, qrDataUrl: await qrDataUrl(tkt.code) })));
       res.status(200).json({ order: result.order, tickets: ticketsWithQr });
       return;
     }
 
-    const { rows } = await query(
-      `update ticket_orders set status = $3 where id = $1 and business_id = $2 returning ${ORDER_SELECT}`,
-      [id, business.id, status]
-    );
-    if (!rows[0]) { res.status(404).json({ error: 'Not found' }); return; }
-    if (status === 'cancelled' || status === 'refunded') {
-      await query('delete from tickets where order_id = $1', [id]);
+    // One transaction: the status change and voiding the tickets commit together, so a
+    // failed delete can't leave a refunded order with tickets that still work at the door.
+    // The CTE locks the row and reads its previous status in the same statement as the
+    // update, so a concurrent or repeated request sees the new status and isn't logged
+    // as a second transition.
+    const result = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `with prev as (
+           select id, status from ticket_orders where id = $1 and business_id = $2 for update
+         )
+         update ticket_orders o set status = $3
+         from prev where o.id = prev.id
+         returning ${ORDER_SELECT}, prev.status as "previousStatus"`,
+        [id, business.id, status]
+      );
+      if (!rows[0]) return null;
+      let ticketsVoided = 0;
+      if (status === 'cancelled' || status === 'refunded') {
+        ticketsVoided = (await client.query('delete from tickets where order_id = $1', [id])).rowCount;
+      }
+      return { row: rows[0], ticketsVoided };
+    });
+    if (!result) { res.status(404).json({ error: 'Not found' }); return; }
+    const { previousStatus, ...order } = result.row;
+    const { ticketsVoided } = result;
+    if (previousStatus !== status) {
+      securityEvent(req, 'order.status_changed', {
+        'app.order.id': String(id),
+        'app.order.status': status,
+        'app.order.previous_status': previousStatus,
+        'app.order.tickets_voided': ticketsVoided
+      }, status === 'refunded' ? 'WARN' : 'INFO');
     }
-    res.status(200).json({ order: rows[0] });
+    res.status(200).json({ order });
     return;
   }
 
@@ -507,12 +553,30 @@ async function handleTickets(req, res, business) {
       [code, business.id]
     );
     const ticket = rows[0];
-    if (!ticket) { res.status(404).json({ error: 'Invalid ticket code' }); return; }
-    if (ticket.checkedInAt) { res.status(409).json({ error: 'Ticket already checked in', ticket }); return; }
+    if (!ticket) {
+      securityEvent(req, 'ticket.checkin_rejected', { 'app.reason': 'invalid_code' }, 'WARN');
+      res.status(404).json({ error: 'Invalid ticket code' });
+      return;
+    }
+    if (ticket.checkedInAt) {
+      // The same ticket presented twice: usually a copied/shared QR code.
+      securityEvent(req, 'ticket.checkin_rejected', { 'app.reason': 'already_checked_in', 'app.ticket.id': String(ticket.id) }, 'WARN');
+      res.status(409).json({ error: 'Ticket already checked in', ticket });
+      return;
+    }
+    // Conditional update: if the same ticket is scanned at two doors at once, both pass
+    // the check above but only one update matches `checked_in_at is null`.
     const { rows: updated } = await query(
-      'update tickets set checked_in_at = now(), checked_in_by = $2 where id = $1 returning checked_in_at as "checkedInAt"',
+      `update tickets set checked_in_at = now(), checked_in_by = $2
+       where id = $1 and checked_in_at is null returning checked_in_at as "checkedInAt"`,
       [ticket.id, userId]
     );
+    if (!updated[0]) {
+      securityEvent(req, 'ticket.checkin_rejected', { 'app.reason': 'already_checked_in', 'app.ticket.id': String(ticket.id) }, 'WARN');
+      res.status(409).json({ error: 'Ticket already checked in', ticket });
+      return;
+    }
+    securityEvent(req, 'ticket.checked_in', { 'app.ticket.id': String(ticket.id) });
     res.status(200).json({ ticket: { ...ticket, checkedInAt: updated[0].checkedInAt } });
     return;
   }
@@ -557,7 +621,12 @@ async function handleGuests(req, res, business) {
        returning id, name, note, checked_in_at as "checkedInAt"`,
       [req.query.id, business.id, userId]
     );
-    if (!rows[0]) { res.status(409).json({ error: 'Guest not found or already checked in' }); return; }
+    if (!rows[0]) {
+      securityEvent(req, 'guest.checkin_rejected', { 'app.target.id': String(req.query.id || '') }, 'WARN');
+      res.status(409).json({ error: 'Guest not found or already checked in' });
+      return;
+    }
+    securityEvent(req, 'guest.checked_in', { 'app.target.id': String(rows[0].id) });
     res.status(200).json({ guest: rows[0] });
     return;
   }
@@ -570,6 +639,7 @@ async function handleGuestItem(req, res, business, id) {
     if (!canEditBusiness(business)) { res.status(403).json({ error: 'Not allowed to manage the guest list' }); return; }
     const { rowCount } = await query('delete from ticket_guests where id = $1 and business_id = $2', [id, business.id]);
     if (rowCount === 0) { res.status(404).json({ error: 'Not found' }); return; }
+    securityEvent(req, 'guest.deleted', { 'app.target.id': String(id) });
     res.status(200).json({ ok: true });
     return;
   }
@@ -608,6 +678,11 @@ async function handleCoupons(req, res, business) {
          returning id, code, discount_type as "discountType", discount_value as "discountValue", active`,
         [business.id, jobId, code.trim().toUpperCase(), type, value]
       );
+      securityEvent(req, 'coupon.created', {
+        'app.coupon.id': String(rows[0].id),
+        'app.coupon.discount_type': type,
+        'app.coupon.discount_value': value
+      }, type === 'percentage' && value >= 100 ? 'WARN' : 'INFO');
       res.status(200).json({ coupon: rows[0] });
     } catch (err) {
       if (err.code === '23505') { res.status(400).json({ error: 'קוד זה כבר קיים עבור האירוע' }); return; }
@@ -624,6 +699,7 @@ async function handleCouponItem(req, res, business, id) {
     if (!hasFullAccess(business)) { res.status(403).json({ error: 'Not allowed to manage coupons' }); return; }
     const { rowCount } = await query('delete from coupons where id = $1 and business_id = $2', [id, business.id]);
     if (rowCount === 0) { res.status(404).json({ error: 'Not found' }); return; }
+    securityEvent(req, 'coupon.deleted', { 'app.coupon.id': String(id) });
     res.status(200).json({ ok: true });
     return;
   }
@@ -823,6 +899,7 @@ module.exports = withTracing('staff', async (req, res) => {
     return;
   }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
     return;
