@@ -146,6 +146,11 @@ Vercel's own view of production requests reaches Grafana through two Team-level 
   agent and referer, redacts emails, phone numbers and tokens in messages, tags crashes, timeouts and
   out-of-memory kills (`vercel_problem`) and re-sends each record to Loki as service `paintapp-vercel`.
   Without `VERCEL_DRAIN_SECRET` the endpoint returns 404. It never drains its own requests.
+  Vercel's creation-time test is a POST that must get a 200. If the test carries no custom header the
+  endpoint still answers 200 (and reads nothing); a wrong secret gets 401. If Vercel ever asks for a
+  verification code in an `x-vercel-verify` response header (the current docs don't), set it as the env var
+  `VERCEL_DRAIN_VERIFY` and the endpoint will echo it. After creating the drain, confirm records arrive in Loki
+  (`{service_name="paintapp-vercel"}`); a drain with the wrong secret fails silently.
 - **Traces** → `https://otlp-gateway-prod-eu-west-4.grafana.net/otlp/v1/traces` (OTLP/HTTP, production,
   header `Authorization: Basic …`, the same value as in `OTEL_EXPORTER_OTLP_HEADERS`). These are
   Vercel's platform spans; our own `paintapp-api` spans keep going straight from the SDK, so nothing

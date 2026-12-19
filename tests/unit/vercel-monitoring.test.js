@@ -39,6 +39,20 @@ describe('vercel log drain', () => {
     expect(out).not.toMatch(/bob@|abc\.def|eyJ|123-4567|SECRET/);
   });
 
+  it('cleans URLs and /api paths inside messages', () => {
+    const out = scrubMessage('GET /api/auth?token=short-secret#session-fragment failed; see https://x.vercel.app/api/jobs/12345/photos?k=v#f and /api/jobs/bob@example.com');
+    expect(out).not.toMatch(/short-secret|session-fragment|12345|k=v|bob/);
+    expect(out).toContain('/api/auth');
+    expect(out).toContain('https://x.vercel.app/api/other');
+    expect(out).toContain('/api/jobs/:id');
+  });
+
+  it('classifies a crash that comes after the 1,000-character cut', () => {
+    const r = toRecord({ ...base, statusCode: 500, message: 'x '.repeat(800) + 'Runtime exited with error: exit status 1' });
+    expect(r.attributes['vercel.problem']).toBe('crash');
+    expect(r.body.length).toBeLessThanOrEqual(1000);
+  });
+
   it('keeps no client ip, user agent or referer, and classifies timeouts', () => {
     const r = toRecord(base);
     const text = JSON.stringify(r);
@@ -66,6 +80,15 @@ describe('vercel log drain', () => {
       res = mockRes();
       await handleVercelDrain({ method: 'POST', headers: { 'x-paintapp-drain-secret': 'wrong' }, body: [base] }, res);
       expect(res.statusCode).toBe(401);
+
+      // A test ping without our header gets a 200 and nothing is read; a verify code is echoed if set.
+      process.env.VERCEL_DRAIN_VERIFY = 'verify-code';
+      res = mockRes();
+      await handleVercelDrain({ method: 'POST', headers: {}, body: [base] }, res);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.kept).toBe(0);
+      expect(res.headers['x-vercel-verify']).toBe('verify-code');
+      delete process.env.VERCEL_DRAIN_VERIFY;
 
       res = mockRes();
       await handleVercelDrain({ method: 'POST', headers: { 'x-paintapp-drain-secret': 'right-secret' }, body: JSON.stringify(base) + '\n' + JSON.stringify({ ...base, environment: 'preview' }) }, res);

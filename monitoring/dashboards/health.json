@@ -1126,7 +1126,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "sum(count_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.log\" | http_response_status_code >= 500 [$__range])) or vector(0)",
+          "expr": "count(sum by (vercel_request_id) (count_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.log\" | http_response_status_code >= 500 [$__range]))) or vector(0)",
           "queryType": "instant"
         }
       ],
@@ -1252,7 +1252,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "sum by (url_path) (count_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.log\" | http_response_status_code >= 500 [$__auto]))",
+          "expr": "count by (url_path) (sum by (url_path, vercel_request_id) (count_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.log\" | http_response_status_code >= 500 [$__auto])))",
           "legendFormat": "{{url_path}}"
         }
       ],
@@ -1310,7 +1310,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "{service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.log\" | severity_text=\"ERROR\" or vercel_problem!=\"\"",
+          "expr": "{service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.log\" | detected_level=~\"(?i)error|fatal\" or vercel_problem!=\"\"",
           "queryType": "range"
         }
       ],
