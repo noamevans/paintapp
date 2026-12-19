@@ -6,7 +6,7 @@ const path = require('node:path');
 const { URL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
-const port = Number(process.env.E2E_PORT || 4173);
+const port = Number(process.env.E2E_PORT || 4391);
 process.env.SESSION_SECRET ||= 'local-e2e-only-session-secret';
 
 const rewrites = require('../vercel.json').rewrites.map(({ source, destination }) => {
@@ -20,6 +20,12 @@ const rewrites = require('../vercel.json').rewrites.map(({ source, destination }
   }).join('/');
   return { regex: new RegExp(`^${pattern}$`), names, destination };
 });
+
+// Serve only what the deployed site serves to browsers, never repo files such as .env.local.
+const PUBLIC_FILES = new Set(['/index.html', '/dashboard.html', '/admin.html', '/manifest.webmanifest', '/sw.js']);
+const PUBLIC_DIRS = ['/css/', '/js/', '/assets/'];
+const isPublicPath = pathname => PUBLIC_FILES.has(pathname) ||
+  (PUBLIC_DIRS.some(dir => pathname.startsWith(dir)) && !pathname.split('/').some(part => part.startsWith('.')));
 
 const handlers = new Map();
 const mime = {
@@ -52,7 +58,8 @@ function rewriteRequest(pathname, searchParams) {
 async function serveApi(req, res, url) {
   const route = rewriteRequest(url.pathname, url.searchParams);
   const filename = path.resolve(root, `.${route.pathname}.js`);
-  if (!filename.startsWith(path.join(root, 'api') + path.sep)) {
+  // Only top-level functions are routable, as on Vercel (api/_lib/* are helpers, not endpoints).
+  if (path.dirname(filename) !== path.join(root, 'api')) {
     res.writeHead(404).end();
     return;
   }
@@ -117,7 +124,7 @@ const server = http.createServer(async (req, res) => {
 
     const relative = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
     const filename = path.resolve(root, `.${relative}`);
-    if (filename !== root && !filename.startsWith(root + path.sep)) {
+    if (!isPublicPath(relative) || !filename.startsWith(root + path.sep)) {
       res.writeHead(404).end();
       return;
     }

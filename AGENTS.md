@@ -63,8 +63,11 @@ project is; this file covers the rules that aren't obvious from the code.
   and the wrappers just call the handler.
 
 ## Checking your work
-- There's no test suite. At a minimum, run `node --check` on every changed JS file and keep
-  the function count at 12 or fewer.
+- Run `node --check` on every changed JS file and keep the function count at 12 or fewer.
+- Tests live in `tests/` (see README → Tests): `npm run test:unit`, `npm run test:integration`
+  and `npm run test:e2e`, the last two against a local disposable Postgres (they refuse any
+  non-local `POSTGRES_URL`). New API endpoints should get an integration test, including a
+  check that another business's ids return 404 and leave the row untouched.
 - To run the app locally, use `npx vercel dev` (port 5173, see `.claude/launch.json`).
   Anything that touches `/api` needs the Vercel env vars (`vercel env pull`).
 - For UI changes, open the page and check it in RTL and at phone width. The team uses it on

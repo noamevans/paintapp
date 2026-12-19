@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
+const { assertDisposableDatabase } = require('../support/test-database');
 
+assertDisposableDatabase();
 process.env.SESSION_SECRET ||= 'integration-test-session-secret';
 const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 const handler = require('../../api/jobs');
@@ -19,6 +21,8 @@ const workerId = '10000000-0000-4000-8000-000000000003';
 const otherJobId = '20000000-0000-4000-8000-000000000003';
 let workerStaffId;
 let otherStaffId;
+let privateJobId;
+const other = {};
 
 function invokeWith(endpoint, { userId = ownerId, method = 'GET', body, query = {}, anonymous = false } = {}) {
   const token = anonymous ? null : jwt.sign({ userId }, process.env.SESSION_SECRET);
@@ -97,16 +101,21 @@ beforeAll(async () => {
     'insert into business_members (business_id, user_id, role, staff_id) values ($1, $2, $3, $4)',
     [businessId, workerId, 'worker', workerStaffId]
   );
-  await pool.query(
-    `insert into jobs (business_id, title, price) values ($1, 'Private price job', 9876)`,
+  const privateJob = await pool.query(
+    `insert into jobs (business_id, title, price) values ($1, 'Private price job', 9876) returning id`,
     [businessId]
   );
+  privateJobId = privateJob.rows[0].id;
   await pool.query(
     `insert into tasks (business_id, owner_user_id, text, staff_ids)
-     values ($1, $2, 'Assigned task', $3::jsonb), ($1, $2, 'Unassigned task', '[]'::jsonb),
-       ($4, $5, 'Other business task', '[]'::jsonb)`,
-    [businessId, ownerId, JSON.stringify([workerStaffId]), otherBusinessId, otherOwnerId]
+     values ($1, $2, 'Assigned task', $3::jsonb), ($1, $2, 'Unassigned task', '[]'::jsonb)`,
+    [businessId, ownerId, JSON.stringify([workerStaffId])]
   );
+  other.taskId = (await pool.query(
+    `insert into tasks (business_id, owner_user_id, text, staff_ids)
+     values ($1, $2, 'Other business task', '[]'::jsonb) returning id`,
+    [otherBusinessId, otherOwnerId]
+  )).rows[0].id;
   const otherStaff = await pool.query(
     'insert into staff (business_id, name) values ($1, $2) returning id',
     [otherBusinessId, 'Other Business Staff']
@@ -116,28 +125,29 @@ beforeAll(async () => {
     `insert into jobs (id, business_id, title, price) values ($1, $2, 'Other business job', 12345)`,
     [otherJobId, otherBusinessId]
   );
-  await pool.query(
-    'insert into expenses (business_id, description, amount, date) values ($1, $2, $3, $4)',
+  other.expenseId = (await pool.query(
+    'insert into expenses (business_id, description, amount, date) values ($1, $2, $3, $4) returning id',
     [otherBusinessId, 'Other business expense', 999, '2026-01-11']
-  );
-  await pool.query(
+  )).rows[0].id;
+  other.quoteId = (await pool.query(
     `insert into quotes (business_id, title, lines, created_date)
-     values ($1, 'Other business quote', '[]'::jsonb, '2026-01-11')`,
+     values ($1, 'Other business quote', '[]'::jsonb, '2026-01-11') returning id`,
     [otherBusinessId]
-  );
-  await pool.query(
-    'insert into shifts (business_id, staff_id, clock_in) values ($1, $2, now())',
+  )).rows[0].id;
+  other.shiftId = (await pool.query(
+    'insert into shifts (business_id, staff_id, clock_in) values ($1, $2, now()) returning id',
     [otherBusinessId, otherStaffId]
-  );
-  await pool.query(
-    'insert into reminders (business_id, owner_user_id, text, datetime) values ($1, $2, $3, $4)',
+  )).rows[0].id;
+  other.reminderId = (await pool.query(
+    'insert into reminders (business_id, owner_user_id, text, datetime) values ($1, $2, $3, $4) returning id',
     [otherBusinessId, otherOwnerId, 'Other business reminder', '2026-01-11T12:00']
-  );
+  )).rows[0].id;
   const category = await pool.query(
     `insert into ticket_categories (business_id, job_id, name, price_cents, quantity)
      values ($1, $2, 'Other business round', 500, 2) returning id`,
     [otherBusinessId, otherJobId]
   );
+  other.categoryId = category.rows[0].id;
   const order = await pool.query(
     `insert into ticket_orders (business_id, job_id, ticket_category_id, quantity, status, buyer_name, buyer_gender)
      values ($1, $2, $3, 1, 'confirmed', 'Other Buyer', 'female') returning id`,
@@ -147,14 +157,15 @@ beforeAll(async () => {
     'insert into tickets (order_id, ticket_category_id, code) values ($1, $2, $3)',
     [order.rows[0].id, category.rows[0].id, 'OTHER-BUSINESS-TICKET']
   );
-  await pool.query(
-    'insert into coupons (business_id, job_id, code, discount_type, discount_value) values ($1, $2, $3, $4, $5)',
+  other.orderId = order.rows[0].id;
+  other.couponId = (await pool.query(
+    'insert into coupons (business_id, job_id, code, discount_type, discount_value) values ($1, $2, $3, $4, $5) returning id',
     [otherBusinessId, otherJobId, 'OTHER10', 'percentage', 10]
-  );
-  await pool.query(
-    'insert into ticket_guests (business_id, job_id, name) values ($1, $2, $3)',
+  )).rows[0].id;
+  other.guestId = (await pool.query(
+    'insert into ticket_guests (business_id, job_id, name) values ($1, $2, $3) returning id',
     [otherBusinessId, otherJobId, 'Other Business Guest']
-  );
+  )).rows[0].id;
 });
 
 afterAll(async () => {
@@ -211,11 +222,11 @@ describe('jobs API with Postgres', () => {
       invokeQuotes({ userId: workerId }),
       invokeStaff({ userId: workerId, method: 'POST', body: { name: 'Forbidden staff' } }),
       invokeInvites({ userId: workerId, method: 'POST', body: { role: 'partner' } }),
-      invokeStaff({ userId: workerId, query: { resource: 'orders', jobId: '20000000-0000-4000-8000-000000000001' } }),
-      invokeStaff({ userId: workerId, query: { resource: 'coupons', jobId: '20000000-0000-4000-8000-000000000001' } }),
-      invokeStaff({ userId: workerId, query: { resource: 'categories', jobId: '20000000-0000-4000-8000-000000000001' } }),
-      invokeStaff({ userId: workerId, query: { resource: 'tickets', jobId: '20000000-0000-4000-8000-000000000001' } }),
-      invokeStaff({ userId: workerId, query: { resource: 'summary', jobId: '20000000-0000-4000-8000-000000000001' } })
+      invokeStaff({ userId: workerId, query: { resource: 'orders', jobId: privateJobId } }),
+      invokeStaff({ userId: workerId, query: { resource: 'coupons', jobId: privateJobId } }),
+      invokeStaff({ userId: workerId, query: { resource: 'categories', jobId: privateJobId } }),
+      invokeStaff({ userId: workerId, query: { resource: 'tickets', jobId: privateJobId } }),
+      invokeStaff({ userId: workerId, query: { resource: 'summary', jobId: privateJobId } })
     ]);
     expect(forbidden.map(result => result.statusCode)).toEqual([403, 403, 403, 403, 403, 403, 403, 403, 403, 403]);
 
@@ -265,6 +276,93 @@ describe('jobs API with Postgres', () => {
       grossRevenue: 0,
       ticketsSold: 0,
       pendingCount: 0
+    });
+  });
+  it('rejects writes to another business\'s records by id and leaves them intact', async () => {
+    const attempts = {
+      'jobs PUT': invokeJobs({ method: 'PUT', query: { id: otherJobId }, body: { title: 'Hijacked job' } }),
+      'jobs PATCH': invokeJobs({ method: 'PATCH', query: { id: otherJobId }, body: { status: 'done' } }),
+      'jobs DELETE': invokeJobs({ method: 'DELETE', query: { id: otherJobId } }),
+      'expenses DELETE': invokeExpenses({ method: 'DELETE', query: { id: other.expenseId } }),
+      'quotes PUT': invokeQuotes({
+        method: 'PUT',
+        query: { id: other.quoteId },
+        body: { title: 'Hijacked quote', lines: [{ description: 'x', price: 1 }] }
+      }),
+      'quotes DELETE': invokeQuotes({ method: 'DELETE', query: { id: other.quoteId } }),
+      'staff DELETE': invokeStaff({ method: 'DELETE', query: { id: otherStaffId } }),
+      'tasks PATCH': invokeTasks({ method: 'PATCH', query: { id: other.taskId }, body: { text: 'Hijacked task' } }),
+      'tasks DELETE': invokeTasks({ method: 'DELETE', query: { id: other.taskId } }),
+      'reminders PATCH': invokeReminders({ method: 'PATCH', query: { id: other.reminderId }, body: { jobId: null } }),
+      'reminders DELETE': invokeReminders({ method: 'DELETE', query: { id: other.reminderId } }),
+      'shifts PATCH': invokeStaff({
+        method: 'PATCH',
+        query: { resource: 'shifts', id: other.shiftId },
+        body: { clockOut: '2026-01-11T18:00:00Z' }
+      }),
+      'shifts DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'shifts', id: other.shiftId } }),
+      'categories PATCH': invokeStaff({
+        method: 'PATCH',
+        query: { resource: 'categories', id: other.categoryId },
+        body: { priceCents: 1 }
+      }),
+      'categories DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'categories', id: other.categoryId } }),
+      'orders PATCH': invokeStaff({
+        method: 'PATCH',
+        query: { resource: 'orders', id: other.orderId },
+        body: { status: 'refunded' }
+      }),
+      'coupons DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'coupons', id: other.couponId } }),
+      'guests DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'guests', id: other.guestId } }),
+      'tickets check-in': invokeStaff({
+        method: 'PATCH',
+        query: { resource: 'tickets', action: 'checkin' },
+        body: { code: 'OTHER-BUSINESS-TICKET' }
+      }),
+      'categories POST on other event': invokeStaff({
+        method: 'POST',
+        query: { resource: 'categories' },
+        body: { jobId: otherJobId, name: 'Hijacked round', priceCents: 1, quantity: 1 }
+      })
+    };
+    const results = await Promise.all(Object.values(attempts));
+    const statuses = Object.fromEntries(Object.keys(attempts).map((name, index) => [name, results[index].statusCode]));
+    expect(statuses).toEqual(Object.fromEntries(Object.keys(attempts).map(name => [name, 404])));
+
+    const intact = await pool.query(
+      `select
+         (select title from jobs where id = $1) as job_title,
+         (select status from jobs where id = $1) as job_status,
+         (select count(*)::int from expenses where id = $2) as expenses,
+         (select title from quotes where id = $3) as quote_title,
+         (select count(*)::int from staff where id = $4) as staff,
+         (select text from tasks where id = $5) as task_text,
+         (select count(*)::int from reminders where id = $6) as reminders,
+         (select clock_out from shifts where id = $7) as shift_clock_out,
+         (select price_cents from ticket_categories where id = $8) as category_price,
+         (select status from ticket_orders where id = $9) as order_status,
+         (select count(*)::int from coupons where id = $10) as coupons,
+         (select count(*)::int from ticket_guests where id = $11) as guests,
+         (select checked_in_at from tickets where code = 'OTHER-BUSINESS-TICKET') as ticket_checked_in,
+         (select count(*)::int from ticket_categories where job_id = $1) as categories_on_event`,
+      [otherJobId, other.expenseId, other.quoteId, otherStaffId, other.taskId, other.reminderId,
+        other.shiftId, other.categoryId, other.orderId, other.couponId, other.guestId]
+    );
+    expect(intact.rows[0]).toEqual({
+      job_title: 'Other business job',
+      job_status: 'upcoming',
+      expenses: 1,
+      quote_title: 'Other business quote',
+      staff: 1,
+      task_text: 'Other business task',
+      reminders: 1,
+      shift_clock_out: null,
+      category_price: 500,
+      order_status: 'confirmed',
+      coupons: 1,
+      guests: 1,
+      ticket_checked_in: null,
+      categories_on_event: 1
     });
   });
 });

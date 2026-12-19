@@ -1,5 +1,12 @@
 const { defineConfig, devices } = require('@playwright/test');
+const { assertDisposableDatabase } = require('./tests/support/test-database');
+
+// The suite seeds and deletes rows, so refuse to start against anything but a local database.
+assertDisposableDatabase();
 process.env.SESSION_SECRET ||= 'local-e2e-only-session-secret';
+// Not 4173 (Vite preview's default), so a locally reused server is really ours.
+process.env.E2E_PORT ||= '4391';
+const baseURL = `http://127.0.0.1:${process.env.E2E_PORT}`;
 
 module.exports = defineConfig({
   testDir: './tests/e2e',
@@ -8,9 +15,8 @@ module.exports = defineConfig({
   fullyParallel: true,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
-    trace: 'retain-on-failure',
-    ...devices['Desktop Chrome']
+    baseURL,
+    trace: 'retain-on-failure'
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
@@ -18,7 +24,7 @@ module.exports = defineConfig({
   ],
   webServer: {
     command: 'node scripts/e2e-server.js',
-    url: 'http://127.0.0.1:4173',
+    url: baseURL,
     reuseExistingServer: !process.env.CI
   }
 });
