@@ -463,24 +463,31 @@ async function handleOrderItem(req, res, business, id) {
       return;
     }
 
-    // The CTE locks the row and reads its status in the same statement as the update,
-    // so a concurrent or repeated request sees the new status and isn't logged as a
-    // second transition.
-    const { rows } = await query(
-      `with prev as (
-         select id, status from ticket_orders where id = $1 and business_id = $2 for update
-       )
-       update ticket_orders o set status = $3
-       from prev where o.id = prev.id
-       returning ${ORDER_SELECT}, prev.status as "previousStatus"`,
-      [id, business.id, status]
-    );
-    if (!rows[0]) { res.status(404).json({ error: 'Not found' }); return; }
-    const { previousStatus, ...order } = rows[0];
-    let ticketsVoided = 0;
-    if (status === 'cancelled' || status === 'refunded') {
-      ticketsVoided = (await query('delete from tickets where order_id = $1', [id])).rowCount;
-    }
+    // One transaction: the status change and voiding the tickets commit together, so a
+    // failed delete can't leave a refunded order with tickets that still work at the door.
+    // The CTE locks the row and reads its previous status in the same statement as the
+    // update, so a concurrent or repeated request sees the new status and isn't logged
+    // as a second transition.
+    const result = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `with prev as (
+           select id, status from ticket_orders where id = $1 and business_id = $2 for update
+         )
+         update ticket_orders o set status = $3
+         from prev where o.id = prev.id
+         returning ${ORDER_SELECT}, prev.status as "previousStatus"`,
+        [id, business.id, status]
+      );
+      if (!rows[0]) return null;
+      let ticketsVoided = 0;
+      if (status === 'cancelled' || status === 'refunded') {
+        ticketsVoided = (await client.query('delete from tickets where order_id = $1', [id])).rowCount;
+      }
+      return { row: rows[0], ticketsVoided };
+    });
+    if (!result) { res.status(404).json({ error: 'Not found' }); return; }
+    const { previousStatus, ...order } = result.row;
+    const { ticketsVoided } = result;
     if (previousStatus !== status) {
       securityEvent(req, 'order.status_changed', {
         'app.order.id': String(id),

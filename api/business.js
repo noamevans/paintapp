@@ -73,13 +73,17 @@ module.exports = withTracing('business', async (req, res) => {
 
   if (req.method === 'POST' && req.query.action === 'switch') {
     const { businessId } = req.body || {};
+    // Attribute the request to the caller's current (verified) business first, so a
+    // refused switch is logged as authz.denied with their business and role.
+    const current = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+    setRequestIdentity(req, { userId, business: current });
     const business = businessId ? await getBusinessForUser(userId, businessId) : null;
     if (!business || business.id !== businessId) {
       res.status(403).json({ error: 'Not a member of this business' });
       return;
     }
     setRequestIdentity(req, { userId, business });
-    securityEvent(req, 'business.switched', { 'app.business.from_id': String(getActiveBusinessIdFromRequest(req) || '') });
+    securityEvent(req, 'business.switched', { 'app.business.from_id': current ? String(current.id) : '' });
     setSessionCookie(res, userId, business.id);
     res.status(200).json({ business });
     return;

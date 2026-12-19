@@ -74,7 +74,9 @@ if (enabled) {
   const { OTLPLogExporter } = require('@opentelemetry/exporter-logs-otlp-proto');
   loggerProvider = new LoggerProvider({
     resource,
-    processors: [new BatchLogRecordProcessor(new OTLPLogExporter())]
+    // sdk-logs 0.2xx takes an options object ({ exporter }), unlike BatchSpanProcessor.
+    // Passing the exporter directly leaves it undefined and silently drops every log.
+    processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })]
   });
   require('@opentelemetry/api-logs').logs.setGlobalLoggerProvider(loggerProvider);
 }
