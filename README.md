@@ -164,7 +164,7 @@ group's evaluation interval (`GROUP_INTERVALS` in `scripts/push-alerts.js`).
 
 | Group | File | Checked | Rules |
 |---|---|---|---|
-| `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`, or its metrics missing) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · more than 10 browser errors in 15 min · reminder cron with no run in an hour, or 3+ failed runs in an hour · over half of push notifications failing in 24 h (at least 3) · daily privacy audit findings |
+| `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`, or its metrics missing) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · any one route returning a 5xx 3+ times in an hour (production, one alert per route) · more than 10 browser errors in 15 min · reminder cron with no run in an hour, or 3+ failed runs in an hour · over half of push notifications failing in 24 h (at least 3) · daily privacy audit findings |
 | `security` | `security-rules.json` (hand-written) | every minute | Forged session cookie (any) · 5+ already-used tickets at check-in in 10 min · 10+ invalid invite codes in 15 min · 20+ failed sign-ins in 15 min (production; notifications carry counts only, details are on the Security dashboard) |
 | `usage` | `usage-rules.json` (generated from `limits.json`) | hourly | any free allowance above 80% this month |
 

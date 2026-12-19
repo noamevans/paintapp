@@ -39,7 +39,12 @@ project is; this file covers the rules that aren't obvious from the code.
 - **URLs are sent to Grafana**, so don't put secrets or personal data (tokens, email, phone)
   in URL paths. Faro strips query strings and fragments (`js/faro.js`), but not paths.
 - **Server traces redact error messages** before export (`redacting()` in
-  `api/_lib/telemetry.js`). Don't put user input into span names or attributes.
+  `api/_lib/telemetry.js`). Don't put user input into span names or attributes. A failed
+  query's Postgres SQLSTATE survives as `db.response.status_code` (e.g. `22P02`), so search
+  Tempo for that first when a route returns 500.
+- **Ids are uuids.** Check every id from the request with `isUuid()` (`api/_lib/validate.js`)
+  before it reaches SQL, and answer 404 if it isn't one. Check by presence (`id !== undefined`),
+  not truthiness: an empty `id=` is still sent to SQL if it slips through. `npm run check` enforces this for `req.query.id`.
 
 ## Monitoring (Grafana Cloud)
 - Everything is set up with the `gcx` CLI. Dashboards are JSON in `monitoring/dashboards/`

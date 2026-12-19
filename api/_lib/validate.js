@@ -21,6 +21,17 @@ function checkImage(value, maxBytes, label = 'Image') {
   return null;
 }
 
+// Every primary key is a Postgres uuid. Passing anything else to `where id = $1` makes
+// Postgres throw 22P02 (invalid_text_representation), which used to surface as a 500,
+// e.g. legacy localStorage ids like 'mxqgk2dkao9e6'. Handlers check ids with this first and
+// answer 404, since no row can have that id. Only the canonical hyphenated form is accepted:
+// that's what the database returns, so it's the only form a real client ever sends.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value) {
+  return typeof value === 'string' && UUID.test(value);
+}
+
 // A real calendar date in 'YYYY-MM-DD' form (rejects '2026-02-30' and the like).
 function isIsoDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -28,4 +39,4 @@ function isIsoDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-module.exports = { isImageDataUrl, checkImage, isIsoDate, RASTER_IMAGE_TYPES };
+module.exports = { isImageDataUrl, checkImage, isUuid, isIsoDate, RASTER_IMAGE_TYPES };
