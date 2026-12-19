@@ -49,12 +49,33 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   await page.goto('/dashboard.html');
   await expect(page.locator('#authGateView')).toBeVisible();
   await prepareForA11yAudit(page);
-  // Park the pointer on the heading so the quick-add button is audited in its resting state
-  // (the pointer starts at 0,0, which is on top of the button in RTL), then again on hover.
-  await page.locator('#authGateView h2').hover();
-  severe.push(...await severeA11yViolations(page, 'sign-in gate'));
-  await page.locator('#quickAddToggle').hover();
-  severe.push(...await severeA11yViolations(page, 'sign-in gate, quick-add hovered'));
+  const quickAdd = page.locator('#quickAddToggle');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    const hoverRule = await page.evaluate(() => {
+      for (const sheet of document.styleSheets) {
+        if (!sheet.href?.endsWith('/css/dashboard.css')) continue;
+        for (let index = 0; index < sheet.cssRules.length; index++) {
+          const rule = sheet.cssRules[index];
+          if (rule.selectorText === '.quick-add-btn:hover') {
+            const cssText = rule.cssText;
+            sheet.deleteRule(index);
+            return { index, cssText };
+          }
+        }
+      }
+      throw new Error('quick-add hover rule was not found');
+    });
+    await expect(quickAdd).toHaveCSS('color', theme === 'dark' ? 'rgb(18, 20, 28)' : 'rgb(18, 42, 77)');
+    severe.push(...await severeA11yViolations(page, `sign-in gate, ${theme} theme`));
+    await page.evaluate(({ index, cssText }) => {
+      const sheet = [...document.styleSheets].find(item => item.href?.endsWith('/css/dashboard.css'));
+      sheet.insertRule(cssText, index);
+    }, hoverRule);
+    await quickAdd.hover();
+    await expect(quickAdd).toHaveCSS('color', theme === 'dark' ? 'rgb(18, 20, 28)' : 'rgb(255, 255, 255)');
+    severe.push(...await severeA11yViolations(page, `sign-in gate, ${theme} theme, quick-add hovered`));
+  }
 
   expect(severe, 'severe accessibility violations').toEqual([]);
 });
@@ -75,6 +96,7 @@ test('a seeded owner session can create a job through the dashboard and API', as
   await page.goto('/dashboard.html');
   await expect(page.locator('#authGateView')).toBeHidden();
   await expect(page.locator('.dash-main')).toBeVisible();
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await prepareForA11yAudit(page);
   expect(await severeA11yViolations(page, 'signed-in dashboard'), 'severe accessibility violations').toEqual([]);
 
