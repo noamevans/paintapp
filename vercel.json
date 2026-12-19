@@ -21,7 +21,13 @@
     { "source": "/api/ticket-summary", "destination": "/api/staff?resource=summary" },
     { "source": "/api/coupons", "destination": "/api/staff?resource=coupons" },
     { "source": "/api/coupons/:id", "destination": "/api/staff?resource=coupons&id=:id" },
-    { "source": "/api/event-artists", "destination": "/api/staff?resource=artists" }
+    { "source": "/api/event-artists", "destination": "/api/staff?resource=artists" },
+    { "source": "/api/admin-overview", "destination": "/api/business?resource=admin-overview" },
+    { "source": "/api/admin-accounts", "destination": "/api/business?resource=admin-accounts" },
+    { "source": "/api/admin-findings", "destination": "/api/business?resource=admin-findings" },
+    { "source": "/api/admin-findings/:id", "destination": "/api/business?resource=admin-findings&id=:id" },
+    { "source": "/api/admin-product", "destination": "/api/business?resource=admin-product" },
+    { "source": "/api/admin-product/:id", "destination": "/api/business?resource=admin-product&id=:id" }
   ],
   "functions": {
     "api/cron/send-reminders.mjs": {

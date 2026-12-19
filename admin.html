@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>מאנג׳ר | לוח ניהול־על</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/dashboard-favicon-32.png">
+<meta name="theme-color" content="#122a4d">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/admin.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="no-money no-edit no-task-toggle">
+
+<header class="dash-header">
+  <div class="container dash-header-inner">
+    <div class="dash-header-auth-zone">
+      <span class="dash-title">לוח ניהול־על</span>
+      <div class="auth-area" id="authArea">
+        <div id="googleSignInBtn" hidden></div>
+        <div class="account-menu-wrap" id="accountMenuWrap" hidden>
+          <button type="button" class="account-menu-btn" id="accountMenuToggle" aria-haspopup="true" aria-expanded="false" aria-label="חשבון" title="חשבון">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1"/></svg>
+            <span class="account-menu-chevron">▾</span>
+          </button>
+          <div class="dropdown-menu account-dropdown" id="accountDropdown" hidden>
+            <div class="account-dropdown-info">
+              <span class="account-dropdown-name" id="accountDropdownName"></span>
+              <span class="account-dropdown-email" id="accountDropdownEmail"></span>
+            </div>
+            <button type="button" class="dropdown-item" id="signOutBtn">התנתקות</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="logo dash-header-logo"></div>
+  </div>
+</header>
+
+<main class="container admin-main">
+
+  <div id="adminSignedOut" class="admin-gate">
+    <p>יש להתחבר עם חשבון Google כדי לגשת ללוח הניהול.</p>
+  </div>
+
+  <div id="adminDenied" class="admin-gate" hidden>
+    <p>אין לך הרשאת גישה ללוח הניהול. פנה לבעל המערכת אם לדעתך זו טעות.</p>
+  </div>
+
+  <div id="adminContent" hidden>
+
+    <div class="admin-toolbar">
+      <span class="admin-updated" id="adminUpdatedAt"></span>
+      <button type="button" class="btn btn-ghost" id="adminRefreshBtn">רענון</button>
+    </div>
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">סקירה כללית</h2>
+      <div class="admin-cards-grid" id="overviewCards"></div>
+    </section>
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">עסקים</h2>
+      <div class="admin-panel">
+        <div class="admin-accounts-list" id="accountsList"></div>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">ביצועים, זמינות ואבטחת תשתית</h2>
+      <div class="admin-panel">
+        <p class="admin-panel-hint">מבוסס על Grafana Cloud — מעקב רציף אחרי מהירות, שגיאות וזמינות (ולא נתון חד־פעמי בעמוד הזה).</p>
+        <div class="admin-link-grid">
+          <a class="admin-link-card" href="https://punynautilus2473.grafana.net/d/paintapp-health" target="_blank" rel="noopener">
+            <span class="admin-link-title">זמינות (Health)</span>
+            <span class="admin-link-sub">האם האתר, ה-API והדאטהבייס פעילים?</span>
+          </a>
+          <a class="admin-link-card" href="https://punynautilus2473.grafana.net/d/paintapp-performance" target="_blank" rel="noopener">
+            <span class="admin-link-title">ביצועים (Performance)</span>
+            <span class="admin-link-sub">מהירות אצל המשתמשים ובשרת, ואיפה איטי</span>
+          </a>
+          <a class="admin-link-card" href="https://punynautilus2473.grafana.net/d/paintapp-security" target="_blank" rel="noopener">
+            <span class="admin-link-title">אבטחה (Security)</span>
+            <span class="admin-link-sub">כניסות כושלות, הרשאות שנדחו, הזמנות</span>
+          </a>
+          <a class="admin-link-card" href="https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/1980c3f8-4cdb-47af-9c7b-1492cbe6d09b" target="_blank" rel="noopener">
+            <span class="admin-link-title">סיכום זמינות (שפה פשוטה)</span>
+            <span class="admin-link-sub">פסקי דין במקום גרפים</span>
+          </a>
+          <a class="admin-link-card" href="https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/f4633c54-e1f4-4f0e-b96b-98d7119234ea" target="_blank" rel="noopener">
+            <span class="admin-link-title">סיכום ביצועים (שפה פשוטה)</span>
+            <span class="admin-link-sub">פסקי דין במקום גרפים</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">פרטיות ואבטחת מידע</h2>
+      <div class="admin-panel">
+        <p class="admin-panel-hint">נבדק אוטומטית פעם ביום (מידע עסקי שנשמר אצלנו — לא תעבורת בקשות, שעל זה מופיע Grafana למעלה). ממצאים נסגרים לבד כשהתנאי שגרם להם נעלם.</p>
+        <ul class="admin-findings-list" id="privacyFindings"></ul>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h2 class="admin-section-title">מוצר — תכנון ושיפורים</h2>
+      <div class="admin-panel">
+        <form id="ideaForm" class="admin-idea-form">
+          <input type="text" id="ideaTitle" placeholder="רעיון או שיפור חדש..." required>
+          <textarea id="ideaDescription" placeholder="פירוט (אופציונלי)" rows="2"></textarea>
+          <select id="ideaPriority">
+            <option value="low">עדיפות נמוכה</option>
+            <option value="medium" selected>עדיפות בינונית</option>
+            <option value="high">עדיפות גבוהה</option>
+          </select>
+          <button type="submit" class="btn btn-primary">הוספה</button>
+        </form>
+        <div class="admin-board" id="ideaBoard"></div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script src="js/auth.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
