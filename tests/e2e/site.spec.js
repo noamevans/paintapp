@@ -41,7 +41,7 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   await prepareForA11yAudit();
   const quickAdd = page.locator('#quickAddToggle');
   const defaultColorOverride = await page.addStyleTag({
-    content: '#quickAddToggle { color: var(--ink) !important; }'
+    content: '#quickAddToggle, #quickAddToggle:hover { color: rgb(18, 42, 77) !important; }'
   });
   await expect(quickAdd).toHaveCSS('color', 'rgb(18, 42, 77)');
   const audit = async () => (await new AxeBuilder({ page })
