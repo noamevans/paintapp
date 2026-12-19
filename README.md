@@ -82,7 +82,7 @@ The token comes from grafana.com → Access Policies → `paintapp-otlp-write` �
 ### Security events
 
 `securityEvent(req, name, attrs)` in `api/_lib/telemetry.js` sends a structured log record to Loki
-(and adds it to the request's trace). Every 401/403 from a wrapped function is recorded
+(and marks the request's trace with the event name; the log carries the trace id). Every 401/403 from a wrapped function is recorded
 automatically as `authz.denied`; handlers call `setRequestIdentity(req, { userId, business })` so
 events carry the user, business and role. Events never include emails, cookies, tokens, buyer
 details, ticket codes or coupon codes.

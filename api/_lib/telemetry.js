@@ -244,8 +244,11 @@ function securityEvent(req, name, attrs = {}, severity = 'INFO') {
       severityNumber: SEVERITY[severity] || SEVERITY.INFO,
       attributes
     });
+    // The span only gets the event name: attributes like the user agent and IP come
+    // from the request, and AGENTS.md keeps user input out of span attributes. The
+    // log record above carries the trace id, so Loki and Tempo still link up.
     const span = trace.getActiveSpan();
-    if (span) span.addEvent(name, attributes);
+    if (span) span.addEvent(name, { 'event.name': name });
   } catch (e) {
     // Monitoring must never break a request.
   }
