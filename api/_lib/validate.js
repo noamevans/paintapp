@@ -21,4 +21,15 @@ function checkImage(value, maxBytes, label = 'Image') {
   return null;
 }
 
-module.exports = { isImageDataUrl, checkImage, RASTER_IMAGE_TYPES };
+// Every primary key is a Postgres uuid. Passing anything else to `where id = $1` makes
+// Postgres throw 22P02 (invalid_text_representation), which used to surface as a 500,
+// e.g. legacy localStorage ids like 'mxqgk2dkao9e6'. Handlers check ids with this first and
+// answer 404, since no row can have that id. Only the canonical hyphenated form is accepted:
+// that's what the database returns, so it's the only form a real client ever sends.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value) {
+  return typeof value === 'string' && UUID.test(value);
+}
+
+module.exports = { isImageDataUrl, checkImage, isUuid, RASTER_IMAGE_TYPES };

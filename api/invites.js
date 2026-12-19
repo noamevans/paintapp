@@ -3,6 +3,7 @@ const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin } = require('./_lib/permissions');
+const { isUuid } = require('./_lib/validate');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
 
 const ALLOWED_ROLES = new Set(['partner', 'manager', 'worker']);
@@ -28,7 +29,9 @@ async function handleCreate(req, res, userId) {
   const { staffId, canViewMoney, canEdit } = req.body || {};
   let validStaffId = null;
   if (staffId) {
-    const { rows: staffRows } = await query('select id from staff where id = $1 and business_id = $2', [staffId, business.id]);
+    const { rows: staffRows } = isUuid(staffId)
+      ? await query('select id from staff where id = $1 and business_id = $2', [staffId, business.id])
+      : { rows: [] };
     if (staffRows.length === 0) {
       res.status(400).json({ error: 'Invalid staff member' });
       return;
