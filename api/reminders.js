@@ -119,9 +119,10 @@ module.exports = withTracing('reminders', async (req, res) => {
     res.status(401).json({ error: 'Not signed in' });
     return;
   }
-  // Checked before any SQL: a non-uuid id can't match a row, and Postgres would reject it with a 500.
+  // Checked before any SQL: a non-uuid id (even an empty one) can't match a row, and Postgres
+  // would reject it with a 500.
   const { id } = req.query;
-  if (id && !isUuid(id)) {
+  if (id !== undefined && !isUuid(id)) {
     res.status(404).json({ error: 'Not found' });
     return;
   }

@@ -108,7 +108,7 @@ for (const file of functionFiles) {
   const src = fs.readFileSync(path.join(root, file), 'utf8');
   if (READS_QUERY_ID.test(src) && !/\bisUuid\(/.test(src)) {
     fail(`${file} reads req.query.id but never calls isUuid(). Answer 404 for a non-uuid id before any SQL: ` +
-      "if (id && !isUuid(id)) { res.status(404).json({ error: 'Not found' }); return; } (isUuid is in api/_lib/validate.js).");
+      "if (id !== undefined && !isUuid(id)) { res.status(404).json({ error: 'Not found' }); return; } (isUuid is in api/_lib/validate.js).");
   }
 }
 

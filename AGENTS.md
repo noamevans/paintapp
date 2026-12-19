@@ -43,7 +43,8 @@ project is; this file covers the rules that aren't obvious from the code.
   query's Postgres SQLSTATE survives as `db.response.status_code` (e.g. `22P02`), so search
   Tempo for that first when a route returns 500.
 - **Ids are uuids.** Check every id from the request with `isUuid()` (`api/_lib/validate.js`)
-  before it reaches SQL, and answer 404 if it isn't one. `npm run check` enforces this for `req.query.id`.
+  before it reaches SQL, and answer 404 if it isn't one. Check by presence (`id !== undefined`),
+  not truthiness: an empty `id=` is still sent to SQL if it slips through. `npm run check` enforces this for `req.query.id`.
 
 ## Monitoring (Grafana Cloud)
 - Everything is set up with the `gcx` CLI. Dashboards are JSON in `monitoring/dashboards/`

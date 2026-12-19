@@ -336,6 +336,12 @@ describe('jobs API with Postgres', () => {
       'admin-product PATCH': invokeBusiness({
         userId: adminId, method: 'PATCH', query: { resource: 'admin-product', id: bad }, body: {}
       }),
+      // An empty id is present, so it's checked too (guest check-in sends req.query.id to SQL).
+      'guests check-in empty id': invokeStaff({ method: 'PATCH', query: { resource: 'guests', action: 'checkin', id: '' } }),
+      'jobs PATCH empty id': invokeJobs({ method: 'PATCH', query: { id: '' }, body: { status: 'done' } }),
+      'admin-findings PATCH empty id': invokeBusiness({
+        userId: adminId, method: 'PATCH', query: { resource: 'admin-findings', id: '' }, body: {}
+      }),
       'repeated id parameter': invokeJobs({ method: 'PATCH', query: { id: [bad, otherJobId] }, body: { status: 'done' } }),
       // Ticketing reads filtered by event or order id.
       'categories GET jobId': invokeStaff({ query: { resource: 'categories', jobId: bad } }),

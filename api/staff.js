@@ -910,9 +910,11 @@ module.exports = withTracing('staff', async (req, res) => {
     return;
   }
   // Checked before any SQL: a non-uuid id can't match a row, and Postgres would reject it
-  // with a 500. jobId and orderId filter ticketing reads the same way.
+  // with a 500. Any id that's present counts, even an empty one: guest check-in passes
+  // req.query.id straight to SQL. jobId and orderId filter ticketing reads; they're only
+  // checked when non-empty, because an empty one is never sent to SQL (it means "all events").
   const { id, resource, jobId, orderId } = req.query;
-  if ((id && !isUuid(id)) || (jobId && !isUuid(jobId)) || (orderId && !isUuid(orderId))) {
+  if ((id !== undefined && !isUuid(id)) || (jobId && !isUuid(jobId)) || (orderId && !isUuid(orderId))) {
     res.status(404).json({ error: 'Not found' });
     return;
   }

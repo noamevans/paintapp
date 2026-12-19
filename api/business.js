@@ -73,7 +73,7 @@ module.exports = withTracing('business', async (req, res) => {
     if (!adminUser) return;
     // admin-findings/:id and admin-product/:id: a non-uuid id can't match a row, and Postgres
     // would reject it with a 500.
-    if (req.query.id && !isUuid(req.query.id)) {
+    if (req.query.id !== undefined && !isUuid(req.query.id)) {
       res.status(404).json({ error: 'Not found' });
       return;
     }
