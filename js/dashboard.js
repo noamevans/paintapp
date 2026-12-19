@@ -315,7 +315,10 @@ async function migrateLocalDataToServer() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title: j.title, description: j.description, location: j.location,
-        contactName: j.contactName, contactPhone: j.contactPhone, date: j.date, time: j.time,
+        contactName: j.contactName, contactPhone: j.contactPhone,
+        // The API now requires a date; an old local job without one gets today's date
+        // rather than aborting the import partway (which could repeat it on reload).
+        date: /^\d{4}-\d{2}-\d{2}$/.test(j.date || '') ? j.date : todayISO(), time: j.time,
         price: j.price, staffIds: (j.staffIds || []).map(id => staffIdMap[id]).filter(Boolean)
       })
     });
@@ -1084,7 +1087,7 @@ function renderJobs() {
   const activeJobs = state.jobs.filter(j => j.status !== 'completed').sort(byDateTime);
   const ongoing = activeJobs.filter(j => j.status === 'ongoing');
   const upcoming = activeJobs.filter(j => j.status === 'upcoming');
-  const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
+  const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', isEventBusiness() ? activeJobs : ongoing);
   // Treat legacy/unrecognized non-completed statuses as upcoming so existing service jobs

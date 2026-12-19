@@ -94,6 +94,8 @@ test('a job without a date does not stop the other dashboard views from renderin
   const card = page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' });
   await expect(card).toBeVisible();
   await expect(card.locator('.job-card-date')).toContainText('ללא תאריך');
+  // A dateless completed job sorted next to a dated one used to throw before any job group rendered.
+  await expect(page.locator('#doneJobsCount')).toHaveText('2');
 
   // Expenses render after jobs in renderAll(); before the fix they never appeared.
   await page.locator('#bottomNav [data-page="finance"]').click();

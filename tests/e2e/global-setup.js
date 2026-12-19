@@ -28,7 +28,10 @@ module.exports = async () => {
     // Regression fixture: a job saved without a date used to throw in formatDate() and
     // stop every view after the job list from rendering (2026-12-19).
     await pool.query(
-      `insert into jobs (business_id, title, status, date) values ($1, 'E2E dateless project', 'ongoing', null)`,
+      `insert into jobs (business_id, title, status, date) values
+        ($1, 'E2E dateless project', 'ongoing', null),
+        ($1, 'E2E dateless completed project', 'completed', null),
+        ($1, 'E2E dated completed project', 'completed', '2026-01-01')`,
       [businessId]
     );
     await pool.query(
