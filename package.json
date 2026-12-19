@@ -20,7 +20,7 @@
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@vercel/functions": "^3.13.0",
     "@vercel/schedules": "^0.1.0",
-    "google-auth-library": "^9.14.1",
+    "google-auth-library": "^11.4.1",
     "html2canvas": "^1.4.1",
     "jsonwebtoken": "^9.0.2",
     "jspdf": "^4.2.1",
