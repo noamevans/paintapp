@@ -81,6 +81,94 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   expect(severe, 'severe accessibility violations').toEqual([]);
 });
 
+test('a job without a date does not stop the other dashboard views from rendering', async ({ page, context, baseURL }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  const card = page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' });
+  await expect(card).toBeVisible();
+  await expect(card.locator('.job-card-date')).toContainText('ללא תאריך');
+  // A dateless completed job sorted next to a dated one used to throw before any job group rendered.
+  await expect(page.locator('#doneJobsCount')).toHaveText('2');
+
+  // Expenses render after jobs in renderAll(); before the fix they never appeared.
+  await page.locator('#bottomNav [data-page="finance"]').click();
+  await expect(page.locator('#expensesList .expense-desc').filter({ hasText: 'E2E seeded expense' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('approving a quote with an invalid job date still creates the job', async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'approving deletes the shared seeded quote, so run it once');
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  page.on('dialog', dialog => dialog.dismiss());
+
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="quotes"]').click();
+  const card = page.locator('#quotesList .quote-card').filter({ hasText: 'E2E quote with bad job date' });
+  await card.locator('[data-action="approve"]').click();
+
+  const created = page.waitForResponse(response =>
+    response.url().endsWith('/api/jobs') && response.request().method() === 'POST');
+  await page.locator('#confirmOkBtn').click();
+  const response = await created;
+  expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON().date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(response.request().postDataJSON().date).not.toBe('2026-02-30');
+  await expect(card).toHaveCount(0);
+});
+
+test('the legacy local-data import gets past invalid job and quote dates', async ({ page, context, baseURL }, testInfo) => {
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  // Both projects share the seeded business, so keep titles distinct.
+  const suffix = testInfo.project.name;
+  await page.addInitScript(({ suffix }) => {
+    if (sessionStorage.getItem('legacySeeded')) return;
+    sessionStorage.setItem('legacySeeded', '1');
+    localStorage.removeItem('tzviaBenoamDashboard_v1_serverMigrated');
+    localStorage.setItem('tzviaBenoamDashboard_v1', JSON.stringify({
+      staff: [], expenses: [], reminders: [], tasks: [], shifts: [],
+      jobs: [{ id: 'legacy-job', title: `E2E legacy job ${suffix}`, date: '2026-02-30', status: 'upcoming', staffIds: [] }],
+      quotes: [{ id: 'legacy-quote', title: `E2E legacy quote ${suffix}`, jobDate: '2026-02-30', lines: [{ description: 'Paint', price: 100 }] }]
+    }));
+  }, { suffix });
+
+  await page.goto('/dashboard.html');
+  // The import sets this flag only after its last step; before the fix it threw at the first invalid date.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tzviaBenoamDashboard_v1_serverMigrated'))).toBe('1');
+  await page.locator('#bottomNav [data-page="quotes"]').click();
+  await expect(page.locator('#quotesList .job-card-title').filter({ hasText: `E2E legacy quote ${suffix}` })).toBeVisible();
+});
+
+test('the job form refuses to save a job without a date', async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  let posted = false;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/jobs')) posted = true;
+  });
+
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  await page.locator('#openAddJobBtn').click();
+  const form = page.locator('#jobForm');
+  await form.locator('[name="title"]').fill('E2E project without a date');
+  await form.locator('[name="location"]').fill('Test address');
+  await form.locator('[name="contactName"]').fill('Test contact');
+  await form.locator('[name="contactPhone"]').fill('0500000000');
+
+  // alert() blocks the click until it's dismissed, so handle it before clicking.
+  let alertMessage = null;
+  page.once('dialog', dialog => { alertMessage = dialog.message(); dialog.dismiss(); });
+  await page.locator('#jobSubmitBtn').click();
+  await expect.poll(() => alertMessage).toContain('תאריך');
+  await expect(page.locator('#jobForm')).toBeVisible();
+  expect(posted).toBe(false);
+});
+
 test('a seeded owner session can create a job through the dashboard and API', async ({ page, context, baseURL }, testInfo) => {
   await context.addCookies([{
     name: 'sid',

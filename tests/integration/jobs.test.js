@@ -177,7 +177,7 @@ afterAll(async () => {
 
 describe('jobs API with Postgres', () => {
   it('creates and reads jobs scoped to the signed-in business', async () => {
-    const created = await invokeJobs({ method: 'POST', body: { title: 'Integration project', price: 1250 } });
+    const created = await invokeJobs({ method: 'POST', body: { title: 'Integration project', price: 1250, date: '2026-12-20' } });
     expect(created.statusCode).toBe(200);
     expect(created.body.job.title).toBe('Integration project');
 
@@ -195,6 +195,33 @@ describe('jobs API with Postgres', () => {
 
     const invalid = await invokeJobs({ method: 'POST', body: { title: ' ' } });
     expect(invalid.statusCode).toBe(400);
+  });
+
+  it('accepts an empty quote job date but rejects an invalid one', async () => {
+    const lines = [{ description: 'Paint', price: 100 }];
+    const blank = await invokeQuotes({ method: 'POST', body: { title: 'Quote without date', lines } });
+    expect(blank.statusCode).toBe(200);
+    const valid = await invokeQuotes({ method: 'POST', body: { title: 'Quote with date', lines, jobDate: '2026-12-20' } });
+    expect(valid.statusCode).toBe(200);
+    for (const jobDate of ['not a date', '2026-02-30', '2026-12-20T10:00']) {
+      const created = await invokeQuotes({ method: 'POST', body: { title: 'Bad quote date', lines, jobDate } });
+      expect(created.statusCode, `POST jobDate=${jobDate}`).toBe(400);
+    }
+    const edited = await invokeQuotes({ method: 'PUT', query: { id: valid.body.quote.id }, body: { title: 'Quote with date', lines, jobDate: '2026-02-30' } });
+    expect(edited.statusCode).toBe(400);
+  });
+
+  it('rejects creating or editing a job without a valid date', async () => {
+    const before = await pool.query('select count(*)::int as n from jobs where business_id = $1', [businessId]);
+    for (const date of [undefined, null, '', 'not a date', '2026-02-30', '2026-12-20T10:00']) {
+      const created = await invokeJobs({ method: 'POST', body: { title: 'Dateless project', date } });
+      expect(created.statusCode, `POST date=${date}`).toBe(400);
+    }
+    const after = await pool.query('select count(*)::int as n from jobs where business_id = $1', [businessId]);
+    expect(after.rows[0].n).toBe(before.rows[0].n);
+
+    const edited = await invokeJobs({ method: 'PUT', query: { id: privateJobId }, body: { title: 'Private price job', date: '' } });
+    expect(edited.statusCode).toBe(400);
   });
 
   it('creates expenses and keeps financial records scoped to their business', async () => {
@@ -403,7 +430,7 @@ describe('jobs API with Postgres', () => {
 
   it('rejects writes to another business\'s records by id and leaves them intact', async () => {
     const attempts = {
-      'jobs PUT': invokeJobs({ method: 'PUT', query: { id: otherJobId }, body: { title: 'Hijacked job' } }),
+      'jobs PUT': invokeJobs({ method: 'PUT', query: { id: otherJobId }, body: { title: 'Hijacked job', date: '2026-12-20' } }),
       'jobs PATCH': invokeJobs({ method: 'PATCH', query: { id: otherJobId }, body: { status: 'done' } }),
       'jobs DELETE': invokeJobs({ method: 'DELETE', query: { id: otherJobId } }),
       'expenses DELETE': invokeExpenses({ method: 'DELETE', query: { id: other.expenseId } }),

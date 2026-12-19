@@ -133,7 +133,7 @@ describe('invite redemption and role flags with Postgres', () => {
     const canEditJob = await invoke(jobsHandler, {
       userId: editManagerId,
       method: 'POST',
-      body: { title: 'Manager can create this', price: 800 }
+      body: { title: 'Manager can create this', price: 800, date: '2026-12-20' }
     });
     expect(canEditJob.statusCode).toBe(200);
     expect(canEditJob.body.job.price).toBeNull();

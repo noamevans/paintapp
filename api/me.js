@@ -2,6 +2,7 @@ const { query, healthQuery } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
+const { handleVercelDrain } = require('./_lib/vercel-drain');
 
 // Public uptime probe target (/api/health is rewritten here). Lives inside this
 // function instead of its own file to stay within Vercel Hobby's 12-function limit.
@@ -25,6 +26,11 @@ async function handleHealth(req, res) {
 module.exports = withTracing('me', async (req, res) => {
   if (req.query && req.query.resource === 'health') {
     await handleHealth(req, res);
+    return;
+  }
+  // Vercel log drain receiver (/api/vercel-drain), see api/_lib/vercel-drain.js.
+  if (req.query && req.query.resource === 'vercel-drain') {
+    await handleVercelDrain(req, res);
     return;
   }
 
