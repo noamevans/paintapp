@@ -701,7 +701,7 @@ function renderReceiptsGallery() {
   document.getElementById('receiptsEmpty').hidden = filtered.length > 0;
   document.getElementById('receiptsGallery').innerHTML = filtered.map(exp => `
     <button type="button" class="receipt-thumb" data-receipt-id="${exp.id}" title="${escapeHtml(exp.description)} • ${formatDate(exp.date)}">
-      <img src="${exp.receiptDataUrl}" alt="קבלה: ${escapeHtml(exp.description)}">
+      <img src="${escapeHtml(exp.receiptDataUrl)}" alt="קבלה: ${escapeHtml(exp.description)}">
     </button>`).join('');
 }
 
@@ -1055,10 +1055,12 @@ function openEditJob(id) {
   openModal('job');
 }
 
+// Safe in element content *and* in quoted attribute values (the DOM's own serializer
+// leaves quotes alone, which let a stored value break out of src="..." or value="...").
+// (The map lives inside the function so calls made before this line runs still work.)
 function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str ?? '';
-  return div.innerHTML;
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(str ?? '').replace(/[&<>"']/g, ch => map[ch]);
 }
 
 function normalizePhone(phone) {
@@ -1109,7 +1111,7 @@ function renderJobCard(job) {
       </div>
       <div class="job-card-actions" data-stop>
         <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
-        <a class="icon-btn" href="${wazeUrl}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
+        <a class="icon-btn" href="${escapeHtml(wazeUrl)}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
         <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
@@ -1127,7 +1129,7 @@ function renderEventCard(job) {
   const dateLine = `${job.status === 'ongoing' ? '<span class="job-status-tag">בעבודה</span>' : ''}${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}`;
   const head = job.coverImageDataUrl
     ? `<div class="job-card-cover-wrap">
-        <img class="job-card-cover" src="${job.coverImageDataUrl}" alt="">
+        <img class="job-card-cover" src="${escapeHtml(job.coverImageDataUrl)}" alt="">
         <div class="job-card-cover-overlay">
           <span class="job-card-cover-date">${dateLine}</span>
           <span class="job-card-cover-title">${escapeHtml(job.title)}</span>
@@ -2402,7 +2404,7 @@ function buildQuoteDocHtml(q) {
   return `
     <div class="quote-doc">
       <div class="quote-doc-head">
-        <img src="${businessLogo}" class="quote-doc-logo">
+        <img src="${escapeHtml(businessLogo)}" class="quote-doc-logo">
         <div class="quote-doc-head-text">
           <h1>הצעת מחיר</h1>
           <p>תאריך: ${formatDate(q.createdAt || todayISO())}${q.validUntil ? ' • בתוקף עד ' + formatDate(q.validUntil) : ''}</p>
@@ -2474,7 +2476,7 @@ function buildReceiptsDocHtml(expenses) {
       </div>
       ${expenses.map(exp => `
         <div class="receipts-doc-item">
-          <img src="${exp.receiptDataUrl}" alt="">
+          <img src="${escapeHtml(exp.receiptDataUrl)}" alt="">
           <div class="receipts-doc-caption">
             <strong>${escapeHtml(exp.description)}</strong>
             <span>${formatDate(exp.date)} • ${escapeHtml(exp.category || 'אחר')} • ${formatCurrency(exp.amount)}</span>
@@ -2963,7 +2965,7 @@ const GENDER_ROW_CLASS = { male: 'ticket-row-male', female: 'ticket-row-female' 
 
 function ticketOrderRow(o, { pending }) {
   const avatar = o.buyerPhotoDataUrl
-    ? `<img class="staff-avatar" style="width:40px;height:40px;object-fit:cover" src="${o.buyerPhotoDataUrl}" alt="">`
+    ? `<img class="staff-avatar" style="width:40px;height:40px;object-fit:cover" src="${escapeHtml(o.buyerPhotoDataUrl)}" alt="">`
     : `<span class="staff-avatar" style="width:40px;height:40px;font-size:0.9rem">${escapeHtml((o.buyerName || '?').trim().charAt(0))}</span>`;
   const nameLine = `${escapeHtml(o.buyerName || 'ללא שם')}${o.buyerAge ? `, ${o.buyerAge}` : ''}`;
   const subParts = [];
@@ -2985,7 +2987,7 @@ function ticketOrderRow(o, { pending }) {
         </div>
       </div>
       <div class="done-job-actions">
-        ${o.buyerInstagram ? `<a class="icon-btn icon-btn-xs" href="${instagramUrl(o.buyerInstagram)}" target="_blank" rel="noopener" title="אינסטגרם" aria-label="אינסטגרם">${ICONS.instagram}</a>` : ''}
+        ${o.buyerInstagram ? `<a class="icon-btn icon-btn-xs" href="${escapeHtml(instagramUrl(o.buyerInstagram))}" target="_blank" rel="noopener" title="אינסטגרם" aria-label="אינסטגרם">${ICONS.instagram}</a>` : ''}
         ${o.buyerPhone ? `
           <a class="icon-btn icon-btn-xs" href="tel:${normalizePhone(o.buyerPhone)}" title="התקשרות" aria-label="התקשרות">${ICONS.phone}</a>
           <a class="icon-btn icon-btn-xs icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(o.buyerPhone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>
@@ -3055,7 +3057,7 @@ function renderTicketsLists() {
 function openTicketQrModal(tickets) {
   document.getElementById('ticketQrList').innerHTML = tickets.map(tkt => `
     <div class="done-job-row">
-      <img src="${tkt.qrDataUrl}" alt="QR" style="width:120px;height:120px">
+      <img src="${escapeHtml(tkt.qrDataUrl)}" alt="QR" style="width:120px;height:120px">
       <span class="done-job-title">${escapeHtml(tkt.code)}</span>
     </div>`).join('');
   openModal('ticketQr');
@@ -3519,7 +3521,7 @@ function artistLineRowHtml(artist = {}) {
       <div class="artist-line-top">
         <label class="artist-line-avatar-btn">
           ${artist.photoDataUrl
-            ? `<img class="artist-line-avatar-img" src="${artist.photoDataUrl}" alt="">`
+            ? `<img class="artist-line-avatar-img" src="${escapeHtml(artist.photoDataUrl)}" alt="">`
             : `<span class="artist-line-avatar-placeholder">${ICONS.camera2}</span>`}
           <input type="file" accept="image/*" class="artist-line-photo-input" hidden>
         </label>
