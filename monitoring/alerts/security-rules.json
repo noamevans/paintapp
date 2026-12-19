@@ -1,0 +1,318 @@
+[
+  {
+    "uid": "paintapp-security-forged-cookie",
+    "title": "Forged session cookie",
+    "folderUID": "paintapp",
+    "ruleGroup": "security",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-logs",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "queryType": "instant",
+          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=\"production\"} | app_security=\"true\" | event_name=\"session.invalid\" | app_reason=\"bad_signature\" [15m]))"
+        }
+      },
+      {
+        "refId": "N",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "N",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "A",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "N",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "security"
+    },
+    "annotations": {
+      "summary": "{{ humanize $values.N.Value }} request(s) in the last 15 minutes carried a session cookie with a bad signature.",
+      "description": "A cookie signed with the wrong key: someone tampering with or forging sessions (or SESSION_SECRET changed without signing everyone out). See Invalid sessions by reason and Top addresses.",
+      "__dashboardUid__": "paintapp-security",
+      "__panelId__": "5"
+    }
+  },
+  {
+    "uid": "paintapp-security-copied-tickets",
+    "title": "Copied tickets at the door",
+    "folderUID": "paintapp",
+    "ruleGroup": "security",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-logs",
+        "relativeTimeRange": {
+          "from": 600,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "queryType": "instant",
+          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=\"production\"} | app_security=\"true\" | event_name=\"ticket.checkin_rejected\" | app_reason=\"already_checked_in\" [10m]))"
+        }
+      },
+      {
+        "refId": "N",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "N",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "A",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "N",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  4
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "security"
+    },
+    "annotations": {
+      "summary": "{{ humanize $values.N.Value }} already-used tickets were presented at check-in in the last 10 minutes.",
+      "description": "Usually a QR code shared or copied between people. See Tickets presented more than once for which tickets.",
+      "__dashboardUid__": "paintapp-security",
+      "__panelId__": "23"
+    }
+  },
+  {
+    "uid": "paintapp-security-invite-guessing",
+    "title": "Invite code guessing",
+    "folderUID": "paintapp",
+    "ruleGroup": "security",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-logs",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "queryType": "instant",
+          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=\"production\"} | app_security=\"true\" | event_name=\"invite.rejected\" | app_reason=\"not_found\" [15m]))"
+        }
+      },
+      {
+        "refId": "N",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "N",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "A",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "N",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  9
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "security"
+    },
+    "annotations": {
+      "summary": "{{ humanize $values.N.Value }} invalid invite codes were tried in the last 15 minutes.",
+      "description": "Someone may be guessing invite links. See Invite rejections by reason and Top addresses.",
+      "__dashboardUid__": "paintapp-security",
+      "__panelId__": "16"
+    }
+  },
+  {
+    "uid": "paintapp-security-login-failures",
+    "title": "Sign-in failures burst",
+    "folderUID": "paintapp",
+    "ruleGroup": "security",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-logs",
+        "relativeTimeRange": {
+          "from": 900,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "queryType": "instant",
+          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=\"production\"} | app_security=\"true\" | event_name=\"auth.login.failure\" [15m]))"
+        }
+      },
+      {
+        "refId": "N",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "N",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "A",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "N",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  19
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "security"
+    },
+    "annotations": {
+      "summary": "{{ humanize $values.N.Value }} failed sign-ins in the last 15 minutes.",
+      "description": "Either an attack or Google sign-in is broken for everyone (check the reason: invalid_credential vs missing_credential). See Sign-ins and Top addresses.",
+      "__dashboardUid__": "paintapp-security",
+      "__panelId__": "9"
+    }
+  }
+]
