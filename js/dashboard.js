@@ -102,11 +102,10 @@ let state = loadState();
 
 // ---------- Formatting helpers ----------
 const currencyFmt = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 });
-const dateFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 
 function formatCurrency(n) { return currencyFmt.format(n || 0); }
-function formatDate(iso) { return dateFmt.format(new Date(iso + 'T00:00:00')); }
+// formatDate() comes from js/date-format.js.
 
 // ---------- Bottom nav / page switching ----------
 let activePage = localStorage.getItem('tzviaBenoamDashboard_page') || 'home';
@@ -3784,18 +3783,19 @@ async function handleScannedCode(code) {
 document.getElementById('openScanBtn').addEventListener('click', openScanModal);
 
 // ---------- Render all ----------
+// Each view renders on its own: one that throws (e.g. on a bad row) must not stop the
+// views after it. The error is still reported to Faro, which doesn't capture console.
 function renderAll() {
-  renderJobs();
-  renderStaff();
-  renderQuotes();
-  renderExpenses();
-  renderStats();
-  renderHomeStats();
-  renderCalendar();
-  renderHomeReminders();
-  renderHomeTasks();
-  renderReceiptsGallery();
-  renderHoursPage();
+  const views = [renderJobs, renderStaff, renderQuotes, renderExpenses, renderStats, renderHomeStats,
+    renderCalendar, renderHomeReminders, renderHomeTasks, renderReceiptsGallery, renderHoursPage];
+  for (const render of views) {
+    try {
+      render();
+    } catch (e) {
+      console.error(`${render.name} failed:`, e);
+      try { if (window.faro && window.faro.api) window.faro.api.pushError(e); } catch (_) { /* best-effort */ }
+    }
+  }
 }
 
 renderAll();

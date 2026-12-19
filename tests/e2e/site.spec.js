@@ -81,6 +81,26 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   expect(severe, 'severe accessibility violations').toEqual([]);
 });
 
+test('a job without a date does not stop the other dashboard views from rendering', async ({ page, context, baseURL }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
+  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  const card = page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' });
+  await expect(card).toBeVisible();
+  await expect(card.locator('.job-card-date')).toContainText('ללא תאריך');
+
+  // Expenses render after jobs in renderAll(); before the fix they never appeared.
+  await page.locator('#bottomNav [data-page="finance"]').click();
+  await expect(page.locator('#expensesList .expense-desc').filter({ hasText: 'E2E seeded expense' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('a seeded owner session can create a job through the dashboard and API', async ({ page, context, baseURL }, testInfo) => {
   const session = jwt.sign(
     { userId: '30000000-0000-4000-8000-000000000001' },

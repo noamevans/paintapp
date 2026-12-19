@@ -25,6 +25,16 @@ module.exports = async () => {
       'insert into business_members (business_id, user_id, role) values ($1, $2, $3)',
       [businessId, userId, 'owner']
     );
+    // Regression fixture: a job saved without a date used to throw in formatDate() and
+    // stop every view after the job list from rendering (2026-12-19).
+    await pool.query(
+      `insert into jobs (business_id, title, status, date) values ($1, 'E2E dateless project', 'ongoing', null)`,
+      [businessId]
+    );
+    await pool.query(
+      `insert into expenses (business_id, description, amount, date) values ($1, 'E2E seeded expense', 10, to_char(current_date, 'YYYY-MM-DD'))`,
+      [businessId]
+    );
   } finally {
     await pool.end();
   }
