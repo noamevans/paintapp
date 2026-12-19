@@ -99,7 +99,7 @@ details, ticket codes or coupon codes.
 | `staff.deleted` / `shift.deleted` / `guest.deleted` | Admin deletes | `app.target.id` |
 | `ticket.checked_in` / `ticket.checkin_rejected` | Door check-in | `app.ticket.id`, `app.reason`: `invalid_code`, `already_checked_in` (a copied QR) |
 | `guest.checked_in` / `guest.checkin_rejected` | Guest-list check-in | `app.target.id` |
-| `order.status_changed` | Ticket order confirmed / denied / cancelled / refunded | `app.order.status`, `app.order.tickets_issued`, `app.order.tickets_voided` |
+| `order.status_changed` | Ticket order confirmed / denied / cancelled / refunded (real transitions only; retries are not logged) | `app.order.status`, `app.order.previous_status`, `app.order.tickets_issued`, `app.order.tickets_voided` |
 | `coupon.created` / `coupon.deleted` / `coupon.rejected` | Coupon made / removed / invalid code on an order | `app.coupon.discount_type`, `app.coupon.discount_value` (100% is WARN) |
 
 Every event also has `app.user.id`, `app.business.id`, `app.role`, `client.address`, `url.path` and

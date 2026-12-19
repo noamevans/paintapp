@@ -379,7 +379,7 @@ async function handleOrders(req, res, business) {
           if (staffRes.rows[0]) soldByStaffIdValue = soldByStaffId;
         }
         const orderRes = await client.query(
-          `insert into ticket_orders (business_id, job_id, ticket_category_id, quantity, buyer_name, buyer_email,
+          `insert into ticket_orders as o (business_id, job_id, ticket_category_id, quantity, buyer_name, buyer_email,
              buyer_phone, buyer_instagram, buyer_age, buyer_gender, buyer_photo_data_url, coupon_code, sold_by_staff_id,
              status, gross_amount_cents, platform_fee_cents)
            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending', $14, $15)
@@ -427,11 +427,12 @@ async function handleOrderItem(req, res, business, id) {
           );
           const order = orderRes.rows[0];
           if (!order) throw new HttpError(404, 'Not found');
-          if (order.status === 'confirmed') return { order, tickets: [] };
+          // Already confirmed (a retry or double-click): succeed without issuing tickets again.
+          if (order.status === 'confirmed') return { order, tickets: [], changed: false };
           if (!order.ticketCategoryId) throw new HttpError(400, 'Order has no ticket round assigned');
 
           const updated = await client.query(
-            `update ticket_orders set status = 'confirmed' where id = $1 returning ${ORDER_SELECT}`,
+            `update ticket_orders o set status = 'confirmed' where o.id = $1 returning ${ORDER_SELECT}`,
             [id]
           );
           const tickets = [];
@@ -443,37 +444,52 @@ async function handleOrderItem(req, res, business, id) {
             );
             tickets.push(tRes.rows[0]);
           }
-          return { order: updated.rows[0], tickets };
+          return { order: updated.rows[0], tickets, changed: true, previousStatus: order.status };
         });
       } catch (err) {
         if (err instanceof HttpError) { res.status(err.status).json({ error: err.message }); return; }
         throw err;
       }
-      securityEvent(req, 'order.status_changed', {
-        'app.order.id': String(id),
-        'app.order.status': 'confirmed',
-        'app.order.tickets_issued': result.tickets.length
-      });
+      if (result.changed) {
+        securityEvent(req, 'order.status_changed', {
+          'app.order.id': String(id),
+          'app.order.status': 'confirmed',
+          'app.order.previous_status': result.previousStatus,
+          'app.order.tickets_issued': result.tickets.length
+        });
+      }
       const ticketsWithQr = await Promise.all(result.tickets.map(async (tkt) => ({ ...tkt, qrDataUrl: await qrDataUrl(tkt.code) })));
       res.status(200).json({ order: result.order, tickets: ticketsWithQr });
       return;
     }
 
+    // The CTE locks the row and reads its status in the same statement as the update,
+    // so a concurrent or repeated request sees the new status and isn't logged as a
+    // second transition.
     const { rows } = await query(
-      `update ticket_orders set status = $3 where id = $1 and business_id = $2 returning ${ORDER_SELECT}`,
+      `with prev as (
+         select id, status from ticket_orders where id = $1 and business_id = $2 for update
+       )
+       update ticket_orders o set status = $3
+       from prev where o.id = prev.id
+       returning ${ORDER_SELECT}, prev.status as "previousStatus"`,
       [id, business.id, status]
     );
     if (!rows[0]) { res.status(404).json({ error: 'Not found' }); return; }
+    const { previousStatus, ...order } = rows[0];
     let ticketsVoided = 0;
     if (status === 'cancelled' || status === 'refunded') {
       ticketsVoided = (await query('delete from tickets where order_id = $1', [id])).rowCount;
     }
-    securityEvent(req, 'order.status_changed', {
-      'app.order.id': String(id),
-      'app.order.status': status,
-      'app.order.tickets_voided': ticketsVoided
-    }, status === 'refunded' ? 'WARN' : 'INFO');
-    res.status(200).json({ order: rows[0] });
+    if (previousStatus !== status) {
+      securityEvent(req, 'order.status_changed', {
+        'app.order.id': String(id),
+        'app.order.status': status,
+        'app.order.previous_status': previousStatus,
+        'app.order.tickets_voided': ticketsVoided
+      }, status === 'refunded' ? 'WARN' : 'INFO');
+    }
+    res.status(200).json({ order });
     return;
   }
 
