@@ -101,6 +101,32 @@ test('a job without a date does not stop the other dashboard views from renderin
   expect(errors).toEqual([]);
 });
 
+test('the job form refuses to save a job without a date', async ({ page, context, baseURL }) => {
+  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
+  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  let posted = false;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/jobs')) posted = true;
+  });
+
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  await page.locator('#openAddJobBtn').click();
+  const form = page.locator('#jobForm');
+  await form.locator('[name="title"]').fill('E2E project without a date');
+  await form.locator('[name="location"]').fill('Test address');
+  await form.locator('[name="contactName"]').fill('Test contact');
+  await form.locator('[name="contactPhone"]').fill('0500000000');
+
+  // alert() blocks the click until it's dismissed, so handle it before clicking.
+  let alertMessage = null;
+  page.once('dialog', dialog => { alertMessage = dialog.message(); dialog.dismiss(); });
+  await page.locator('#jobSubmitBtn').click();
+  await expect.poll(() => alertMessage).toContain('תאריך');
+  await expect(page.locator('#jobForm')).toBeVisible();
+  expect(posted).toBe(false);
+});
+
 test('a seeded owner session can create a job through the dashboard and API', async ({ page, context, baseURL }, testInfo) => {
   const session = jwt.sign(
     { userId: '30000000-0000-4000-8000-000000000001' },

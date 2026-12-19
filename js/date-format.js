@@ -10,8 +10,12 @@
   function formatDate(iso) {
     var match = typeof iso === 'string' && /^(\d{4}-\d{2}-\d{2})/.exec(iso);
     if (!match) return NO_DATE;
-    var date = new Date(match[1] + 'T00:00:00');
-    return Number.isFinite(date.getTime()) ? dateFmt.format(date) : NO_DATE;
+    // Date() rolls impossible days over ('2026-02-31' becomes 3 March), so a date only
+    // counts if it reads back as the same year, month and day.
+    var parts = match[1].split('-').map(Number);
+    var date = new Date(parts[0], parts[1] - 1, parts[2]);
+    var same = date.getFullYear() === parts[0] && date.getMonth() === parts[1] - 1 && date.getDate() === parts[2];
+    return same ? dateFmt.format(date) : NO_DATE;
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = { formatDate: formatDate, NO_DATE: NO_DATE };

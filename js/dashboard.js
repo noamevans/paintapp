@@ -1807,6 +1807,13 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   try {
     const fd = new FormData(e.target);
+    // The date field is readonly (it opens our date picker), and browsers skip `required`
+    // on readonly inputs, so check it here. The API rejects a missing date too.
+    if (!fd.get('date')) {
+      alert('יש לבחור תאריך.');
+      e.target.querySelector('[name="date"]').scrollIntoView({ block: 'center' });
+      return;
+    }
     const id = document.getElementById('jobIdField').value;
     const coverFile = document.getElementById('jobCoverInput').files[0];
     const data = {
