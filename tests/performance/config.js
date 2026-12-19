@@ -3,6 +3,9 @@ export const BASE_URL = __ENV.BASE_URL;
 if (!BASE_URL) {
   throw new Error('Set BASE_URL to an isolated preview or staging URL; never target production.');
 }
+if (BASE_URL.includes('?') || BASE_URL.includes('#')) {
+  throw new Error('BASE_URL must not include a query string or fragment.');
+}
 
 const match = BASE_URL.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i);
 if (!match || match[1].includes('@')) {
