@@ -302,7 +302,9 @@ async function handleCategoryItem(req, res, business, id) {
 // ---------- Ticket orders ----------
 
 const ORDER_SELECT = `o.id, o.buyer_name as "buyerName", o.buyer_email as "buyerEmail", o.buyer_phone as "buyerPhone",
+  o.buyer_instagram as "buyerInstagram",
   o.buyer_age as "buyerAge", o.buyer_gender as "buyerGender", o.buyer_photo_data_url as "buyerPhotoDataUrl",
+  o.coupon_code as "couponCode", o.sold_by_staff_id as "soldByStaffId",
   o.quantity, o.ticket_category_id as "ticketCategoryId", o.status,
   o.gross_amount_cents as "grossAmountCents", o.platform_fee_cents as "platformFeeCents",
   o.created_at as "createdAt"`;
@@ -315,9 +317,10 @@ async function handleOrders(req, res, business) {
     const { jobId } = req.query;
     if (!jobId) { res.status(400).json({ error: 'jobId is required' }); return; }
     const { rows } = await query(
-      `select ${ORDER_SELECT}, c.name as "categoryName"
+      `select ${ORDER_SELECT}, c.name as "categoryName", s.name as "soldByStaffName"
        from ticket_orders o
        left join ticket_categories c on c.id = o.ticket_category_id
+       left join staff s on s.id = o.sold_by_staff_id
        where o.business_id = $1 and o.job_id = $2
        order by o.created_at desc`,
       [business.id, jobId]
@@ -328,7 +331,7 @@ async function handleOrders(req, res, business) {
 
   if (req.method === 'POST') {
     if (!hasFullAccess(business)) { res.status(403).json({ error: 'Not allowed to manage tickets' }); return; }
-    const { jobId, ticketCategoryId, buyerName, buyerEmail, buyerPhone, buyerAge, buyerGender, buyerPhotoDataUrl, couponCode } = req.body || {};
+    const { jobId, ticketCategoryId, buyerName, buyerEmail, buyerPhone, buyerInstagram, buyerAge, buyerGender, buyerPhotoDataUrl, couponCode, soldByStaffId } = req.body || {};
     const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
     if (!jobId || !ticketCategoryId) { res.status(400).json({ error: 'jobId and ticketCategoryId are required' }); return; }
     if (buyerPhotoDataUrl && buyerPhotoDataUrl.length > MAX_PHOTO_BYTES) {
@@ -362,16 +365,22 @@ async function handleOrders(req, res, business) {
 
         const grossCents = applyCouponDiscount(category.price_cents * quantity, coupon);
         const feeCents = computePlatformFee(grossCents, business.platformFeeBps);
+        let soldByStaffIdValue = null;
+        if (soldByStaffId) {
+          const staffRes = await client.query('select id from staff where id = $1 and business_id = $2', [soldByStaffId, business.id]);
+          if (staffRes.rows[0]) soldByStaffIdValue = soldByStaffId;
+        }
         const orderRes = await client.query(
           `insert into ticket_orders (business_id, job_id, ticket_category_id, quantity, buyer_name, buyer_email,
-             buyer_phone, buyer_age, buyer_gender, buyer_photo_data_url, status, gross_amount_cents, platform_fee_cents)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending', $11, $12)
+             buyer_phone, buyer_instagram, buyer_age, buyer_gender, buyer_photo_data_url, coupon_code, sold_by_staff_id,
+             status, gross_amount_cents, platform_fee_cents)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending', $14, $15)
            returning ${ORDER_SELECT}`,
           [
             business.id, category.job_id, ticketCategoryId, quantity,
-            (buyerName || '').trim(), (buyerEmail || '').trim(), (buyerPhone || '').trim(),
+            (buyerName || '').trim(), (buyerEmail || '').trim(), (buyerPhone || '').trim(), (buyerInstagram || '').trim() || null,
             buyerAge ? Math.round(Number(buyerAge)) : null, (buyerGender || '').trim() || null,
-            buyerPhotoDataUrl || null, grossCents, feeCents
+            buyerPhotoDataUrl || null, coupon ? coupon.code : null, soldByStaffIdValue, grossCents, feeCents
           ]
         );
         return orderRes.rows[0];
@@ -623,7 +632,7 @@ async function handleCouponItem(req, res, business, id) {
 async function findActiveCoupon(jobId, code) {
   if (!code || !code.trim()) return null;
   const { rows } = await query(
-    `select discount_type as "discountType", discount_value as "discountValue"
+    `select code, discount_type as "discountType", discount_value as "discountValue"
      from coupons where job_id = $1 and code = $2 and active = true`,
     [jobId, code.trim().toUpperCase()]
   );
@@ -690,7 +699,7 @@ async function handleSummary(req, res, business) {
     return;
   }
 
-  const [ordersAgg, soldAgg, pendingAgg, genderAgg, expensesAgg] = await Promise.all([
+  const [ordersAgg, soldAgg, pendingAgg, genderAgg, expensesAgg, ageAgg, staffAgg] = await Promise.all([
     query(
       `select
          coalesce(sum(gross_amount_cents) filter (where status = 'confirmed'), 0)::int as gross,
@@ -716,7 +725,20 @@ async function handleSummary(req, res, business) {
        where business_id = $1 and job_id = $2 and status = 'confirmed' group by buyer_gender`,
       [business.id, jobId]
     ),
-    query('select coalesce(sum(amount), 0)::float8 as total from expenses where business_id = $1 and job_id = $2', [business.id, jobId])
+    query('select coalesce(sum(amount), 0)::float8 as total from expenses where business_id = $1 and job_id = $2', [business.id, jobId]),
+    query(
+      `select avg(buyer_age)::float8 as "averageAge" from ticket_orders
+       where business_id = $1 and job_id = $2 and status = 'confirmed' and buyer_age is not null`,
+      [business.id, jobId]
+    ),
+    query(
+      `select coalesce(s.name, 'ללא שיוך') as "staffName", sum(o.quantity)::int as qty
+       from ticket_orders o
+       left join staff s on s.id = o.sold_by_staff_id
+       where o.business_id = $1 and o.job_id = $2 and o.status = 'confirmed'
+       group by s.name order by qty desc`,
+      [business.id, jobId]
+    )
   ]);
 
   const gross = ordersAgg.rows[0].gross;
@@ -737,9 +759,59 @@ async function handleSummary(req, res, business) {
       pendingCount: pendingAgg.rows[0].pending,
       genderCounts: genderCountsFromRows(genderAgg.rows),
       ordersCancelled: Number(ordersAgg.rows[0].cancelled),
-      ordersRefunded: Number(ordersAgg.rows[0].refunded)
+      ordersRefunded: Number(ordersAgg.rows[0].refunded),
+      averageAge: ageAgg.rows[0].averageAge,
+      staffBreakdown: staffAgg.rows.map(r => ({ staffName: r.staffName, qty: Number(r.qty) }))
     }
   });
+}
+
+// ---------- Artists ----------
+// Edited the same way as a quote's line items: the whole lineup for an event is replaced as
+// one batch on save rather than CRUD-ing individual rows, matching that editing UX.
+
+async function handleArtists(req, res, business) {
+  const { jobId } = req.query;
+  if (!jobId) { res.status(400).json({ error: 'jobId is required' }); return; }
+
+  if (req.method === 'GET') {
+    const { rows } = await query(
+      `select id, name, photo_data_url as "photoDataUrl", links
+       from event_artists where business_id = $1 and job_id = $2 order by sort_order asc, created_at asc`,
+      [business.id, jobId]
+    );
+    res.status(200).json({ artists: rows });
+    return;
+  }
+
+  if (req.method === 'PUT') {
+    if (!canEditBusiness(business)) { res.status(403).json({ error: 'Not allowed to manage artists' }); return; }
+    const artists = Array.isArray(req.body?.artists) ? req.body.artists : [];
+    for (const a of artists) {
+      if (a.photoDataUrl && a.photoDataUrl.length > MAX_PHOTO_BYTES) { res.status(400).json({ error: 'Photo is too large' }); return; }
+    }
+    await assertJobInBusiness(jobId, business.id);
+    const saved = await withTransaction(async (client) => {
+      await client.query('delete from event_artists where job_id = $1 and business_id = $2', [jobId, business.id]);
+      const inserted = [];
+      for (let i = 0; i < artists.length; i++) {
+        const a = artists[i];
+        if (!a.name || !a.name.trim()) continue;
+        const { rows } = await client.query(
+          `insert into event_artists (business_id, job_id, name, photo_data_url, links, sort_order)
+           values ($1, $2, $3, $4, $5, $6)
+           returning id, name, photo_data_url as "photoDataUrl", links`,
+          [business.id, jobId, a.name.trim(), a.photoDataUrl || null, JSON.stringify((a.links || []).filter(Boolean)), i]
+        );
+        inserted.push(rows[0]);
+      }
+      return inserted;
+    });
+    res.status(200).json({ artists: saved });
+    return;
+  }
+
+  res.status(405).json({ error: 'Method not allowed' });
 }
 
 module.exports = async (req, res) => {
@@ -760,7 +832,7 @@ module.exports = async (req, res) => {
     return handleShiftsCollection(req, res, business);
   }
   if (resource === 'categories' || resource === 'orders' || resource === 'tickets' ||
-      resource === 'guests' || resource === 'coupons' || resource === 'summary') {
+      resource === 'guests' || resource === 'coupons' || resource === 'summary' || resource === 'artists') {
     try {
       if (resource === 'categories') {
         if (id) return await handleCategoryItem(req, res, business, id);
@@ -779,6 +851,7 @@ module.exports = async (req, res) => {
         if (id) return await handleCouponItem(req, res, business, id);
         return await handleCoupons(req, res, business);
       }
+      if (resource === 'artists') return await handleArtists(req, res, business);
       return await handleSummary(req, res, business);
     } catch (err) {
       if (err instanceof HttpError) { res.status(err.status).json({ error: err.message }); return; }

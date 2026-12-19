@@ -270,6 +270,17 @@
           <span class="mini-stat-value gender-badges" id="ticketsStatGender">—</span>
         </div>
       </div>
+      <div class="ticket-extended-stats" id="ticketExtendedStats" hidden>
+        <div class="stats-grid stats-grid-compact">
+          <div class="stat-card">
+            <span class="stat-card-label">גיל ממוצע</span>
+            <span class="stat-card-value" id="ticketsStatAvgAge">—</span>
+          </div>
+        </div>
+        <h4 class="staff-chart-title">מכירות לפי צוות</h4>
+        <div class="staff-sales-chart" id="ticketsStaffChart"></div>
+      </div>
+      <button type="button" class="list-expand-toggle" id="ticketsShowMoreBtn">הצגת נתונים נוספים ›</button>
     </div>
 
     <div class="page-head">
@@ -770,6 +781,38 @@
     </form>
   </div>
 
+  <div class="modal modal-lg" id="eventDetailModal">
+    <div class="modal-head">
+      <h3 id="eventDetailTitle">ניהול אירוע</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="event-detail-body">
+      <div class="event-detail-section">
+        <h4>צוות משויך</h4>
+        <div class="staff-toggle-list" id="eventDetailStaffList"></div>
+      </div>
+
+      <div class="event-detail-section">
+        <div class="quote-lines-head"><h4>תזכורות</h4></div>
+        <div class="reminder-list" id="eventDetailReminders"></div>
+        <button type="button" class="quote-line-add" id="eventDetailAddReminderBtn" data-action="open-add-reminder">+ הוספת תזכורת</button>
+      </div>
+
+      <div class="event-detail-section">
+        <div class="quote-lines-head"><h4>סבבי כרטיסים</h4></div>
+        <div class="jobs-list" id="eventDetailRounds"></div>
+        <button type="button" class="quote-line-add" id="eventDetailAddRoundBtn" data-action="open-add-round">+ הוספת סבב</button>
+      </div>
+
+      <div class="event-detail-section">
+        <div class="quote-lines-head"><h4>אמנים</h4></div>
+        <div class="artist-lines" id="artistLines"></div>
+        <button type="button" class="quote-line-add" id="addArtistLineBtn">+ הוספת אמן</button>
+        <button type="button" class="btn btn-primary btn-full" id="saveArtistsBtn">שמירת אמנים</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="ticketCategoryModal">
     <div class="modal-head">
       <h3 id="ticketCategoryModalTitle">סבב כרטיסים חדש</h3>
@@ -810,8 +853,16 @@
           </select>
         </label>
       </div>
-      <label>טלפון <input type="tel" name="buyerPhone" placeholder="050-0000000"></label>
-      <label>קוד קופון (לא חובה) <input type="text" name="couponCode" placeholder="לדוגמה: EARLY10"></label>
+      <div class="form-row">
+        <label>טלפון <input type="tel" name="buyerPhone" placeholder="050-0000000"></label>
+        <label>אינסטגרם (לא חובה) <input type="text" name="buyerInstagram" placeholder="@username"></label>
+      </div>
+      <div class="form-row">
+        <label>קוד קופון (לא חובה) <input type="text" name="couponCode" placeholder="לדוגמה: EARLY10"></label>
+        <label>נמכר על ידי (לא חובה)
+          <select name="soldByStaffId" id="ticketOrderStaffSelect"><option value="">לא צוין</option></select>
+        </label>
+      </div>
       <label class="upload-dropzone">
         <span class="upload-dropzone-label-text">תמונת פרופיל (לא חובה)</span>
         <input type="file" accept="image/*" id="ticketOrderPhotoInput" class="upload-dropzone-input">

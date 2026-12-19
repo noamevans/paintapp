@@ -85,6 +85,7 @@ async function handleItem(req, res, business, id) {
       await client.query('delete from ticket_categories where job_id = $1 and business_id = $2', [id, business.id]);
       await client.query('delete from ticket_guests where job_id = $1 and business_id = $2', [id, business.id]);
       await client.query('delete from coupons where job_id = $1 and business_id = $2', [id, business.id]);
+      await client.query('delete from event_artists where job_id = $1 and business_id = $2', [id, business.id]);
       const { rowCount: deleted } = await client.query('delete from jobs where id = $1 and business_id = $2', [id, business.id]);
       if (deleted > 0) await client.query('delete from reminders where job_id = $1 and business_id = $2', [id, business.id]);
       return deleted;

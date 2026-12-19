@@ -37,8 +37,17 @@ const ICONS = {
   percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
   genderFemale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><line x1="12" y1="13" x2="12" y2="21"/><line x1="8.5" y1="17.5" x2="15.5" y2="17.5"/></svg>',
   genderMale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="5"/><line x1="14" y1="10" x2="20" y2="4"/><polyline points="15 4 20 4 20 9"/></svg>',
-  linkOut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
+  linkOut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+  instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37Z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>',
+  camera2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
 };
+
+function instagramUrl(handle) {
+  const h = (handle || '').trim();
+  if (/^https?:\/\//i.test(h)) return h;
+  return `https://instagram.com/${h.replace(/^@/, '')}`;
+}
 
 function todayISO(offsetDays = 0) {
   const d = new Date();
@@ -855,6 +864,7 @@ const modals = {
   ticketOrder: document.getElementById('ticketOrderModal'),
   ticketQr: document.getElementById('ticketQrModal'),
   coupon: document.getElementById('couponModal'),
+  eventDetail: document.getElementById('eventDetailModal'),
   addBusiness: document.getElementById('addBusinessModal'),
   scan: document.getElementById('scanModal')
 };
@@ -1026,7 +1036,7 @@ function openEditJob(id) {
   if (job.coverImageDataUrl) jobCoverDropzone.showPreview(job.coverImageDataUrl);
   else jobCoverDropzone.reset();
   // Multiple rounds at once is a creation-time flow only; existing events already manage
-  // their rounds one at a time from the expanded panel ("open-add-round").
+  // their rounds one at a time from the event detail modal ("open-add-round").
   document.getElementById('jobRoundsSection').hidden = true;
   document.getElementById('jobRoundLines').innerHTML = '';
   openModal('job');
@@ -1101,9 +1111,8 @@ function renderJobCard(job) {
 // before expanding), and the actions row favors ticketing shortcuts over phone/navigation.
 function renderEventCard(job) {
   const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
-  const expanded = expandedJobId === job.id;
   return `
-    <div class="job-card job-card-event ${expanded ? 'expanded' : ''}" data-id="${job.id}">
+    <div class="job-card job-card-event" data-id="${job.id}">
       ${job.coverImageDataUrl ? `<img class="job-card-cover" src="${job.coverImageDataUrl}" alt="">` : ''}
       <div class="job-card-top">
         <span class="job-card-title">${escapeHtml(job.title)}</span>
@@ -1122,8 +1131,7 @@ function renderEventCard(job) {
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
-      <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת פרטים ▲' : 'הצגת פרטים, צוות ותזכורות ▼'}</button>
-      ${expanded ? renderJobExpandedPanel(job, assigned) : ''}
+      <button type="button" class="job-card-manage-btn" data-action="open-event-detail">${ICONS.users} ניהול אירוע</button>
     </div>`;
 }
 
@@ -1205,12 +1213,6 @@ function renderJobExpandedPanel(job, assigned) {
         </div>
         <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
       </div>
-      ${isEventBusiness() ? `
-      <div class="job-expand-col" style="grid-column:1/-1" data-job-id="${job.id}">
-        <h4>סבבי כרטיסים</h4>
-        <div class="jobs-list">${renderJobRounds(job)}</div>
-        <button type="button" class="reminder-add-btn" data-action="open-add-round">${ICONS.plus} הוספת סבב</button>
-      </div>` : ''}
     </div>`;
 }
 
@@ -1296,7 +1298,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
     return;
   }
 
-  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"], [data-action="open-tickets"], [data-action="open-sales-page"]');
+  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"], [data-action="open-tickets"], [data-action="open-sales-page"], [data-action="open-event-detail"]');
   if (actionBtn) {
     const action = actionBtn.dataset.action;
     if (action === 'open-tickets') {
@@ -1305,6 +1307,8 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
       loadTicketsPage();
     } else if (action === 'open-sales-page') {
       alert('עמוד המכירה הציבורי לאירוע זה יהיה זמין בקרוב.');
+    } else if (action === 'open-event-detail') {
+      openEventDetailModal(id);
     } else if (action === 'complete') {
       askConfirm(`לסמן את ${t('הפרויקט')} "${job.title}" כבוצע?`, { title: `אישור סיום ${t('פרויקט')}`, okLabel: 'סימון כבוצע' }).then(async ok => {
         if (!ok) return;
@@ -1325,12 +1329,10 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
   }
 
   if (e.target.closest('[data-stop]')) return;
+  if (isEventBusiness()) return; // event cards open the dedicated "ניהול אירוע" modal instead of expanding inline
 
   expandedJobId = expandedJobId === id ? null : id;
   renderJobs();
-  if (expandedJobId && isEventBusiness() && !jobRoundsCache[expandedJobId]) {
-    fetchJobRounds(expandedJobId).then(renderJobs);
-  }
 });
 
 // ---------- Reminders & notifications (optionally linked to a job/quote and/or a staff member) ----------
@@ -1407,6 +1409,7 @@ document.getElementById('reminderForm').addEventListener('submit', async (e) => 
     renderJobs();
     renderQuotes();
     renderHomeReminders();
+    returnToEventDetailIfPending();
   } finally {
     submitBtn.disabled = false;
   }
@@ -1629,11 +1632,14 @@ document.getElementById('homeRemindersList').addEventListener('click', (e) => {
   const type = btn.dataset.gotoType;
   const id = btn.dataset.gotoId;
   if (type === 'job') {
-    expandedJobId = id;
-    renderJobs();
-    if (isEventBusiness() && !jobRoundsCache[id]) fetchJobRounds(id).then(renderJobs);
-    showPage('jobs');
-    requestAnimationFrame(() => document.querySelector(`#jobsPage .job-card[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    if (isEventBusiness()) {
+      openEventDetailModal(id);
+    } else {
+      expandedJobId = id;
+      renderJobs();
+      showPage('jobs');
+      requestAnimationFrame(() => document.querySelector(`#jobsPage .job-card[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    }
   } else {
     expandedQuoteId = id;
     renderQuotes();
@@ -2887,7 +2893,11 @@ document.getElementById('ticketsEventSelect').addEventListener('change', (e) => 
   loadTicketsPage();
 });
 
+let ticketsLatestSummary = null;
+let ticketsExtendedOpen = false;
+
 function renderTicketsStats(summary) {
+  ticketsLatestSummary = summary;
   document.getElementById('ticketsStatSold').textContent = summary.ticketsSold;
   document.getElementById('ticketsStatTotal').textContent = formatCurrency(summary.grossRevenue);
   document.getElementById('ticketsStatPending').textContent = summary.pendingCount;
@@ -2899,31 +2909,61 @@ function renderTicketsStats(summary) {
     ? `<span class="gender-badge gender-badge-female" title="נשים">${ICONS.genderFemale}${femalePct}%</span>
        <span class="gender-badge gender-badge-male" title="גברים">${ICONS.genderMale}${malePct}%</span>`
     : '—';
+  renderTicketsExtendedStats();
 }
+
+function renderTicketsExtendedStats() {
+  const box = document.getElementById('ticketExtendedStats');
+  const btn = document.getElementById('ticketsShowMoreBtn');
+  box.hidden = !ticketsExtendedOpen;
+  btn.textContent = ticketsExtendedOpen ? 'הסתרת נתונים נוספים ‹' : 'הצגת נתונים נוספים ›';
+  const summary = ticketsLatestSummary;
+  if (!ticketsExtendedOpen || !summary) return;
+  document.getElementById('ticketsStatAvgAge').textContent = summary.averageAge ? Math.round(summary.averageAge) : '—';
+  const breakdown = (summary.staffBreakdown || []).filter(b => b.qty > 0);
+  const maxQty = Math.max(1, ...breakdown.map(b => b.qty));
+  document.getElementById('ticketsStaffChart').innerHTML = breakdown.length
+    ? breakdown.map(b => `
+      <div class="staff-chart-row">
+        <span class="staff-chart-name">${escapeHtml(b.staffName)}</span>
+        <div class="staff-chart-track"><div class="staff-chart-fill" style="width:${Math.round((b.qty / maxQty) * 100)}%"></div></div>
+        <span class="staff-chart-value">${b.qty}</span>
+      </div>`).join('')
+    : '<p class="empty-hint">אין עדיין מכירות מאושרות.</p>';
+}
+
+document.getElementById('ticketsShowMoreBtn').addEventListener('click', () => {
+  ticketsExtendedOpen = !ticketsExtendedOpen;
+  renderTicketsExtendedStats();
+});
+
+const GENDER_ROW_CLASS = { male: 'ticket-row-male', female: 'ticket-row-female' };
 
 function ticketOrderRow(o, { pending }) {
   const avatar = o.buyerPhotoDataUrl
     ? `<img class="staff-avatar" style="width:40px;height:40px;object-fit:cover" src="${o.buyerPhotoDataUrl}" alt="">`
     : `<span class="staff-avatar" style="width:40px;height:40px;font-size:0.9rem">${escapeHtml((o.buyerName || '?').trim().charAt(0))}</span>`;
-  const metaParts = [];
-  if (o.buyerAge) metaParts.push(`גיל ${o.buyerAge}`);
-  if (o.buyerGender) metaParts.push(GENDER_LABELS[o.buyerGender] || o.buyerGender);
-  if (o.categoryName) metaParts.push(escapeHtml(o.categoryName));
+  const nameLine = `${escapeHtml(o.buyerName || 'ללא שם')}${o.buyerAge ? `, ${o.buyerAge}` : ''}`;
+  const subParts = [];
+  if (o.categoryName) subParts.push(escapeHtml(o.categoryName));
+  if (o.couponCode) subParts.push(`קוד: ${escapeHtml(o.couponCode)}`);
+  const genderClass = GENDER_ROW_CLASS[o.buyerGender] || '';
   const actions = pending
     ? `<button type="button" class="icon-btn icon-btn-xs icon-btn-success" data-action="approve-order" title="אישור" aria-label="אישור">${ICONS.check}</button>
        <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="deny-order" title="דחייה" aria-label="דחייה">${ICONS.trash}</button>`
     : `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת קוד" aria-label="הצגת קוד">${ICONS.ticket}</button>
        <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="cancel-order" title="ביטול" aria-label="ביטול">${ICONS.trash}</button>`;
   return `
-    <div class="done-job-row" data-id="${o.id}">
+    <div class="done-job-row ticket-order-row ${genderClass}" data-id="${o.id}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
       <div style="display:flex;align-items:center;gap:10px;min-width:0">
         ${avatar}
         <div class="done-job-info">
-          <span class="done-job-title">${escapeHtml(o.buyerName || 'ללא שם')}</span>
-          <span class="done-job-meta">${metaParts.join(' • ')}</span>
+          <span class="done-job-title">${nameLine}</span>
+          <span class="done-job-meta">${subParts.join(' • ')}</span>
         </div>
       </div>
       <div class="done-job-actions">
+        ${o.buyerInstagram ? `<a class="icon-btn icon-btn-xs" href="${instagramUrl(o.buyerInstagram)}" target="_blank" rel="noopener" title="אינסטגרם" aria-label="אינסטגרם">${ICONS.instagram}</a>` : ''}
         ${o.buyerPhone ? `
           <a class="icon-btn icon-btn-xs" href="tel:${normalizePhone(o.buyerPhone)}" title="התקשרות" aria-label="התקשרות">${ICONS.phone}</a>
           <a class="icon-btn icon-btn-xs icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(o.buyerPhone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>
@@ -2938,7 +2978,9 @@ let ticketsApprovedQuery = '';
 
 function matchesOrderQuery(o, query) {
   if (!query) return true;
-  const haystack = `${o.buyerName || ''} ${o.buyerPhone || ''} ${o.categoryName || ''}`.toLowerCase();
+  const digitsQuery = query.replace(/\D/g, '');
+  if (digitsQuery && (o.buyerPhone || '').replace(/\D/g, '').includes(digitsQuery)) return true;
+  const haystack = `${o.buyerName || ''} ${o.buyerPhone || ''} ${o.categoryName || ''} ${o.buyerInstagram || ''}`.toLowerCase();
   return haystack.includes(query);
 }
 
@@ -3069,6 +3111,9 @@ document.getElementById('openAddTicketOrderBtn').addEventListener('click', () =>
   select.innerHTML = ticketsData.categories.map(c =>
     `<option value="${c.id}">${escapeHtml(c.name)} — ${formatCurrency(c.priceCents / 100)} (נותרו ${c.quantity - c.soldCount})</option>`
   ).join('');
+  const staffSelect = document.getElementById('ticketOrderStaffSelect');
+  staffSelect.innerHTML = '<option value="">לא צוין</option>' +
+    state.staff.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
   openModal('ticketOrder');
 });
 
@@ -3087,7 +3132,9 @@ document.getElementById('ticketOrderForm').addEventListener('submit', async (e) 
       buyerAge: fd.get('buyerAge'),
       buyerGender: fd.get('buyerGender'),
       buyerPhone: fd.get('buyerPhone'),
+      buyerInstagram: fd.get('buyerInstagram'),
       couponCode: fd.get('couponCode'),
+      soldByStaffId: fd.get('soldByStaffId') || null,
       buyerPhotoDataUrl: document.getElementById('ticketOrderPhotoInput').files[0]
         ? document.getElementById('ticketOrderPhotoPreviewImg').src
         : null
@@ -3285,48 +3332,229 @@ document.getElementById('ticketCategoryForm').addEventListener('submit', async (
   closeModals();
   await fetchJobRounds(activeRoundJobId);
   renderJobs();
+  returnToEventDetailIfPending();
 });
 
-document.getElementById('jobsPage').addEventListener('click', async (e) => {
-  const addRoundBtn = e.target.closest('[data-action="open-add-round"]');
-  if (addRoundBtn) {
-    openAddRoundModal(addRoundBtn.closest('[data-job-id]').dataset.jobId);
+// ---------- Event detail modal (staff / reminders / rounds / artists for one event) ----------
+let eventDetailJobId = null;
+let eventDetailReturnOpen = false; // set true right before opening a sub-modal from within the event-detail modal
+
+function returnToEventDetailIfPending() {
+  if (!eventDetailReturnOpen || !eventDetailJobId) return;
+  eventDetailReturnOpen = false;
+  openEventDetailModal(eventDetailJobId);
+}
+
+function renderEventDetailStaffList(job) {
+  const assignedIds = new Set(job.staffIds || []);
+  document.getElementById('eventDetailStaffList').innerHTML = state.staff.length === 0
+    ? '<p class="empty-hint">אין עובדים ברשימה.</p>'
+    : state.staff.map(s => `
+        <button type="button" class="staff-toggle-chip ${assignedIds.has(s.id) ? 'active' : ''}" data-action="toggle-staff" data-staff-id="${s.id}">${escapeHtml(s.name)}</button>
+      `).join('');
+}
+
+function renderEventDetailReminders(job) {
+  document.getElementById('eventDetailReminders').innerHTML = renderReminderRows(state.reminders.filter(r => r.jobId === job.id));
+}
+
+function renderEventDetailRounds(job) {
+  document.getElementById('eventDetailRounds').innerHTML = renderJobRounds(job);
+}
+
+async function openEventDetailModal(jobId) {
+  const job = state.jobs.find(j => j.id === jobId);
+  if (!job) return;
+  eventDetailJobId = jobId;
+  document.getElementById('eventDetailTitle').textContent = `ניהול אירוע — ${job.title}`;
+  renderEventDetailStaffList(job);
+  renderEventDetailReminders(job);
+  renderEventDetailRounds(job);
+  openModal('eventDetail');
+  if (!jobRoundsCache[jobId]) {
+    await fetchJobRounds(jobId);
+    renderEventDetailRounds(job);
+  }
+  await loadArtistsIntoModal(jobId);
+}
+
+document.getElementById('eventDetailModal').addEventListener('click', async (e) => {
+  const job = state.jobs.find(j => j.id === eventDetailJobId);
+  if (!job) return;
+
+  const staffChip = e.target.closest('[data-action="toggle-staff"]');
+  if (staffChip) {
+    const sid = staffChip.dataset.staffId;
+    const set = new Set(job.staffIds || []);
+    set.has(sid) ? set.delete(sid) : set.add(sid);
+    await patchJob(job.id, { staffIds: [...set] });
+    renderJobs();
+    const updated = state.jobs.find(j => j.id === eventDetailJobId);
+    if (updated) renderEventDetailStaffList(updated);
     return;
   }
 
-  const row = e.target.closest('.done-job-row[data-job-id]');
-  if (!row) return;
-  const jobId = row.dataset.jobId;
-  const round = (jobRoundsCache[jobId] || []).find(c => c.id === row.dataset.id);
-  if (!round) return;
-
-  if (e.target.closest('[data-action="edit-round"]')) {
-    activeRoundJobId = jobId;
-    document.getElementById('ticketCategoryIdField').value = round.id;
-    document.getElementById('ticketCategoryModalTitle').textContent = 'עריכת סבב';
-    document.getElementById('ticketCategorySubmitBtn').textContent = 'שמירת שינויים';
-    const form = document.getElementById('ticketCategoryForm');
-    form.name.value = round.name;
-    form.price.value = round.priceCents / 100;
-    form.quantity.value = round.quantity;
-    form.salesEnd.value = round.salesEnd || '';
-    const feeBps = currentBusiness?.platformFeeBps || 0;
-    document.getElementById('ticketCategoryFeeNote').textContent =
-      `המחיר נקבע על ידכם במלואו. מחיר זה כפוף לעמלת פלטפורמה של ${(feeBps / 100).toFixed(1)}%, המנוכה בנפרד מהתמורה ואינה חלק ממחיר הכרטיס.`;
-    openModal('ticketCategory');
+  if (e.target.closest('[data-action="open-add-reminder"]')) {
+    eventDetailReturnOpen = true;
+    openAddReminder('job', job.id);
     return;
   }
-  if (e.target.closest('[data-action="delete-round"]')) {
-    const ok = await askConfirm(`למחוק את הסבב "${round.name}"?`, { title: 'מחיקת סבב', okLabel: 'מחיקה', danger: true });
-    if (!ok) return;
-    const res = await fetch(`/api/ticket-categories/${round.id}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'לא ניתן למחוק את הסבב.');
+
+  const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
+  if (removeReminderBtn) {
+    await fetch(`/api/reminders/${removeReminderBtn.dataset.reminderId}`, { method: 'DELETE' });
+    await fetchReminders();
+    renderEventDetailReminders(job);
+    renderHomeReminders();
+    return;
+  }
+
+  if (e.target.closest('[data-action="open-add-round"]')) {
+    eventDetailReturnOpen = true;
+    openAddRoundModal(job.id);
+    return;
+  }
+
+  const roundRow = e.target.closest('.done-job-row[data-job-id]');
+  if (roundRow) {
+    const round = (jobRoundsCache[job.id] || []).find(c => c.id === roundRow.dataset.id);
+    if (!round) return;
+    if (e.target.closest('[data-action="edit-round"]')) {
+      eventDetailReturnOpen = true;
+      activeRoundJobId = job.id;
+      document.getElementById('ticketCategoryIdField').value = round.id;
+      document.getElementById('ticketCategoryModalTitle').textContent = 'עריכת סבב';
+      document.getElementById('ticketCategorySubmitBtn').textContent = 'שמירת שינויים';
+      const form = document.getElementById('ticketCategoryForm');
+      form.name.value = round.name;
+      form.price.value = round.priceCents / 100;
+      form.quantity.value = round.quantity;
+      form.salesEnd.value = round.salesEnd || '';
+      const feeBps = currentBusiness?.platformFeeBps || 0;
+      document.getElementById('ticketCategoryFeeNote').textContent =
+        `המחיר נקבע על ידכם במלואו. מחיר זה כפוף לעמלת פלטפורמה של ${(feeBps / 100).toFixed(1)}%, המנוכה בנפרד מהתמורה ואינה חלק ממחיר הכרטיס.`;
+      openModal('ticketCategory');
       return;
     }
-    await fetchJobRounds(jobId);
-    renderJobs();
+    if (e.target.closest('[data-action="delete-round"]')) {
+      const ok = await askConfirm(`למחוק את הסבב "${round.name}"?`, { title: 'מחיקת סבב', okLabel: 'מחיקה', danger: true });
+      if (!ok) return;
+      const res = await fetch(`/api/ticket-categories/${round.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן למחוק את הסבב.');
+        return;
+      }
+      await fetchJobRounds(job.id);
+      renderEventDetailRounds(job);
+      renderJobs();
+      return;
+    }
+  }
+
+  handleArtistLineClick(e);
+});
+
+// ---------- Artist lineup (added/removed like quote lines, saved as one batch) ----------
+function artistLinkRowHtml(link = '') {
+  return `
+    <div class="artist-link-row">
+      <input type="url" class="artist-link-input" placeholder="https://instagram.com/..." value="${escapeHtml(link)}">
+      <button type="button" class="artist-link-remove" data-action="remove-artist-link" aria-label="הסרת קישור">✕</button>
+    </div>`;
+}
+
+function artistLineRowHtml(artist = {}) {
+  return `
+    <div class="artist-line-row">
+      <div class="artist-line-top">
+        <label class="artist-line-avatar-btn">
+          ${artist.photoDataUrl
+            ? `<img class="artist-line-avatar-img" src="${artist.photoDataUrl}" alt="">`
+            : `<span class="artist-line-avatar-placeholder">${ICONS.camera2}</span>`}
+          <input type="file" accept="image/*" class="artist-line-photo-input" hidden>
+        </label>
+        <input type="text" class="artist-line-name" placeholder="שם האמן/ית" value="${escapeHtml(artist.name || '')}">
+        <button type="button" class="quote-line-remove" data-action="remove-artist" title="הסרת אמן" aria-label="הסרת אמן">✕</button>
+      </div>
+      <div class="artist-line-links">${(artist.links || []).map(artistLinkRowHtml).join('')}</div>
+      <button type="button" class="artist-line-add-link" data-action="add-artist-link">${ICONS.link} הוספת קישור</button>
+    </div>`;
+}
+
+function addArtistLineRow(artist = {}) {
+  document.getElementById('artistLines').insertAdjacentHTML('beforeend', artistLineRowHtml(artist));
+}
+document.getElementById('addArtistLineBtn').addEventListener('click', () => addArtistLineRow());
+
+async function loadArtistsIntoModal(jobId) {
+  const wrap = document.getElementById('artistLines');
+  const res = await fetch(`/api/event-artists?jobId=${jobId}`);
+  const data = await res.json();
+  wrap.innerHTML = '';
+  (data.artists || []).forEach(a => addArtistLineRow(a));
+}
+
+function handleArtistLineClick(e) {
+  if (e.target.closest('[data-action="remove-artist"]')) {
+    e.target.closest('.artist-line-row').remove();
+    return;
+  }
+  if (e.target.closest('[data-action="add-artist-link"]')) {
+    e.target.closest('.artist-line-row').querySelector('.artist-line-links').insertAdjacentHTML('beforeend', artistLinkRowHtml());
+    return;
+  }
+  if (e.target.closest('[data-action="remove-artist-link"]')) {
+    e.target.closest('.artist-link-row').remove();
+  }
+}
+
+document.getElementById('artistLines').addEventListener('change', async (e) => {
+  if (!e.target.classList.contains('artist-line-photo-input')) return;
+  const file = e.target.files[0];
+  if (!file) return;
+  const dataUrl = await readImageAsCompressedDataUrl(file, 400, 0.75);
+  const btn = e.target.closest('.artist-line-avatar-btn');
+  const placeholder = btn.querySelector('.artist-line-avatar-placeholder');
+  let img = btn.querySelector('.artist-line-avatar-img');
+  if (!img) {
+    img = document.createElement('img');
+    img.className = 'artist-line-avatar-img';
+    btn.prepend(img);
+  }
+  img.src = dataUrl;
+  if (placeholder) placeholder.remove();
+});
+
+function collectArtistsFromForm() {
+  return [...document.querySelectorAll('#artistLines .artist-line-row')].map(row => ({
+    name: row.querySelector('.artist-line-name').value.trim(),
+    photoDataUrl: row.querySelector('.artist-line-avatar-img')?.getAttribute('src') || null,
+    links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean)
+  })).filter(a => a.name);
+}
+
+document.getElementById('saveArtistsBtn').addEventListener('click', async () => {
+  if (!eventDetailJobId) return;
+  const btn = document.getElementById('saveArtistsBtn');
+  btn.disabled = true;
+  try {
+    const artists = collectArtistsFromForm();
+    const res = await fetch(`/api/event-artists?jobId=${eventDetailJobId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ artists })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'לא ניתן היה לשמור את האמנים.');
+      return;
+    }
+    const data = await res.json();
+    document.getElementById('artistLines').innerHTML = '';
+    (data.artists || []).forEach(a => addArtistLineRow(a));
+  } finally {
+    btn.disabled = false;
   }
 });
 

@@ -300,6 +300,28 @@ create table if not exists coupons (
 );
 create index if not exists coupons_business_id_idx on coupons(business_id);
 create index if not exists coupons_job_id_idx on coupons(job_id);
+
+-- Instagram handle/link captured alongside a buyer's other contact details; which coupon code
+-- (if any) was actually applied, kept on the order for display since coupons are mutable/
+-- deletable afterwards; and which staff member took the order (for a per-staff sales breakdown).
+alter table ticket_orders add column if not exists buyer_instagram text;
+alter table ticket_orders add column if not exists coupon_code text;
+alter table ticket_orders add column if not exists sold_by_staff_id uuid references staff(id);
+
+-- Artists lineup for an event: round profile photo, name, and an ordered list of links
+-- (socials/music/etc), shown on the event's public page and managed like quote lines.
+create table if not exists event_artists (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  job_id uuid references jobs(id) not null,
+  name text not null,
+  photo_data_url text,
+  links jsonb not null default '[]',
+  sort_order integer not null default 0,
+  created_at timestamptz default now()
+);
+create index if not exists event_artists_business_id_idx on event_artists(business_id);
+create index if not exists event_artists_job_id_idx on event_artists(job_id);
 `;
 
 async function main() {

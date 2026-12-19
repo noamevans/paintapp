@@ -18,7 +18,8 @@
     { "source": "/api/ticket-guests/:id", "destination": "/api/staff?resource=guests&id=:id" },
     { "source": "/api/ticket-summary", "destination": "/api/staff?resource=summary" },
     { "source": "/api/coupons", "destination": "/api/staff?resource=coupons" },
-    { "source": "/api/coupons/:id", "destination": "/api/staff?resource=coupons&id=:id" }
+    { "source": "/api/coupons/:id", "destination": "/api/staff?resource=coupons&id=:id" },
+    { "source": "/api/event-artists", "destination": "/api/staff?resource=artists" }
   ],
   "functions": {
     "api/cron/send-reminders.mjs": {

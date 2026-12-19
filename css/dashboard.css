@@ -926,6 +926,126 @@ body {
 }
 .list-expand-toggle:hover { text-decoration: underline; }
 
+/* ---------- Tickets page: show-more extended stats ---------- */
+.ticket-extended-stats[hidden] { display: none; }
+.ticket-extended-stats { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(18, 42, 77, 0.1); }
+.staff-chart-title { font-size: 0.85rem; font-weight: 700; color: var(--ink-soft); margin: 14px 0 8px; }
+.staff-sales-chart { display: flex; flex-direction: column; gap: 8px; }
+.staff-chart-row { display: flex; align-items: center; gap: 8px; }
+.staff-chart-name { flex: 0 0 90px; font-size: 0.8rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.staff-chart-track { flex: 1 1 auto; height: 10px; border-radius: 999px; background: var(--sand); overflow: hidden; }
+.staff-chart-fill { height: 100%; border-radius: 999px; background: var(--teal); }
+.staff-chart-value { flex: 0 0 24px; text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); }
+
+/* ---------- Tickets page: gender accent instead of text label ---------- */
+.ticket-order-row { border-inline-end: 4px solid transparent; }
+.ticket-row-male { border-inline-end-color: var(--teal); }
+.ticket-row-female { border-inline-end-color: #d6336c; }
+
+/* ---------- Event cards: dedicated "manage event" button instead of inline expand ---------- */
+.job-card-manage-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px;
+  border: 1.5px dashed rgba(30, 111, 217, 0.35);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--teal);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.job-card-manage-btn svg { width: 14px; height: 14px; }
+.job-card-manage-btn:hover { background: rgba(30, 111, 217, 0.08); border-color: var(--teal); }
+
+/* ---------- Event detail modal ---------- */
+.event-detail-body { display: flex; flex-direction: column; gap: 20px; }
+.event-detail-section h4 { font-size: 0.95rem; font-weight: 700; color: var(--ink-soft); margin-bottom: 8px; }
+
+/* ---------- Artist lineup (added/removed like quote lines) ---------- */
+.artist-lines { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.artist-line-row { background: var(--sand); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.artist-line-top { display: flex; align-items: center; gap: 10px; }
+.artist-line-avatar-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--white);
+  border: 1.5px dashed rgba(18, 42, 77, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+  cursor: pointer;
+  overflow: hidden;
+}
+.artist-line-avatar-btn:hover { border-color: var(--teal); color: var(--teal); }
+.artist-line-avatar-placeholder svg { width: 18px; height: 18px; }
+.artist-line-avatar-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.artist-line-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 0.92rem;
+  padding: 10px 10px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(18, 42, 77, 0.12);
+  background: var(--white);
+  color: var(--ink);
+}
+.artist-line-links { display: flex; flex-direction: column; gap: 6px; }
+.artist-link-row { display: flex; align-items: center; gap: 8px; }
+.artist-link-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(18, 42, 77, 0.12);
+  background: var(--white);
+  color: var(--ink);
+}
+.artist-link-remove {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--white);
+  border: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+.artist-link-remove:hover { background: rgba(194, 64, 31, 0.12); color: #c2401f; }
+.artist-line-add-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: var(--teal);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 2px;
+}
+.artist-line-add-link svg { width: 12px; height: 12px; }
+.artist-line-add-link:hover { text-decoration: underline; }
+
 /* ---------- Live QR scanner ---------- */
 .scan-video-wrap { position: relative; border-radius: var(--radius-md); overflow: hidden; background: #000; }
 #scanVideo { width: 100%; display: block; max-height: 60vh; object-fit: cover; }
