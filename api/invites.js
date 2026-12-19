@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { query } = require('./_lib/db');
-const { getUserIdFromRequest } = require('./_lib/session');
+const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin } = require('./_lib/permissions');
 const { withTracing } = require('./_lib/telemetry');
@@ -8,7 +8,7 @@ const { withTracing } = require('./_lib/telemetry');
 const ALLOWED_ROLES = new Set(['partner', 'manager', 'worker']);
 
 async function handleCreate(req, res, userId) {
-  const business = await getBusinessForUser(userId);
+  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
     return;
@@ -56,8 +56,6 @@ async function handleRedeem(req, res, userId) {
     return;
   }
 
-  const alreadyIn = await getBusinessForUser(userId);
-
   const { rows } = await query(
     `select id, business_id, role, used_by, staff_id, can_view_money, can_edit from business_invites where token = $1`,
     [token]
@@ -72,15 +70,8 @@ async function handleRedeem(req, res, userId) {
     return;
   }
 
-  if (alreadyIn) {
-    if (alreadyIn.id === invite.business_id) {
-      res.status(200).json({ business: alreadyIn });
-      return;
-    }
-    res.status(400).json({ error: 'You already belong to a different business' });
-    return;
-  }
-
+  // Joining via invite works the same whether this is the user's first business or an
+  // additional one — a user can belong to several businesses at once.
   await query(
     `insert into business_members (business_id, user_id, role, staff_id, can_view_money, can_edit)
      values ($1, $2, $3, $4, $5, $6)
@@ -92,7 +83,8 @@ async function handleRedeem(req, res, userId) {
     [userId, invite.id]
   );
 
-  const business = await getBusinessForUser(userId);
+  const business = await getBusinessForUser(userId, invite.business_id);
+  setSessionCookie(res, userId, invite.business_id);
   res.status(200).json({ business });
 }
 

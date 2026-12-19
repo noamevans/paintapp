@@ -4,8 +4,9 @@
     {
       "name": "paintapp",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "vercel", "dev", "--listen", "5173", "--yes"],
-      "port": 5173
+      "runtimeArgs": ["--yes", "vercel", "dev", "--yes"],
+      "port": 5173,
+      "autoPort": true
     }
   ]
 }

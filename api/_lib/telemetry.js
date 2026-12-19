@@ -92,7 +92,16 @@ function takeColdStart() {
 // function name and the `resource` query value the rewrite adds.
 const REWRITTEN_ROUTES = {
   me: { health: '/api/health' },
-  staff: { shifts: '/api/shifts' }
+  staff: {
+    shifts: '/api/shifts',
+    categories: '/api/ticket-categories',
+    orders: '/api/ticket-orders',
+    tickets: '/api/tickets',
+    guests: '/api/ticket-guests',
+    summary: '/api/ticket-summary',
+    coupons: '/api/coupons',
+    artists: '/api/event-artists'
+  }
 };
 
 function publicRoute(name, q) {

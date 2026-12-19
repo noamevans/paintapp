@@ -1,5 +1,5 @@
 const { query } = require('./_lib/db');
-const { getUserIdFromRequest } = require('./_lib/session');
+const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 const { withTracing } = require('./_lib/telemetry');
@@ -118,7 +118,7 @@ module.exports = withTracing('reminders', async (req, res) => {
     res.status(401).json({ error: 'Not signed in' });
     return;
   }
-  const business = await getBusinessForUser(userId);
+  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
     return;

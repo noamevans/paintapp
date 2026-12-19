@@ -1,5 +1,5 @@
 const { query, healthQuery } = require('./_lib/db');
-const { getUserIdFromRequest } = require('./_lib/session');
+const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { withTracing } = require('./_lib/telemetry');
 
@@ -39,7 +39,7 @@ module.exports = withTracing('me', async (req, res) => {
     return;
   }
 
-  const business = await getBusinessForUser(userId);
+  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
 
   res.status(200).json({ user, business });
 });
