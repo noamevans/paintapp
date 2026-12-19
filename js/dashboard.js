@@ -2942,6 +2942,8 @@ function renderTicketsExtendedStats() {
   const summary = ticketsLatestSummary;
   if (!ticketsExtendedOpen || !summary) return;
   document.getElementById('ticketsStatAvgAge').textContent = summary.averageAge ? Math.round(summary.averageAge) : '—';
+  const averageTicketPrice = summary.ticketsSold > 0 ? summary.grossRevenue / summary.ticketsSold : null;
+  document.getElementById('ticketsStatAvgPrice').textContent = averageTicketPrice == null ? '—' : formatCurrency(averageTicketPrice);
   const breakdown = (summary.staffBreakdown || []).filter(b => b.qty > 0);
   const maxQty = Math.max(1, ...breakdown.map(b => b.qty));
   document.getElementById('ticketsStaffChart').innerHTML = breakdown.length
