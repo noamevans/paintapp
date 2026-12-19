@@ -1,6 +1,7 @@
 import { handleSchedule } from '@vercel/schedules';
 import { query } from '../_lib/db.js';
 import { traceJob } from '../_lib/telemetry.js';
+import { runPrivacyAudit } from '../_lib/privacy-audit.js';
 import { setVapidDetails, sendNotification } from 'web-push';
 
 setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
@@ -170,6 +171,13 @@ export const POST = handleSchedule(() => traceJob('send-reminders', async () => 
     await sendPushToBusiness(job.businessId, payload, stats);
     await query('update jobs set notified_1d = true where id = $1', [job.id]);
     stats.jobsNotified += 1;
+  }
+
+  // This job runs every 15 minutes; the privacy audit only needs to run once a day, so it's
+  // gated to the 03:00-03:14 Israel-time run instead of getting its own cron function
+  // (Vercel Hobby's 12-function limit — see AGENTS.md).
+  if (nowStr.slice(11, 13) === '03') {
+    stats.privacyAudit = await runPrivacyAudit();
   }
 
   console.log(JSON.stringify(stats));

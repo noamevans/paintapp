@@ -2,6 +2,8 @@ const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
+const { requireSuperAdmin } = require('./_lib/admin');
+const { handleAdminResource } = require('./_lib/admin-dashboard');
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -58,6 +60,13 @@ async function handleManifest(req, res) {
 module.exports = withTracing('business', async (req, res) => {
   if (req.query.view === 'logo') return handleLogo(req, res);
   if (req.query.view === 'manifest') return handleManifest(req, res);
+
+  if (typeof req.query.resource === 'string' && req.query.resource.startsWith('admin-')) {
+    const adminUser = await requireSuperAdmin(req, res);
+    if (!adminUser) return;
+    await handleAdminResource(req, res, req.query.resource, adminUser);
+    return;
+  }
 
   const userId = getUserIdFromRequest(req);
   if (!userId) {
