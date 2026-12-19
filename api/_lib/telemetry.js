@@ -127,6 +127,12 @@ const REWRITTEN_ROUTES = {
     summary: '/api/ticket-summary',
     coupons: '/api/coupons',
     artists: '/api/event-artists'
+  },
+  business: {
+    'admin-overview': '/api/admin-overview',
+    'admin-accounts': '/api/admin-accounts',
+    'admin-findings': '/api/admin-findings',
+    'admin-product': '/api/admin-product'
   }
 };
 

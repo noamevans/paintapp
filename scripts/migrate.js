@@ -325,6 +325,45 @@ create index if not exists event_artists_job_id_idx on event_artists(job_id);
 
 -- When during the event an artist performs, shown alongside their name/links.
 alter table event_artists add column if not exists start_time text;
+
+-- Super-admin dashboard (admin.html): a small, manually-granted flag independent of any
+-- business role, unlocking the platform-wide view for the founder + a few trusted people.
+alter table users add column if not exists is_super_admin boolean not null default false;
+
+-- Touched by /api/me on every load, so the admin dashboard can show "active now" without a
+-- separate request-metrics store — the request/latency/error telemetry already goes to
+-- Grafana via api/_lib/telemetry.js; this is just a business-facing "who's around" signal.
+alter table users add column if not exists last_seen_at timestamptz;
+create index if not exists users_last_seen_at_idx on users(last_seen_at);
+
+-- Findings written by the daily privacy audit (api/cron/send-reminders.mjs). A finding with
+-- the same (category, title) is touched/re-detected rather than duplicated, and auto-resolves
+-- once the underlying condition clears.
+create table if not exists admin_audit_findings (
+  id uuid primary key default gen_random_uuid(),
+  category text not null,
+  severity text not null default 'warning',
+  title text not null,
+  detail text,
+  first_detected_at timestamptz default now(),
+  last_detected_at timestamptz default now(),
+  resolved_at timestamptz,
+  unique (category, title)
+);
+create index if not exists admin_audit_findings_open_idx on admin_audit_findings(category) where resolved_at is null;
+
+-- Product planning board shown on the admin dashboard.
+create table if not exists admin_product_ideas (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  status text not null default 'idea',
+  priority text not null default 'medium',
+  created_by uuid references users(id),
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+create index if not exists admin_product_ideas_status_idx on admin_product_ideas(status);
 `;
 
 async function main() {

@@ -78,8 +78,10 @@ Everything lives in Grafana Cloud in the **paintapp** folder
 | [Health](https://punynautilus2473.grafana.net/d/paintapp-health) | Is the site, API and database up? | Supabase metrics, uptime checks |
 | [Performance](https://punynautilus2473.grafana.net/d/paintapp-performance) | Is it fast for users, and where is it slow? | Faro (browser), OpenTelemetry traces (API) |
 | [Security](https://punynautilus2473.grafana.net/d/paintapp-security) | Who is failing to sign in, getting denied, forging cookies or guessing invites? Who joined, and with what rights? | Security events in Loki (OpenTelemetry logs) |
+| [Usage & limits](https://punynautilus2473.grafana.net/d/paintapp-usage) | How much of each free plan (Vercel, Supabase, Grafana Cloud) is used this month, and what does it cost? | Grafana billing data, Supabase metrics, traces and Faro (Vercel estimates) |
 | [Health page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/1980c3f8-4cdb-47af-9c7b-1492cbe6d09b) | The same as Health, in plain language: one verdict plus a line per area | same as Health |
 | [Performance page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/f4633c54-e1f4-4f0e-b96b-98d7119234ea) | The same as Performance, in plain language, with production / preview / development | same as Performance |
+| [Usage page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/82e1142c-efac-40ea-b56d-2a442a455769) | The same as Usage & limits, in plain language, with a month-end projection per allowance | same as Usage & limits |
 
 The pages suit sharing with non-technical people; the dashboards are for digging in.
 
@@ -100,6 +102,8 @@ Files:
   gcx pages drafts push --dir /tmp/<name> && gcx pages drafts publish --dir /tmp/<name>
   cp -r /tmp/<name>/src /tmp/<name>/pages.bindings.json monitoring/pages/<name>/   # back into git
   ```
+- `monitoring/limits.json`: plan allowances for the usage dashboard, page and alerts (see below).
+- `monitoring/alerts/usage-rules.json`: the usage alert rules (generated). Apply with `npm run push-alerts`.
 - `monitoring/frontend/paintapp.yaml`: the Frontend Observability (Faro) app.
 - `monitoring/grafana/access-policy-otlp.yaml`: the write-only access policy the API uses to send traces and logs.
 
@@ -118,6 +122,32 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic <base64 of "1970770:<token>">
 ```
 
 The token comes from grafana.com → Access Policies → `paintapp-otlp-write` → Add token.
+
+### Usage & limits
+
+On free plans the risk is being paused or cut off, not a bill: Vercel pauses a Hobby team at its
+limits, and Supabase Free and Grafana's free tier can't buy more. The usage dashboard and page show
+each allowance as a % used this month (with a month-end projection on the page), and 12 alert rules
+fire at 80%.
+
+- **Grafana Cloud**: exact, from its own billing data; its allowances are read live.
+- **Supabase**: database size is exact. Egress is an upper bound (all traffic leaving the database
+  server, including Supabase's backups and monitoring), so it has no alert; Supabase's usage page has
+  the billed figure.
+- **Vercel**: estimates. Hobby exposes no usage data (the Grafana Vercel plugin has no usage or billing
+  queries), so invocations and run time come from our traces, and edge requests and transfer from
+  Faro page views × the measured weight of a page view (`pageView` in `limits.json`).
+
+When a plan or a vendor's allowance changes, edit `monitoring/limits.json`, then:
+
+```
+npm run gen-usage        # regenerates the dashboard, page bindings, page table and alert rules
+npm run push-dashboards && npm run push-alerts
+# and push/publish the usage page (pull-then-push steps above)
+```
+
+The alerts go to the default notification policy. Add a contact point (e.g. email) in Grafana →
+Alerting → Contact points and set it as the default policy's receiver to get notified.
 
 ### Security events
 
