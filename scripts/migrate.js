@@ -322,6 +322,9 @@ create table if not exists event_artists (
 );
 create index if not exists event_artists_business_id_idx on event_artists(business_id);
 create index if not exists event_artists_job_id_idx on event_artists(job_id);
+
+-- When during the event an artist performs, shown alongside their name/links.
+alter table event_artists add column if not exists start_time text;
 `;
 
 async function main() {

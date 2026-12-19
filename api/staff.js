@@ -335,6 +335,7 @@ async function handleOrders(req, res, business) {
     const { jobId, ticketCategoryId, buyerName, buyerEmail, buyerPhone, buyerInstagram, buyerAge, buyerGender, buyerPhotoDataUrl, couponCode, soldByStaffId } = req.body || {};
     const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
     if (!jobId || !ticketCategoryId) { res.status(400).json({ error: 'jobId and ticketCategoryId are required' }); return; }
+    if (buyerGender !== 'male' && buyerGender !== 'female') { res.status(400).json({ error: 'יש לבחור מגדר (גבר/אישה)' }); return; }
     if (buyerPhotoDataUrl && buyerPhotoDataUrl.length > MAX_PHOTO_BYTES) {
       res.status(400).json({ error: 'Photo is too large' });
       return;
@@ -777,7 +778,7 @@ async function handleArtists(req, res, business) {
 
   if (req.method === 'GET') {
     const { rows } = await query(
-      `select id, name, photo_data_url as "photoDataUrl", links
+      `select id, name, photo_data_url as "photoDataUrl", links, start_time as "startTime"
        from event_artists where business_id = $1 and job_id = $2 order by sort_order asc, created_at asc`,
       [business.id, jobId]
     );
@@ -799,10 +800,10 @@ async function handleArtists(req, res, business) {
         const a = artists[i];
         if (!a.name || !a.name.trim()) continue;
         const { rows } = await client.query(
-          `insert into event_artists (business_id, job_id, name, photo_data_url, links, sort_order)
-           values ($1, $2, $3, $4, $5, $6)
-           returning id, name, photo_data_url as "photoDataUrl", links`,
-          [business.id, jobId, a.name.trim(), a.photoDataUrl || null, JSON.stringify((a.links || []).filter(Boolean)), i]
+          `insert into event_artists (business_id, job_id, name, photo_data_url, links, sort_order, start_time)
+           values ($1, $2, $3, $4, $5, $6, $7)
+           returning id, name, photo_data_url as "photoDataUrl", links, start_time as "startTime"`,
+          [business.id, jobId, a.name.trim(), a.photoDataUrl || null, JSON.stringify((a.links || []).filter(Boolean)), i, a.startTime || null]
         );
         inserted.push(rows[0]);
       }
