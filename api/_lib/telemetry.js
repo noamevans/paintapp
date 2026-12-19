@@ -5,7 +5,7 @@
 //
 // Must be required before `pg` so the pg instrumentation can patch it
 // (api/_lib/db.js does this).
-const { trace, context, propagation, SpanKind, SpanStatusCode } = require('@opentelemetry/api');
+const { trace, context, propagation, logs, SpanKind, SpanStatusCode } = require('@opentelemetry/api');
 
 const enabled = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 let provider;
@@ -41,7 +41,12 @@ function redacting(exporter) {
 }
 
 if (enabled) {
-  const { NodeTracerProvider, BatchSpanProcessor, AlwaysOnSampler } = require('@opentelemetry/sdk-trace-node');
+  // OTel JS 3.x: the Node-specific trace SDK is gone. sdk-trace has the provider, and
+  // what NodeTracerProvider.register() used to do (context manager, propagator) is
+  // wired up explicitly below.
+  const { TracerProvider, BatchSpanProcessor, AlwaysOnSampler } = require('@opentelemetry/sdk-trace');
+  const { AsyncLocalStorageContextManager } = require('@opentelemetry/context-async-hooks');
+  const { CompositePropagator, W3CTraceContextPropagator, W3CBaggagePropagator } = require('@opentelemetry/core');
   const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-proto');
   const { resourceFromAttributes } = require('@opentelemetry/resources');
   const { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } = require('@opentelemetry/semantic-conventions');
@@ -55,14 +60,20 @@ if (enabled) {
     'cloud.provider': 'vercel',
     'cloud.region': process.env.VERCEL_REGION || 'unknown'
   });
-  provider = new NodeTracerProvider({
+  provider = new TracerProvider({
     resource,
     // Record every request regardless of the browser's sampling decision, so
     // request and error counts are complete.
     sampler: new AlwaysOnSampler(),
-    spanProcessors: [new BatchSpanProcessor(redacting(new OTLPTraceExporter()))]
+    // 3.x processors take an options object. Passing the exporter directly leaves it
+    // undefined and silently drops every span (the same trap as the logs one below).
+    spanProcessors: [new BatchSpanProcessor({ exporter: redacting(new OTLPTraceExporter()) })]
   });
-  provider.register();
+  trace.setGlobalTracerProvider(provider);
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+  propagation.setGlobalPropagator(new CompositePropagator({
+    propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()]
+  }));
   registerInstrumentations({
     tracerProvider: provider,
     instrumentations: [new PgInstrumentation({ enhancedDatabaseReporting: false })]
@@ -74,11 +85,11 @@ if (enabled) {
   const { OTLPLogExporter } = require('@opentelemetry/exporter-logs-otlp-proto');
   loggerProvider = new LoggerProvider({
     resource,
-    // sdk-logs 0.2xx takes an options object ({ exporter }), unlike BatchSpanProcessor.
-    // Passing the exporter directly leaves it undefined and silently drops every log.
+    // Options object ({ exporter }): passing the exporter directly leaves it undefined
+    // and silently drops every log.
     processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })]
   });
-  require('@opentelemetry/api-logs').logs.setGlobalLoggerProvider(loggerProvider);
+  logs.setGlobalLoggerProvider(loggerProvider);
 }
 
 const tracer = trace.getTracer('paintapp-api');
@@ -239,7 +250,7 @@ function securityEvent(req, name, attrs = {}, severity = 'INFO') {
       if (value === undefined || value === null) continue;
       attributes[key] = typeof value === 'object' ? JSON.stringify(value) : value;
     }
-    require('@opentelemetry/api-logs').logs.getLogger('paintapp-security').emit({
+    logs.getLogger('paintapp-security').emit({
       eventName: name,
       body: name,
       severityText: severity,
