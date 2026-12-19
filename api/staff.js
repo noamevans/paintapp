@@ -5,6 +5,7 @@ const { isAdmin, canManageShifts, hasFullAccess, canEditBusiness } = require('./
 const { generateTicketCode, qrDataUrl } = require('./_lib/qr');
 const { computePlatformFee } = require('./_lib/billing');
 const { withTracing, setRequestIdentity, securityEvent } = require('./_lib/telemetry');
+const { checkImage } = require('./_lib/validate');
 
 const SHIFT_FIELDS = `id, staff_id as "staffId", clock_in as "clockIn", clock_out as "clockOut"`;
 const SHIFT_SELECT = `sh.id, sh.staff_id as "staffId", sh.clock_in as "clockIn", sh.clock_out as "clockOut"`;
@@ -344,8 +345,9 @@ async function handleOrders(req, res, business) {
     const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
     if (!jobId || !ticketCategoryId) { res.status(400).json({ error: 'jobId and ticketCategoryId are required' }); return; }
     if (buyerGender !== 'male' && buyerGender !== 'female') { res.status(400).json({ error: 'יש לבחור מגדר (גבר/אישה)' }); return; }
-    if (buyerPhotoDataUrl && buyerPhotoDataUrl.length > MAX_PHOTO_BYTES) {
-      res.status(400).json({ error: 'Photo is too large' });
+    const photoError = checkImage(buyerPhotoDataUrl, MAX_PHOTO_BYTES, 'Photo');
+    if (photoError) {
+      res.status(400).json({ error: photoError });
       return;
     }
     const coupon = await findActiveCoupon(jobId, couponCode);
@@ -866,7 +868,8 @@ async function handleArtists(req, res, business) {
     if (!canEditBusiness(business)) { res.status(403).json({ error: 'Not allowed to manage artists' }); return; }
     const artists = Array.isArray(req.body?.artists) ? req.body.artists : [];
     for (const a of artists) {
-      if (a.photoDataUrl && a.photoDataUrl.length > MAX_PHOTO_BYTES) { res.status(400).json({ error: 'Photo is too large' }); return; }
+      const photoError = checkImage(a && a.photoDataUrl, MAX_PHOTO_BYTES, 'Photo');
+      if (photoError) { res.status(400).json({ error: photoError }); return; }
     }
     await assertJobInBusiness(jobId, business.id);
     const saved = await withTransaction(async (client) => {

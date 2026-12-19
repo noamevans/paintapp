@@ -5,7 +5,7 @@
 /* Dark/tech theme for the team app (dashboard.html + admin.html, which both load this file).
    style.css's :root stays untouched so the public site (index.html) keeps its light branding —
    this second :root wins at equal specificity because it loads after style.css's. */
-[data-theme="dark"] {
+:root[data-theme="dark"] {
   --ink: #eaeef7;
   --ink-soft: #8991a8;
   --teal: #2dd4bf;
@@ -20,7 +20,7 @@
   --shadow-strong: 0 20px 45px -15px rgba(0, 0, 0, 0.8);
 }
 
-:root:not([data-theme]), [data-theme="light"] {
+:root:not([data-theme="dark"]), :root[data-theme="light"] {
   --ink: #122a4d; --ink-soft: #4a5a78; --teal: #1e6fd9; --teal-dark: #0d1f3c;
   --coral: #f7941d; --coral-dark: #b85f00; --peach: #ffd9a6; --cream: #f7fafd;
   --sand: #e8eef6; --white: #ffffff;
@@ -377,11 +377,32 @@ body {
   box-shadow: 0 10px 20px -8px rgba(233, 138, 107, 0.6);
   white-space: nowrap;
 }
-.quick-add-btn:hover { background: var(--coral-dark); color: var(--white); }
-.quick-add-btn { width: 46px; padding: 0; }
-.quick-add-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.quick-add-btn { width: 44px; height: 44px; padding: 0; color: #fff; background: #252936; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; box-shadow: 0 5px 14px rgba(0,0,0,.2); }
+.quick-add-btn:hover { background: #303645; }
+.quick-add-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.expense-add-link { border: 0; padding: 6px 2px; background: none; color: var(--ink-soft); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.expense-add-link:hover { color: var(--ink); }
 [data-theme="dark"] { --ink: #fff; --ink-soft: #a9b4ca; --coral: #ff8a55; --coral-dark: #ffb18b; }
-[data-theme="dark"] .quick-add-btn { color: var(--white); }
+[data-theme="dark"] .event-mini-dash .mini-stat-value { color: #fff; }
+[data-theme="dark"] .quick-add-btn { color: #fff; background: #252936; border-color: rgba(255,255,255,.12); }
+[data-theme="light"] .quick-add-btn { color: #263247; background: #fff; border-color: rgba(18,42,77,.14); box-shadow: 0 4px 12px rgba(27,38,44,.12); }
+[data-theme="light"] .quick-add-btn:hover { background: #f1f5fa; }
+[data-theme="dark"] .page-head h2,
+[data-theme="dark"] .job-card-title,
+[data-theme="dark"] .done-job-title,
+[data-theme="dark"] .modal-head h3,
+[data-theme="dark"] .section-heading,
+[data-theme="dark"] .page-add-btn,
+[data-theme="dark"] .icon-btn-success,
+[data-theme="dark"] .job-card-manage-btn { color: #fff; }
+[data-theme="light"] .job-card-title,
+[data-theme="light"] .done-job-title,
+[data-theme="light"] .modal-head h3,
+[data-theme="light"] .section-heading { color: #122a4d; }
+[data-theme="dark"] .page-head-title button,
+[data-theme="dark"] .page-head > button:not(.quick-add-btn),
+[data-theme="dark"] .dash-section-head button { color: #fff; }
+[data-theme="dark"] .expense-add-link { color: #c5ccda; }
 [data-theme="light"] .btn-ghost { border-color: rgba(18,42,77,.18); }
 [data-theme="light"] .contact-form input, [data-theme="light"] .contact-form textarea { border-color: rgba(18,42,77,.18); }
 

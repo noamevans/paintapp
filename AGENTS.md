@@ -63,11 +63,15 @@ project is; this file covers the rules that aren't obvious from the code.
   and the wrappers just call the handler.
 
 ## Checking your work
-- Run `node --check` on every changed JS file and keep the function count at 12 or fewer.
+- Run `npm run check` before pushing: it checks syntax, the 12-function limit, tracing wrappers,
+  rewrites, and unsafe request data in template strings. CI also checks generated usage files.
 - Tests live in `tests/` (see README → Tests): `npm run test:unit`, `npm run test:integration`
-  and `npm run test:e2e`, the last two against a local disposable Postgres (they refuse any
-  non-local `POSTGRES_URL`). New API endpoints should get an integration test, including a
-  check that another business's ids return 404 and leave the row untouched.
+  and `npm run test:e2e`, the latter two use a disposable local Postgres database and refuse
+  non-local `POSTGRES_URL` values unless explicitly overridden. New API endpoints should get an
+  integration test, including a check that another business's ids return 404 and leave rows untouched.
+- **Images are data URLs.** Validate every image a handler accepts with `checkImage()` from
+  `api/_lib/validate.js`, and wrap every value interpolated into HTML (text and attributes such as
+  `src`, `href`, `value`) in `escapeHtml()` in the browser.
 - To run the app locally, use `npx vercel dev` (port 5173, see `.claude/launch.json`).
   Anything that touches `/api` needs the Vercel env vars (`vercel env pull`).
 - For UI changes, open the page and check it in RTL and at phone width. The team uses it on

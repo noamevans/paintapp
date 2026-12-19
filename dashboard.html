@@ -101,7 +101,7 @@
       <label>טלפון <input type="tel" name="phone" placeholder="050-0000000"></label>
       <label class="upload-dropzone">
         <span class="upload-dropzone-label-text">לוגו (לא חובה)</span>
-        <input type="file" name="logo" accept="image/*" id="onboardingLogoInput" class="upload-dropzone-input">
+        <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" id="onboardingLogoInput" class="upload-dropzone-input">
         <span class="upload-dropzone-placeholder" id="onboardingLogoPlaceholder">
           <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
           <span>הקישו להעלאת תמונה</span>
@@ -276,6 +276,10 @@
             <span class="stat-card-label">גיל ממוצע</span>
             <span class="stat-card-value" id="ticketsStatAvgAge">—</span>
           </div>
+          <div class="stat-card">
+            <span class="stat-card-label">מחיר כרטיס ממוצע</span>
+            <span class="stat-card-value" id="ticketsStatAvgPrice">—</span>
+          </div>
         </div>
         <h4 class="staff-chart-title">מכירות לפי צוות</h4>
         <div class="staff-sales-chart" id="ticketsStaffChart"></div>
@@ -399,11 +403,11 @@
 
     <div class="page-head">
       <h2>הוצאות</h2>
-      <button type="button" class="page-add-btn" id="openAddExpense" aria-label="הוספת הוצאה" title="הוספת הוצאה">+</button>
+      <button type="button" class="expense-add-link" id="openAddExpense">+ הוספת הוצאה</button>
     </div>
     <div class="dash-section">
       <div class="expenses-list" id="expensesList"></div>
-      <p class="empty-state" id="expensesEmpty">עדיין לא נוספו הוצאות. לחצו על "+" כדי להוסיף.</p>
+      <p class="empty-state" id="expensesEmpty">עדיין לא נוספו הוצאות. לחצו על הוספת הוצאה כדי להתחיל.</p>
     </div>
   </section>
 
@@ -616,7 +620,7 @@
       <label>טלפון <input type="tel" name="phone" id="settingsPhone" placeholder="050-0000000"></label>
       <label class="upload-dropzone">
         <span class="upload-dropzone-label-text">לוגו (לא חובה)</span>
-        <input type="file" name="logo" accept="image/*" id="settingsLogoInput" class="upload-dropzone-input">
+        <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" id="settingsLogoInput" class="upload-dropzone-input">
         <span class="upload-dropzone-placeholder" id="settingsLogoPlaceholder">
           <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
           <span>הקישו להעלאת תמונה</span>

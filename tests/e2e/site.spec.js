@@ -51,6 +51,7 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   await prepareForA11yAudit(page);
   const quickAdd = page.locator('#quickAddToggle');
   for (const theme of ['light', 'dark']) {
+    const quickAddColor = theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(38, 50, 71)';
     await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
     const hoverRule = await page.evaluate(() => {
       for (const sheet of document.styleSheets) {
@@ -66,14 +67,14 @@ test('public page and sign-in gate have no critical or serious axe violations', 
       }
       throw new Error('quick-add hover rule was not found');
     });
-    await expect(quickAdd).toHaveCSS('color', theme === 'dark' ? 'rgb(18, 20, 28)' : 'rgb(18, 42, 77)');
+    await expect(quickAdd).toHaveCSS('color', quickAddColor);
     severe.push(...await severeA11yViolations(page, `sign-in gate, ${theme} theme`));
     await page.evaluate(({ index, cssText }) => {
       const sheet = [...document.styleSheets].find(item => item.href?.endsWith('/css/dashboard.css'));
       sheet.insertRule(cssText, index);
     }, hoverRule);
     await quickAdd.hover();
-    await expect(quickAdd).toHaveCSS('color', theme === 'dark' ? 'rgb(18, 20, 28)' : 'rgb(255, 255, 255)');
+    await expect(quickAdd).toHaveCSS('color', quickAddColor);
     severe.push(...await severeA11yViolations(page, `sign-in gate, ${theme} theme, quick-add hovered`));
   }
 
