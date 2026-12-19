@@ -4,6 +4,13 @@
   "private": true,
   "description": "צביעה בנועם dashboard backend (Vercel serverless functions)",
   "scripts": {
+    "test": "npm run test:unit",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration --no-file-parallelism",
+    "test:e2e": "playwright test",
+    "test:perf": "k6 run tests/performance/smoke.js",
+    "test:perf:baseline": "k6 run tests/performance/baseline.js",
+    "test:browser:install": "playwright install --with-deps chromium",
     "push-dashboards": "for f in monitoring/dashboards/*.json; do gcx dashboards install -f \"$f\" --folder paintapp --force || exit 1; done",
     "vendor": "node scripts/vendor.js",
     "gen-usage": "node scripts/gen-usage.js",
@@ -34,5 +41,10 @@
   },
   "overrides": {
     "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.66.1",
+    "vitest": "^4.1.12"
   }
 }

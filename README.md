@@ -21,6 +21,46 @@ No build step. Serve the folder with any static server, e.g.:
 python3 -m http.server 5173
 ```
 
+## Tests
+
+Tests use Vitest, Playwright, and k6 (all open-source). No hosted test service is required.
+GitHub Actions runs unit tests, API integration tests against a disposable PostgreSQL 16
+service, and desktop/mobile Chromium smoke tests on pull requests and pushes to `main`.
+
+Run unit tests with `npm run test:unit`. For API integration tests, point
+`POSTGRES_URL` at an isolated local database, apply the current schema, then run the suite:
+
+```sh
+POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
+POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false npm run test:integration
+```
+
+Integration tests create and remove their own fixed test users and businesses; use a
+disposable database only. Ticketing integration coverage includes competing capacity
+reservations, coupon discounts and rejection, idempotent ticket issuance, concurrent
+check-in attempts, and event deletion with dependent ticketing records. Browser E2E tests
+use a local test server that serves the site
+and invokes the real Vercel handlers, with a seeded test user/business and signed test
+session. Run them with:
+
+```sh
+POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
+POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false npm run test:e2e
+```
+
+The E2E suite covers Hebrew/RTL public rendering, the anonymous sign-in gate, and an
+authenticated owner creating a job through the dashboard and API on desktop and phone
+viewports. It creates and removes its fixed test business and records; use only a
+disposable database.
+
+Performance scripts require the open-source k6 CLI, an isolated preview/staging URL, and
+a seeded test account session token. The scripts require both `BASE_URL` and
+`SESSION_TOKEN`, block the production hostname, and issue read-only health and authenticated
+jobs API requests. Use `BASE_URL=https://your-preview.example SESSION_TOKEN=<test-session>
+npm run test:perf` for a 1-user smoke profile or the same environment with
+`npm run test:perf:baseline` for a 5-to-20-user baseline. Review the existing Grafana
+Performance and Health dashboards alongside the run.
+
 Then open `http://localhost:5173`.
 
 ## Deployment
