@@ -40,18 +40,14 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   await expect(page.locator('#authGateView')).toBeVisible();
   await prepareForA11yAudit();
   const quickAdd = page.locator('#quickAddToggle');
-  const buttonBox = await quickAdd.boundingBox();
-  const viewport = page.viewportSize();
-  const outsideX = buttonBox.x + buttonBox.width < viewport.width - 1
-    ? buttonBox.x + buttonBox.width + 1
-    : buttonBox.x - 1;
-  await page.mouse.move(outsideX, buttonBox.y + buttonBox.height / 2);
+  await quickAdd.evaluate(button => { button.style.pointerEvents = 'none'; });
   await expect(quickAdd).toHaveCSS('color', 'rgb(18, 42, 77)');
   const audit = async () => (await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()).violations.filter(v => ['critical', 'serious'].includes(v.impact));
   severe.push(...await audit());
 
+  await quickAdd.evaluate(button => { button.style.pointerEvents = ''; });
   await quickAdd.hover();
   severe.push(...await audit());
   expect(severe.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(node => node.target) })),
