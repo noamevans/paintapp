@@ -4,7 +4,10 @@ const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 
 const JOB_SELECT = `id, title, description, location, contact_name as "contactName",
-  contact_phone as "contactPhone", date, time, price::float8 as price, status, staff_ids as "staffIds"`;
+  contact_phone as "contactPhone", date, time, price::float8 as price, status, staff_ids as "staffIds",
+  cover_image_data_url as "coverImageDataUrl"`;
+
+const MAX_COVER_IMAGE_BYTES = 2 * 1024 * 1024;
 
 function maskPrice(rowOrRows, business) {
   if (hasFullAccess(business)) return rowOrRows;
@@ -27,14 +30,18 @@ async function handleCollection(req, res, business) {
       res.status(403).json({ error: 'Not allowed to create projects' });
       return;
     }
-    const { title, description, location, contactName, contactPhone, date, time, price, staffIds } = req.body || {};
+    const { title, description, location, contactName, contactPhone, date, time, price, staffIds, coverImageDataUrl } = req.body || {};
     if (!title || !title.trim()) {
       res.status(400).json({ error: 'Title is required' });
       return;
     }
+    if (coverImageDataUrl && coverImageDataUrl.length > MAX_COVER_IMAGE_BYTES) {
+      res.status(400).json({ error: 'Cover image is too large' });
+      return;
+    }
     const { rows } = await query(
-      `insert into jobs (business_id, title, description, location, contact_name, contact_phone, date, time, price, staff_ids)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `insert into jobs (business_id, title, description, location, contact_name, contact_phone, date, time, price, staff_ids, cover_image_data_url)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        returning ${JOB_SELECT}`,
       [
         business.id,
@@ -46,7 +53,8 @@ async function handleCollection(req, res, business) {
         date || null,
         time || '',
         hasFullAccess(business) ? (Number(price) || 0) : 0,
-        JSON.stringify(staffIds || [])
+        JSON.stringify(staffIds || []),
+        coverImageDataUrl || null
       ]
     );
     res.status(200).json({ job: maskPrice(rows[0], business) });
@@ -77,14 +85,19 @@ async function handleItem(req, res, business, id) {
       res.status(403).json({ error: 'Not allowed to edit projects' });
       return;
     }
-    const { title, description, location, contactName, contactPhone, date, time, price, staffIds } = req.body || {};
+    const { title, description, location, contactName, contactPhone, date, time, price, staffIds, coverImageDataUrl } = req.body || {};
     if (!title || !title.trim()) {
       res.status(400).json({ error: 'Title is required' });
+      return;
+    }
+    if (coverImageDataUrl && coverImageDataUrl.length > MAX_COVER_IMAGE_BYTES) {
+      res.status(400).json({ error: 'Cover image is too large' });
       return;
     }
     const { rows } = await query(
       `update jobs set title = $3, description = $4, location = $5, contact_name = $6, contact_phone = $7,
          date = $8, time = $9, price = case when $12 then $10 else price end, staff_ids = $11,
+         cover_image_data_url = coalesce($13, cover_image_data_url),
          notified_5d = false, notified_1d = false
        where id = $1 and business_id = $2
        returning ${JOB_SELECT}`,
@@ -100,7 +113,8 @@ async function handleItem(req, res, business, id) {
         time || '',
         Number(price) || 0,
         JSON.stringify(staffIds || []),
-        hasFullAccess(business)
+        hasFullAccess(business),
+        coverImageDataUrl || null
       ]
     );
     if (rows.length === 0) {

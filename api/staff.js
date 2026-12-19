@@ -221,17 +221,21 @@ const RESERVED_SUBQUERY = `
 async function handleCategories(req, res, business) {
   if (req.method === 'GET') {
     if (!hasFullAccess(business)) { res.status(403).json({ error: 'Not allowed to view tickets' }); return; }
+    // No jobId: bulk mode, returning every round across all of the business's events —
+    // used to render per-round progress bars on event cards without one fetch per card.
     const { jobId } = req.query;
-    if (!jobId) { res.status(400).json({ error: 'jobId is required' }); return; }
+    const params = [business.id];
+    let jobFilter = '';
+    if (jobId) { params.push(jobId); jobFilter = 'and c.job_id = $2'; }
     const { rows } = await query(
-      `select c.id, c.name, c.price_cents as "priceCents", c.quantity,
+      `select c.id, c.job_id as "jobId", c.name, c.price_cents as "priceCents", c.quantity,
          c.sales_start as "salesStart", c.sales_end as "salesEnd",
          coalesce(r.sold, 0)::int as "soldCount"
        from ticket_categories c
        left join (${RESERVED_SUBQUERY}) r on r.ticket_category_id = c.id
-       where c.business_id = $1 and c.job_id = $2
+       where c.business_id = $1 ${jobFilter}
        order by c.created_at asc`,
-      [business.id, jobId]
+      params
     );
     res.status(200).json({ categories: rows, platformFeeBps: business.platformFeeBps || 0 });
     return;

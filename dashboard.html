@@ -47,20 +47,29 @@
     </div>
     <div class="dash-header-menu-zone">
       <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="פעולות" title="פעולות">פעולות</button>
-      <div class="dropdown-menu" id="quickAddMenu" hidden>
-        <button id="quickAddJob" class="dropdown-item"><span class="dropdown-item-icon" data-icon="list"></span><span id="quickAddJobLabel">יצירת פרויקט</span></button>
-        <button id="quickAddQuote" class="dropdown-item"><span class="dropdown-item-icon" data-icon="file"></span>יצירת הצעת מחיר</button>
-        <button id="quickAddScan" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="camera"></span>פתיחת סורק כרטיסים</button>
-        <button id="quickAddTicket" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="ticket"></span>הוספת כרטיס</button>
-        <button id="quickAddCoupon" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="percent"></span>יצירת קוד הנחה</button>
-        <button id="quickAddTask" class="dropdown-item"><span class="dropdown-item-icon" data-icon="check"></span>יצירת משימה</button>
-        <button id="quickAddReminder" class="dropdown-item"><span class="dropdown-item-icon" data-icon="bell"></span>קביעת תזכורת</button>
-        <button id="quickAddExpense" class="dropdown-item"><span class="dropdown-item-icon" data-icon="wallet"></span>הוספת הוצאה</button>
-        <button id="quickAddStaff" class="dropdown-item"><span class="dropdown-item-icon" data-icon="users"></span>הוספת עובד</button>
-      </div>
     </div>
   </div>
 </header>
+
+<div class="quick-add-overlay" id="quickAddMenu" hidden>
+  <div class="quick-add-panel">
+    <div class="modal-head">
+      <h3>פעולות מהירות</h3>
+      <button type="button" class="modal-close" id="quickAddCloseBtn" aria-label="סגירה">✕</button>
+    </div>
+    <div class="quick-add-grid">
+      <button id="quickAddJob" class="dropdown-item"><span class="dropdown-item-icon" data-icon="list"></span><span id="quickAddJobLabel">יצירת פרויקט</span></button>
+      <button id="quickAddQuote" class="dropdown-item"><span class="dropdown-item-icon" data-icon="file"></span>יצירת הצעת מחיר</button>
+      <button id="quickAddScan" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="camera"></span>פתיחת סורק כרטיסים</button>
+      <button id="quickAddTicket" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="ticket"></span>הוספת כרטיס</button>
+      <button id="quickAddCoupon" class="dropdown-item" hidden><span class="dropdown-item-icon" data-icon="percent"></span>יצירת קוד הנחה</button>
+      <button id="quickAddTask" class="dropdown-item"><span class="dropdown-item-icon" data-icon="check"></span>יצירת משימה</button>
+      <button id="quickAddReminder" class="dropdown-item"><span class="dropdown-item-icon" data-icon="bell"></span>קביעת תזכורת</button>
+      <button id="quickAddExpense" class="dropdown-item"><span class="dropdown-item-icon" data-icon="wallet"></span>הוספת הוצאה</button>
+      <button id="quickAddStaff" class="dropdown-item"><span class="dropdown-item-icon" data-icon="users"></span>הוספת עובד</button>
+    </div>
+  </div>
+</div>
 
 <div class="a2hs-banner" id="a2hsBanner" hidden>
   <p>להפעלת התראות אמיתיות על תזכורות, הוסיפו את לוח הבקרה למסך הבית: הקישו על כפתור השיתוף ⬆️ בסרגל הדפדפן ואז על "הוספה למסך הבית".</p>
@@ -242,9 +251,13 @@
       <button type="button" class="link-btn" id="openAddTicketOrderBtn">הוספת כרטיס ›</button>
     </div>
     <div class="dash-section">
-      <label>בחירת אירוע
-        <select id="ticketsEventSelect"></select>
-      </label>
+      <div class="event-picker">
+        <span class="event-picker-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        <div class="event-picker-body">
+          <select id="ticketsEventSelect" class="event-picker-select"></select>
+          <span class="event-picker-meta" id="ticketsEventPickerMeta"></span>
+        </div>
+      </div>
     </div>
 
     <div class="dash-section">
@@ -282,14 +295,16 @@
       <h2>אימות כניסה</h2>
     </div>
     <div class="dash-section">
-      <form class="form-row" id="ticketCheckinForm">
-        <label>קוד כרטיס <input type="text" name="code" id="ticketCheckinCode" placeholder="הדביקו קוד" required></label>
-        <button type="submit" class="btn btn-primary">אימות כניסה</button>
-      </form>
-      <button type="button" class="btn btn-ghost btn-full" id="openScanBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
-        פתיחת סורק כרטיסים
-      </button>
+      <div class="checkin-row">
+        <form class="form-row checkin-code-form" id="ticketCheckinForm">
+          <label>קוד כרטיס <input type="text" name="code" id="ticketCheckinCode" placeholder="הדביקו קוד" required></label>
+          <button type="submit" class="btn btn-primary">אימות כניסה</button>
+        </form>
+        <button type="button" class="scan-fab-btn" id="openScanBtn" title="פתיחת סורק כרטיסים" aria-label="פתיחת סורק כרטיסים">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>סריקה</span>
+        </button>
+      </div>
       <p class="form-note" id="ticketCheckinResult"></p>
     </div>
   </section>
@@ -414,6 +429,18 @@
     </div>
     <form class="contact-form" id="jobForm">
       <input type="hidden" name="jobId" id="jobIdField">
+      <label class="upload-dropzone" id="jobCoverFieldWrap" hidden>
+        <span class="upload-dropzone-label-text">תמונת שער (לא חובה)</span>
+        <input type="file" accept="image/*" id="jobCoverInput" class="upload-dropzone-input">
+        <span class="upload-dropzone-placeholder" id="jobCoverPlaceholder">
+          <span class="upload-dropzone-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          <span>הקישו להעלאת תמונה</span>
+        </span>
+        <span class="upload-dropzone-preview" id="jobCoverPreview" hidden>
+          <img id="jobCoverPreviewImg" alt="תצוגה מקדימה של תמונת השער">
+          <button type="button" class="upload-dropzone-remove" id="jobCoverRemoveBtn" aria-label="הסרת תמונה" title="הסרת תמונה">✕</button>
+        </span>
+      </label>
       <label><span id="jobNameLabel">שם הפרויקט</span> <input type="text" name="title" placeholder="לדוגמה: צביעת סלון ומטבח" required></label>
       <label>תיאור <textarea name="description" rows="3" placeholder="פרטים על היקף הפרויקט"></textarea></label>
       <label>כתובת / מיקום <input type="text" name="location" placeholder="רחוב, עיר" required></label>
@@ -429,10 +456,19 @@
         </label>
         <label>שעה (לא חובה) <input type="time" name="time"></label>
       </div>
-      <label class="job-price-field">מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0"></label>
+      <label class="job-price-field" id="jobPriceFieldWrap">מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0"></label>
       <label>צוות משויך (לא חובה)
         <div class="staff-check-list" id="jobStaffChecks"></div>
       </label>
+
+      <div id="jobRoundsSection" hidden>
+        <div class="quote-lines-head">
+          <h4>סבבי כרטיסים (לא חובה)</h4>
+        </div>
+        <div class="round-lines" id="jobRoundLines"></div>
+        <button type="button" id="addJobRoundLine" class="quote-line-add">+ הוספת סבב</button>
+      </div>
+
       <button type="submit" class="btn btn-primary btn-full" id="jobSubmitBtn">שמירת פרויקט</button>
     </form>
   </div>
@@ -735,6 +771,7 @@
         <label>מחיר (₪) <input type="number" name="price" min="0" step="1" placeholder="0" required></label>
         <label>כמות כרטיסים <input type="number" name="quantity" min="1" step="1" placeholder="100" required></label>
       </div>
+      <label>תאריך אחרון לרכישה (לא חובה) <input type="date" name="salesEnd"></label>
       <p class="form-note" id="ticketCategoryFeeNote"></p>
       <button type="submit" class="btn btn-primary btn-full" id="ticketCategorySubmitBtn">שמירת סבב</button>
     </form>
@@ -810,13 +847,20 @@
     <p class="empty-state" id="couponsEmpty">עדיין לא נוצרו קודי הנחה לאירוע זה.</p>
   </div>
 
-  <div class="modal" id="scanModal">
+  <div class="modal modal-scan" id="scanModal">
     <div class="modal-head">
       <h3>סריקת כרטיסים</h3>
       <button class="modal-close" data-close>✕</button>
     </div>
     <div class="scan-video-wrap">
       <video id="scanVideo" autoplay playsinline muted></video>
+      <div class="scan-frame">
+        <span class="scan-frame-corner scan-frame-corner-tl"></span>
+        <span class="scan-frame-corner scan-frame-corner-tr"></span>
+        <span class="scan-frame-corner scan-frame-corner-bl"></span>
+        <span class="scan-frame-corner scan-frame-corner-br"></span>
+        <span class="scan-frame-beam"></span>
+      </div>
     </div>
     <p class="scan-result-banner" id="scanResultBanner">מכוונים את המצלמה לקוד ה-QR שבכרטיס</p>
   </div>

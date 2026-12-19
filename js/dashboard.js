@@ -34,7 +34,10 @@ const ICONS = {
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
   ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4Z"/><path d="M9 9v6"/></svg>',
-  percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>'
+  percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
+  genderFemale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><line x1="12" y1="13" x2="12" y2="21"/><line x1="8.5" y1="17.5" x2="15.5" y2="17.5"/></svg>',
+  genderMale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="5"/><line x1="14" y1="10" x2="20" y2="4"/><polyline points="15 4 20 4 20 9"/></svg>',
+  linkOut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>'
 };
 
 function todayISO(offsetDays = 0) {
@@ -382,7 +385,7 @@ async function bootstrapApp() {
 
   await migrateLocalDataToServer();
   await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders(), fetchTasks(), fetchShifts()]);
-  await fetchJobTicketSummaries();
+  await Promise.all([fetchJobTicketSummaries(), fetchAllJobRounds()]);
   renderAll();
   if (isEventBusiness() && activePage === 'tickets') loadTicketsPage();
 
@@ -466,6 +469,15 @@ const onboardingLogoDropzone = setupImageDropzone({
 const settingsLogoDropzone = setupImageDropzone({
   inputId: 'settingsLogoInput', placeholderId: 'settingsLogoPlaceholder',
   previewId: 'settingsLogoPreview', imgId: 'settingsLogoPreviewImg', removeBtnId: 'settingsLogoRemoveBtn'
+});
+const jobCoverDropzone = setupImageDropzone({
+  inputId: 'jobCoverInput', placeholderId: 'jobCoverPlaceholder',
+  previewId: 'jobCoverPreview', imgId: 'jobCoverPreviewImg', removeBtnId: 'jobCoverRemoveBtn'
+});
+document.getElementById('jobCoverInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) { jobCoverDropzone.reset(); return; }
+  jobCoverDropzone.showPreview(await readImageAsCompressedDataUrl(file, 1600, 0.75));
 });
 
 // The receipt dropzone offers two separate entry points (camera or file picker) instead of
@@ -779,8 +791,9 @@ quickAddToggle.addEventListener('click', (e) => {
   e.stopPropagation();
   toggleQuickAddMenu();
 });
-document.addEventListener('click', (e) => {
-  if (!quickAddMenu.hidden && !e.target.closest('.dash-header-menu-zone')) closeQuickAddMenu();
+document.getElementById('quickAddCloseBtn').addEventListener('click', closeQuickAddMenu);
+quickAddMenu.addEventListener('click', (e) => {
+  if (e.target === quickAddMenu) closeQuickAddMenu();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeQuickAddMenu();
@@ -886,12 +899,49 @@ confirmCancelBtn.addEventListener('click', () => closeConfirm(false));
 confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirm(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && confirmOverlay.classList.contains('open')) closeConfirm(false); });
 
+function addJobRoundLine(name = '', qty = 100, price = '', salesEnd = '') {
+  const wrap = document.getElementById('jobRoundLines');
+  const row = document.createElement('div');
+  row.className = 'round-line-row';
+  row.innerHTML = `
+    <div class="round-line-top">
+      <input type="text" class="round-line-name" placeholder="לדוגמה: סבב מוקדם" value="${escapeHtml(name)}">
+      <button type="button" class="quote-line-remove" title="הסרת סבב" aria-label="הסרת סבב">✕</button>
+    </div>
+    <div class="round-line-bottom">
+      <label>כמות <input type="number" class="round-line-qty" placeholder="100" min="1" step="1" value="${qty || ''}"></label>
+      <label>מחיר (₪) <input type="number" class="round-line-price" placeholder="0" min="0" step="1" value="${price}"></label>
+      <label>תאריך אחרון <input type="date" class="round-line-date" value="${salesEnd || ''}"></label>
+    </div>`;
+  wrap.appendChild(row);
+}
+document.getElementById('addJobRoundLine').addEventListener('click', () => addJobRoundLine());
+document.getElementById('jobRoundLines').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('quote-line-remove')) return;
+  e.target.closest('.round-line-row').remove();
+});
+function getJobRoundLinesFromForm() {
+  return [...document.querySelectorAll('#jobRoundLines .round-line-row')]
+    .map(row => ({
+      name: row.querySelector('.round-line-name').value.trim(),
+      quantity: Number(row.querySelector('.round-line-qty').value) || 0,
+      priceCents: Math.round((Number(row.querySelector('.round-line-price').value) || 0) * 100),
+      salesEnd: row.querySelector('.round-line-date').value || null
+    }))
+    .filter(r => r.name);
+}
+
 function openAddJobModal() {
   document.getElementById('jobForm').reset();
   document.getElementById('jobIdField').value = '';
   document.getElementById('jobModalTitle').textContent = `${t('פרויקט')} חדש`;
   document.getElementById('jobSubmitBtn').textContent = `שמירת ${t('פרויקט')}`;
   populateStaffCheckboxes([]);
+  jobCoverDropzone.reset();
+  document.getElementById('jobCoverFieldWrap').hidden = !isEventBusiness();
+  document.getElementById('jobPriceFieldWrap').hidden = isEventBusiness();
+  document.getElementById('jobRoundsSection').hidden = !isEventBusiness();
+  document.getElementById('jobRoundLines').innerHTML = '';
   openModal('job');
 }
 
@@ -971,6 +1021,14 @@ function openEditJob(id) {
   form.time.value = job.time || '';
   form.price.value = job.price || '';
   populateStaffCheckboxes(job.staffIds || []);
+  document.getElementById('jobCoverFieldWrap').hidden = !isEventBusiness();
+  document.getElementById('jobPriceFieldWrap').hidden = isEventBusiness();
+  if (job.coverImageDataUrl) jobCoverDropzone.showPreview(job.coverImageDataUrl);
+  else jobCoverDropzone.reset();
+  // Multiple rounds at once is a creation-time flow only; existing events already manage
+  // their rounds one at a time from the expanded panel ("open-add-round").
+  document.getElementById('jobRoundsSection').hidden = true;
+  document.getElementById('jobRoundLines').innerHTML = '';
   openModal('job');
 }
 
@@ -1009,6 +1067,7 @@ function renderJobGroup(listId, emptyId, countId, jobs) {
 }
 
 function renderJobCard(job) {
+  if (isEventBusiness()) return renderEventCard(job);
   const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
   const wazeUrl = 'https://waze.com/ul?q=' + encodeURIComponent(job.location) + '&navigate=yes';
   const expanded = expandedJobId === job.id;
@@ -1021,10 +1080,9 @@ function renderJobCard(job) {
       ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
       <div class="job-card-meta">
         <span class="meta-item"><span class="meta-label">כתובת</span>${escapeHtml(job.location)}</span>
-        ${isEventBusiness() ? '' : `<span class="meta-item"><span class="meta-label">לקוח</span>${escapeHtml(job.contactName)}</span>`}
+        <span class="meta-item"><span class="meta-label">לקוח</span>${escapeHtml(job.contactName)}</span>
         ${assigned.length ? `<span class="meta-item"><span class="meta-label">צוות</span>${assigned.map(s => escapeHtml(s.name)).join(', ')}</span>` : ''}
         ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
-        ${isEventBusiness() ? jobTicketSummaryMeta(job.id) : ''}
       </div>
       <div class="job-card-actions" data-stop>
         <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
@@ -1035,6 +1093,58 @@ function renderJobCard(job) {
       </div>
       <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת פרטים ▲' : 'הצגת פרטים, צוות ותזכורות ▼'}</button>
       ${expanded ? renderJobExpandedPanel(job, assigned) : ''}
+    </div>`;
+}
+
+// Event cards skip the service-business layout entirely: no call/navigate (there's no single
+// client to reach), a compact mini-dashboard of sales stats sits right on the card (visible
+// before expanding), and the actions row favors ticketing shortcuts over phone/navigation.
+function renderEventCard(job) {
+  const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
+  const expanded = expandedJobId === job.id;
+  return `
+    <div class="job-card job-card-event ${expanded ? 'expanded' : ''}" data-id="${job.id}">
+      ${job.coverImageDataUrl ? `<img class="job-card-cover" src="${job.coverImageDataUrl}" alt="">` : ''}
+      <div class="job-card-top">
+        <span class="job-card-title">${escapeHtml(job.title)}</span>
+        <span class="job-card-date">${job.status === 'ongoing' ? '<span class="job-status-tag">בעבודה</span>' : ''}${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
+      </div>
+      <div class="job-card-meta job-card-meta-compact">
+        <span class="meta-item"><span class="meta-label">מיקום</span>${escapeHtml(job.location)}</span>
+        ${assigned.length ? `<span class="meta-item"><span class="meta-label">צוות</span>${assigned.map(s => escapeHtml(s.name)).join(', ')}</span>` : ''}
+      </div>
+      ${renderEventMiniDashboard(job.id)}
+      ${renderRoundProgressBars(job.id)}
+      <div class="job-card-actions" data-stop>
+        <button type="button" class="icon-btn" data-action="open-tickets" title="כרטיסים" aria-label="כרטיסים">${ICONS.ticket}</button>
+        <button type="button" class="icon-btn" data-action="open-sales-page" title="עמוד מכירה" aria-label="עמוד מכירה">${ICONS.linkOut}</button>
+        <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
+        <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
+        <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
+      </div>
+      <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת פרטים ▲' : 'הצגת פרטים, צוות ותזכורות ▼'}</button>
+      ${expanded ? renderJobExpandedPanel(job, assigned) : ''}
+    </div>`;
+}
+
+function renderEventMiniDashboard(jobId) {
+  const s = jobTicketSummaries[jobId] || { ticketsSold: 0, grossRevenue: 0, pendingCount: 0, genderCounts: { male: 0, female: 0, other: 0 } };
+  const g = s.genderCounts || { male: 0, female: 0, other: 0 };
+  const total = g.male + g.female + g.other;
+  const femalePct = total ? Math.round((g.female / total) * 100) : 0;
+  const malePct = total ? Math.round((g.male / total) * 100) : 0;
+  return `
+    <div class="event-mini-dash" data-stop>
+      <div class="mini-stat"><span class="mini-stat-label">כרטיסים</span><span class="mini-stat-value">${s.ticketsSold}</span></div>
+      <div class="mini-stat"><span class="mini-stat-label">מכירות</span><span class="mini-stat-value">${formatCurrency(s.grossRevenue)}</span></div>
+      <div class="mini-stat"><span class="mini-stat-label">ממתינים</span><span class="mini-stat-value">${s.pendingCount}</span></div>
+      <div class="mini-stat mini-stat-gender">
+        <span class="mini-stat-label">מגדר</span>
+        <span class="mini-stat-value gender-badges">
+          <span class="gender-badge gender-badge-female" title="נשים">${ICONS.genderFemale}${femalePct}%</span>
+          <span class="gender-badge gender-badge-male" title="גברים">${ICONS.genderMale}${malePct}%</span>
+        </span>
+      </div>
     </div>`;
 }
 
@@ -1180,10 +1290,16 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
     return;
   }
 
-  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"]');
+  const actionBtn = e.target.closest('[data-action="complete"], [data-action="delete"], [data-action="edit"], [data-action="open-tickets"], [data-action="open-sales-page"]');
   if (actionBtn) {
     const action = actionBtn.dataset.action;
-    if (action === 'complete') {
+    if (action === 'open-tickets') {
+      ticketsJobId = id;
+      showPage('tickets');
+      loadTicketsPage();
+    } else if (action === 'open-sales-page') {
+      alert('עמוד המכירה הציבורי לאירוע זה יהיה זמין בקרוב.');
+    } else if (action === 'complete') {
       askConfirm(`לסמן את ${t('הפרויקט')} "${job.title}" כבוצע?`, { title: `אישור סיום ${t('פרויקט')}`, okLabel: 'סימון כבוצע' }).then(async ok => {
         if (!ok) return;
         await patchJob(id, { status: 'completed' });
@@ -1646,6 +1762,7 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
   try {
     const fd = new FormData(e.target);
     const id = document.getElementById('jobIdField').value;
+    const coverFile = document.getElementById('jobCoverInput').files[0];
     const data = {
       title: fd.get('title').trim(),
       description: fd.get('description').trim(),
@@ -1655,8 +1772,10 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
       date: fd.get('date'),
       time: fd.get('time') || '',
       price: Number(fd.get('price')) || 0,
-      staffIds: fd.getAll('staffIds')
+      staffIds: fd.getAll('staffIds'),
+      coverImageDataUrl: coverFile ? await readImageAsCompressedDataUrl(coverFile, 1600, 0.75) : null
     };
+    let newJobId = null;
     if (id) {
       await fetch(`/api/jobs/${id}`, {
         method: 'PUT',
@@ -1664,13 +1783,26 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
         body: JSON.stringify(data)
       });
     } else {
-      await fetch('/api/jobs', {
+      const res = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      const created = await res.json();
+      newJobId = created.job?.id || null;
+    }
+    if (newJobId && isEventBusiness()) {
+      const rounds = getJobRoundLinesFromForm();
+      for (const round of rounds) {
+        await fetch('/api/ticket-categories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jobId: newJobId, ...round })
+        });
+      }
     }
     await fetchJobs();
+    if (isEventBusiness()) await fetchAllJobRounds();
     closeModals();
     renderAll();
   } finally {
@@ -2705,6 +2837,12 @@ function eventJobsForTickets() {
   return state.jobs.filter(j => j.status !== 'completed');
 }
 
+function updateTicketsEventPickerMeta() {
+  const job = state.jobs.find(j => j.id === ticketsJobId);
+  const meta = document.getElementById('ticketsEventPickerMeta');
+  meta.textContent = job ? `${formatDate(job.date)}${job.location ? ' • ' + job.location : ''}` : '';
+}
+
 function populateTicketsEventSelect() {
   const select = document.getElementById('ticketsEventSelect');
   const jobs = eventJobsForTickets();
@@ -2712,6 +2850,7 @@ function populateTicketsEventSelect() {
   select.innerHTML = jobs.map(j => `<option value="${j.id}" ${j.id === keep ? 'selected' : ''}>${escapeHtml(j.title)}</option>`).join('')
     || '<option value="">אין אירועים עדיין</option>';
   ticketsJobId = keep;
+  updateTicketsEventPickerMeta();
 }
 
 async function loadTicketsPage() {
@@ -2738,6 +2877,7 @@ async function refreshTicketsPage() {
 
 document.getElementById('ticketsEventSelect').addEventListener('change', (e) => {
   ticketsJobId = e.target.value || null;
+  updateTicketsEventPickerMeta();
   loadTicketsPage();
 });
 
@@ -2985,6 +3125,21 @@ async function fetchJobRounds(jobId) {
   jobRoundsCache[jobId] = data.categories || [];
 }
 
+// Bulk fetch (no jobId) in one call, so every event card can show its round progress
+// bars without issuing one request per card.
+async function fetchAllJobRounds() {
+  if (!isEventBusiness()) { jobRoundsCache = {}; return; }
+  const res = await fetch('/api/ticket-categories');
+  const data = await res.json();
+  const byJob = {};
+  state.jobs.forEach(j => { byJob[j.id] = []; });
+  (data.categories || []).forEach(c => {
+    if (!byJob[c.jobId]) byJob[c.jobId] = [];
+    byJob[c.jobId].push(c);
+  });
+  jobRoundsCache = byJob;
+}
+
 async function fetchJobTicketSummaries() {
   if (!isEventBusiness()) { jobTicketSummaries = {}; return; }
   const res = await fetch('/api/ticket-summary');
@@ -2993,13 +3148,35 @@ async function fetchJobTicketSummaries() {
   (data.summaries || []).forEach(s => { jobTicketSummaries[s.jobId] = s; });
 }
 
-function jobTicketSummaryMeta(jobId) {
-  const s = jobTicketSummaries[jobId];
-  if (!s) return '';
-  const g = s.genderCounts || { male: 0, female: 0, other: 0 };
-  const total = g.male + g.female + g.other;
-  const genderText = total ? `${Math.round((g.female / total) * 100)}% נ · ${Math.round((g.male / total) * 100)}% ז` : '—';
-  return `<span class="meta-item job-card-ticket-stats"><span class="meta-label">כרטיסים</span>${s.ticketsSold} • ${formatCurrency(s.grossRevenue)} • ${genderText}</span>`;
+function roundProgressPct(round) {
+  return Math.min(100, Math.round((round.soldCount / Math.max(1, round.quantity)) * 100));
+}
+
+function roundIsClosed(round) {
+  return round.salesEnd && new Date(round.salesEnd + 'T23:59:59') < new Date();
+}
+
+// Shown directly on the (non-expanded) event card, so sales momentum is visible at a glance.
+function renderRoundProgressBars(jobId) {
+  const rounds = jobRoundsCache[jobId];
+  if (!rounds || !rounds.length) return '';
+  return `<div class="event-rounds-progress" data-stop>${rounds.map(r => {
+    const pct = roundProgressPct(r);
+    const closed = roundIsClosed(r);
+    return `
+    <div class="round-progress-row ${pct >= 100 ? 'sold-out' : ''}">
+      <div class="round-progress-top">
+        <span class="round-progress-name">${escapeHtml(r.name)}</span>
+        <span class="round-progress-pct">${pct}%</span>
+      </div>
+      <div class="round-progress-track"><div class="round-progress-fill" style="width:${pct}%"></div></div>
+      <div class="round-progress-sub">
+        <span>${r.soldCount}/${r.quantity} נמכרו</span>
+        <span>${formatCurrency(r.priceCents / 100)}</span>
+        ${r.salesEnd ? `<span class="${closed ? 'round-progress-closed' : ''}">${closed ? 'המכירה נסגרה' : 'עד ' + formatDate(r.salesEnd)}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
 }
 
 function renderJobRounds(job) {
@@ -3010,7 +3187,7 @@ function renderJobRounds(job) {
     <div class="done-job-row" data-id="${c.id}" data-job-id="${job.id}">
       <div class="done-job-info">
         <span class="done-job-title">${escapeHtml(c.name)}</span>
-        <span class="done-job-meta">${formatCurrency(c.priceCents / 100)} • ${c.soldCount} / ${c.quantity} נמכרו</span>
+        <span class="done-job-meta">${formatCurrency(c.priceCents / 100)} • ${c.soldCount} / ${c.quantity} נמכרו${c.salesEnd ? ' • עד ' + formatDate(c.salesEnd) : ''}</span>
       </div>
       <div class="done-job-actions">
         <button type="button" class="icon-btn icon-btn-xs" data-action="edit-round" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
@@ -3041,7 +3218,8 @@ document.getElementById('ticketCategoryForm').addEventListener('submit', async (
     jobId: activeRoundJobId,
     name: fd.get('name'),
     priceCents: Math.round((Number(fd.get('price')) || 0) * 100),
-    quantity: Number(fd.get('quantity')) || 0
+    quantity: Number(fd.get('quantity')) || 0,
+    salesEnd: fd.get('salesEnd') || null
   };
   const res = await fetch(id ? `/api/ticket-categories/${id}` : '/api/ticket-categories', {
     method: id ? 'PATCH' : 'POST',
@@ -3080,6 +3258,7 @@ document.getElementById('jobsPage').addEventListener('click', async (e) => {
     form.name.value = round.name;
     form.price.value = round.priceCents / 100;
     form.quantity.value = round.quantity;
+    form.salesEnd.value = round.salesEnd || '';
     const feeBps = currentBusiness?.platformFeeBps || 0;
     document.getElementById('ticketCategoryFeeNote').textContent =
       `המחיר נקבע על ידכם במלואו. מחיר זה כפוף לעמלת פלטפורמה של ${(feeBps / 100).toFixed(1)}%, המנוכה בנפרד מהתמורה ואינה חלק ממחיר הכרטיס.`;

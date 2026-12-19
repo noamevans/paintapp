@@ -853,9 +853,41 @@ body {
 .stats-grid-compact .stat-card-label { font-size: 0.7rem; }
 .stats-grid-compact .stat-card-value { font-size: 1.15rem; }
 
-/* ---------- Event card ticket stats (bolder, but same palette as the rest of the card) ---------- */
-.job-card-ticket-stats { font-weight: 800; color: var(--teal); font-size: 0.95rem; }
-.job-card-ticket-stats .meta-label { color: var(--teal); opacity: 0.75; }
+/* ---------- Event card: compact layout + mini sales dashboard ---------- */
+.job-card-event { padding: 14px 16px; }
+.job-card-event .job-card-top { margin-bottom: 4px; }
+.job-card-meta-compact { margin-bottom: 10px; gap: 6px 14px; }
+
+.event-mini-dash {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.mini-stat {
+  background: var(--white);
+  border: 1px solid rgba(18, 42, 77, 0.07);
+  border-radius: 10px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mini-stat-label { font-size: 0.66rem; font-weight: 700; color: var(--ink-soft); }
+.mini-stat-value { font-size: 1.02rem; font-weight: 800; color: var(--teal); }
+.mini-stat-gender .mini-stat-value { font-size: 0.85rem; }
+
+.gender-badges { display: flex; gap: 6px; }
+.gender-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.gender-badge svg { width: 13px; height: 13px; }
+.gender-badge-female { color: #d6336c; }
+.gender-badge-male { color: var(--teal); }
 
 /* ---------- Live QR scanner ---------- */
 .scan-video-wrap { position: relative; border-radius: var(--radius-md); overflow: hidden; background: #000; }
@@ -1367,3 +1399,243 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
   color: var(--ink);
 }
 .hours-summary-bar strong { font-size: 1.2rem; color: var(--teal); }
+
+/* ---------- Ticket round lines (multi-round add inside the event creation form) ----------
+   Stacked (not a single-row grid) so it stays usable on a phone-width screen: a name+remove
+   row on top, then qty/price/date wrapping freely underneath. */
+.round-lines { display: flex; flex-direction: column; gap: 10px; }
+.round-line-row {
+  background: var(--sand);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.round-line-top { display: flex; align-items: center; gap: 8px; }
+.round-line-top .round-line-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 0.92rem;
+  padding: 10px 10px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(18, 42, 77, 0.12);
+  background: var(--white);
+  color: var(--ink);
+}
+.round-line-bottom { display: flex; flex-wrap: wrap; gap: 8px; }
+.round-line-bottom label {
+  flex: 1 1 90px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.round-line-bottom input {
+  font-family: inherit;
+  font-size: 0.85rem;
+  min-width: 0;
+  padding: 8px 8px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(18, 42, 77, 0.12);
+  background: var(--white);
+  color: var(--ink);
+}
+
+/* ---------- Job/event cover image ---------- */
+#jobCoverPreview img { height: 150px; object-fit: cover; }
+.job-card-cover {
+  width: calc(100% + 36px);
+  margin: -16px -18px 12px;
+  height: 140px;
+  object-fit: cover;
+  display: block;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+/* ---------- Ticket round progress bars (shown directly on event cards) ---------- */
+.event-rounds-progress { display: flex; flex-direction: column; gap: 10px; margin-top: 2px; }
+.round-progress-row { display: flex; flex-direction: column; gap: 5px; }
+.round-progress-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.round-progress-name { font-size: 0.86rem; font-weight: 700; color: var(--ink); }
+.round-progress-pct { font-size: 0.8rem; font-weight: 800; color: var(--teal); flex-shrink: 0; }
+.round-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--sand);
+  overflow: hidden;
+}
+.round-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--teal), #4a9bff);
+  transition: width 0.3s ease;
+}
+.round-progress-row.sold-out .round-progress-fill { background: linear-gradient(90deg, var(--coral-dark), var(--coral)); }
+.round-progress-sub { font-size: 0.76rem; color: var(--ink-soft); display: flex; gap: 6px; flex-wrap: wrap; }
+.round-progress-sub .round-progress-closed { color: #c2401f; font-weight: 700; }
+
+/* ---------- Event picker (Tickets page) ---------- */
+.event-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--sand);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+}
+.event-picker-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.event-picker-icon svg { width: 20px; height: 20px; }
+.event-picker-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.event-picker-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--ink);
+  padding: 0;
+  cursor: pointer;
+}
+.event-picker-meta { font-size: 0.8rem; color: var(--ink-soft); min-height: 1.1em; }
+
+/* ---------- Scan button (small FAB-style, not full-width) + check-in row ---------- */
+.checkin-row { display: flex; align-items: center; gap: 10px; }
+.checkin-code-form { flex: 1 1 auto; margin-bottom: 0; }
+.scan-fab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 16px;
+  background: var(--teal);
+  color: var(--white);
+  cursor: pointer;
+  font-size: 0.68rem;
+  font-weight: 700;
+  box-shadow: 0 10px 20px -8px rgba(30, 111, 217, 0.55);
+}
+.scan-fab-btn svg { width: 20px; height: 20px; }
+.scan-fab-btn:hover { background: #1a5fc0; }
+
+/* ---------- Scan modal: full-screen, modern corner-bracket scan frame ---------- */
+.modal-scan {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: var(--ink);
+  display: none;
+  flex-direction: column;
+  padding: 16px;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 260;
+}
+.modal-scan.open { display: flex; }
+.modal-scan .modal-head h3 { color: var(--white); }
+.modal-scan .modal-close { background: rgba(255, 255, 255, 0.15); color: var(--white); }
+.modal-scan .scan-video-wrap { flex: 1 1 auto; margin: 0; min-height: 0; border-radius: var(--radius-md); }
+.modal-scan #scanVideo { max-height: none; height: 100%; }
+.scan-frame {
+  position: absolute;
+  inset: 12%;
+  pointer-events: none;
+}
+.scan-frame-corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--white);
+  opacity: 0.9;
+}
+.scan-frame-corner-tl { top: 0; right: 0; border-bottom: none; border-left: none; border-radius: 10px 0 0 0; }
+.scan-frame-corner-tr { top: 0; left: 0; border-bottom: none; border-right: none; border-radius: 0 10px 0 0; }
+.scan-frame-corner-bl { bottom: 0; right: 0; border-top: none; border-left: none; border-radius: 0 0 0 10px; }
+.scan-frame-corner-br { bottom: 0; left: 0; border-top: none; border-right: none; border-radius: 0 0 10px 0; }
+.scan-frame-beam {
+  position: absolute;
+  left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(30, 111, 217, 0.9), transparent);
+  box-shadow: 0 0 8px 1px rgba(30, 111, 217, 0.8);
+  animation: scan-beam 2.2s ease-in-out infinite;
+}
+@keyframes scan-beam {
+  0%, 100% { top: 4%; }
+  50% { top: 94%; }
+}
+
+/* ---------- Full-screen quick-add menu ---------- */
+.quick-add-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 31, 60, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 250;
+}
+.quick-add-overlay[hidden] { display: none; }
+.quick-add-panel {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-strong);
+  padding: 24px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+.quick-add-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.quick-add-grid .dropdown-item {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  white-space: normal;
+  background: var(--cream);
+  border: 1.5px solid rgba(18, 42, 77, 0.08);
+  border-radius: 16px;
+  padding: 20px 10px;
+  font-size: 0.85rem;
+}
+.quick-add-grid .dropdown-item:hover { background: var(--sand); border-color: var(--teal); }
+.quick-add-grid .dropdown-item-icon { color: var(--teal); background: var(--white); width: 44px; height: 44px; border-radius: 12px; align-items: center; justify-content: center; box-shadow: var(--shadow-soft); }
+.quick-add-grid .dropdown-item-icon svg { width: 20px; height: 20px; }
+.quick-add-grid .dropdown-item[hidden] { display: none; }
+
+@media (max-width: 520px) {
+  .quick-add-grid { grid-template-columns: repeat(2, 1fr); }
+}
