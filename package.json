@@ -5,7 +5,8 @@
   "description": "צביעה בנועם dashboard backend (Vercel serverless functions)",
   "scripts": {
     "push-dashboards": "for f in monitoring/dashboards/*.json; do gcx dashboards install -f \"$f\" --folder paintapp --force || exit 1; done",
-    "vendor": "node scripts/vendor.js"
+    "vendor": "node scripts/vendor.js",
+    "gen-usage": "node scripts/gen-usage.js"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",

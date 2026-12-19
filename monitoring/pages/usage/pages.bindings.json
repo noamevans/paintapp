@@ -1,0 +1,182 @@
+{
+  "vercelInvocations_a": {
+    "title": "Vercel · Function invocations (raw)",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "vercelCpu_a": {
+    "title": "Vercel · Active CPU (raw)",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "vercelMemory_a": {
+    "title": "Vercel · Provisioned memory (raw)",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "vercelEdge_a": {
+    "title": "Vercel · Edge requests (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",
+      "queryType": "instant"
+    }
+  },
+  "vercelEdge_b": {
+    "title": "Vercel · Edge requests (raw)",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "vercelTransfer_a": {
+    "title": "Vercel · Data transfer (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",
+      "queryType": "instant"
+    }
+  },
+  "supabaseDb_a": {
+    "title": "Supabase · Database size (raw)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "max(pg_database_size_bytes{supabase_project_ref=\"czkkdskwgxdyliwneutm\", datname=\"postgres\"})",
+      "instant": true
+    }
+  },
+  "supabaseEgress_a": {
+    "title": "Supabase · Egress (raw)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "sum(increase(node_network_transmit_bytes_total{supabase_project_ref=\"czkkdskwgxdyliwneutm\", device=\"ens5\"}[$__range]))",
+      "instant": true
+    }
+  },
+  "grafanaSeries_a": {
+    "title": "Grafana Cloud · Metric series (raw)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_metrics_billable_series)",
+      "instant": true
+    }
+  },
+  "grafanaSeries_b": {
+    "title": "Grafana Cloud · Metric series (allowance)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_metrics_included_series)",
+      "instant": true
+    }
+  },
+  "grafanaLogs_a": {
+    "title": "Grafana Cloud · Logs (raw)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_logs_usage)",
+      "instant": true
+    }
+  },
+  "grafanaLogs_b": {
+    "title": "Grafana Cloud · Logs (allowance)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_logs_included_usage)",
+      "instant": true
+    }
+  },
+  "grafanaTraces_a": {
+    "title": "Grafana Cloud · Traces (raw)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_traces_usage)",
+      "instant": true
+    }
+  },
+  "grafanaTraces_b": {
+    "title": "Grafana Cloud · Traces (allowance)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_traces_included_usage)",
+      "instant": true
+    }
+  },
+  "grafanaSessions_a": {
+    "title": "Grafana Cloud · Browser sessions (Faro) (raw)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_fe_o11y_billable_sessions)",
+      "instant": true
+    }
+  },
+  "grafanaSessions_b": {
+    "title": "Grafana Cloud · Browser sessions (Faro) (allowance)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_fe_o11y_included_sessions)",
+      "instant": true
+    }
+  },
+  "grafanaChecks_a": {
+    "title": "Grafana Cloud · Uptime check runs (raw)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_sm_billable_check_executions)",
+      "instant": true
+    }
+  },
+  "grafanaChecks_b": {
+    "title": "Grafana Cloud · Uptime check runs (allowance)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_sm_included_check_executions)",
+      "instant": true
+    }
+  },
+  "grafanaUsers_a": {
+    "title": "Grafana Cloud · Grafana users (raw)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_grafana_billable_users)",
+      "instant": true
+    }
+  },
+  "grafanaUsers_b": {
+    "title": "Grafana Cloud · Grafana users (allowance)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(grafanacloud_org_grafana_included_users)",
+      "instant": true
+    }
+  },
+  "grafanaOverage": {
+    "title": "Grafana overage this month (USD)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "max(avg without(monetary) (grafanacloud_org_total_overage))",
+      "instant": true
+    }
+  },
+  "grafanaOrg": {
+    "title": "Grafana org info (trial end date label)",
+    "datasourceUid": "grafanacloud-usage",
+    "query": {
+      "expr": "grafanacloud_org_info",
+      "instant": true
+    }
+  }
+}
