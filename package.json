@@ -6,7 +6,8 @@
   "scripts": {
     "push-dashboards": "for f in monitoring/dashboards/*.json; do gcx dashboards install -f \"$f\" --folder paintapp --force || exit 1; done",
     "vendor": "node scripts/vendor.js",
-    "gen-usage": "node scripts/gen-usage.js"
+    "gen-usage": "node scripts/gen-usage.js",
+    "push-alerts": "node scripts/push-alerts.js"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",

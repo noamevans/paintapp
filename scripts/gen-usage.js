@@ -93,6 +93,7 @@ const pctExpr = (a) => (a.limitRef ? `(${a.used}) / $${a.limitRef} * 100` : `(${
 
 // ---------- Dashboard ----------
 let nextId = 1;
+const PCT_PANEL = {}; // service id -> its '% of plan used' panel, for alert links
 const refOf = (a, key) => `${a.id}_${key}`;
 const withRefs = (a, expr) => expr.replace(/\$([ab])\b/g, (_, k) => `$${refOf(a, k)}`);
 function target(a, key) {
@@ -122,6 +123,7 @@ function usagePanels(service, y) {
       overrides: list.map((a) => byRef(`P_${a.id}`, [{ id: 'displayName', value: a.label + mark(a) }]))
     }
   };
+  PCT_PANEL[service.id] = pct.id;
   const used = {
     id: nextId++, type: 'stat', title: `${service.title}: used this month`,
     description: list.map((a) => `${a.label}: ${a.how}.`).join(' '),
@@ -249,7 +251,8 @@ function buildAlerts() {
       annotations: {
         summary: `${svc} ${a.label} is at {{ humanize $values.PCT.Value }}% of the ${SERVICES.find((s) => s.id === a.service).plan} plan.`,
         description: `Measured as ${a.how} (${a.quality}). Limits live in monitoring/limits.json.`,
-        __dashboardUid__: 'paintapp-usage'
+        __dashboardUid__: 'paintapp-usage',
+        __panelId__: String(PCT_PANEL[a.service])
       }
     };
   });

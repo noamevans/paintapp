@@ -4,7 +4,7 @@
   "pageId": "82e1142c-efac-40ea-b56d-2a442a455769",
   "project": "paintapp-usage-limits",
   "title": "Paintapp — Usage \u0026 limits",
-  "releaseId": "a93b1623-798a-4719-89a5-6e512b5ce903",
+  "releaseId": "e6a48b9f-bbd3-4932-8ee2-1b11fea2afc7",
   "files": {
     ".agents/skills/page-design/SKILL.md": "644d35887ed0d4f2941f15001357a539155cf4af5e0609c5cfd32723926563dd",
     "AGENTS.md": "ee0c86371af996a9c5fb3afa5ef832f687252434d9ddab61d0872081c689e82a",
@@ -2191,11 +2191,15 @@
     "pages.bindings.json": "b7f3f74821e63467ada20e81c39dcf6f660e1d8bec5debeec5ce1a294c732dae",
     "pnpm-lock.yaml": "db27a6c16e3033a726841a248e28162b93cf0631929391dc1f8478d71b07f9a6",
     "pnpm-workspace.yaml": "d98c0dc2f3c7cd340d1c7d2430710ffabc2e0b65a2613c595760a8dc2090c7cc",
-    "src/App.tsx": "a1e60661f5b56fa125cd477375b39b9222f3badb562ac6f72d94fe9430e26ef2",
+    "src/App.tsx": "aec9ef9f54ae8ded59dbb10945bb318d03b9eeea25cb745d9a43ec12ea7f33b6",
     "src/main.tsx": "ec4262c5f696efc8850e5a5bb97fedf839a3f0152a7b50d51e8f0e5177d6065c",
     "src/page.css": "166dbec1b3c3f829c0e90a7c02a9fab1dadfb195394f2425f29c141bc345de73",
     "src/status.tsx": "0be97a2beb84368c37dcc04ecbbf06dbcff109635687c6a52a685bd8d2a692d0",
     "src/usage.ts": "dfaef0c8af6c6df0272b8c1ab39cc7109eb4935eaf6e6f573c4befbda289e457",
     "tsconfig.json": "9b34583c0cc3cf492ceae2edfa0212bf579c9c18175086f7c42074e215fcbc87"
+  },
+  "publication": {
+    "id": "82e1142c-efac-40ea-b56d-2a442a455769",
+    "version": 1
   }
 }

@@ -75,7 +75,8 @@
     "annotations": {
       "summary": "Vercel Function invocations is at {{ humanize $values.PCT.Value }}% of the Hobby plan.",
       "description": "Measured as API requests and cron runs recorded in traces (estimate). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "4"
     }
   },
   {
@@ -154,7 +155,8 @@
     "annotations": {
       "summary": "Vercel Active CPU is at {{ humanize $values.PCT.Value }}% of the Hobby plan.",
       "description": "Measured as total function run time; Vercel only counts CPU time, so the real figure is lower (upper bound). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "4"
     }
   },
   {
@@ -233,7 +235,8 @@
     "annotations": {
       "summary": "Vercel Provisioned memory is at {{ humanize $values.PCT.Value }}% of the Hobby plan.",
       "description": "Measured as function run time × 2 GB (estimate). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "4"
     }
   },
   {
@@ -329,7 +332,8 @@
     "annotations": {
       "summary": "Vercel Edge requests is at {{ humanize $values.PCT.Value }}% of the Hobby plan.",
       "description": "Measured as page views × 14 files, plus API calls (estimate). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "4"
     }
   },
   {
@@ -404,7 +408,8 @@
     "annotations": {
       "summary": "Vercel Data transfer is at {{ humanize $values.PCT.Value }}% of the Hobby plan.",
       "description": "Measured as page views × 2 MB (estimate). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "4"
     }
   },
   {
@@ -480,7 +485,8 @@
     "annotations": {
       "summary": "Supabase Database size is at {{ humanize $values.PCT.Value }}% of the Free plan.",
       "description": "Measured as size of the postgres database (exact). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "7"
     }
   },
   {
@@ -574,7 +580,8 @@
     "annotations": {
       "summary": "Grafana Cloud Metric series is at {{ humanize $values.PCT.Value }}% of the Free (trial until 2027-01-01) plan.",
       "description": "Measured as Grafana Cloud billing data (exact). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "10"
     }
   },
   {
@@ -668,7 +675,8 @@
     "annotations": {
       "summary": "Grafana Cloud Logs is at {{ humanize $values.PCT.Value }}% of the Free (trial until 2027-01-01) plan.",
       "description": "Measured as Grafana Cloud billing data (exact). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "10"
     }
   },
   {
@@ -762,7 +770,8 @@
     "annotations": {
       "summary": "Grafana Cloud Traces is at {{ humanize $values.PCT.Value }}% of the Free (trial until 2027-01-01) plan.",
       "description": "Measured as Grafana Cloud billing data (exact). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "10"
     }
   },
   {
@@ -856,7 +865,8 @@
     "annotations": {
       "summary": "Grafana Cloud Browser sessions (Faro) is at {{ humanize $values.PCT.Value }}% of the Free (trial until 2027-01-01) plan.",
       "description": "Measured as Grafana Cloud billing data (exact). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "10"
     }
   },
   {
@@ -950,7 +960,8 @@
     "annotations": {
       "summary": "Grafana Cloud Uptime check runs is at {{ humanize $values.PCT.Value }}% of the Free (trial until 2027-01-01) plan.",
       "description": "Measured as Grafana Cloud billing data (exact). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "10"
     }
   },
   {
@@ -1044,7 +1055,8 @@
     "annotations": {
       "summary": "Grafana Cloud Grafana users is at {{ humanize $values.PCT.Value }}% of the Free (trial until 2027-01-01) plan.",
       "description": "Measured as Grafana Cloud billing data (exact). Limits live in monitoring/limits.json.",
-      "__dashboardUid__": "paintapp-usage"
+      "__dashboardUid__": "paintapp-usage",
+      "__panelId__": "10"
     }
   }
 ]
