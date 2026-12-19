@@ -22,7 +22,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:unit
-      - run: node --check api/auth.js && node --check api/jobs.js && node --check api/_lib/session.js
+      - name: Syntax-check every JavaScript file
+        run: |
+          find api js scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -not -path 'js/vendor/*' -print0 \
+            | xargs -0 -n1 node --check
+          node --check playwright.config.js
+          node --check vitest.config.js
       - name: Enforce Vercel function limit
         run: test "$(ls api/*.js api/cron/* | wc -l)" -le 12
 
