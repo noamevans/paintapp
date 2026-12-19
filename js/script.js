@@ -45,8 +45,11 @@ const formNote = document.getElementById('formNote');
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   // The form doesn't send anywhere yet; count submissions in Grafana so lost enquiries are
-  // visible. Never attach the form's fields (name, phone) to the event.
-  window.faro?.api?.pushEvent('contact_form_submitted');
+  // visible. Never attach the form's fields (name, phone) to the event. The random id only
+  // stops Faro de-duplicating repeat submissions (it drops an event identical to the last).
+  window.faro?.api?.pushEvent('contact_form_submitted', {
+    submission: (window.crypto?.randomUUID?.() || String(Date.now()))
+  });
   const name = form.name.value.trim();
   formNote.textContent = `תודה ${name || ''}! קיבלנו את הפנייה ונחזור אליך בהקדם.`;
   formNote.classList.add('success');
