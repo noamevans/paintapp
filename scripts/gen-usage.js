@@ -240,7 +240,13 @@ function buildAlerts() {
       else Object.assign(model, { expr: q.query.replace('[$__range]', '[30d]'), instant: true, range: false });
       return { refId, ...(q.ds === 'traces' ? { queryType: 'traceql' } : {}), datasourceUid: DS[q.ds].uid, relativeTimeRange: { from, to: 0 }, model };
     });
-    const expr = pctExpr(a).replace(/\$([ab])\b/g, (_, k) => `$${k.toUpperCase()}`);
+    // Grafana alerts only on single numbers, and queries from different datasources have
+    // slightly different timestamps, so reduce every query to its last value (AN, BN) first.
+    for (const q of [...data]) {
+      const refId = `${q.refId}N`;
+      data.push({ refId, datasourceUid: '__expr__', model: { refId, datasource: DS.expr, type: 'reduce', reducer: 'last', expression: q.refId, settings: { mode: 'dropNN' } } });
+    }
+    const expr = pctExpr(a).replace(/\$([ab])\b/g, (_, k) => `$${k.toUpperCase()}N`);
     data.push({ refId: 'PCT', datasourceUid: '__expr__', model: { refId: 'PCT', datasource: DS.expr, type: 'math', expression: expr } });
     data.push({ refId: 'OVER', datasourceUid: '__expr__', model: { refId: 'OVER', datasource: DS.expr, type: 'threshold', expression: 'PCT', conditions: [{ evaluator: { type: 'gt', params: [limits.alertAt * 100] } }] } });
     const svc = serviceTitle(a.service);
