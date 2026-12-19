@@ -27,6 +27,10 @@
   --shadow-soft: 0 10px 30px -10px rgba(27,38,44,.15); --shadow-strong: 0 20px 45px -15px rgba(27,38,44,.25);
 }
 
+/* Shared primary buttons use --ink on the public site. The dashboard's dark theme
+   needs its dark foreground on orange buttons. */
+[data-theme="dark"] .btn-primary { color: var(--white); }
+
 html { height: 100%; }
 body {
   background: var(--cream);
@@ -362,7 +366,7 @@ body {
   border-radius: 12px;
   border: none;
   background: var(--coral);
-  color: var(--white);
+  color: var(--ink);
   font-family: inherit;
   font-size: 0.88rem;
   font-weight: 700;
@@ -373,7 +377,6 @@ body {
   box-shadow: 0 10px 20px -8px rgba(233, 138, 107, 0.6);
   white-space: nowrap;
 }
-.quick-add-btn:hover { background: var(--coral-dark); }
 .quick-add-btn { width: 44px; height: 44px; padding: 0; color: #fff; background: #252936; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; box-shadow: 0 5px 14px rgba(0,0,0,.2); }
 .quick-add-btn:hover { background: #303645; }
 .quick-add-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -389,7 +392,6 @@ body {
 [data-theme="dark"] .done-job-title,
 [data-theme="dark"] .modal-head h3,
 [data-theme="dark"] .section-heading,
-[data-theme="dark"] .btn-primary,
 [data-theme="dark"] .page-add-btn,
 [data-theme="dark"] .icon-btn-success,
 [data-theme="dark"] .job-card-manage-btn { color: #fff; }
@@ -638,7 +640,7 @@ body {
 .link-btn {
   background: none;
   border: none;
-  color: var(--white);
+  color: var(--ink);
   font-family: inherit;
   font-weight: 700;
   font-size: 0.82rem;

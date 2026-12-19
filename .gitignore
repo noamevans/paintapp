@@ -2,3 +2,6 @@
 .vercel
 .env*
 node_modules
+.playwright
+test-results
+playwright-report
