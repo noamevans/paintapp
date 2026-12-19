@@ -19,7 +19,7 @@
     "@opentelemetry/sdk-logs": "^3.2.0",
     "@opentelemetry/sdk-trace": "^3.2.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "@vercel/functions": "^3.13.0",
+    "@vercel/functions": "^4.0.1",
     "@vercel/schedules": "^0.1.0",
     "google-auth-library": "^9.14.1",
     "html2canvas": "^1.4.1",
