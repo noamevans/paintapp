@@ -2,6 +2,7 @@ const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
+const { checkImage } = require('./_lib/validate');
 const { requireSuperAdmin } = require('./_lib/admin');
 const { handleAdminResource } = require('./_lib/admin-dashboard');
 
@@ -106,8 +107,9 @@ module.exports = withTracing('business', async (req, res) => {
       res.status(400).json({ error: 'Business name is required' });
       return;
     }
-    if (logoDataUrl && logoDataUrl.length > MAX_LOGO_BYTES) {
-      res.status(400).json({ error: 'Logo image is too large' });
+    const logoError = checkImage(logoDataUrl, MAX_LOGO_BYTES, 'Logo image');
+    if (logoError) {
+      res.status(400).json({ error: logoError });
       return;
     }
     const type = BUSINESS_TYPES.includes(businessType) ? businessType : 'service';
@@ -148,8 +150,9 @@ module.exports = withTracing('business', async (req, res) => {
       res.status(400).json({ error: 'Business name is required' });
       return;
     }
-    if (logoDataUrl && logoDataUrl.length > MAX_LOGO_BYTES) {
-      res.status(400).json({ error: 'Logo image is too large' });
+    const logoError = checkImage(logoDataUrl, MAX_LOGO_BYTES, 'Logo image');
+    if (logoError) {
+      res.status(400).json({ error: logoError });
       return;
     }
 

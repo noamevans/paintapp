@@ -3,6 +3,7 @@ const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
+const { checkImage } = require('./_lib/validate');
 
 const JOB_SELECT = `id, title, description, location, contact_name as "contactName",
   contact_phone as "contactPhone", date, time, price::float8 as price, status, staff_ids as "staffIds",
@@ -36,8 +37,9 @@ async function handleCollection(req, res, business) {
       res.status(400).json({ error: 'Title is required' });
       return;
     }
-    if (coverImageDataUrl && coverImageDataUrl.length > MAX_COVER_IMAGE_BYTES) {
-      res.status(400).json({ error: 'Cover image is too large' });
+    const coverError = checkImage(coverImageDataUrl, MAX_COVER_IMAGE_BYTES, 'Cover image');
+    if (coverError) {
+      res.status(400).json({ error: coverError });
       return;
     }
     const { rows } = await query(
@@ -109,8 +111,9 @@ async function handleItem(req, res, business, id) {
       res.status(400).json({ error: 'Title is required' });
       return;
     }
-    if (coverImageDataUrl && coverImageDataUrl.length > MAX_COVER_IMAGE_BYTES) {
-      res.status(400).json({ error: 'Cover image is too large' });
+    const coverError = checkImage(coverImageDataUrl, MAX_COVER_IMAGE_BYTES, 'Cover image');
+    if (coverError) {
+      res.status(400).json({ error: coverError });
       return;
     }
     const { rows } = await query(

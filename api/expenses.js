@@ -3,6 +3,7 @@ const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib
 const { getBusinessForUser } = require('./_lib/business');
 const { canEditBusiness, hasFullAccess } = require('./_lib/permissions');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
+const { checkImage } = require('./_lib/validate');
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -30,8 +31,9 @@ async function handleCollection(req, res, business) {
       res.status(400).json({ error: 'Date is required' });
       return;
     }
-    if (receiptDataUrl && receiptDataUrl.length > MAX_RECEIPT_BYTES) {
-      res.status(400).json({ error: 'Receipt image is too large' });
+    const receiptError = checkImage(receiptDataUrl, MAX_RECEIPT_BYTES, 'Receipt image');
+    if (receiptError) {
+      res.status(400).json({ error: receiptError });
       return;
     }
     const { rows } = await query(
