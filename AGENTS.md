@@ -50,6 +50,10 @@ project is; this file covers the rules that aren't obvious from the code.
 - The usage dashboard, the usage page's bindings and `src/usage.ts`, and the usage alert rules
   are **generated** by `scripts/gen-usage.js` from `monitoring/limits.json`. Edit those two, never
   the outputs, then run `npm run gen-usage`.
+- Alert rules are JSON in `monitoring/alerts/*-rules.json`, applied with `npm run push-alerts`. A new
+  rule group needs an entry in `GROUP_INTERVALS` in `scripts/push-alerts.js`. Grafana only alerts
+  on single numbers: a query that returns a time series (Tempo, Prometheus range) needs a
+  `reduce` step before its threshold or math, and Tempo data items need `queryType: "traceql"`.
 - Backend tracing only turns on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Locally it's off,
   and the wrappers just call the handler.
 

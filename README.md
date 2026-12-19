@@ -63,7 +63,7 @@ Files:
   cp -r /tmp/<name>/src /tmp/<name>/pages.bindings.json monitoring/pages/<name>/   # back into git
   ```
 - `monitoring/limits.json`: plan allowances for the usage dashboard, page and alerts (see below).
-- `monitoring/alerts/usage-rules.json`: the usage alert rules (generated). Apply with `npm run push-alerts`.
+- `monitoring/alerts/*-rules.json`: alert rules (see Alerts below). Apply with `npm run push-alerts`.
 - `monitoring/frontend/paintapp.yaml`: the Frontend Observability (Faro) app.
 - `monitoring/grafana/access-policy-otlp.yaml`: the write-only access policy the API uses to send traces and logs.
 
@@ -106,8 +106,24 @@ npm run push-dashboards && npm run push-alerts
 # and push/publish the usage page (pull-then-push steps above)
 ```
 
-The alerts go to the default notification policy. Add a contact point (e.g. email) in Grafana →
-Alerting → Contact points and set it as the default policy's receiver to get notified.
+### Alerts
+
+Grafana-managed rules in the **paintapp** folder, one group per file in `monitoring/alerts/`.
+`npm run push-alerts` creates or updates every rule by uid (re-running is safe) and sets each
+group's evaluation interval (`GROUP_INTERVALS` in `scripts/push-alerts.js`).
+
+| Group | File | Checked | Rules |
+|---|---|---|---|
+| `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`, or its metrics missing) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · more than 10 browser errors in 15 min · reminder cron with no run in an hour |
+| `usage` | `usage-rules.json` (generated from `limits.json`) | hourly | any free allowance above 80% this month |
+
+Each rule links to its dashboard panel. Notifications go through the default notification policy
+to the contact point `paintapp-contractpoint` (email and Grafana OnCall), grouped by rule, repeated
+daily while firing, plus a message when it clears. Change recipients in Grafana → Alerting →
+Contact points; rules don't need to change.
+
+The Health and Performance dashboards also mark each production deploy (from the Vercel datasource),
+so a change after a deploy is easy to spot.
 
 ### Security events
 
