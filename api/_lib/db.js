@@ -1,6 +1,7 @@
 // Load tracing before pg so the pg instrumentation can patch it.
 require('./telemetry');
 const { Pool } = require('pg');
+const { attachDatabasePool } = require('@vercel/functions');
 
 // Reuse a single pool across warm serverless invocations instead of opening
 // a new connection per request.
@@ -13,7 +14,12 @@ function connectionOptions() {
 
 let pool;
 function getPool() {
-  if (!pool) pool = new Pool(connectionOptions());
+  if (!pool) {
+    pool = new Pool({ ...connectionOptions(), max: 5, idleTimeoutMillis: 30000 });
+    // Under Fluid compute, close idle clients before the instance is suspended so a
+    // reused instance doesn't hand out dead sockets.
+    attachDatabasePool(pool);
+  }
   return pool;
 }
 

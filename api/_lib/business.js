@@ -11,24 +11,15 @@ const BUSINESS_SELECT = `b.id, b.name, b.address, b.phone, b.logo_data_url, b.bu
 // otherwise this falls back to their earliest membership, so existing single-business users
 // and sessions predating multi-business support keep working unchanged.
 async function getBusinessForUser(userId, preferredBusinessId) {
-  if (preferredBusinessId) {
-    const { rows } = await query(
-      `select ${BUSINESS_SELECT}
-       from businesses b
-       join business_members bm on bm.business_id = b.id
-       where bm.user_id = $1 and b.id = $2`,
-      [userId, preferredBusinessId]
-    );
-    if (rows[0]) return rows[0];
-  }
+  // One round trip: the preferred business sorts first when the user is a member of it.
   const { rows } = await query(
     `select ${BUSINESS_SELECT}
      from businesses b
      join business_members bm on bm.business_id = b.id
      where bm.user_id = $1
-     order by bm.created_at asc
+     order by (b.id = $2) desc nulls last, bm.created_at asc
      limit 1`,
-    [userId]
+    [userId, preferredBusinessId || null]
   );
   return rows[0] || null;
 }
