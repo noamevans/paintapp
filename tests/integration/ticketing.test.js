@@ -26,12 +26,24 @@ function invoke(endpoint, { method = 'GET', body, query = {} } = {}) {
 const ticketResource = (resource, options = {}) =>
   invoke(staffHandler, { ...options, query: { resource, ...options.query } });
 
-beforeAll(async () => {
-  if (!process.env.POSTGRES_URL) throw new Error('POSTGRES_URL must point to an isolated test database');
+async function cleanFixture() {
+  await pool.query(
+    `delete from tickets where order_id in (select id from ticket_orders where business_id = $1)
+       or ticket_category_id in (select id from ticket_categories where business_id = $1)`,
+    [businessId]
+  );
+  for (const table of ['ticket_orders', 'ticket_categories', 'ticket_guests', 'coupons', 'event_artists']) {
+    await pool.query(`delete from ${table} where business_id = $1`, [businessId]);
+  }
   await pool.query('delete from jobs where id = $1', [jobId]);
   await pool.query('delete from business_members where business_id = $1', [businessId]);
   await pool.query('delete from businesses where id = $1', [businessId]);
   await pool.query('delete from users where id = $1', [userId]);
+}
+
+beforeAll(async () => {
+  if (!process.env.POSTGRES_URL) throw new Error('POSTGRES_URL must point to an isolated test database');
+  await cleanFixture();
   await pool.query(
     'insert into users (id, google_sub, email, name) values ($1, $2, $3, $4)',
     [userId, 'ticketing-integration-sub', 'tickets@example.test', 'Ticket Test User']
@@ -52,16 +64,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pool.query('delete from tickets where order_id in (select id from ticket_orders where business_id = $1)', [businessId]);
-  await pool.query('delete from ticket_orders where business_id = $1', [businessId]);
-  await pool.query('delete from ticket_categories where business_id = $1', [businessId]);
-  await pool.query('delete from ticket_guests where business_id = $1', [businessId]);
-  await pool.query('delete from coupons where business_id = $1', [businessId]);
-  await pool.query('delete from event_artists where business_id = $1', [businessId]);
-  await pool.query('delete from jobs where id = $1', [jobId]);
-  await pool.query('delete from business_members where business_id = $1', [businessId]);
-  await pool.query('delete from businesses where id = $1', [businessId]);
-  await pool.query('delete from users where id = $1', [userId]);
+  await cleanFixture();
   await pool.end();
 });
 
