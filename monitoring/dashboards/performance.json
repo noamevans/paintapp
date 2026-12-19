@@ -1,6 +1,6 @@
 {
   "uid": "paintapp-performance",
-  "title": "Paintapp \u2014 Performance",
+  "title": "Paintapp — Performance",
   "tags": [
     "paintapp",
     "performance"
@@ -89,7 +89,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "UI \u2014 real users (Grafana Faro)",
+      "title": "UI — real users (Grafana Faro)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1037,7 +1037,7 @@
     {
       "id": 15,
       "type": "row",
-      "title": "Backend \u2014 API functions (OpenTelemetry \u2192 Tempo)",
+      "title": "Backend — API functions (OpenTelemetry → Tempo)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1828,7 +1828,7 @@
             "uid": "${DS_TEMPO}"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.app.job=\"send-reminders\"} | select(span.job.remindersProcessed, span.job.tasksNotified, span.job.jobsNotified, span.job.pushesSent, span.job.pushesFailed, span.job.subscriptionsPruned)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.app.job=\"send-reminders\"} | select(span.job.remindersProcessed, span.job.tasksNotified, span.job.jobsNotified, span.job.pushesSent, span.job.pushesFailed, span.job.subscriptionsPruned, span.job.privacyAudit.photoFindings, span.job.privacyAudit.inviteFindings)",
           "limit": 20,
           "tableType": "spans",
           "spss": 10,
@@ -1846,5 +1846,78 @@
         "cellHeight": "sm"
       }
     }
-  ]
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "Production deploys",
+        "enable": true,
+        "hide": false,
+        "iconColor": "purple",
+        "datasource": {
+          "type": "grafana-vercel-datasource",
+          "uid": "bg7oe8ao3ffnkc"
+        },
+        "target": {
+          "refId": "Deploys",
+          "datasource": {
+            "type": "grafana-vercel-datasource",
+            "uid": "bg7oe8ao3ffnkc"
+          },
+          "queryType": "deploymentsList",
+          "params": {
+            "target": "production",
+            "state": "READY"
+          }
+        },
+        "mappings": {
+          "time": {
+            "source": "field",
+            "value": "ready"
+          },
+          "title": {
+            "source": "text",
+            "value": "Production deploy"
+          },
+          "text": {
+            "source": "field",
+            "value": "inspectorUrl"
+          },
+          "timeEnd": {
+            "source": "skip"
+          },
+          "tags": {
+            "source": "skip"
+          },
+          "id": {
+            "source": "skip"
+          },
+          "color": {
+            "source": "skip"
+          },
+          "login": {
+            "source": "skip"
+          },
+          "avatar": {
+            "source": "skip"
+          },
+          "email": {
+            "source": "skip"
+          }
+        }
+      }
+    ]
+  }
 }

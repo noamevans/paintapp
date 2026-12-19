@@ -5,7 +5,7 @@ metadata:
 spec:
   job: paintapp-site
   target: https://paintapp-kohl.vercel.app/
-  frequency: 120000
+  frequency: 180000
   timeout: 10000
   enabled: true
   labels:
