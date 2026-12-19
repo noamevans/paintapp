@@ -139,7 +139,8 @@ Vercel's own view of production requests reaches Grafana through two Team-level 
 (Vercel → Team Settings → Drains):
 
 - **Logs** → `https://<production domain>/api/vercel-drain` (JSON, sources Functions, Edge and Firewall,
-  production only, with a custom header `x-paintapp-drain-secret: <VERCEL_DRAIN_SECRET>`). Vercel can't send
+  production only, with a 0%-sampling rule for the path prefix `/api/vercel-drain` and a custom header
+  `x-paintapp-drain-secret: <VERCEL_DRAIN_SECRET>`). Vercel can't send
   logs as OTLP, so `api/_lib/vercel-drain.js` (resource `vercel-drain` on `api/me.js`) checks the secret,
   keeps production records, drops query strings, replaces ids in paths with `:id`, drops client IP, user
   agent and referer, redacts emails, phone numbers and tokens in messages, tags crashes, timeouts and
