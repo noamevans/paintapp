@@ -404,7 +404,12 @@ async function bootstrapApp() {
   nav.hidden = false;
   applyBusinessBranding(me.business);
 
-  await migrateLocalDataToServer();
+  try {
+    await migrateLocalDataToServer();
+  } catch (e) {
+    // A failed one-time import must not prevent this business's server data from loading.
+    console.error('Local data migration did not complete; continuing with server data:', e);
+  }
   await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders(), fetchTasks(), fetchShifts()]);
   await Promise.all([fetchJobTicketSummaries(), fetchAllJobRounds()]);
   renderAll();
@@ -1077,13 +1082,13 @@ let doneJobsExpanded = false;
 function byDateTime(a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); }
 
 function renderJobs() {
-  const ongoing = state.jobs.filter(j => j.status === 'ongoing').sort(byDateTime);
-  const upcoming = state.jobs.filter(j => j.status === 'upcoming').sort(byDateTime);
+  const activeJobs = state.jobs.filter(j => j.status !== 'completed').sort(byDateTime);
+  const ongoing = activeJobs.filter(j => j.status === 'ongoing');
+  const upcoming = activeJobs.filter(j => j.status === 'upcoming');
   const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
 
-  if (isEventBusiness()) renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', [...ongoing, ...upcoming].sort(byDateTime));
-  else renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing);
-  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', upcoming);
+  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', isEventBusiness() ? activeJobs : ongoing);
+  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', isEventBusiness() ? [] : upcoming);
 
   document.getElementById('doneJobsCount').textContent = done.length;
   document.getElementById('doneJobsList').innerHTML = done.map(renderDoneJobRow).join('');
