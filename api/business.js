@@ -2,7 +2,7 @@ const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setActiveBusiness } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
-const { checkImage, RASTER_IMAGE_TYPES } = require('./_lib/validate');
+const { checkImage, isUuid, RASTER_IMAGE_TYPES } = require('./_lib/validate');
 const { requireSuperAdmin } = require('./_lib/admin');
 const { handleAdminResource } = require('./_lib/admin-dashboard');
 
@@ -67,8 +67,16 @@ module.exports = withTracing('business', async (req, res) => {
   if (req.query.view === 'manifest') return handleManifest(req, res);
 
   if (typeof req.query.resource === 'string' && req.query.resource.startsWith('admin-')) {
+    // Session and admin check first, so a forged cookie still logs session.invalid and a
+    // refusal is still a logged 403. That lookup only uses the verified session's user id.
     const adminUser = await requireSuperAdmin(req, res);
     if (!adminUser) return;
+    // admin-findings/:id and admin-product/:id: a non-uuid id can't match a row, and Postgres
+    // would reject it with a 500.
+    if (req.query.id !== undefined && !isUuid(req.query.id)) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
     await handleAdminResource(req, res, req.query.resource, adminUser);
     return;
   }
@@ -91,7 +99,7 @@ module.exports = withTracing('business', async (req, res) => {
     // refused switch is logged as authz.denied with their business and role.
     const current = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
     setRequestIdentity(req, { userId, business: current });
-    const business = businessId ? await getBusinessForUser(userId, businessId) : null;
+    const business = isUuid(businessId) ? await getBusinessForUser(userId, businessId) : null;
     if (!business || business.id !== businessId) {
       res.status(403).json({ error: 'Not a member of this business' });
       return;

@@ -24,16 +24,32 @@ function redactEvent(event) {
   const type = event.attributes['exception.type'];
   return { ...event, attributes: type === undefined ? {} : { 'exception.type': type } };
 }
+// The pg instrumentation records a failed query as an exception event whose message is its
+// own fixed text, "PostgreSQL error of type '<name>' occurred (code: <SQLSTATE>)". The SQLSTATE
+// (e.g. 22P02, invalid input syntax) is what tells the cause apart, so it's kept as
+// db.response.status_code before the message is dropped. Only a five-character
+// [0-9A-Z] code can match, so nothing a user typed can come through.
+const PG_ERROR_MESSAGE = /^PostgreSQL error of type '[^']*' occurred \(code: ([0-9A-Z]{5})\)$/;
+function sqlStateOf(events) {
+  for (const event of events || []) {
+    if (event.name !== 'exception' || !event.attributes) continue;
+    const m = PG_ERROR_MESSAGE.exec(String(event.attributes['exception.message'] || ''));
+    if (m) return m[1];
+  }
+  return undefined;
+}
+function redactSpan(span) {
+  const copy = Object.create(span);
+  copy.status = { ...span.status, message: safeErrorText(span.status) };
+  copy.events = (span.events || []).map(redactEvent);
+  const sqlState = sqlStateOf(span.events);
+  if (sqlState) copy.attributes = { ...span.attributes, 'db.response.status_code': sqlState };
+  return copy;
+}
 function redacting(exporter) {
   return {
     export(spans, done) {
-      const clean = spans.map((span) => {
-        const copy = Object.create(span);
-        copy.status = { ...span.status, message: safeErrorText(span.status) };
-        copy.events = span.events.map(redactEvent);
-        return copy;
-      });
-      exporter.export(clean, done);
+      exporter.export(spans.map(redactSpan), done);
     },
     shutdown: () => exporter.shutdown(),
     forceFlush: () => (exporter.forceFlush ? exporter.forceFlush() : Promise.resolve())
@@ -280,4 +296,4 @@ function securityEvent(req, name, attrs = {}, severity = 'INFO') {
   }
 }
 
-module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity, REWRITTEN_ROUTES };
+module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity, REWRITTEN_ROUTES, redactSpan };

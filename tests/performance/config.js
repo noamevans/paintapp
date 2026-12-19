@@ -1,3 +1,5 @@
+import { isProductionHost } from './host-guard.mjs';
+
 export const BASE_URL = __ENV.BASE_URL;
 
 if (!BASE_URL) {
@@ -11,8 +13,8 @@ const match = BASE_URL.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i);
 if (!match || match[1].includes('@')) {
   throw new Error('BASE_URL must be an absolute HTTP or HTTPS URL without credentials.');
 }
-const hostname = match[1].replace(/:\d+$/, '').toLowerCase();
-if (hostname === 'paintapp-kohl.vercel.app') {
+const hostname = match[1].replace(/:\d+$/, '');
+if (isProductionHost(hostname)) {
   throw new Error('Performance tests are blocked against the production hostname.');
 }
 

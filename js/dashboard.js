@@ -211,6 +211,10 @@ function applyTerminology() {
   document.getElementById('canEditLabelText').textContent = `אפשרות להוסיף ולערוך ${t('פרויקטים')}, משימות ותזכורות`;
   const dpHint = document.getElementById('datePickerHint');
   if (dpHint) dpHint.textContent = `נקודה מתחת ליום = כבר יש בו ${t('פרויקט')} מתוכנן`;
+  document.querySelector('#ongoingJobsGroup .job-group-head h3').textContent = eventMode ? 'אירועים' : 'בעבודה כעת';
+  document.getElementById('ongoingJobsGroup').hidden = false;
+  document.getElementById('upcomingJobsGroup').hidden = eventMode;
+  document.getElementById('doneJobsLabel').textContent = eventMode ? 'אירועים קודמים' : `${t('פרויקטים')} שהושלמו`;
 }
 
 function applyRoleGating() {
@@ -404,7 +408,12 @@ async function bootstrapApp() {
   nav.hidden = false;
   applyBusinessBranding(me.business);
 
-  await migrateLocalDataToServer();
+  try {
+    await migrateLocalDataToServer();
+  } catch (e) {
+    // A failed one-time import must not prevent this business's server data from loading.
+    console.error('Local data migration did not complete; continuing with server data:', e);
+  }
   await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders(), fetchTasks(), fetchShifts()]);
   await Promise.all([fetchJobTicketSummaries(), fetchAllJobRounds()]);
   renderAll();
@@ -1077,12 +1086,15 @@ let doneJobsExpanded = false;
 function byDateTime(a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); }
 
 function renderJobs() {
-  const ongoing = state.jobs.filter(j => j.status === 'ongoing').sort(byDateTime);
-  const upcoming = state.jobs.filter(j => j.status === 'upcoming').sort(byDateTime);
+  const activeJobs = state.jobs.filter(j => j.status !== 'completed').sort(byDateTime);
+  const ongoing = activeJobs.filter(j => j.status === 'ongoing');
+  const upcoming = activeJobs.filter(j => j.status === 'upcoming');
   const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
 
-  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing);
-  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', upcoming);
+  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', isEventBusiness() ? activeJobs : ongoing);
+  // Treat legacy/unrecognized non-completed statuses as upcoming so existing service jobs
+  // remain visible instead of disappearing between the status-specific groups.
+  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', isEventBusiness() ? [] : activeJobs.filter(j => j.status !== 'ongoing'));
 
   document.getElementById('doneJobsCount').textContent = done.length;
   document.getElementById('doneJobsList').innerHTML = done.map(renderDoneJobRow).join('');
@@ -1484,8 +1496,9 @@ async function fetchJobs() {
   try {
     const res = await fetch('/api/jobs');
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Projects request failed (${res.status})`);
     state.jobs = data.jobs || [];
-  } catch (e) { /* keep whatever was already in state.jobs */ }
+  } catch (e) { console.error('Could not load projects:', e); }
 }
 
 async function fetchExpenses() {
@@ -1500,8 +1513,9 @@ async function fetchQuotes() {
   try {
     const res = await fetch('/api/quotes');
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Quotes request failed (${res.status})`);
     state.quotes = data.quotes || [];
-  } catch (e) { /* keep whatever was already in state.quotes */ }
+  } catch (e) { console.error('Could not load quotes:', e); }
 }
 
 async function fetchShifts() {
@@ -1814,18 +1828,27 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
     };
     let newJobId = null;
     if (id) {
-      await fetch(`/api/jobs/${id}`, {
+      const res = await fetch(`/api/jobs/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן היה לשמור את הפרויקט. נסו שוב.');
+        return;
+      }
     } else {
       const res = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
-      const created = await res.json();
+      const created = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(created.error || 'לא ניתן היה ליצור את הפרויקט. נסו שוב.');
+        return;
+      }
       newJobId = created.job?.id || null;
     }
     if (newJobId && isEventBusiness()) {
@@ -2287,17 +2310,27 @@ document.getElementById('quoteForm').addEventListener('submit', async (e) => {
       lines
     };
     if (id) {
-      await fetch(`/api/quotes/${id}`, {
+      const res = await fetch(`/api/quotes/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן היה לשמור את הצעת המחיר. נסו שוב.');
+        return;
+      }
     } else {
-      await fetch('/api/quotes', {
+      const res = await fetch('/api/quotes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן היה ליצור את הצעת המחיר. נסו שוב.');
+        return;
+      }
     }
     await fetchQuotes();
     closeModals();
@@ -2957,6 +2990,12 @@ document.getElementById('ticketsEventSelect').addEventListener('change', (e) => 
   updateTicketsEventPickerMeta();
   loadTicketsPage();
 });
+document.querySelector('.event-picker').addEventListener('click', (e) => {
+  if (e.target.closest('select')) return;
+  const select = document.getElementById('ticketsEventSelect');
+  if (typeof select.showPicker === 'function') select.showPicker();
+  else select.focus();
+});
 
 let ticketsLatestSummary = null;
 let ticketsExtendedOpen = false;
@@ -3559,6 +3598,14 @@ function artistLinkRowHtml(link = '') {
 }
 
 function artistLineRowHtml(artist = {}) {
+  const links = artist.links || [];
+  if (artist.savedView) return `<div class="artist-line-row artist-line-saved">
+    ${artist.photoDataUrl ? `<img class="artist-line-avatar-img" src="${escapeHtml(artist.photoDataUrl)}" alt="">` : `<span class="artist-saved-avatar">${escapeHtml((artist.name || '?').slice(0,1))}</span>`}
+    <strong class="artist-saved-name">${escapeHtml(artist.name || '')}</strong><span class="artist-saved-time">${escapeHtml(artist.startTime || '—')}</span>
+    <button type="button" class="icon-btn icon-btn-xs" data-action="edit-artist" aria-label="עריכת אמן" title="עריכה">${ICONS.edit}</button>
+    <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="remove-artist" aria-label="הסרת אמן" title="הסרה">${ICONS.trash}</button>
+    ${links.map((url, i) => `<a class="icon-btn icon-btn-xs" href="${escapeHtml(url)}" target="_blank" rel="noopener" aria-label="קישור ${i+1}" title="פתיחת קישור">${ICONS.link}</a>`).join('')}
+  </div>`;
   return `
     <div class="artist-line-row">
       <div class="artist-line-top">
@@ -3569,8 +3616,9 @@ function artistLineRowHtml(artist = {}) {
           <input type="file" accept="image/*" class="artist-line-photo-input" hidden>
         </label>
         <input type="text" class="artist-line-name" placeholder="שם האמן/ית" value="${escapeHtml(artist.name || '')}">
-        <input type="time" class="artist-line-time" title="שעת הופעה" value="${artist.startTime || ''}">
+        <input type="time" class="artist-line-time" title="שעת הופעה" value="${escapeHtml(artist.startTime || '')}">
         <button type="button" class="quote-line-remove" data-action="remove-artist" title="הסרת אמן" aria-label="הסרת אמן">✕</button>
+        <button type="button" class="icon-btn icon-btn-xs artist-finalize-btn" data-action="finalize-artist" title="סיום עריכה" aria-label="סיום עריכה">${ICONS.check}</button>
       </div>
       <div class="artist-line-links">${(artist.links || []).map(artistLinkRowHtml).join('')}</div>
       <button type="button" class="artist-line-add-link" data-action="add-artist-link">${ICONS.link} הוספת קישור</button>
@@ -3591,6 +3639,19 @@ async function loadArtistsIntoModal(jobId) {
 }
 
 function handleArtistLineClick(e) {
+  if (e.target.closest('[data-action="edit-artist"]')) {
+    const row = e.target.closest('.artist-line-row');
+    const artist = { name: row.querySelector('.artist-saved-name').textContent, startTime: row.querySelector('.artist-saved-time').textContent, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('a')].map(a => a.href) };
+    row.outerHTML = artistLineRowHtml(artist);
+    return;
+  }
+  if (e.target.closest('[data-action="finalize-artist"]')) {
+    const row = e.target.closest('.artist-line-row');
+    const artist = { name: row.querySelector('.artist-line-name').value.trim(), startTime: row.querySelector('.artist-line-time').value, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean) };
+    if (!artist.name) { row.querySelector('.artist-line-name').focus(); return; }
+    row.outerHTML = artistLineRowHtml({ ...artist, savedView: true });
+    return;
+  }
   if (e.target.closest('[data-action="remove-artist"]')) {
     e.target.closest('.artist-line-row').remove();
     return;
