@@ -34,21 +34,29 @@ export function App() {
   const byRoute = useQuery('requestsByRoute', opts), latByRoute = useQuery('latencyByRoute', opts);
   const slow = useQuery('slowQueries', opts), cron = useQuery('cronRuns', opts);
 
+  // A row with no value says "nothing recorded" only when its query succeeded;
+  // a failed query means the number is unavailable, not that nothing happened.
+  const failed = (what: string): Row => ({ level: 'idle', headline: `${what} unavailable`, detail: 'The query failed; try refreshing.' });
+
   // Page loading
   let loadRow: Row = loading;
   if (isSettled(lcp, ttfb, loads)) {
     const v = lastValue(lcp), t = lastValue(ttfb), n = lastValue(loads);
-    loadRow = v === undefined
-      ? { level: 'idle', headline: 'No page loads recorded', detail: 'Nobody opened the app in this time range.' }
-      : { level: grade(v, 2500, 4000),
+    const loadCount = loads.state === 'error' ? 'page loads unavailable' : `${n ?? 0} page loads`;
+    loadRow = v !== undefined ? { level: grade(v, 2500, 4000),
           headline: { ok: `Pages show their content in ${fmtMs(v)}`, warn: `Pages are slowish to show content (${fmtMs(v)})`, bad: `Pages are slow to show content (${fmtMs(v)})` }[grade(v, 2500, 4000) as 'ok'],
-          detail: `LCP p75 ${fmtMs(v)} · server first byte ${fmtMs(t)} · ${n ?? 0} page loads` };
+          detail: `LCP p75 ${fmtMs(v)} · server first byte ${fmtMs(t)} · ${loadCount}` }
+      : lcp.state === 'error' ? { ...failed('Page-load timing'), detail: `The LCP query failed · ${loadCount}` }
+      : n ? { level: 'idle', headline: 'Page-load timing unavailable', detail: `${n} page loads, but no LCP sample yet` }
+      : loads.state === 'error' ? failed('Page-load data')
+      : { level: 'idle', headline: 'No page loads recorded', detail: 'Nobody opened the app in this time range.' };
   }
   // Responsiveness
   let tapRow: Row = loading;
   if (isSettled(inp)) {
     const v = lastValue(inp);
-    tapRow = v === undefined
+    tapRow = v === undefined && inp.state === 'error' ? failed('Tap timing')
+      : v === undefined
       ? { level: 'idle', headline: 'No taps recorded yet', detail: 'Measured when people tap or click.' }
       : { level: grade(v, 200, 500),
           headline: { ok: `Taps respond in ${fmtMs(v)}`, warn: `Taps feel a bit sluggish (${fmtMs(v)})`, bad: `Taps feel slow (${fmtMs(v)})` }[grade(v, 200, 500) as 'ok'],
@@ -58,7 +66,8 @@ export function App() {
   let shiftRow: Row = loading;
   if (isSettled(cls)) {
     const v = lastValue(cls);
-    shiftRow = v === undefined
+    shiftRow = v === undefined && cls.state === 'error' ? failed('Layout-shift data')
+      : v === undefined
       ? { level: 'idle', headline: 'No page loads recorded', detail: '' }
       : { level: grade(v, 0.1, 0.25),
           headline: { ok: 'Pages stay put while loading', warn: 'Pages shift a little while loading', bad: 'Pages jump around while loading' }[grade(v, 0.1, 0.25) as 'ok'],
@@ -68,7 +77,8 @@ export function App() {
   let deviceRow: Row = loading;
   if (isSettled(bApi)) {
     const v = lastValue(bApi);
-    deviceRow = v === undefined
+    deviceRow = v === undefined && bApi.state === 'error' ? failed('API timing')
+      : v === undefined
       ? { level: 'idle', headline: 'No API calls recorded', detail: '' }
       : { level: grade(v, 1000, 3000),
           headline: { ok: `Data loads in ${fmtMs(v)} on users' devices`, warn: `Data is slowish to load (${fmtMs(v)})`, bad: `Data is slow to load (${fmtMs(v)})` }[grade(v, 1000, 3000) as 'ok'],
