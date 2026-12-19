@@ -1111,23 +1111,31 @@ function renderJobCard(job) {
 // before expanding), and the actions row favors ticketing shortcuts over phone/navigation.
 function renderEventCard(job) {
   const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
+  const dateLine = `${job.status === 'ongoing' ? '<span class="job-status-tag">בעבודה</span>' : ''}${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}`;
+  const head = job.coverImageDataUrl
+    ? `<div class="job-card-cover-wrap">
+        <img class="job-card-cover" src="${job.coverImageDataUrl}" alt="">
+        <div class="job-card-cover-overlay">
+          <span class="job-card-cover-date">${dateLine}</span>
+          <span class="job-card-cover-title">${escapeHtml(job.title)}</span>
+        </div>
+      </div>`
+    : `<div class="job-card-top">
+        <span class="job-card-title">${escapeHtml(job.title)}</span>
+        <span class="job-card-date">${dateLine}</span>
+      </div>`;
   return `
     <div class="job-card job-card-event" data-id="${job.id}">
-      ${job.coverImageDataUrl ? `<img class="job-card-cover" src="${job.coverImageDataUrl}" alt="">` : ''}
-      <div class="job-card-top">
-        <span class="job-card-title">${escapeHtml(job.title)}</span>
-        <span class="job-card-date">${job.status === 'ongoing' ? '<span class="job-status-tag">בעבודה</span>' : ''}${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
-      </div>
+      ${head}
+      ${renderEventMiniDashboard(job.id)}
       <div class="job-card-meta job-card-meta-compact">
         <span class="meta-item"><span class="meta-label">מיקום</span>${escapeHtml(job.location)}</span>
         ${assigned.length ? `<span class="meta-item"><span class="meta-label">צוות</span>${assigned.map(s => escapeHtml(s.name)).join(', ')}</span>` : ''}
       </div>
-      ${renderEventMiniDashboard(job.id)}
       ${renderRoundProgressBars(job.id)}
       <div class="job-card-actions" data-stop>
         <button type="button" class="icon-btn" data-action="open-tickets" title="כרטיסים" aria-label="כרטיסים">${ICONS.ticket}</button>
         <button type="button" class="icon-btn" data-action="open-sales-page" title="עמוד מכירה" aria-label="עמוד מכירה">${ICONS.linkOut}</button>
-        <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
@@ -1817,6 +1825,7 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
     if (isEventBusiness()) await fetchAllJobRounds();
     closeModals();
     renderAll();
+    returnToEventDetailIfPending();
   } finally {
     submitBtn.disabled = false;
   }
@@ -2841,7 +2850,7 @@ document.getElementById('shiftsManageList').addEventListener('click', async (e) 
 });
 
 // ---------- Ticketing (event production) ----------
-const GENDER_LABELS = { female: 'אישה', male: 'גבר', other: 'אחר' };
+const GENDER_LABELS = { female: 'אישה', male: 'גבר' };
 let ticketsJobId = null;
 let ticketsData = { categories: [], orders: [] };
 
@@ -3258,7 +3267,7 @@ function roundIsClosed(round) {
 function renderRoundProgressBars(jobId) {
   const rounds = jobRoundsCache[jobId];
   if (!rounds || !rounds.length) return '';
-  return `<div class="event-rounds-progress" data-stop>${rounds.map(r => {
+  return `<div class="event-rounds-card" data-stop><div class="event-rounds-progress">${rounds.map(r => {
     const pct = roundProgressPct(r);
     const closed = roundIsClosed(r);
     return `
@@ -3274,7 +3283,7 @@ function renderRoundProgressBars(jobId) {
         ${r.salesEnd ? `<span class="${closed ? 'round-progress-closed' : ''}">${closed ? 'המכירה נסגרה' : 'עד ' + formatDate(r.salesEnd)}</span>` : ''}
       </div>
     </div>`;
-  }).join('')}</div>`;
+  }).join('')}</div></div>`;
 }
 
 function renderJobRounds(job) {
@@ -3362,11 +3371,32 @@ function renderEventDetailRounds(job) {
   document.getElementById('eventDetailRounds').innerHTML = renderJobRounds(job);
 }
 
+function renderEventDetailHead(job) {
+  const coverImg = document.getElementById('eventDetailCoverImg');
+  if (job.coverImageDataUrl) {
+    coverImg.src = job.coverImageDataUrl;
+    coverImg.hidden = false;
+  } else {
+    coverImg.hidden = true;
+  }
+  document.getElementById('eventDetailTitle').textContent = job.title;
+  const metaParts = [`${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}`];
+  if (job.location) metaParts.push(escapeHtml(job.location));
+  document.getElementById('eventDetailMeta').innerHTML = metaParts.map(p => `<span>${p}</span>`).join('');
+  const descEl = document.getElementById('eventDetailDesc');
+  if (job.description) {
+    descEl.textContent = job.description;
+    descEl.hidden = false;
+  } else {
+    descEl.hidden = true;
+  }
+}
+
 async function openEventDetailModal(jobId) {
   const job = state.jobs.find(j => j.id === jobId);
   if (!job) return;
   eventDetailJobId = jobId;
-  document.getElementById('eventDetailTitle').textContent = `ניהול אירוע — ${job.title}`;
+  renderEventDetailHead(job);
   renderEventDetailStaffList(job);
   renderEventDetailReminders(job);
   renderEventDetailRounds(job);
@@ -3381,6 +3411,12 @@ async function openEventDetailModal(jobId) {
 document.getElementById('eventDetailModal').addEventListener('click', async (e) => {
   const job = state.jobs.find(j => j.id === eventDetailJobId);
   if (!job) return;
+
+  if (e.target.closest('[data-action="edit-event"]')) {
+    eventDetailReturnOpen = true;
+    openEditJob(job.id);
+    return;
+  }
 
   const staffChip = e.target.closest('[data-action="toggle-staff"]');
   if (staffChip) {
@@ -3475,6 +3511,7 @@ function artistLineRowHtml(artist = {}) {
           <input type="file" accept="image/*" class="artist-line-photo-input" hidden>
         </label>
         <input type="text" class="artist-line-name" placeholder="שם האמן/ית" value="${escapeHtml(artist.name || '')}">
+        <input type="time" class="artist-line-time" title="שעת הופעה" value="${artist.startTime || ''}">
         <button type="button" class="quote-line-remove" data-action="remove-artist" title="הסרת אמן" aria-label="הסרת אמן">✕</button>
       </div>
       <div class="artist-line-links">${(artist.links || []).map(artistLinkRowHtml).join('')}</div>
@@ -3529,6 +3566,7 @@ document.getElementById('artistLines').addEventListener('change', async (e) => {
 function collectArtistsFromForm() {
   return [...document.querySelectorAll('#artistLines .artist-line-row')].map(row => ({
     name: row.querySelector('.artist-line-name').value.trim(),
+    startTime: row.querySelector('.artist-line-time').value || null,
     photoDataUrl: row.querySelector('.artist-line-avatar-img')?.getAttribute('src') || null,
     links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean)
   })).filter(a => a.name);
