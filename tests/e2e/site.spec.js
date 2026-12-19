@@ -103,6 +103,27 @@ test('a job without a date does not stop the other dashboard views from renderin
   expect(errors).toEqual([]);
 });
 
+test('approving a quote with an invalid job date still creates the job', async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'approving deletes the shared seeded quote, so run it once');
+  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
+  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  page.on('dialog', dialog => dialog.dismiss());
+
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="quotes"]').click();
+  const card = page.locator('#quotesList .quote-card').filter({ hasText: 'E2E quote with bad job date' });
+  await card.locator('[data-action="approve"]').click();
+
+  const created = page.waitForResponse(response =>
+    response.url().endsWith('/api/jobs') && response.request().method() === 'POST');
+  await page.locator('#confirmOkBtn').click();
+  const response = await created;
+  expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON().date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(response.request().postDataJSON().date).not.toBe('2026-02-30');
+  await expect(card).toHaveCount(0);
+});
+
 test('the job form refuses to save a job without a date', async ({ page, context, baseURL }) => {
   const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
   await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);

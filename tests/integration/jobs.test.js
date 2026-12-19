@@ -198,6 +198,20 @@ describe('jobs API with Postgres', () => {
     expect(invalid.statusCode).toBe(400);
   });
 
+  it('accepts an empty quote job date but rejects an invalid one', async () => {
+    const lines = [{ description: 'Paint', price: 100 }];
+    const blank = await invokeQuotes({ method: 'POST', body: { title: 'Quote without date', lines } });
+    expect(blank.statusCode).toBe(200);
+    const valid = await invokeQuotes({ method: 'POST', body: { title: 'Quote with date', lines, jobDate: '2026-12-20' } });
+    expect(valid.statusCode).toBe(200);
+    for (const jobDate of ['not a date', '2026-02-30', '2026-12-20T10:00']) {
+      const created = await invokeQuotes({ method: 'POST', body: { title: 'Bad quote date', lines, jobDate } });
+      expect(created.statusCode, `POST jobDate=${jobDate}`).toBe(400);
+    }
+    const edited = await invokeQuotes({ method: 'PUT', query: { id: valid.body.quote.id }, body: { title: 'Quote with date', lines, jobDate: '2026-02-30' } });
+    expect(edited.statusCode).toBe(400);
+  });
+
   it('rejects creating or editing a job without a valid date', async () => {
     const before = await pool.query('select count(*)::int as n from jobs where business_id = $1', [businessId]);
     for (const date of [undefined, null, '', 'not a date', '2026-02-30', '2026-12-20T10:00']) {

@@ -2321,13 +2321,20 @@ function approveQuote(id) {
         location: q.location,
         contactName: q.contactName,
         contactPhone: q.contactPhone,
-        date: q.jobDate || todayISO(7),
+        // Jobs need a real date; an older quote may hold none or an invalid one.
+        date: isIsoDate(q.jobDate) ? q.jobDate : todayISO(7),
         time: '',
         price: quoteTotal(q),
         staffIds: []
       })
     });
-    const { job: newJob } = await jobRes.json();
+    const data = await jobRes.json().catch(() => ({}));
+    if (!jobRes.ok || !data.job) {
+      // Keep the quote: it's only deleted once its job exists.
+      alert(data.error || `לא ניתן היה ליצור ${t('פרויקט')} מהצעת המחיר. נסו שוב.`);
+      return;
+    }
+    const newJob = data.job;
     await patchRemindersMatching(r => r.quoteId === id, { quoteId: null, jobId: newJob.id });
     await fetch(`/api/quotes/${id}`, { method: 'DELETE' });
     await Promise.all([fetchJobs(), fetchQuotes()]);

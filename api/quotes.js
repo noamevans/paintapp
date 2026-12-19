@@ -2,7 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
-const { isUuid } = require('./_lib/validate');
+const { isUuid, isIsoDate } = require('./_lib/validate');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 
 const QUOTE_SELECT = `id, title, description, contact_name as "contactName", contact_phone as "contactPhone",
@@ -30,6 +30,11 @@ async function handleCollection(req, res, business) {
     const { title, description, contactName, contactPhone, location, validUntil, jobDate, lines } = req.body || {};
     if (!Array.isArray(lines) || lines.length === 0) {
       res.status(400).json({ error: 'At least one line is required' });
+      return;
+    }
+    // Optional, but approving the quote turns it into a job, and jobs need a real date.
+    if (jobDate && !isIsoDate(jobDate)) {
+      res.status(400).json({ error: 'Job date must be a valid date' });
       return;
     }
     const { rows } = await query(
@@ -80,6 +85,11 @@ async function handleItem(req, res, business, id) {
     const { title, description, contactName, contactPhone, location, validUntil, jobDate, lines } = req.body || {};
     if (!Array.isArray(lines) || lines.length === 0) {
       res.status(400).json({ error: 'At least one line is required' });
+      return;
+    }
+    // Optional, but approving the quote turns it into a job, and jobs need a real date.
+    if (jobDate && !isIsoDate(jobDate)) {
+      res.status(400).json({ error: 'Job date must be a valid date' });
       return;
     }
     const { rows } = await query(
