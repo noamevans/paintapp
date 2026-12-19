@@ -33,7 +33,7 @@ export const ALLOWANCES: Allowance[] = [
     used: (a: number, b: number) => a, how: "billed usage this month after the monthly credit, from Vercel's billing API; budget from limits.json, matching Vercel spend management" },
   { id: 'vercelCredit', service: 'vercel', label: "Monthly credit used", unit: 'currencyUSD', kind: 'month', quality: 'exact', alert: false, verdict: false,
     limit: 20, limitName: "credit", refs: ["vercelCredit_a"], limitRef: null,
-    used: (a: number, b: number) => Math.min(a, 20), how: "credit used: usage at list price, capped at the $20 monthly credit (beyond it is billed, see On-demand spend); not part of the overall verdict" },
+    used: (a: number, b: number) => Math.min(a, 20), how: "credit used this month, from Vercel's billing API (credit charge lines, else effective minus billed cost), capped at the $20 monthly credit; beyond it is billed, see On-demand spend. Not part of the overall verdict" },
   { id: 'vercelInvocations', service: 'vercel', label: "Function invocations", unit: 'short', kind: 'month', quality: 'exact', alert: false, verdict: true,
     limit: null, limitName: "limit", refs: ["vercelInvocations_a"], limitRef: null,
     used: (a: number, b: number) => a, how: "Vercel's billing API",

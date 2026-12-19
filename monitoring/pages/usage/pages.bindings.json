@@ -11,7 +11,7 @@
     "title": "Vercel · Monthly credit used (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [$__range]))",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_credit_usd [$__range]))",
       "queryType": "instant"
     }
   },

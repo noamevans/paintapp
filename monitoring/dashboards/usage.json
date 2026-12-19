@@ -157,7 +157,7 @@
             "uid": "grafanacloud-logs"
           },
           "hide": true,
-          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [$__range]))",
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_credit_usd [$__range]))",
           "queryType": "instant"
         },
         {
@@ -426,7 +426,7 @@
       "id": 5,
       "type": "stat",
       "title": "Vercel: used this month",
-      "description": "On-demand spend: billed usage this month after the monthly credit, from Vercel's billing API; budget from limits.json, matching Vercel spend management. Monthly credit used: credit used: usage at list price, capped at the $20 monthly credit (beyond it is billed, see On-demand spend); not part of the overall verdict. Function invocations: Vercel's billing API (until billing data arrives: ≈ API requests and cron runs recorded in traces). Active CPU: Vercel's billing API (hours) (until billing data arrives: ≈ total function run time; Vercel only counts CPU time, so the real figure is lower). Provisioned memory: Vercel's billing API (GB-hours) (until billing data arrives: ≈ function run time × 2 GB). Edge requests: Vercel's billing API (until billing data arrives: ≈ page views × 14 files, plus API calls). Data transfer: Vercel's billing API (Fast Data Transfer) (until billing data arrives: ≈ page views × 2 MB).",
+      "description": "On-demand spend: billed usage this month after the monthly credit, from Vercel's billing API; budget from limits.json, matching Vercel spend management. Monthly credit used: credit used this month, from Vercel's billing API (credit charge lines, else effective minus billed cost), capped at the $20 monthly credit; beyond it is billed, see On-demand spend. Not part of the overall verdict. Function invocations: Vercel's billing API (until billing data arrives: ≈ API requests and cron runs recorded in traces). Active CPU: Vercel's billing API (hours) (until billing data arrives: ≈ total function run time; Vercel only counts CPU time, so the real figure is lower). Provisioned memory: Vercel's billing API (GB-hours) (until billing data arrives: ≈ function run time × 2 GB). Edge requests: Vercel's billing API (until billing data arrives: ≈ page views × 14 files, plus API calls). Data transfer: Vercel's billing API (Fast Data Transfer) (until billing data arrives: ≈ page views × 2 MB).",
       "datasource": {
         "type": "datasource",
         "uid": "-- Mixed --"
@@ -455,7 +455,7 @@
             "uid": "grafanacloud-logs"
           },
           "hide": true,
-          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [$__range]))",
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_credit_usd [$__range]))",
           "queryType": "instant"
         },
         {

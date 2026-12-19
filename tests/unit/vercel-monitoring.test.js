@@ -80,16 +80,36 @@ describe('vercel log drain', () => {
 describe('vercel billed usage', () => {
   it('sums usage lines per resource and skips the plan fee', () => {
     const lines = [
-      { ChargeCategory: 'Usage', ServiceName: 'Function Invocations', ConsumedQuantity: 1200, ConsumedUnit: 'Invocations', ListCost: 0.001, BilledCost: 0 },
-      { ChargeCategory: 'Usage', ServiceName: 'Function Invocations', ConsumedQuantity: 800, ListCost: 0.001, BilledCost: 0 },
-      { ChargeCategory: 'Purchase', ServiceName: 'Pro Plan', ListCost: 20, BilledCost: 20 },
-      { ChargeCategory: 'Usage', ServiceName: 'Fast Data Transfer', ConsumedQuantity: 2.5, ConsumedUnit: 'GB', ListCost: 0.375, BilledCost: 0.1 }
+      { ChargeCategory: 'Usage', ServiceName: 'Function Invocations', ConsumedQuantity: 1200, ConsumedUnit: 'Invocations', EffectiveCost: 0.001, BilledCost: 0 },
+      { ChargeCategory: 'Usage', ServiceName: 'Function Invocations', ConsumedQuantity: 800, EffectiveCost: 0.001, BilledCost: 0 },
+      { ChargeCategory: 'Purchase', ServiceName: 'Pro Plan', EffectiveCost: 20, BilledCost: 20 },
+      { ChargeCategory: 'Usage', ServiceName: 'Fast Data Transfer', ConsumedQuantity: 2.5, ConsumedUnit: 'GB', EffectiveCost: 0.375, BilledCost: 0.1 }
     ].map((l) => JSON.stringify(l)).join('\n') + '\nnot json\n';
     const { byId, total } = summarize(lines);
     expect(byId.invocations.quantity).toBe(2000);
     expect(byId.transfer.billedUsd).toBeCloseTo(0.1);
     expect(total.billedUsd).toBeCloseTo(0.1);
-    expect(total.listUsd).toBeCloseTo(0.377);
+    expect(total.effectiveUsd).toBeCloseTo(0.377);
+  });
+
+  it('takes credit used from Credit lines when present', () => {
+    const lines = [
+      { ChargeCategory: 'Usage', ServiceName: 'Fluid Active CPU', ConsumedQuantity: 2, EffectiveCost: 12, BilledCost: 12 },
+      { ChargeCategory: 'Credit', ServiceName: 'Pro monthly credit', EffectiveCost: -12, BilledCost: -12 }
+    ].map((l) => JSON.stringify(l)).join('\n');
+    const { total } = summarize(lines);
+    expect(total.creditUsd).toBeCloseTo(12);
+    expect(total.creditSource).toBe('credit-lines');
+  });
+
+  it('derives credit used as effective minus billed when there are no Credit lines', () => {
+    const lines = [
+      { ChargeCategory: 'Usage', ServiceName: 'Fluid Active CPU', ConsumedQuantity: 2, EffectiveCost: 5, BilledCost: 1 }
+    ].map((l) => JSON.stringify(l)).join('\n');
+    const { total } = summarize(lines);
+    expect(total.creditUsd).toBeCloseTo(4);
+    expect(total.creditSource).toBe('effective-minus-billed');
+    expect(summarize('').total.creditUsd).toBe(0);
   });
 
   it('covers the month so far, through today', () => {

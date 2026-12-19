@@ -176,6 +176,12 @@ month-end projection on the page), and the usage alert rules fire at 80%.
   resource rows fall back to estimates: invocations and run time from our traces, edge requests and
   transfer from Faro page views × the weight of a page view (`pageView` in `limits.json`). The Grafana
   Vercel plugin has no usage or billing queries.
+- **Vercel credit used** is read from the billing response's `Credit` lines, or else `EffectiveCost` minus
+  `BilledCost` on usage lines (Vercel's charge schema has no `ListCost`); the log record says which
+  (`vercel.usage.credit_source`). **Not verified against a live response yet.** Once `VERCEL_BILLING_TOKEN`
+  is set, compare the Usage page's credit figure with Vercel → Settings → Billing, and look at one raw
+  line with `curl -H "Authorization: Bearer $TOKEN" "https://api.vercel.com/v1/billing/charges?teamId=$TEAM&from=<1st>&to=<tomorrow>"`
+  to confirm the credit semantics and adjust `summarize()` in `api/_lib/vercel-usage.js` if needed.
 - **Vercel budget**: keep `vercel.budgetUsd.value` equal to the budget in Vercel → Settings → Billing
   → Spend Management (`placeholder: true` means it hasn't been set yet).
 
