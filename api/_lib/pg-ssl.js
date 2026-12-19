@@ -32,7 +32,7 @@ o/bKiIz+Fq8=
 -----END CERTIFICATE-----
 `;
 
-const SSL_PARAMS = ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslpassword', 'uselibpqcompat'];
+const SSL_PARAMS = ['ssl', 'sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslpassword', 'uselibpqcompat'];
 
 function pgConnectionConfig(rawUrl) {
   if (!rawUrl) return { connectionString: rawUrl };
