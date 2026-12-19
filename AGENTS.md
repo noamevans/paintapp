@@ -50,6 +50,15 @@ project is; this file covers the rules that aren't obvious from the code.
 - The usage dashboard, the usage page's bindings and `src/usage.ts`, and the usage alert rules
   are **generated** by `scripts/gen-usage.js` from `monitoring/limits.json`. Edit those two, never
   the outputs, then run `npm run gen-usage`.
+- Alert rules are JSON in `monitoring/alerts/*-rules.json`, applied with `npm run push-alerts`. A new
+  rule group needs an entry in `GROUP_INTERVALS` in `scripts/push-alerts.js`. Grafana only alerts
+  on single numbers: a query that returns a time series (Tempo, Prometheus range) needs a
+  `reduce` step before its threshold or math, and Tempo data items need `queryType: "traceql"`.
+- Grafana reads the database only through aggregate views in the `metrics` schema (`scripts/migrate.js`),
+  as the `grafana_metrics` role. Add new business metrics as views there (counts and sums, no personal
+  columns) and never grant that role anything in `public`.
+- Background jobs report what they did by returning numbers from the `traceJob` callback: they become
+  `job.<key>` span attributes (one nested level: `job.<key>.<sub>`). Never return personal data there.
 - Backend tracing only turns on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Locally it's off,
   and the wrappers just call the handler.
 

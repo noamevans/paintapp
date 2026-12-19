@@ -1,26 +1,5 @@
-/* Super-admin dashboard: dark, high-contrast "tech" theme, scoped to this page only via a
-   second :root block (admin.css loads after style.css/dashboard.css, so it wins at equal
-   specificity). Every component below still reads the same variable names (--ink, --teal,
-   --white, etc.) — only the values change, so header/buttons/dropdowns restyle for free. */
-:root {
-  --ink: #eaeef7;
-  --ink-soft: #8991a8;
-  --teal: #2dd4bf;
-  --teal-dark: #060709;
-  --coral: #ff7a45;
-  --coral-dark: #ffab7a;
-  --peach: #2d2013;
-  --cream: #0a0b0f;
-  --sand: #171922;
-  --white: #12141c;
-  --shadow-soft: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
-  --shadow-strong: 0 20px 45px -15px rgba(0, 0, 0, 0.8);
-}
-
-/* dashboard.css hardcodes a navy body background (bypassing --cream); override it here. */
-body { background: var(--cream); }
-
-.dash-header { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+/* Super-admin dashboard: the dark palette itself lives in dashboard.css (loaded before this
+   file, shared with dashboard.html) — this file only adds admin.html-specific components. */
 .account-dropdown, .admin-card, .admin-panel, .admin-gate { border: 1px solid rgba(255, 255, 255, 0.07); }
 
 .admin-main {
