@@ -404,7 +404,12 @@ async function bootstrapApp() {
   nav.hidden = false;
   applyBusinessBranding(me.business);
 
-  await migrateLocalDataToServer();
+  try {
+    await migrateLocalDataToServer();
+  } catch (e) {
+    // A failed one-time import must not prevent this business's server data from loading.
+    console.error('Local data migration did not complete; continuing with server data:', e);
+  }
   await Promise.all([fetchStaff(), fetchJobs(), fetchExpenses(), fetchQuotes(), fetchReminders(), fetchTasks(), fetchShifts()]);
   await Promise.all([fetchJobTicketSummaries(), fetchAllJobRounds()]);
   renderAll();
