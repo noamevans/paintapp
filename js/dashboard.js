@@ -211,6 +211,10 @@ function applyTerminology() {
   document.getElementById('canEditLabelText').textContent = `אפשרות להוסיף ולערוך ${t('פרויקטים')}, משימות ותזכורות`;
   const dpHint = document.getElementById('datePickerHint');
   if (dpHint) dpHint.textContent = `נקודה מתחת ליום = כבר יש בו ${t('פרויקט')} מתוכנן`;
+  document.querySelector('#ongoingJobsGroup .job-group-head h3').textContent = eventMode ? 'אירועים' : 'בעבודה כעת';
+  document.getElementById('ongoingJobsGroup').hidden = !eventMode;
+  document.getElementById('upcomingJobsGroup').hidden = eventMode;
+  document.getElementById('doneJobsLabel').textContent = eventMode ? 'אירועים קודמים' : `${t('פרויקטים')} שהושלמו`;
 }
 
 function applyRoleGating() {
@@ -1077,7 +1081,8 @@ function renderJobs() {
   const upcoming = state.jobs.filter(j => j.status === 'upcoming').sort(byDateTime);
   const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
 
-  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing);
+  if (isEventBusiness()) renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', [...ongoing, ...upcoming].sort(byDateTime));
+  else renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing);
   renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', upcoming);
 
   document.getElementById('doneJobsCount').textContent = done.length;
@@ -2914,6 +2919,12 @@ document.getElementById('ticketsEventSelect').addEventListener('change', (e) => 
   updateTicketsEventPickerMeta();
   loadTicketsPage();
 });
+document.querySelector('.event-picker').addEventListener('click', (e) => {
+  if (e.target.closest('select')) return;
+  const select = document.getElementById('ticketsEventSelect');
+  if (typeof select.showPicker === 'function') select.showPicker();
+  else select.focus();
+});
 
 let ticketsLatestSummary = null;
 let ticketsExtendedOpen = false;
@@ -3516,6 +3527,14 @@ function artistLinkRowHtml(link = '') {
 }
 
 function artistLineRowHtml(artist = {}) {
+  const links = artist.links || [];
+  if (artist.savedView) return `<div class="artist-line-row artist-line-saved">
+    ${artist.photoDataUrl ? `<img class="artist-line-avatar-img" src="${escapeHtml(artist.photoDataUrl)}" alt="">` : `<span class="artist-saved-avatar">${escapeHtml((artist.name || '?').slice(0,1))}</span>`}
+    <strong class="artist-saved-name">${escapeHtml(artist.name || '')}</strong><span class="artist-saved-time">${escapeHtml(artist.startTime || '—')}</span>
+    <button type="button" class="icon-btn icon-btn-xs" data-action="edit-artist" aria-label="עריכת אמן" title="עריכה">${ICONS.edit}</button>
+    <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="remove-artist" aria-label="הסרת אמן" title="הסרה">${ICONS.trash}</button>
+    ${links.map((url, i) => `<a class="icon-btn icon-btn-xs" href="${escapeHtml(url)}" target="_blank" rel="noopener" aria-label="קישור ${i+1}" title="פתיחת קישור">${ICONS.link}</a>`).join('')}
+  </div>`;
   return `
     <div class="artist-line-row">
       <div class="artist-line-top">
@@ -3526,8 +3545,9 @@ function artistLineRowHtml(artist = {}) {
           <input type="file" accept="image/*" class="artist-line-photo-input" hidden>
         </label>
         <input type="text" class="artist-line-name" placeholder="שם האמן/ית" value="${escapeHtml(artist.name || '')}">
-        <input type="time" class="artist-line-time" title="שעת הופעה" value="${artist.startTime || ''}">
+        <input type="time" class="artist-line-time" title="שעת הופעה" value="${escapeHtml(artist.startTime || '')}">
         <button type="button" class="quote-line-remove" data-action="remove-artist" title="הסרת אמן" aria-label="הסרת אמן">✕</button>
+        <button type="button" class="icon-btn icon-btn-xs artist-finalize-btn" data-action="finalize-artist" title="סיום עריכה" aria-label="סיום עריכה">${ICONS.check}</button>
       </div>
       <div class="artist-line-links">${(artist.links || []).map(artistLinkRowHtml).join('')}</div>
       <button type="button" class="artist-line-add-link" data-action="add-artist-link">${ICONS.link} הוספת קישור</button>
@@ -3548,6 +3568,19 @@ async function loadArtistsIntoModal(jobId) {
 }
 
 function handleArtistLineClick(e) {
+  if (e.target.closest('[data-action="edit-artist"]')) {
+    const row = e.target.closest('.artist-line-row');
+    const artist = { name: row.querySelector('.artist-saved-name').textContent, startTime: row.querySelector('.artist-saved-time').textContent, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('a')].map(a => a.href) };
+    row.outerHTML = artistLineRowHtml(artist);
+    return;
+  }
+  if (e.target.closest('[data-action="finalize-artist"]')) {
+    const row = e.target.closest('.artist-line-row');
+    const artist = { name: row.querySelector('.artist-line-name').value.trim(), startTime: row.querySelector('.artist-line-time').value, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean) };
+    if (!artist.name) { row.querySelector('.artist-line-name').focus(); return; }
+    row.outerHTML = artistLineRowHtml({ ...artist, savedView: true });
+    return;
+  }
   if (e.target.closest('[data-action="remove-artist"]')) {
     e.target.closest('.artist-line-row').remove();
     return;
