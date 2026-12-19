@@ -106,6 +106,9 @@ test('a seeded owner session can create a job through the dashboard and API', as
     response.url().endsWith('/api/jobs') &&
     response.request().method() === 'POST'
   );
+  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(18, 20, 28)');
+  await page.locator('#jobSubmitBtn').hover();
+  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(18, 20, 28)');
   await page.locator('#jobSubmitBtn').click();
   expect((await createdResponse).status()).toBe(200);
   await expect(page.locator('#jobsList .job-card-title').filter({ hasText: title })).toBeVisible();
