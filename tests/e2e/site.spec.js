@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const jwt = require('jsonwebtoken');
+const { E2E_SESSION_TOKEN } = require('../support/e2e-session');
 
 test('public site renders in Hebrew RTL on desktop and mobile', async ({ page }) => {
   const pageErrors = [];
@@ -84,8 +84,7 @@ test('public page and sign-in gate have no critical or serious axe violations', 
 test('a job without a date does not stop the other dashboard views from rendering', async ({ page, context, baseURL }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
-  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
 
   await page.goto('/dashboard.html');
   await expect(page.locator('.dash-main')).toBeVisible();
@@ -105,8 +104,7 @@ test('a job without a date does not stop the other dashboard views from renderin
 
 test('approving a quote with an invalid job date still creates the job', async ({ page, context, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'approving deletes the shared seeded quote, so run it once');
-  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
-  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
   page.on('dialog', dialog => dialog.dismiss());
 
   await page.goto('/dashboard.html');
@@ -125,8 +123,7 @@ test('approving a quote with an invalid job date still creates the job', async (
 });
 
 test('the legacy local-data import gets past invalid job and quote dates', async ({ page, context, baseURL }, testInfo) => {
-  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
-  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
   // Both projects share the seeded business, so keep titles distinct.
   const suffix = testInfo.project.name;
   await page.addInitScript(({ suffix }) => {
@@ -148,8 +145,7 @@ test('the legacy local-data import gets past invalid job and quote dates', async
 });
 
 test('the job form refuses to save a job without a date', async ({ page, context, baseURL }) => {
-  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
-  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
   let posted = false;
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().endsWith('/api/jobs')) posted = true;
@@ -174,13 +170,9 @@ test('the job form refuses to save a job without a date', async ({ page, context
 });
 
 test('a seeded owner session can create a job through the dashboard and API', async ({ page, context, baseURL }, testInfo) => {
-  const session = jwt.sign(
-    { userId: '30000000-0000-4000-8000-000000000001' },
-    process.env.SESSION_SECRET
-  );
   await context.addCookies([{
-    name: 'session',
-    value: session,
+    name: 'sid',
+    value: E2E_SESSION_TOKEN,
     url: baseURL,
     httpOnly: true,
     sameSite: 'Lax'
@@ -224,4 +216,114 @@ test('a seeded owner session can create a job through the dashboard and API', as
   await page.locator('#jobSubmitBtn').click();
   expect((await createdResponse).status()).toBe(200);
   await expect(page.locator('#jobsList .job-card-title').filter({ hasText: title })).toBeVisible();
+});
+
+test('a signed-in owner keeps the account menu and can cancel an invite link', async ({ page, context, baseURL }, testInfo) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+  // Google's sign-in script loads on its own schedule; once it has initialised, the header must
+  // still show the signed-in account menu, not the sign-in button. (Skipped if it can't load.)
+  await page.waitForFunction(() => window.google?.accounts?.id, null, { timeout: 10000 }).catch(() => {});
+  await expect(page.locator('#accountMenuWrap')).toBeVisible();
+  await expect(page.locator('#googleSignInBtn')).toBeHidden();
+  await page.locator('#accountMenuToggle').click();
+  await expect(page.locator('#signOutEverywhereBtn')).toBeVisible();
+  await page.locator('#accountMenuToggle').click();
+
+  await page.evaluate(() => openModal('staff'));
+  await page.locator('#staffForm [name="name"]').fill(`E2E invitee ${testInfo.project.name} ${Date.now()}`);
+  await page.locator('#staffForm button[type="submit"]').click();
+  await expect(page.locator('#inviteModal')).toBeVisible();
+  const link = await page.locator('#inviteLinkInput').inputValue();
+  expect(link).toContain('/dashboard.html?invite=');
+
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('הקישור בוטל');
+  await expect(page.locator('#inviteWhatsappBtn')).toBeHidden();
+  await expect(page.locator('#inviteLinkLabel')).toBeHidden();
+
+  // The cancelled link is refused by the server.
+  const token = new URL(link).searchParams.get('invite');
+  const redeem = await page.request.post('/api/invites?action=redeem', { data: { token } });
+  expect(redeem.status()).toBe(410);
+  expect((await redeem.json()).reason).toBe('revoked');
+  expect(pageErrors).toEqual([]);
+});
+
+test('the admin page loads without script errors, so Google sign-in can start', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/admin.html');
+  await page.waitForLoadState('load');
+  // admin.html shares js/auth.js with the dashboard but has none of its dashboard-only controls.
+  expect(pageErrors).toEqual([]);
+});
+
+test('offline, logging out and cancelling an invite keep the user signed in and able to retry', async ({ page, context, baseURL }, testInfo) => {
+  const dialogs = [];
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.accept(); });
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+  await page.waitForFunction(() => window.google?.accounts?.id, null, { timeout: 10000 }).catch(() => {});
+
+  await page.route('**/api/auth?action=logout', route => route.abort('internetdisconnected'));
+  await page.locator('#accountMenuToggle').click();
+  await page.locator('#signOutBtn').click();
+  await expect.poll(() => dialogs.length).toBe(1);
+  expect(dialogs[0]).toContain('לא התנתקת');
+  await expect(page.locator('#accountMenuWrap')).toBeVisible();
+  await expect(page.locator('#authGateView')).toBeHidden();
+
+  await page.evaluate(() => openModal('staff'));
+  await page.locator('#staffForm [name="name"]').fill(`E2E offline ${testInfo.project.name} ${Date.now()}`);
+  await page.locator('#staffForm button[type="submit"]').click();
+  await expect(page.locator('#inviteModal')).toBeVisible();
+  await page.route('**/api/invites?action=revoke', route => route.abort('internetdisconnected'));
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect.poll(() => dialogs.length).toBe(2);
+  await expect(page.locator('#inviteRevokeBtn')).toBeEnabled();
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('ביטול הקישור');
+
+  // Back online, the retry goes through.
+  await page.unroute('**/api/invites?action=revoke');
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('הקישור בוטל');
+});
+
+test('a late cancel response for an old invite leaves a newer invite link untouched', async ({ page, context, baseURL }, testInfo) => {
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+  const addInvitee = async label => {
+    await page.evaluate(() => openModal('staff'));
+    await page.locator('#staffForm [name="name"]').fill(`E2E ${label} ${testInfo.project.name} ${Date.now()}`);
+    await page.locator('#staffForm button[type="submit"]').click();
+    await expect(page.locator('#inviteModal')).toBeVisible();
+    return page.locator('#inviteLinkInput').inputValue();
+  };
+
+  await addInvitee('first');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/invites?action=revoke', async route => { await held; await route.continue(); });
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  // Close while the cancellation is still in flight, and invite someone else.
+  await page.locator('#inviteModal [data-close]').click();
+  const secondLink = await addInvitee('second');
+
+  release();
+  await page.waitForResponse('**/api/invites?action=revoke');
+  await page.waitForTimeout(200);
+  await expect(page.locator('#inviteLinkInput')).toHaveValue(secondLink);
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('ביטול הקישור');
+  await expect(page.locator('#inviteRevokeBtn')).toBeEnabled();
+  await expect(page.locator('#inviteWhatsappBtn')).toBeVisible();
 });

@@ -6,7 +6,9 @@
 const { query } = require('./db');
 
 const STALE_PHOTO_DAYS = 90;
-const STALE_INVITE_DAYS = 30;
+// Invites expire after 7 days (api/invites.js), so a link that is still usable after that
+// means expiry isn't working (or someone extended it by hand).
+const STALE_INVITE_DAYS = 7;
 
 // Re-detecting the same condition touches the existing row (and reopens it if it had been
 // marked resolved) instead of creating duplicates, since (category, title) is unique.
@@ -56,14 +58,15 @@ async function runPrivacyAudit() {
   const { rows: inviteRows } = await query(
     `select count(*)::int as cnt
      from business_invites
-     where used_at is null and created_at < now() - $1 * interval '1 day'`,
+     where used_at is null and revoked_at is null and expires_at > now()
+       and created_at < now() - $1 * interval '1 day'`,
     [STALE_INVITE_DAYS]
   );
   if (inviteRows[0].cnt > 0) {
-    const title = 'Stale unused invite links';
+    const title = 'Invite links still usable past their expiry';
     activeTitles.push(title);
-    await upsertFinding('privacy', 'info', title,
-      `${inviteRows[0].cnt} business invite link(s) are unused and older than ${STALE_INVITE_DAYS} days. Each is a standing way to join a business — consider revoking them.`);
+    await upsertFinding('privacy', 'warning', title,
+      `${inviteRows[0].cnt} business invite link(s) are older than ${STALE_INVITE_DAYS} days and can still be redeemed. Invites should expire after ${STALE_INVITE_DAYS} days; each of these is a standing way to join a business, so cancel them and check why they didn't expire.`);
     stats.inviteFindings = inviteRows[0].cnt;
   }
 

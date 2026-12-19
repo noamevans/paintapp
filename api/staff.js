@@ -553,7 +553,7 @@ async function handleTickets(req, res, business) {
     // no pricing, only ticket validity, matching the trust level of shift clock-in.
     const { code } = req.body || {};
     if (!code) { res.status(400).json({ error: 'code is required' }); return; }
-    const userId = getUserIdFromRequest(req);
+    const userId = await getUserIdFromRequest(req);
     const { rows } = await query(
       `select t.id, t.code, t.checked_in_at as "checkedInAt", c.name as "categoryName", o.buyer_name as "buyerName"
        from tickets t
@@ -624,7 +624,7 @@ async function handleGuests(req, res, business) {
   }
 
   if (req.method === 'PATCH' && req.query.action === 'checkin') {
-    const userId = getUserIdFromRequest(req);
+    const userId = await getUserIdFromRequest(req);
     const { rows } = await query(
       `update ticket_guests set checked_in_at = now(), checked_in_by = $3
        where id = $1 and business_id = $2 and checked_in_at is null
@@ -904,7 +904,7 @@ async function handleArtists(req, res, business) {
 }
 
 module.exports = withTracing('staff', async (req, res) => {
-  const userId = getUserIdFromRequest(req);
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
     return;
@@ -918,7 +918,7 @@ module.exports = withTracing('staff', async (req, res) => {
     res.status(404).json({ error: 'Not found' });
     return;
   }
-  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  const business = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });

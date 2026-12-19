@@ -133,7 +133,7 @@ async function handleItem(req, res, business, id) {
 }
 
 module.exports = withTracing('tasks', async (req, res) => {
-  const userId = getUserIdFromRequest(req);
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
     return;
@@ -145,7 +145,7 @@ module.exports = withTracing('tasks', async (req, res) => {
     res.status(404).json({ error: 'Not found' });
     return;
   }
-  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  const business = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });

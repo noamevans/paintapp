@@ -210,7 +210,7 @@
       "id": 4,
       "type": "stat",
       "title": "Invalid sessions",
-      "description": "Requests that carried a session cookie that did not verify (expired, forged or malformed).",
+      "description": "Requests that carried a session cookie that matched no live session (expired, revoked, unknown or malformed).",
       "datasource": {
         "type": "loki",
         "uid": "${DS_LOKI}"
@@ -276,7 +276,7 @@
       "id": 5,
       "type": "stat",
       "title": "Forged cookies",
-      "description": "Session cookies with a bad signature. These should be 0: anything else means someone is tampering with cookies or SESSION_SECRET changed.",
+      "description": "Session tokens the server never issued. These should be 0: anything else means someone is guessing or forging session cookies.",
       "datasource": {
         "type": "loki",
         "uid": "${DS_LOKI}"
@@ -295,7 +295,7 @@
             "uid": "${DS_LOKI}"
           },
           "queryType": "instant",
-          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=~\"$env\"} | app_security=\"true\" | event_name=~\"session.invalid\" | app_reason=\"bad_signature\" [$__range])) or vector(0)"
+          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=~\"$env\"} | app_security=\"true\" | event_name=~\"session.invalid\" | app_reason=\"unknown\" [$__range])) or vector(0)"
         }
       ],
       "fieldConfig": {
@@ -548,7 +548,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Invalid sessions by reason",
-      "description": "expired is routine (30-day cookie). bad_signature means a forged/tampered cookie.",
+      "description": "expired is routine (30 days idle or 90 days after sign-in). revoked follows a logout on another device. unknown means a token the server never issued: guessed or forged.",
       "datasource": {
         "type": "loki",
         "uid": "${DS_LOKI}"

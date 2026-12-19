@@ -1,9 +1,8 @@
-const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const { assertDisposableDatabase } = require('../support/test-database');
+const { createTestSession } = require('../support/sessions');
 
 assertDisposableDatabase();
-process.env.SESSION_SECRET ||= 'integration-test-session-secret';
 const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 const handler = require('../../api/jobs');
 const expensesHandler = require('../../api/expenses');
@@ -26,13 +25,13 @@ let otherStaffId;
 let privateJobId;
 const other = {};
 
-function invokeWith(endpoint, { userId = ownerId, method = 'GET', body, query = {}, anonymous = false } = {}) {
-  const token = anonymous ? null : jwt.sign({ userId }, process.env.SESSION_SECRET);
+async function invokeWith(endpoint, { userId = ownerId, method = 'GET', body, query = {}, anonymous = false } = {}) {
+  const session = anonymous ? null : await createTestSession(pool, userId);
   const req = {
     method,
     body,
     query,
-    headers: token ? { cookie: `session=${token}` } : {}
+    headers: session ? { cookie: session.cookie } : {}
   };
   const response = {
     headers: {},

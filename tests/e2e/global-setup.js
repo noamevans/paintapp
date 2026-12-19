@@ -1,5 +1,7 @@
 const { Pool } = require('pg');
 const { assertDisposableDatabase } = require('../support/test-database');
+const { createTestSession } = require('../support/sessions');
+const { E2E_SESSION_TOKEN } = require('../support/e2e-session');
 
 const userId = '30000000-0000-4000-8000-000000000001';
 const businessId = '40000000-0000-4000-8000-000000000001';
@@ -12,6 +14,8 @@ module.exports = async () => {
     await pool.query('delete from jobs where business_id = $1', [businessId]);
     await pool.query('delete from quotes where business_id = $1', [businessId]);
     await pool.query('delete from expenses where business_id = $1', [businessId]);
+    await pool.query('delete from business_invites where business_id = $1', [businessId]);
+    await pool.query('delete from staff where business_id = $1', [businessId]);
     await pool.query('delete from business_members where business_id = $1', [businessId]);
     await pool.query('delete from businesses where id = $1', [businessId]);
     await pool.query('delete from users where id = $1', [userId]);
@@ -27,6 +31,7 @@ module.exports = async () => {
       'insert into business_members (business_id, user_id, role) values ($1, $2, $3)',
       [businessId, userId, 'owner']
     );
+    await createTestSession(pool, userId, { businessId, token: E2E_SESSION_TOKEN });
     // Regression fixture: a job saved without a date used to throw in formatDate() and
     // stop every view after the job list from rendering (2026-12-19).
     await pool.query(

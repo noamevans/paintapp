@@ -2,14 +2,12 @@
 require('./telemetry');
 const { Pool } = require('pg');
 const { attachDatabasePool } = require('@vercel/functions');
+const { pgConnectionConfig } = require('./pg-ssl');
 
 // Reuse a single pool across warm serverless invocations instead of opening
 // a new connection per request.
 function connectionOptions() {
-  return {
-    connectionString: (process.env.POSTGRES_URL || '').replace('sslmode=require', 'sslmode=no-verify'),
-    ssl: process.env.POSTGRES_SSL === 'false' ? false : { rejectUnauthorized: false }
-  };
+  return pgConnectionConfig(process.env.POSTGRES_URL);
 }
 
 let pool;

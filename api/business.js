@@ -1,5 +1,5 @@
 const { query, withTransaction } = require('./_lib/db');
-const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
+const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setActiveBusiness } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
 const { checkImage, isUuid, RASTER_IMAGE_TYPES } = require('./_lib/validate');
@@ -14,8 +14,8 @@ const DEFAULT_ICONS = [
 ];
 
 async function handleLogo(req, res) {
-  const userId = getUserIdFromRequest(req);
-  const business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
+  const userId = await getUserIdFromRequest(req);
+  const business = userId ? await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req)) : null;
   if (!business || !business.logo_data_url) {
     res.status(404).end();
     return;
@@ -36,8 +36,8 @@ async function handleLogo(req, res) {
 }
 
 async function handleManifest(req, res) {
-  const userId = getUserIdFromRequest(req);
-  const business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
+  const userId = await getUserIdFromRequest(req);
+  const business = userId ? await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req)) : null;
 
   const icons = business && business.logo_data_url
     ? [{ src: '/api/business?view=logo', sizes: 'any', type: 'image/png', purpose: 'any maskable' }]
@@ -81,7 +81,7 @@ module.exports = withTracing('business', async (req, res) => {
     return;
   }
 
-  const userId = getUserIdFromRequest(req);
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
     return;
@@ -97,7 +97,7 @@ module.exports = withTracing('business', async (req, res) => {
     const { businessId } = req.body || {};
     // Attribute the request to the caller's current (verified) business first, so a
     // refused switch is logged as authz.denied with their business and role.
-    const current = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+    const current = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
     setRequestIdentity(req, { userId, business: current });
     const business = isUuid(businessId) ? await getBusinessForUser(userId, businessId) : null;
     if (!business || business.id !== businessId) {
@@ -106,7 +106,7 @@ module.exports = withTracing('business', async (req, res) => {
     }
     setRequestIdentity(req, { userId, business });
     securityEvent(req, 'business.switched', { 'app.business.from_id': current ? String(current.id) : '' });
-    setSessionCookie(res, userId, business.id);
+    await setActiveBusiness(req, business.id);
     res.status(200).json({ business });
     return;
   }
@@ -144,13 +144,13 @@ module.exports = withTracing('business', async (req, res) => {
     setRequestIdentity(req, { userId, business: { id: business.id, role: 'owner' } });
     securityEvent(req, 'business.created', { 'app.business.type': type });
 
-    setSessionCookie(res, userId, business.id);
+    await setActiveBusiness(req, business.id);
     res.status(200).json({ business });
     return;
   }
 
   if (req.method === 'PUT') {
-    const existing = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+    const existing = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
     setRequestIdentity(req, { userId, business: existing });
     if (!existing) {
       res.status(404).json({ error: 'No business found for this user' });

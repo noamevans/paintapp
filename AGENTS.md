@@ -30,6 +30,13 @@ project is; this file covers the rules that aren't obvious from the code.
 - **Check permissions on the server** with the helpers in `api/_lib/permissions.js`
   (`hasFullAccess`, `canEditBusiness`, `canManageShifts`, `isAdmin`). Scope every query to
   the caller's `business.id`. The UI hiding a button is not access control.
+- **Sessions are server-side** (`api/_lib/session.js`, table `sessions`). Get the caller with
+  `await getUserIdFromRequest(req)` (it's async: it looks the session up). Change sessions only
+  through `startSession`, `setActiveBusiness` and `endSession`; never set the `sid` cookie or
+  write to `sessions` yourself. Only the token's SHA-256 is stored; never log or return a token.
+- **Connect to Postgres only with `pgConnectionConfig()`** from `api/_lib/pg-ssl.js`. It verifies
+  the server certificate against Supabase's root CA; don't turn that off (`POSTGRES_SSL=false` is
+  for a local test database only).
 - **Schema changes** go in `scripts/migrate.js` as idempotent statements
   (`create ... if not exists`, `alter table ... add column if not exists`). Run it with
   `node scripts/migrate.js`.

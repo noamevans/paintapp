@@ -48,7 +48,7 @@ cover invite redemption and replay rejection, manager edit and finance role flag
 cross-business isolation for jobs, staff, shifts, expenses, quotes, tasks, reminders, and
 ticketing data, both for reads and for edits or deletes aimed at another business's records by
 id. Browser E2E tests use a local test server that serves the site and invokes the real Vercel
-handlers, with a seeded test user/business and signed test
+handlers, with a seeded test user/business and a seeded server-side
 session. Run them with:
 
 ```sh
@@ -63,7 +63,7 @@ viewports. It creates and removes its fixed test business and records; use only 
 disposable database.
 
 Performance scripts require the open-source k6 CLI, an isolated preview/staging URL, and
-a seeded test account session token. The scripts require both `BASE_URL` and
+a seeded test account's session token (the value of its `sid` cookie). The scripts require both `BASE_URL` and
 `SESSION_TOKEN`, block the production hostname, and issue read-only health and authenticated
 jobs API requests. Use `BASE_URL=https://your-preview.example SESSION_TOKEN=<test-session>
 npm run test:perf` for a 1-user smoke profile or the same environment with
@@ -235,11 +235,11 @@ details, ticket codes or coupon codes.
 
 | Event | When | Notable attributes |
 |---|---|---|
-| `auth.login.success` / `auth.login.failure` / `auth.logout` | Google sign-in, sign-out | `app.new_user`, `app.reason` |
-| `session.invalid` | A session cookie failed to verify | `app.reason`: `expired`, `bad_signature` (forged), `malformed` |
+| `auth.login.success` / `auth.login.failure` / `auth.logout` | Google sign-in, sign-out | `app.new_user`, `app.reason`, `app.everywhere` (signed out on all devices), `app.sessions_revoked`, `app.revoke_failed` (ERROR: the cookie was cleared but the session stayed live) |
+| `session.invalid` | A session cookie matched no live session | `app.reason`: `expired`, `revoked` (logged out, e.g. from another device), `unknown` (a token the server never issued: guessed or forged; ERROR, alerts), `malformed` |
 | `authz.denied` | Any 401/403 response | `http.route`, `http.response.status_code` |
-| `invite.created` / `invite.accepted` | Invite made / redeemed | `app.invite.role`, `app.invite.can_view_money`, `app.invite.can_edit`, `app.invite.joined` (false = was already a member) |
-| `invite.rejected` | Redeem refused | `app.reason`: `not_found`, `already_used` |
+| `invite.created` / `invite.accepted` / `invite.revoked` | Invite made / redeemed / cancelled by an owner or partner | `app.invite.role`, `app.invite.can_view_money`, `app.invite.can_edit`, `app.invite.joined` (false = was already a member) |
+| `invite.rejected` | Redeem refused | `app.reason`: `not_found`, `already_used`, `expired` (after 7 days), `revoked` |
 | `business.created` / `business.settings_updated` | Business created / edited | `app.business.type`, `app.logo_changed` |
 | `business.switched` | User switched their active business | `app.business.from_id` (refused switches are `authz.denied`) |
 | `staff.deleted` / `shift.deleted` / `guest.deleted` | Admin deletes | `app.target.id` |
