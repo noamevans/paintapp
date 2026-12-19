@@ -343,7 +343,7 @@ body {
   box-shadow: 0 10px 20px -8px rgba(233, 138, 107, 0.6);
   white-space: nowrap;
 }
-.quick-add-btn:hover { background: var(--coral-dark); }
+.quick-add-btn:hover { background: var(--coral-dark); color: var(--white); }
 
 .count-badge {
   background: var(--sand);

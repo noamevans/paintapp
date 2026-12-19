@@ -4,7 +4,11 @@ if (!BASE_URL) {
   throw new Error('Set BASE_URL to an isolated preview or staging URL; never target production.');
 }
 
-const hostname = new URL(BASE_URL).hostname;
+const match = BASE_URL.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i);
+if (!match || match[1].includes('@')) {
+  throw new Error('BASE_URL must be an absolute HTTP or HTTPS URL without credentials.');
+}
+const hostname = match[1].replace(/:\d+$/, '').toLowerCase();
 if (hostname === 'paintapp-kohl.vercel.app') {
   throw new Error('Performance tests are blocked against the production hostname.');
 }
