@@ -1,0 +1,8 @@
+{
+  "apiVersion": "grafana.ai/v0alpha1",
+  "kind": "Page",
+  "metadata": {
+    "name": "Paintapp — Usage & limits",
+    "uid": "82e1142c-efac-40ea-b56d-2a442a455769"
+  }
+}

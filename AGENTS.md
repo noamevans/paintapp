@@ -47,6 +47,9 @@ project is; this file covers the rules that aren't obvious from the code.
 - The Grafana Pages (`monitoring/pages/<name>/`) keep only their own files in git. **Never
   push a page from a fresh checkout**, because it deletes the SDK from the draft. Follow the
   pull-then-push steps in the README.
+- The usage dashboard, the usage page's bindings and `src/usage.ts`, and the usage alert rules
+  are **generated** by `scripts/gen-usage.js` from `monitoring/limits.json`. Edit those two, never
+  the outputs, then run `npm run gen-usage`.
 - Backend tracing only turns on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Locally it's off,
   and the wrappers just call the handler.
 

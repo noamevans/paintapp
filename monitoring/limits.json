@@ -1,0 +1,39 @@
+{
+  "_readme": "Plan allowances for the Usage dashboard, page and alerts. After editing, run `npm run gen-usage`, then `npm run push-dashboards`, `npm run push-alerts` and push/publish the usage page (see README). Grafana's allowances are read live from its billing metrics, so they are not listed here.",
+  "checked": "2026-12-19",
+  "alertAt": 0.8,
+  "pageView": {
+    "_note": "Measured on production 2026-12-19 (dashboard.html, first visit). Used to turn Faro page loads into Vercel edge-request and transfer estimates.",
+    "requests": 14,
+    "bytes": 2000000
+  },
+  "vercel": {
+    "plan": "Hobby",
+    "functionMemoryGb": 2,
+    "onLimit": "Vercel pauses a Hobby team that exceeds its limits; it stays paused until resumed after the 30-day period.",
+    "sources": ["https://vercel.com/docs/plans/hobby", "https://vercel.com/pricing", "https://vercel.com/docs/limits/fair-use-guidelines"],
+    "allowances": {
+      "invocations": { "limit": 1000000 },
+      "activeCpuHours": { "limit": 4 },
+      "memoryGbHours": { "limit": 360 },
+      "edgeRequests": { "limit": 1000000 },
+      "transferBytes": { "limit": 100000000000 }
+    },
+    "pro": { "baseUsd": 20, "invocationsPerMillionUsd": 0.6, "activeCpuPerHourUsd": 0.128 }
+  },
+  "supabase": {
+    "plan": "Free",
+    "onLimit": "Free projects can't buy extra usage; they are also paused after 1 week of inactivity (the uptime checks keep this one active).",
+    "sources": ["https://supabase.com/pricing", "https://supabase.com/docs/guides/platform/billing-on-supabase"],
+    "allowances": {
+      "dbBytes": { "limit": 500000000 },
+      "egressBytes": { "limit": 5000000000 }
+    },
+    "pro": { "baseUsd": 25, "dbIncludedGb": 8, "dbPerGbUsd": 0.125, "egressIncludedGb": 250, "egressPerGbUsd": 0.09 }
+  },
+  "grafana": {
+    "plan": "Free (trial until 2027-01-01)",
+    "onLimit": "After the trial the stack keeps the free allowances; usage beyond them is dropped or needs a paid plan.",
+    "sources": ["https://grafana.com/pricing/"]
+  }
+}
