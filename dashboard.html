@@ -38,6 +38,7 @@
             </div>
             <button type="button" class="dropdown-item" id="settingsBtn">הגדרות</button>
             <button type="button" class="dropdown-item" id="signOutBtn">התנתקות</button>
+            <button type="button" class="dropdown-item" id="signOutEverywhereBtn">התנתקות מכל המכשירים</button>
           </div>
         </div>
       </div>
@@ -534,12 +535,14 @@
     </div>
     <div class="contact-form">
       <p class="form-note">שלחו את הקישור הזה ל<strong id="inviteStaffName"></strong> כדי שיוכל/תוכל להתחבר ולקבל גישה מלאה לעסק. ההתחברות נעשית עם חשבון Google של העובד/ת עצמו/ה — אין צורך בסיסמה.</p>
-      <label>קישור הזמנה <input type="text" id="inviteLinkInput" readonly></label>
+      <label id="inviteLinkLabel">קישור הזמנה <input type="text" id="inviteLinkInput" readonly></label>
       <div class="form-row">
         <button type="button" class="btn btn-ghost btn-full" id="inviteCopyBtn">העתקת קישור</button>
         <a class="btn btn-primary btn-full" id="inviteWhatsappBtn" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
       </div>
       <a class="btn btn-ghost btn-full" id="inviteEmailBtn" hidden>שליחה במייל</a>
+      <p class="form-note" id="inviteExpiryNote">הקישור תקף ל-7 ימים ולשימוש אחד בלבד. אם נשלח בטעות, אפשר לבטל אותו כאן.</p>
+      <button type="button" class="btn btn-danger-ghost btn-full" id="inviteRevokeBtn">ביטול הקישור</button>
     </div>
   </div>
 

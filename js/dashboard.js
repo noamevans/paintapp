@@ -281,7 +281,11 @@ async function redeemPendingInvite() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(err.error || 'קישור ההזמנה אינו תקין או שכבר נוצל.');
+      const messages = {
+        expired: 'תוקף קישור ההזמנה פג. בקשו ממי ששלח אותו קישור חדש.',
+        revoked: 'קישור ההזמנה בוטל. בקשו ממי ששלח אותו קישור חדש.'
+      };
+      alert(messages[err.reason] || 'קישור ההזמנה אינו תקין או שכבר נוצל.');
       return false;
     }
     return true;
@@ -1887,7 +1891,17 @@ document.getElementById('staffList').addEventListener('click', (e) => {
   });
 });
 
-function openInviteModal(url, name, email) {
+let currentInviteId = null;
+
+function openInviteModal(url, name, email, inviteId) {
+  currentInviteId = inviteId || null;
+  const revokeBtn = document.getElementById('inviteRevokeBtn');
+  revokeBtn.hidden = !currentInviteId;
+  revokeBtn.disabled = false;
+  revokeBtn.textContent = 'ביטול הקישור';
+  for (const id of ['inviteLinkLabel', 'inviteExpiryNote', 'inviteCopyBtn', 'inviteWhatsappBtn']) {
+    document.getElementById(id).hidden = false;
+  }
   document.getElementById('inviteStaffName').textContent = name;
   document.getElementById('inviteLinkInput').value = url;
   document.getElementById('inviteWhatsappBtn').href =
@@ -1901,6 +1915,35 @@ function openInviteModal(url, name, email) {
   }
   openModal('invite');
 }
+
+document.getElementById('inviteRevokeBtn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (!currentInviteId || btn.disabled) return;
+  const ok = await askConfirm('מי שיפתח את הקישור לא יוכל להצטרף לעסק. להמשיך?', {
+    title: 'ביטול קישור ההזמנה',
+    okLabel: 'ביטול הקישור',
+    danger: true
+  });
+  if (!ok) return;
+  btn.disabled = true;
+  const res = await fetch('/api/invites?action=revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: currentInviteId })
+  });
+  if (res.ok) {
+    currentInviteId = null;
+    btn.textContent = 'הקישור בוטל';
+    document.getElementById('inviteLinkInput').value = '';
+    // The link is dead: stop offering ways to send it.
+    for (const id of ['inviteLinkLabel', 'inviteExpiryNote', 'inviteCopyBtn', 'inviteWhatsappBtn', 'inviteEmailBtn']) {
+      document.getElementById(id).hidden = true;
+    }
+  } else {
+    btn.disabled = false;
+    alert('לא הצלחנו לבטל את הקישור. נסו שוב.');
+  }
+});
 
 document.getElementById('inviteCopyBtn').addEventListener('click', async () => {
   const input = document.getElementById('inviteLinkInput');
@@ -1944,8 +1987,8 @@ document.getElementById('staffForm').addEventListener('submit', async (e) => {
         })
       });
       if (inviteRes.ok) {
-        const { url } = await inviteRes.json();
-        openInviteModal(url, name, email);
+        const { url, id } = await inviteRes.json();
+        openInviteModal(url, name, email, id);
       }
     }
   } finally {

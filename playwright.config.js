@@ -3,7 +3,6 @@ const { assertDisposableDatabase } = require('./tests/support/test-database');
 
 // The suite seeds and deletes rows, so refuse to start against anything but a local database.
 assertDisposableDatabase();
-process.env.SESSION_SECRET ||= 'local-e2e-only-session-secret';
 // Not 4173 (Vite preview's default), so a locally reused server is really ours.
 process.env.E2E_PORT ||= '4391';
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT}`;

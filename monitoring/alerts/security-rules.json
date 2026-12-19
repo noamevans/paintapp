@@ -20,7 +20,7 @@
             "uid": "grafanacloud-logs"
           },
           "queryType": "instant",
-          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=\"production\"} | app_security=\"true\" | event_name=\"session.invalid\" | app_reason=\"bad_signature\" [15m]))"
+          "expr": "sum(count_over_time({service_name=\"paintapp-api\", deployment_environment_name=\"production\"} | app_security=\"true\" | event_name=\"session.invalid\" | app_reason=\"unknown\" [15m]))"
         }
       },
       {
@@ -73,7 +73,7 @@
     },
     "annotations": {
       "summary": "{{ humanize $values.N.Value }} request(s) in the last 15 minutes carried a session cookie with a bad signature.",
-      "description": "A cookie signed with the wrong key: someone tampering with or forging sessions (or SESSION_SECRET changed without signing everyone out). See Invalid sessions by reason and Top addresses.",
+      "description": "A well-formed session token the server never issued: someone guessing or forging session cookies. (Revoked and expired sessions are reported separately and don't alert.) See Invalid sessions by reason and Top addresses.",
       "__dashboardUid__": "paintapp-security",
       "__panelId__": "5"
     }

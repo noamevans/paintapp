@@ -1,9 +1,8 @@
-const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const { assertDisposableDatabase } = require('../support/test-database');
+const { createTestSession } = require('../support/sessions');
 
 assertDisposableDatabase();
-process.env.SESSION_SECRET ||= 'ticketing-integration-session-secret';
 const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 const staffHandler = require('../../api/staff');
 const jobsHandler = require('../../api/jobs');
@@ -12,9 +11,9 @@ const userId = '50000000-0000-4000-8000-000000000001';
 const businessId = '60000000-0000-4000-8000-000000000001';
 const jobId = '70000000-0000-4000-8000-000000000001';
 
-function invoke(endpoint, { method = 'GET', body, query = {} } = {}) {
-  const token = jwt.sign({ userId }, process.env.SESSION_SECRET);
-  const req = { method, body, query, headers: { cookie: `session=${token}` } };
+async function invoke(endpoint, { method = 'GET', body, query = {} } = {}) {
+  const { cookie } = await createTestSession(pool, userId);
+  const req = { method, body, query, headers: { cookie } };
   const res = {
     statusCode: 200,
     headers: {},

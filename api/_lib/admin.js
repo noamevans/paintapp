@@ -5,7 +5,7 @@ const { getUserIdFromRequest } = require('./session');
 // directly on their user row via scripts/migrate.js + scripts/grant-admin.js, so it can't be
 // granted by inviting yourself into a business.
 async function getSuperAdminUser(req) {
-  const userId = getUserIdFromRequest(req);
+  const userId = await getUserIdFromRequest(req);
   if (!userId) return null;
   const { rows } = await query(
     'select id, email, name, is_super_admin as "isSuperAdmin" from users where id = $1',

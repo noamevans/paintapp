@@ -1,9 +1,8 @@
-const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const { assertDisposableDatabase } = require('../support/test-database');
+const { createTestSession } = require('../support/sessions');
 
 assertDisposableDatabase();
-process.env.SESSION_SECRET ||= 'membership-integration-session-secret';
 const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 const invitesHandler = require('../../api/invites');
 const jobsHandler = require('../../api/jobs');
@@ -19,13 +18,13 @@ const businessId = '91000000-0000-4000-8000-000000000001';
 const jobId = '92000000-0000-4000-8000-000000000001';
 const userIds = [ownerId, moneyManagerId, editManagerId, firstInviteeId, secondInviteeId];
 
-function invoke(endpoint, { userId, method = 'GET', query = {}, body } = {}) {
-  const token = jwt.sign({ userId }, process.env.SESSION_SECRET);
+async function invoke(endpoint, { userId, method = 'GET', query = {}, body, cookie } = {}) {
+  const session = cookie ? { cookie } : await createTestSession(pool, userId);
   const req = {
     method,
     query,
     body,
-    headers: { cookie: `session=${token}`, host: 'e2e.example.test' }
+    headers: { cookie: session.cookie, host: 'e2e.example.test' }
   };
   const res = {
     statusCode: 200,
@@ -106,7 +105,12 @@ describe('invite redemption and role flags with Postgres', () => {
       canViewMoney: true,
       canEdit: false
     });
-    expect(moneyMember.headers['Set-Cookie']).toContain('session=');
+    // Redeeming switches the redeemer's own session to the business they just joined.
+    const redeemerSession = await pool.query(
+      'select business_id from sessions where user_id = $1 order by created_at desc limit 1',
+      [moneyManagerId]
+    );
+    expect(redeemerSession.rows[0].business_id).toBe(businessId);
 
     const canReadMoney = await invoke(expensesHandler, { userId: moneyManagerId });
     expect(canReadMoney.statusCode).toBe(200);

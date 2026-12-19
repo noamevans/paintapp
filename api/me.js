@@ -28,7 +28,7 @@ module.exports = withTracing('me', async (req, res) => {
     return;
   }
 
-  const userId = getUserIdFromRequest(req);
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     res.status(200).json({ user: null, business: null });
     return;
@@ -48,7 +48,7 @@ module.exports = withTracing('me', async (req, res) => {
   // fail the real response.
   query('update users set last_seen_at = now() where id = $1', [userId]).catch(() => {});
 
-  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  const business = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
 
   res.status(200).json({ user, business });

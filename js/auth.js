@@ -17,8 +17,19 @@ async function handleGoogleSignIn(response) {
   if (window.bootstrapApp) await window.bootstrapApp();
 }
 
-async function signOut() {
-  await fetch('/api/auth?action=logout', { method: 'POST' });
+async function signOut({ everywhere = false } = {}) {
+  const res = await fetch('/api/auth?action=logout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ everywhere })
+  }).catch(() => null);
+  // This browser is signed out either way (the server clears the cookie even on failure),
+  // but the session may still be live elsewhere, which matters most for "everywhere".
+  if (!res || !res.ok) {
+    alert(everywhere
+      ? 'המכשיר הזה התנתק, אבל לא הצלחנו לנתק את המכשירים האחרים. נסו שוב בעוד רגע.'
+      : 'לא הצלחנו להשלים את ההתנתקות בשרת. נסו שוב בעוד רגע.');
+  }
   if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
   renderAuth(null);
   if (window.bootstrapApp) await window.bootstrapApp();
@@ -28,7 +39,12 @@ async function signOut() {
 // client-side storage — a stale localStorage flag previously could disagree with
 // the real cookie-based session (e.g. in standalone PWA mode) and leave the
 // Google sign-in button shown on top of the account menu despite being signed in.
+// The last user the app showed. Google's script loads on its own schedule, often after
+// bootstrapApp has already rendered the signed-in header, so its init re-renders this state
+// instead of assuming nobody is signed in.
+let lastRenderedUser = null;
 function renderAuth(user) {
+  lastRenderedUser = user || null;
   const signInBtn = document.getElementById('googleSignInBtn');
   const menuWrap = document.getElementById('accountMenuWrap');
 
@@ -67,6 +83,16 @@ document.getElementById('signOutBtn').addEventListener('click', () => {
   closeAccountMenu();
   signOut();
 });
+// For a lost phone or a shared computer: ends every session of this account, on all devices.
+document.getElementById('signOutEverywhereBtn').addEventListener('click', async () => {
+  closeAccountMenu();
+  const ok = await askConfirm('החשבון יתנתק בכל הטלפונים והמחשבים שמחוברים אליו, כולל זה. להמשיך?', {
+    title: 'התנתקות מכל המכשירים',
+    okLabel: 'התנתקות',
+    danger: true
+  });
+  if (ok) signOut({ everywhere: true });
+});
 
 // ---------- Google Identity Services init (retries until the async script is ready) ----------
 function initGoogleSignIn() {
@@ -78,7 +104,7 @@ function initGoogleSignIn() {
   google.accounts.id.renderButton(document.getElementById('googleSignInBtn'), {
     type: 'standard', shape: 'pill', theme: 'outline', text: 'signin_with', locale: 'he'
   });
-  renderAuth();
+  renderAuth(lastRenderedUser);
 }
 
 initGoogleSignIn();

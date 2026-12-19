@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const jwt = require('jsonwebtoken');
+const { E2E_SESSION_TOKEN } = require('../support/e2e-session');
 
 test('public site renders in Hebrew RTL on desktop and mobile', async ({ page }) => {
   const pageErrors = [];
@@ -82,13 +82,9 @@ test('public page and sign-in gate have no critical or serious axe violations', 
 });
 
 test('a seeded owner session can create a job through the dashboard and API', async ({ page, context, baseURL }, testInfo) => {
-  const session = jwt.sign(
-    { userId: '30000000-0000-4000-8000-000000000001' },
-    process.env.SESSION_SECRET
-  );
   await context.addCookies([{
-    name: 'session',
-    value: session,
+    name: 'sid',
+    value: E2E_SESSION_TOKEN,
     url: baseURL,
     httpOnly: true,
     sameSite: 'Lax'
@@ -132,4 +128,40 @@ test('a seeded owner session can create a job through the dashboard and API', as
   await page.locator('#jobSubmitBtn').click();
   expect((await createdResponse).status()).toBe(200);
   await expect(page.locator('#jobsList .job-card-title').filter({ hasText: title })).toBeVisible();
+});
+
+test('a signed-in owner keeps the account menu and can cancel an invite link', async ({ page, context, baseURL }, testInfo) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+  // Google's sign-in script loads on its own schedule; once it has initialised, the header must
+  // still show the signed-in account menu, not the sign-in button. (Skipped if it can't load.)
+  await page.waitForFunction(() => window.google?.accounts?.id, null, { timeout: 10000 }).catch(() => {});
+  await expect(page.locator('#accountMenuWrap')).toBeVisible();
+  await expect(page.locator('#googleSignInBtn')).toBeHidden();
+  await page.locator('#accountMenuToggle').click();
+  await expect(page.locator('#signOutEverywhereBtn')).toBeVisible();
+  await page.locator('#accountMenuToggle').click();
+
+  await page.evaluate(() => openModal('staff'));
+  await page.locator('#staffForm [name="name"]').fill(`E2E invitee ${testInfo.project.name} ${Date.now()}`);
+  await page.locator('#staffForm button[type="submit"]').click();
+  await expect(page.locator('#inviteModal')).toBeVisible();
+  const link = await page.locator('#inviteLinkInput').inputValue();
+  expect(link).toContain('/dashboard.html?invite=');
+
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('הקישור בוטל');
+  await expect(page.locator('#inviteWhatsappBtn')).toBeHidden();
+  await expect(page.locator('#inviteLinkLabel')).toBeHidden();
+
+  // The cancelled link is refused by the server.
+  const token = new URL(link).searchParams.get('invite');
+  const redeem = await page.request.post('/api/invites?action=redeem', { data: { token } });
+  expect(redeem.status()).toBe(410);
+  expect((await redeem.json()).reason).toBe('revoked');
+  expect(pageErrors).toEqual([]);
 });

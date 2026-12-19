@@ -1,6 +1,7 @@
 // One-off schema setup. Run with: node scripts/migrate.js
 // Uses POSTGRES_URL_NON_POOLING since DDL should run on a direct connection, not the pgbouncer pool.
 const { Client } = require('pg');
+const { pgConnectionConfig } = require('../api/_lib/pg-ssl');
 
 const SQL = `
 create extension if not exists pgcrypto;
@@ -415,6 +416,32 @@ create or replace view metrics.totals as
 
 grant usage on schema metrics to grafana_metrics;
 grant select on all tables in schema metrics to grafana_metrics;
+
+-- Server-side sessions (api/_lib/session.js). The cookie holds a random token; only its
+-- SHA-256 is stored, so a database leak doesn't hand out live sessions. A session ends when
+-- it's revoked (logout, "sign out everywhere"), idle past expires_at (sliding), or past the
+-- absolute limit counted from created_at. business_id is the active business, a hint that
+-- every request re-checks against business_members.
+create table if not exists sessions (
+  id uuid primary key default gen_random_uuid(),
+  token_hash text unique not null,
+  user_id uuid references users(id) on delete cascade not null,
+  business_id uuid references businesses(id) on delete set null,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  revoked_at timestamptz
+);
+create index if not exists sessions_user_id_idx on sessions(user_id);
+
+-- Invites expire, and an owner/partner can cancel one before it's used. Unused invites
+-- created before expiry existed get 7 days from their creation, like new ones.
+alter table business_invites add column if not exists expires_at timestamptz;
+update business_invites set expires_at = coalesce(created_at, now()) + interval '7 days'
+  where expires_at is null;
+alter table business_invites alter column expires_at set default now() + interval '7 days';
+alter table business_invites alter column expires_at set not null;
+alter table business_invites add column if not exists revoked_at timestamptz;
 `;
 
 async function main() {
@@ -423,11 +450,7 @@ async function main() {
     console.error('Missing POSTGRES_URL_NON_POOLING / POSTGRES_URL in environment.');
     process.exit(1);
   }
-  const connectionString = raw.replace('sslmode=require', 'sslmode=no-verify');
-  const client = new Client({
-    connectionString,
-    ssl: process.env.POSTGRES_SSL === 'false' ? false : { rejectUnauthorized: false }
-  });
+  const client = new Client(pgConnectionConfig(raw));
   await client.connect();
   try {
     await client.query(SQL);

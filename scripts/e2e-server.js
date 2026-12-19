@@ -7,7 +7,6 @@ const { URL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
 const port = Number(process.env.E2E_PORT || 4391);
-process.env.SESSION_SECRET ||= 'local-e2e-only-session-secret';
 
 const rewrites = require('../vercel.json').rewrites.map(({ source, destination }) => {
   const names = [];

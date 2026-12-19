@@ -1,14 +1,15 @@
 const crypto = require('crypto');
 const { query, withTransaction } = require('./_lib/db');
-const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
+const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setActiveBusiness } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin } = require('./_lib/permissions');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
 
 const ALLOWED_ROLES = new Set(['partner', 'manager', 'worker']);
+const INVITE_TTL_DAYS = 7;
 
 async function handleCreate(req, res, userId) {
-  const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  const business = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
@@ -37,11 +38,24 @@ async function handleCreate(req, res, userId) {
   }
 
   const token = crypto.randomBytes(24).toString('base64url');
-  await query(
-    `insert into business_invites (business_id, role, token, created_by, staff_id, can_view_money, can_edit)
-     values ($1, $2, $3, $4, $5, $6, $7)`,
-    [business.id, role, token, userId, validStaffId, !!canViewMoney, !!canEdit]
-  );
+  const invite = await withTransaction(async (client) => {
+    // A new link for the same staff member replaces any earlier unused one, so only one
+    // live link per person is ever in circulation.
+    if (validStaffId) {
+      await client.query(
+        `update business_invites set revoked_at = now()
+         where business_id = $1 and staff_id = $2 and used_by is null and revoked_at is null`,
+        [business.id, validStaffId]
+      );
+    }
+    const { rows } = await client.query(
+      `insert into business_invites (business_id, role, token, created_by, staff_id, can_view_money, can_edit, expires_at)
+       values ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(days => $8))
+       returning id, expires_at as "expiresAt"`,
+      [business.id, role, token, userId, validStaffId, !!canViewMoney, !!canEdit, INVITE_TTL_DAYS]
+    );
+    return rows[0];
+  });
   securityEvent(req, 'invite.created', {
     'app.invite.role': role,
     'app.invite.can_view_money': !!canViewMoney,
@@ -53,7 +67,37 @@ async function handleCreate(req, res, userId) {
   const protocol = req.headers['x-forwarded-proto'] || 'https';
   const url = `${protocol}://${host}/dashboard.html?invite=${token}`;
 
-  res.status(200).json({ token, url });
+  res.status(200).json({ id: invite.id, token, url, expiresAt: invite.expiresAt });
+}
+
+// An owner/partner cancels an invite link before anyone uses it.
+async function handleRevoke(req, res, userId) {
+  const business = await getBusinessForUser(userId, await getActiveBusinessIdFromRequest(req));
+  setRequestIdentity(req, { userId, business });
+  if (!business) {
+    res.status(404).json({ error: 'No business found for this user' });
+    return;
+  }
+  if (!isAdmin(business)) {
+    res.status(403).json({ error: 'Not allowed to cancel invites' });
+    return;
+  }
+  const { id } = req.body || {};
+  if (!id || typeof id !== 'string') {
+    res.status(400).json({ error: 'Missing invite id' });
+    return;
+  }
+  const { rowCount } = await query(
+    `update business_invites set revoked_at = now()
+     where id = $1 and business_id = $2 and used_by is null and revoked_at is null`,
+    [id, business.id]
+  );
+  if (rowCount === 0) {
+    res.status(404).json({ error: 'Invite not found or already used' });
+    return;
+  }
+  securityEvent(req, 'invite.revoked');
+  res.status(200).json({ ok: true });
 }
 
 async function handleRedeem(req, res, userId) {
@@ -68,13 +112,16 @@ async function handleRedeem(req, res, userId) {
   // together, so the acceptance event below always matches what was stored.
   const outcome = await withTransaction(async (client) => {
     const { rows } = await client.query(
-      `select id, business_id, role, used_by, staff_id, can_view_money, can_edit
+      `select id, business_id, role, used_by, staff_id, can_view_money, can_edit, revoked_at,
+              expires_at <= now() as expired
        from business_invites where token = $1 for update`,
       [token]
     );
     const invite = rows[0];
     if (!invite) return { rejected: 'not_found' };
     if (invite.used_by) return { rejected: 'already_used', invite };
+    if (invite.revoked_at) return { rejected: 'revoked', invite };
+    if (invite.expired) return { rejected: 'expired', invite };
     // Joining via invite works the same whether this is the user's first business or an
     // additional one — a user can belong to several businesses at once.
     const joined = await client.query(
@@ -102,6 +149,14 @@ async function handleRedeem(req, res, userId) {
     res.status(400).json({ error: 'This invite was already used' });
     return;
   }
+  if (outcome.rejected === 'revoked' || outcome.rejected === 'expired') {
+    securityEvent(req, 'invite.rejected', { 'app.reason': outcome.rejected, 'app.invite.business_id': String(invite.business_id) }, 'WARN');
+    res.status(410).json({
+      error: outcome.rejected === 'expired' ? 'This invite has expired' : 'This invite was cancelled',
+      reason: outcome.rejected
+    });
+    return;
+  }
 
   const business = await getBusinessForUser(userId, invite.business_id);
   setRequestIdentity(req, { userId, business });
@@ -112,12 +167,12 @@ async function handleRedeem(req, res, userId) {
     // false when the user was already a member (the membership insert did nothing).
     'app.invite.joined': outcome.joined
   });
-  setSessionCookie(res, userId, invite.business_id);
+  await setActiveBusiness(req, invite.business_id);
   res.status(200).json({ business });
 }
 
 module.exports = withTracing('invites', async (req, res) => {
-  const userId = getUserIdFromRequest(req);
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
     return;
@@ -128,5 +183,6 @@ module.exports = withTracing('invites', async (req, res) => {
   }
 
   if (req.query.action === 'redeem') return handleRedeem(req, res, userId);
+  if (req.query.action === 'revoke') return handleRevoke(req, res, userId);
   return handleCreate(req, res, userId);
 });

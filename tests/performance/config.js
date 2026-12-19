@@ -22,7 +22,7 @@ if (!SESSION_TOKEN) {
 }
 
 export const API_PARAMS = {
-  headers: { Cookie: `session=${SESSION_TOKEN}` }
+  headers: { Cookie: `sid=${SESSION_TOKEN}` }
 };
 
 export function url(path) {

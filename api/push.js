@@ -3,7 +3,7 @@ const { getUserIdFromRequest } = require('./_lib/session');
 const { withTracing } = require('./_lib/telemetry');
 
 module.exports = withTracing('push', async (req, res) => {
-  const userId = getUserIdFromRequest(req);
+  const userId = await getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
     return;

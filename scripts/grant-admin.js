@@ -1,6 +1,7 @@
 // One-off: grant/revoke the admin.html super-admin flag for a user by email.
 // Run with: node scripts/grant-admin.js someone@example.com [--revoke]
 const { Client } = require('pg');
+const { pgConnectionConfig } = require('../api/_lib/pg-ssl');
 
 async function main() {
   const email = process.argv[2];
@@ -15,8 +16,7 @@ async function main() {
     console.error('Missing POSTGRES_URL_NON_POOLING / POSTGRES_URL in environment.');
     process.exit(1);
   }
-  const connectionString = raw.replace('sslmode=require', 'sslmode=no-verify');
-  const client = new Client({ connectionString, ssl: { rejectUnauthorized: false } });
+  const client = new Client(pgConnectionConfig(raw));
   await client.connect();
   try {
     const { rows } = await client.query(
