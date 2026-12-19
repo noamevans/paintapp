@@ -10,9 +10,11 @@ const root = path.join(__dirname, '..');
 const vendorDir = path.join(root, 'js', 'vendor');
 
 const LIBS = [
-  { pkg: 'jspdf', file: 'dist/jspdf.umd.min.js', name: v => `jspdf-${v}.umd.min.js` },
-  { pkg: 'html2canvas', file: 'dist/html2canvas.min.js', name: v => `html2canvas-${v}.min.js` },
-  // QR scanning for ticket check-in. npm ships only the unminified UMD build.
+  // `license`: MIT requires its text to ship with the code; copied as LICENSE-<pkg>.txt.
+  // Apache-2.0 packages share js/vendor/LICENSE-Apache-2.0.txt. See THIRD_PARTY_NOTICES.md.
+  { pkg: 'jspdf', file: 'dist/jspdf.umd.min.js', name: v => `jspdf-${v}.umd.min.js`, license: true },
+  { pkg: 'html2canvas', file: 'dist/html2canvas.min.js', name: v => `html2canvas-${v}.min.js`, license: true },
+  // QR scanning for ticket check-in (Apache-2.0). npm ships only the unminified UMD build.
   { pkg: 'jsqr', file: 'dist/jsQR.js', name: v => `jsqr-${v}.js` }
 ];
 
@@ -29,4 +31,8 @@ for (const lib of LIBS) {
   }
   fs.copyFileSync(path.join(pkgDir, lib.file), path.join(vendorDir, target));
   console.log(`js/vendor/${target}`);
+  if (lib.license) {
+    fs.copyFileSync(path.join(pkgDir, 'LICENSE'), path.join(vendorDir, `LICENSE-${lib.pkg}.txt`));
+    console.log(`js/vendor/LICENSE-${lib.pkg}.txt`);
+  }
 }
