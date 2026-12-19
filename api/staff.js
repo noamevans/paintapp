@@ -296,8 +296,8 @@ async function handleCategoryItem(req, res, business, id) {
   if (req.method === 'DELETE') {
     const { rows: soldRows } = await query(
       `select coalesce(sum(quantity), 0)::int as sold from ticket_orders
-       where ticket_category_id = $1 and status in ('pending', 'confirmed')`,
-      [id]
+       where ticket_category_id = $1 and business_id = $2 and status in ('pending', 'confirmed')`,
+      [id, business.id]
     );
     if (soldRows[0].sold > 0) { res.status(400).json({ error: 'Cannot delete a round with pending or sold tickets' }); return; }
     const { rowCount } = await query('delete from ticket_categories where id = $1 and business_id = $2', [id, business.id]);

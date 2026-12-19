@@ -1,0 +1,8 @@
+# Test-only files: keep them out of deployments so they aren't served as static files.
+tests/
+playwright.config.js
+vitest.config.js
+scripts/e2e-server.js
+test-results/
+playwright-report/
+.playwright/

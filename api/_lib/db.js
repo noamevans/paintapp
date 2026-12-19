@@ -8,7 +8,7 @@ const { attachDatabasePool } = require('@vercel/functions');
 function connectionOptions() {
   return {
     connectionString: (process.env.POSTGRES_URL || '').replace('sslmode=require', 'sslmode=no-verify'),
-    ssl: { rejectUnauthorized: false }
+    ssl: process.env.POSTGRES_SSL === 'false' ? false : { rejectUnauthorized: false }
   };
 }
 
