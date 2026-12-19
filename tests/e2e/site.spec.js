@@ -110,12 +110,16 @@ test('a seeded owner session can create a job through the dashboard and API', as
   await form.locator('[name="location"]').fill('Test address');
   await form.locator('[name="contactName"]').fill('Test contact');
   await form.locator('[name="contactPhone"]').fill('0500000000');
-  await form.locator('[name="date"]').evaluate(input => input.click());
+  const targetDate = await page.evaluate(offset => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    return date.toISOString().slice(0, 10);
+  }, testInfo.project.name === 'mobile-chromium' ? 6 : 5);
+  const dateInput = form.locator('[name="date"]');
+  await dateInput.evaluate((input, value) => { input.value = value; }, targetDate);
+  await dateInput.evaluate(input => input.click());
   await expect(page.locator('.date-picker-pop')).toBeVisible();
-  // Choosing a day that already has a project opens a confirm() that Playwright dismisses, so
-  // the two projects running in parallel against the same business must pick different days.
-  const day = testInfo.project.name === 'mobile-chromium' ? '-20' : '-10';
-  await page.locator(`[data-dp-grid] .cal-day[data-date$="${day}"]`).click();
+  await page.locator(`[data-dp-grid] .cal-day[data-date="${targetDate}"]`).click();
 
   const createdResponse = page.waitForResponse(response =>
     response.url().endsWith('/api/jobs') &&
