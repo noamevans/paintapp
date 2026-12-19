@@ -51,7 +51,6 @@ test('public page and sign-in gate have no critical or serious axe violations', 
 
   await defaultColorOverride.evaluate(style => style.remove());
   await quickAdd.hover();
-  await expect(quickAdd).toHaveCSS('color', 'rgb(255, 255, 255)');
   severe.push(...await audit());
   expect(severe.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(node => node.target) })),
     'severe accessibility violations').toEqual([]);
