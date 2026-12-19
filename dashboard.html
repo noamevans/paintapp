@@ -261,11 +261,14 @@
     </div>
 
     <div class="dash-section">
-      <div class="stats-grid stats-grid-compact">
-        <div class="stat-card"><span class="stat-card-label">כרטיסים שנמכרו</span><span class="stat-card-value" id="ticketsStatSold">0</span></div>
-        <div class="stat-card"><span class="stat-card-label">סה"כ מכירות</span><span class="stat-card-value" id="ticketsStatTotal">₪0</span></div>
-        <div class="stat-card"><span class="stat-card-label">ממתינים לאישור</span><span class="stat-card-value" id="ticketsStatPending">0</span></div>
-        <div class="stat-card"><span class="stat-card-label">מאזן מגדרי</span><span class="stat-card-value" id="ticketsStatGender">—</span></div>
+      <div class="event-mini-dash event-mini-dash-lg" id="ticketsMiniDash">
+        <div class="mini-stat"><span class="mini-stat-label">כרטיסים שנמכרו</span><span class="mini-stat-value" id="ticketsStatSold">0</span></div>
+        <div class="mini-stat"><span class="mini-stat-label">סה"כ מכירות</span><span class="mini-stat-value" id="ticketsStatTotal">₪0</span></div>
+        <div class="mini-stat"><span class="mini-stat-label">ממתינים</span><span class="mini-stat-value" id="ticketsStatPending">0</span></div>
+        <div class="mini-stat mini-stat-gender">
+          <span class="mini-stat-label">מגדר</span>
+          <span class="mini-stat-value gender-badges" id="ticketsStatGender">—</span>
+        </div>
       </div>
     </div>
 
@@ -276,7 +279,11 @@
       </div>
     </div>
     <div class="dash-section">
-      <div class="jobs-list" id="ticketsPendingList"></div>
+      <input type="search" class="list-search-input" id="ticketsPendingSearch" placeholder="חיפוש לפי שם...">
+      <div class="scroll-capped" id="ticketsPendingScroll">
+        <div class="jobs-list" id="ticketsPendingList"></div>
+      </div>
+      <button type="button" class="list-expand-toggle" id="ticketsPendingExpandBtn" hidden>הצגת הכל ›</button>
       <p class="empty-state" id="ticketsPendingEmpty">אין כרטיסים ממתינים לאישור.</p>
     </div>
 
@@ -287,7 +294,11 @@
       </div>
     </div>
     <div class="dash-section">
-      <div class="jobs-list" id="ticketsApprovedList"></div>
+      <input type="search" class="list-search-input" id="ticketsApprovedSearch" placeholder="חיפוש לפי שם...">
+      <div class="scroll-capped" id="ticketsApprovedScroll">
+        <div class="jobs-list" id="ticketsApprovedList"></div>
+      </div>
+      <button type="button" class="list-expand-toggle" id="ticketsApprovedExpandBtn" hidden>הצגת הכל ›</button>
       <p class="empty-state" id="ticketsApprovedEmpty">אין עדיין כרטיסים מאושרים.</p>
     </div>
 

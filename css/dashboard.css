@@ -889,6 +889,43 @@ body {
 .gender-badge-female { color: #d6336c; }
 .gender-badge-male { color: var(--teal); }
 
+/* ---------- Tickets page: bigger mini-dashboard, same look as the event card version ---------- */
+.event-mini-dash-lg { gap: 10px; margin-bottom: 18px; }
+.event-mini-dash-lg .mini-stat { padding: 14px 16px; border-radius: var(--radius-md); gap: 4px; }
+.event-mini-dash-lg .mini-stat-label { font-size: 0.8rem; }
+.event-mini-dash-lg .mini-stat-value { font-size: 1.7rem; }
+.event-mini-dash-lg .mini-stat-gender .mini-stat-value { font-size: 1.25rem; }
+.event-mini-dash-lg .gender-badge { font-size: 1.05rem; gap: 4px; }
+.event-mini-dash-lg .gender-badge svg { width: 17px; height: 17px; }
+
+.list-search-input {
+  width: 100%;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(18, 42, 77, 0.12);
+  background: var(--white);
+  font: inherit;
+  color: var(--ink);
+}
+.scroll-capped { max-height: 420px; overflow-y: auto; }
+.scroll-capped.expanded { max-height: none; overflow-y: visible; }
+.list-expand-toggle {
+  display: block;
+  width: 100%;
+  text-align: center;
+  margin-top: 10px;
+  background: none;
+  border: none;
+  color: var(--teal);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 4px;
+}
+.list-expand-toggle:hover { text-decoration: underline; }
+
 /* ---------- Live QR scanner ---------- */
 .scan-video-wrap { position: relative; border-radius: var(--radius-md); overflow: hidden; background: #000; }
 #scanVideo { width: 100%; display: block; max-height: 60vh; object-fit: cover; }
@@ -1448,8 +1485,9 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 /* ---------- Job/event cover image ---------- */
 #jobCoverPreview img { height: 150px; object-fit: cover; }
 .job-card-cover {
-  width: calc(100% + 36px);
-  margin: -16px -18px 12px;
+  width: calc(100% + 32px);
+  max-width: none;
+  margin: -14px -16px 12px;
   height: 140px;
   object-fit: cover;
   display: block;

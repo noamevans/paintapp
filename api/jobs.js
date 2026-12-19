@@ -1,4 +1,4 @@
-const { query } = require('./_lib/db');
+const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
@@ -70,12 +70,29 @@ async function handleItem(req, res, business, id) {
       res.status(403).json({ error: 'Not allowed to delete projects' });
       return;
     }
-    const { rowCount } = await query('delete from jobs where id = $1 and business_id = $2', [id, business.id]);
+    // Event-production jobs carry ticketing rows (categories/orders/tickets/guests/coupons)
+    // that reference this job without ON DELETE CASCADE, so a plain delete would fail with a
+    // foreign key violation for any event that has ever sold or issued a ticket. Clear those
+    // out first, in dependency order, inside a transaction so a failure can't half-delete.
+    const rowCount = await withTransaction(async (client) => {
+      // tickets has no business_id column of its own; scope it via its parent rows instead.
+      await client.query(
+        `delete from tickets where ticket_category_id in (select id from ticket_categories where job_id = $1 and business_id = $2)
+           or order_id in (select id from ticket_orders where job_id = $1 and business_id = $2)`,
+        [id, business.id]
+      );
+      await client.query('delete from ticket_orders where job_id = $1 and business_id = $2', [id, business.id]);
+      await client.query('delete from ticket_categories where job_id = $1 and business_id = $2', [id, business.id]);
+      await client.query('delete from ticket_guests where job_id = $1 and business_id = $2', [id, business.id]);
+      await client.query('delete from coupons where job_id = $1 and business_id = $2', [id, business.id]);
+      const { rowCount: deleted } = await client.query('delete from jobs where id = $1 and business_id = $2', [id, business.id]);
+      if (deleted > 0) await client.query('delete from reminders where job_id = $1 and business_id = $2', [id, business.id]);
+      return deleted;
+    });
     if (rowCount === 0) {
       res.status(404).json({ error: 'Not found' });
       return;
     }
-    await query('delete from reminders where job_id = $1 and business_id = $2', [id, business.id]);
     res.status(200).json({ ok: true });
     return;
   }

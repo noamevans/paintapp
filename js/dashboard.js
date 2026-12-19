@@ -1233,9 +1233,15 @@ async function patchJob(id, patch) {
 }
 
 async function deleteJob(id) {
-  await fetch(`/api/jobs/${id}`, { method: 'DELETE' });
+  const res = await fetch(`/api/jobs/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(err.error || `לא ניתן היה למחוק את ${t('הפרויקט')}, נסו שוב.`);
+    return false;
+  }
   await fetchJobs();
   await fetchReminders();
+  return true;
 }
 
 document.getElementById('jobsPage').addEventListener('click', (e) => {
@@ -1251,7 +1257,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
     } else {
       askConfirm(`למחוק את ${t('הפרויקט')} "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: `מחיקת ${t('פרויקט')}`, okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
-        await deleteJob(id);
+        if (!await deleteJob(id)) return;
         renderAll();
       });
     }
@@ -1308,7 +1314,7 @@ document.getElementById('jobsPage').addEventListener('click', (e) => {
     } else if (action === 'delete') {
       askConfirm(`למחוק את ${t('הפרויקט')} "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: `מחיקת ${t('פרויקט')}`, okLabel: 'מחיקה', danger: true }).then(async ok => {
         if (!ok) return;
-        await deleteJob(id);
+        if (!await deleteJob(id)) return;
         if (expandedJobId === id) expandedJobId = null;
         renderAll();
       });
@@ -2887,8 +2893,11 @@ function renderTicketsStats(summary) {
   document.getElementById('ticketsStatPending').textContent = summary.pendingCount;
   const g = summary.genderCounts || { male: 0, female: 0, other: 0 };
   const total = g.male + g.female + g.other;
-  document.getElementById('ticketsStatGender').textContent = total
-    ? `${Math.round((g.female / total) * 100)}% נ · ${Math.round((g.male / total) * 100)}% ז`
+  const femalePct = total ? Math.round((g.female / total) * 100) : 0;
+  const malePct = total ? Math.round((g.male / total) * 100) : 0;
+  document.getElementById('ticketsStatGender').innerHTML = total
+    ? `<span class="gender-badge gender-badge-female" title="נשים">${ICONS.genderFemale}${femalePct}%</span>
+       <span class="gender-badge gender-badge-male" title="גברים">${ICONS.genderMale}${malePct}%</span>`
     : '—';
 }
 
@@ -2924,17 +2933,59 @@ function ticketOrderRow(o, { pending }) {
     </div>`;
 }
 
-function renderTicketsLists() {
-  const pending = ticketsData.orders.filter(o => o.status === 'pending');
-  const approved = ticketsData.orders.filter(o => o.status === 'confirmed');
+let ticketsPendingQuery = '';
+let ticketsApprovedQuery = '';
 
-  document.getElementById('ticketsPendingCount').textContent = pending.length;
+function matchesOrderQuery(o, query) {
+  if (!query) return true;
+  const haystack = `${o.buyerName || ''} ${o.buyerPhone || ''} ${o.categoryName || ''}`.toLowerCase();
+  return haystack.includes(query);
+}
+
+function setupScrollCapExpand(scrollId, btnId, listId) {
+  const scrollEl = document.getElementById(scrollId);
+  const btn = document.getElementById(btnId);
+  const overflowing = scrollEl.scrollHeight > scrollEl.clientHeight + 4;
+  btn.hidden = !overflowing && !scrollEl.classList.contains('expanded');
+  btn.textContent = scrollEl.classList.contains('expanded') ? 'הצגה מקוצרת ‹' : 'הצגת הכל ›';
+  if (!overflowing && !scrollEl.classList.contains('expanded')) scrollEl.classList.remove('expanded');
+}
+
+document.getElementById('ticketsPendingExpandBtn').addEventListener('click', () => {
+  const scrollEl = document.getElementById('ticketsPendingScroll');
+  scrollEl.classList.toggle('expanded');
+  setupScrollCapExpand('ticketsPendingScroll', 'ticketsPendingExpandBtn', 'ticketsPendingList');
+});
+document.getElementById('ticketsApprovedExpandBtn').addEventListener('click', () => {
+  const scrollEl = document.getElementById('ticketsApprovedScroll');
+  scrollEl.classList.toggle('expanded');
+  setupScrollCapExpand('ticketsApprovedScroll', 'ticketsApprovedExpandBtn', 'ticketsApprovedList');
+});
+document.getElementById('ticketsPendingSearch').addEventListener('input', (e) => {
+  ticketsPendingQuery = e.target.value.trim().toLowerCase();
+  renderTicketsLists();
+});
+document.getElementById('ticketsApprovedSearch').addEventListener('input', (e) => {
+  ticketsApprovedQuery = e.target.value.trim().toLowerCase();
+  renderTicketsLists();
+});
+
+function renderTicketsLists() {
+  const pendingAll = ticketsData.orders.filter(o => o.status === 'pending');
+  const approvedAll = ticketsData.orders.filter(o => o.status === 'confirmed');
+  const pending = pendingAll.filter(o => matchesOrderQuery(o, ticketsPendingQuery));
+  const approved = approvedAll.filter(o => matchesOrderQuery(o, ticketsApprovedQuery));
+
+  document.getElementById('ticketsPendingCount').textContent = pendingAll.length;
   document.getElementById('ticketsPendingEmpty').classList.toggle('visible', pending.length === 0);
   document.getElementById('ticketsPendingList').innerHTML = pending.map(o => ticketOrderRow(o, { pending: true })).join('');
 
-  document.getElementById('ticketsApprovedCount').textContent = approved.length;
+  document.getElementById('ticketsApprovedCount').textContent = approvedAll.length;
   document.getElementById('ticketsApprovedEmpty').classList.toggle('visible', approved.length === 0);
   document.getElementById('ticketsApprovedList').innerHTML = approved.map(o => ticketOrderRow(o, { pending: false })).join('');
+
+  setupScrollCapExpand('ticketsPendingScroll', 'ticketsPendingExpandBtn', 'ticketsPendingList');
+  setupScrollCapExpand('ticketsApprovedScroll', 'ticketsApprovedExpandBtn', 'ticketsApprovedList');
 }
 
 function openTicketQrModal(tickets) {
