@@ -105,7 +105,7 @@ const currencyFmt = new Intl.NumberFormat('he-IL', { style: 'currency', currency
 const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 
 function formatCurrency(n) { return currencyFmt.format(n || 0); }
-// formatDate() comes from js/date-format.js.
+// formatDate() and isIsoDate() come from js/date-format.js.
 
 // ---------- Bottom nav / page switching ----------
 let activePage = localStorage.getItem('tzviaBenoamDashboard_page') || 'home';
@@ -316,9 +316,10 @@ async function migrateLocalDataToServer() {
       body: JSON.stringify({
         title: j.title, description: j.description, location: j.location,
         contactName: j.contactName, contactPhone: j.contactPhone,
-        // The API now requires a date; an old local job without one gets today's date
-        // rather than aborting the import partway (which could repeat it on reload).
-        date: /^\d{4}-\d{2}-\d{2}$/.test(j.date || '') ? j.date : todayISO(), time: j.time,
+        // The API now requires a real date; an old local job without one (or with an
+        // impossible one like 2026-02-30) gets today's date rather than aborting the
+        // import partway, which could repeat its earlier writes on reload.
+        date: isIsoDate(j.date) ? j.date : todayISO(), time: j.time,
         price: j.price, staffIds: (j.staffIds || []).map(id => staffIdMap[id]).filter(Boolean)
       })
     });
@@ -3793,19 +3794,11 @@ async function handleScannedCode(code) {
 document.getElementById('openScanBtn').addEventListener('click', openScanModal);
 
 // ---------- Render all ----------
-// Each view renders on its own: one that throws (e.g. on a bad row) must not stop the
-// views after it. The error is still reported to Faro, which doesn't capture console.
+// Each view renders on its own (renderEach() in js/render-each.js): one that throws must
+// not stop the views after it, and the error is still reported to Faro.
 function renderAll() {
-  const views = [renderJobs, renderStaff, renderQuotes, renderExpenses, renderStats, renderHomeStats,
-    renderCalendar, renderHomeReminders, renderHomeTasks, renderReceiptsGallery, renderHoursPage];
-  for (const render of views) {
-    try {
-      render();
-    } catch (e) {
-      console.error(`${render.name} failed:`, e);
-      try { if (window.faro && window.faro.api) window.faro.api.pushError(e); } catch (_) { /* best-effort */ }
-    }
-  }
+  renderEach([renderJobs, renderStaff, renderQuotes, renderExpenses, renderStats, renderHomeStats,
+    renderCalendar, renderHomeReminders, renderHomeTasks, renderReceiptsGallery, renderHoursPage]);
 }
 
 renderAll();
