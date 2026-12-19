@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
+const { assertDisposableDatabase } = require('../support/test-database');
 
+assertDisposableDatabase();
 process.env.SESSION_SECRET ||= 'ticketing-integration-session-secret';
 const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 const staffHandler = require('../../api/staff');
@@ -146,23 +148,22 @@ describe('ticketing integrity with Postgres', () => {
     const issued = await pool.query('select id, code from tickets where order_id = $1', [orderId]);
     expect(issued.rowCount).toBe(2);
 
-    const [firstCheckin, secondCheckin] = await Promise.all(issued.rows.slice(0, 1).flatMap(ticket =>
-      [1, 2].map(() => ticketResource('tickets', {
-        method: 'PATCH',
-        query: { action: 'checkin' },
-        body: { code: ticket.code }
-      }))
-    ));
-    expect([firstCheckin.statusCode, secondCheckin.statusCode].sort()).toEqual([200, 409]);
+    // Two door scanners read the same ticket at once: exactly one check-in may succeed.
+    const checkIn = () => ticketResource('tickets', {
+      method: 'PATCH',
+      query: { action: 'checkin' },
+      body: { code: issued.rows[0].code }
+    });
+    const checkIns = await Promise.all([checkIn(), checkIn()]);
+    expect(checkIns.map(result => result.statusCode).sort()).toEqual([200, 409]);
   });
 
   it('removes ticketing rows atomically when an event is deleted', async () => {
-    await pool.query(
+    const category = await pool.query(
       `insert into ticket_categories (business_id, job_id, name, price_cents, quantity)
-       values ($1, $2, 'Delete round', 1000, 4)`,
+       values ($1, $2, 'Delete round', 1000, 4) returning id`,
       [businessId, jobId]
     );
-    const category = await pool.query('select id from ticket_categories where business_id = $1 and name = $2', [businessId, 'Delete round']);
     const order = await pool.query(
       `insert into ticket_orders
         (business_id, job_id, ticket_category_id, quantity, buyer_name, buyer_gender, status)

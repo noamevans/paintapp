@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
+const { assertDisposableDatabase } = require('../support/test-database');
 
+assertDisposableDatabase();
 process.env.SESSION_SECRET ||= 'membership-integration-session-secret';
 const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
 const invitesHandler = require('../../api/invites');

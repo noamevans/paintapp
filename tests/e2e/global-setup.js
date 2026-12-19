@@ -1,12 +1,11 @@
 const { Pool } = require('pg');
+const { assertDisposableDatabase } = require('../support/test-database');
 
 const userId = '30000000-0000-4000-8000-000000000001';
 const businessId = '40000000-0000-4000-8000-000000000001';
 
 module.exports = async () => {
-  if (!process.env.POSTGRES_URL) {
-    throw new Error('POSTGRES_URL must point to a disposable database for authenticated E2E tests');
-  }
+  assertDisposableDatabase();
   const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
   try {
     await pool.query('delete from jobs where business_id = $1', [businessId]);
