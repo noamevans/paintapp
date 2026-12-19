@@ -2,7 +2,7 @@
 // Called hourly from the send-reminders cron (no extra function: see AGENTS.md). Reads
 // Vercel's FOCUS billing charges for the month so far (GET /v1/billing/charges) and emits
 // one log record per resource, plus a total, as service paintapp-vercel:
-//   event.name=vercel.usage, vercel.usage.id, .service, .unit, .quantity, .list_usd, .billed_usd
+//   event.name=vercel.usage, vercel.usage.id, .month, .service, .unit, .quantity, .list_usd, .billed_usd
 // Each value is month-to-date, so Grafana reads the latest record (last_over_time).
 //
 // Needs VERCEL_BILLING_TOKEN (a Vercel access token for the team, read access is enough)
@@ -78,6 +78,7 @@ async function reportVercelUsage(now = new Date()) {
     attributes: {
       'event.name': 'vercel.usage',
       'vercel.usage.id': id,
+      'vercel.usage.month': from.slice(0, 7),
       'vercel.usage.service': row.service || id,
       'vercel.usage.unit': row.unit || '',
       'vercel.usage.quantity': row.quantity,

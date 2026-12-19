@@ -79,6 +79,9 @@ function measure(a: Allowance, results: Record<string, QueryResult>, { monthStar
 function levelOf(m: Measured): Level {
   if (!m.settled) return 'loading';
   if (m.pct === undefined) return 'idle';
+  // Informational rows (the Vercel monthly credit) never raise a problem: using up the credit just
+  // starts normal Pro billing, which the on-demand spend row tracks against the budget.
+  if (!m.verdict) return 'ok';
   if (m.pct >= 95) return 'bad';
   if (m.pct >= ALERT_AT * 100) return 'warn';
   // Upper bounds overstate, so only their current value counts, not the trend.
@@ -100,7 +103,8 @@ export function App() {
 
   const rows = SERVICES.map((s) => {
     const all = measured.filter((m) => m.service === s.id);
-    const items = all.filter(hasLimit);
+    const items = all.filter((m) => hasLimit(m) && m.verdict);
+    const shown = all.filter((m) => hasLimit(m) && !m.verdict);
     const levels = items.map(levelOf);
     const summary = summarize(items.map((m, i) => ({ topic: m.label, level: levels[i] })));
     // A service with some allowances unmeasured shows what it has; the gaps are
@@ -121,7 +125,7 @@ export function App() {
       else headline = `Well within limits · highest: ${top.label} at ${MARK[top.quality]}${pctText(top.pct)}`;
     }
     const detail = [
-      known.map((m) => `${m.label} ${MARK[m.quality]}${pctText(m.pct)}`).join(' · '),
+      [...known, ...shown.filter((m) => m.pct !== undefined)].map((m) => `${m.label} ${MARK[m.quality]}${pctText(m.pct)}`).join(' · '),
       missing.length ? `no data for ${listOf(missing)}` : '',
     ].filter(Boolean).join(' · ');
     return { service: s, level, partial, headline, detail, sources: all.flatMap(refsOf) };

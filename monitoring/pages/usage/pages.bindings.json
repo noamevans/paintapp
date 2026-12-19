@@ -3,7 +3,7 @@
     "title": "Vercel · On-demand spend (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_billed_usd [3h]))",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_billed_usd [$__range]))",
       "queryType": "instant"
     }
   },
@@ -11,7 +11,7 @@
     "title": "Vercel · Monthly credit used (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [3h]))",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [$__range]))",
       "queryType": "instant"
     }
   },
@@ -19,7 +19,7 @@
     "title": "Vercel · Function invocations (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"invocations\" | unwrap vercel_usage_quantity [3h]))",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"invocations\" | unwrap vercel_usage_quantity [$__range]))",
       "queryType": "instant"
     }
   },
@@ -36,7 +36,7 @@
     "title": "Vercel · Active CPU (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"activeCpu\" | unwrap vercel_usage_quantity [3h]))",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"activeCpu\" | unwrap vercel_usage_quantity [$__range]))",
       "queryType": "instant"
     }
   },
@@ -53,7 +53,7 @@
     "title": "Vercel · Provisioned memory (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"memory\" | unwrap vercel_usage_quantity [3h]))",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"memory\" | unwrap vercel_usage_quantity [$__range]))",
       "queryType": "instant"
     }
   },
@@ -70,7 +70,7 @@
     "title": "Vercel · Edge requests (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"edgeRequests\" | unwrap vercel_usage_quantity [3h]))",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"edgeRequests\" | unwrap vercel_usage_quantity [$__range]))",
       "queryType": "instant"
     }
   },
@@ -95,7 +95,7 @@
     "title": "Vercel · Data transfer (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
-      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"transfer\" | unwrap vercel_usage_quantity [3h])) * 1000000000",
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"transfer\" | unwrap vercel_usage_quantity [$__range])) * 1000000000",
       "queryType": "instant"
     }
   },

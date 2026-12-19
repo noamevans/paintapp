@@ -12,11 +12,13 @@
 // `:id`, client IPs, user agents and referers are never kept, and log messages are
 // truncated with emails, phone numbers and tokens redacted.
 const crypto = require('crypto');
+const vercelConfig = require('../../vercel.json');
 const { vercelLog } = require('./telemetry');
 
 const DRAIN_PATH = '/api/vercel-drain';
 const MAX_RECORDS = 5000;
 const MAX_MESSAGE = 1000;
+const MAX_SCAN = 20000; // longest message text scanned for redaction; the rest is dropped first
 
 function secretMatches(given, expected) {
   const a = Buffer.from(String(given || ''));
@@ -24,24 +26,39 @@ function secretMatches(given, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-// Same templating as js/faro.js: drop query/fragment, replace ids with :id.
+// Paths are matched against the app's own routes (the vercel.json rewrites and the api/
+// files), and anything else, whatever it contains, is exported as '/other'. A request for
+// /api/jobs/bob@example.com therefore comes out as /api/jobs/:id, and a made-up path can
+// never carry personal data into Grafana. A ':id' segment matches any single segment.
+const API_FILES = ['auth', 'business', 'expenses', 'invites', 'jobs', 'me', 'push', 'quotes', 'reminders', 'staff', 'tasks'];
+const ROUTES = [...new Set([
+  ...(vercelConfig.rewrites || []).map((r) => r.source),
+  ...API_FILES.map((f) => `/api/${f}`),
+  '/', '/dashboard.html', '/admin.html', '/index.html'
+])].filter((r) => r.startsWith('/')).map((r) => ({ template: r, parts: r.split('/').slice(1) }));
+
 function templatePath(p) {
-  const path = String(p || '').split(/[?#]/)[0];
-  return path
-    .replace(/\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?=\/|$)/g, '/:id')
-    .replace(/\/(\d+|[0-9a-fA-F]{16,}|[A-Za-z0-9_-]{24,})(?=\/|$)/g, '/:id')
-    .slice(0, 200);
+  const path = String(p || '').split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  const parts = path === '/' ? [''] : path.split('/').slice(1);
+  const hit = ROUTES.find((r) => r.parts.length === parts.length
+    && r.parts.every((seg, i) => seg === ':id' || seg === parts[i]));
+  if (hit) return hit.template === '/' ? '/' : hit.template;
+  return path.startsWith('/api/') ? '/api/other' : '/other';
 }
 
+// Complete tokens and emails are redacted before the text is cut, so a cut can't leave
+// half of one behind, and tokens go before phone numbers so digits inside a token can't
+// split it.
 function scrubMessage(m) {
   return String(m || '')
-    .slice(0, MAX_MESSAGE)
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+    .slice(0, MAX_SCAN)
     .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+/g, '[token]')
+    .replace(/[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi, '[email]')
+    .replace(/[A-Za-z0-9_-]{32,}/g, '[token]')
     .replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"']*/g, '$1')
     .replace(/\+?\d[\d\s().-]{7,}\d/g, '[number]')
-    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[token]');
+    .slice(0, MAX_MESSAGE);
 }
 
 // What went wrong, for the crash/timeout panels and alert.

@@ -41,7 +41,14 @@ const prom = (ds, query) => ({ ds, query });
 // Real Vercel usage and spend: the latest month-to-date figure that the cron reports from
 // Vercel's billing API (api/_lib/vercel-usage.js). No data when VERCEL_BILLING_TOKEN is unset.
 // `scale` converts units inside LogQL (an empty result stays empty instead of erroring in math).
-const billed = (id, field, scale) => loki(`max(last_over_time({service_name="paintapp-vercel", deployment_environment_name="production"} | event_name="vercel.usage" | vercel_usage_id="${id}" | unwrap vercel_usage_${field} [3h]))${scale ? ` * ${scale}` : ''}`);
+// The dashboard and page read from the start of the month (`$__range`, "this month so far"), so
+// last month's totals can't show up as this month's. Alerts can't follow the month, so they only
+// trust a report from the last 75 minutes (`alertWindow`): after midnight on the 1st that is at
+// most a few minutes of stale data, and a failed report means no data, not a false alert.
+const BILLED_SELECTOR = '{service_name="paintapp-vercel", deployment_environment_name="production"} | event_name="vercel.usage"';
+const billed = (id, field, scale) => ({ ...loki(`max(last_over_time(${BILLED_SELECTOR} | vercel_usage_id="${id}" | unwrap vercel_usage_${field} [$__range]))${scale ? ` * ${scale}` : ''}`), alertWindow: '75m' });
+// 1 when billed data exists for this month, else 0: switches the estimate off.
+const hasBilled = (id) => loki(`count(max(last_over_time(${BILLED_SELECTOR} | vercel_usage_id="${id}" | unwrap vercel_usage_quantity [$__range]))) or vector(0)`);
 
 // kind: 'month' = builds up over the month (projected to month end);
 //       'level' = a current amount (database size, series, users).
@@ -59,24 +66,24 @@ const ALLOWANCES = [
     queries: { a: billed('total', 'billed_usd') }, used: '$a',
     how: "billed usage this month after the monthly credit, from Vercel's billing API; budget from limits.json, matching Vercel spend management" },
   { id: 'vercelCredit', service: 'vercel', label: 'Monthly credit used', unit: 'currencyUSD', kind: 'month', quality: 'exact', alert: false,
-    limit: VP.creditUsd, limitName: 'credit',
-    queries: { a: billed('total', 'list_usd') }, used: '$a',
-    how: `usage at list price against the $${VP.creditUsd} monthly credit; beyond it is billed` },
+    limit: VP.creditUsd, limitName: 'credit', verdict: false,
+    queries: { a: billed('total', 'list_usd') }, used: `($a + ${VP.creditUsd} - abs($a - ${VP.creditUsd})) / 2`, usedJs: `Math.min(a, ${VP.creditUsd})`,
+    how: `credit used: usage at list price, capped at the $${VP.creditUsd} monthly credit (beyond it is billed, see On-demand spend); not part of the overall verdict` },
   { id: 'vercelInvocations', service: 'vercel', label: 'Function invocations', unit: 'short', kind: 'month', quality: 'exact', alert: false, limit: null,
     queries: { a: billed('invocations', 'quantity') }, used: '$a', how: "Vercel's billing API",
-    fallback: { quality: 'estimate', queries: { c: tempo(`${INVOCATIONS} | count_over_time()`) }, used: '$c', how: 'API requests and cron runs recorded in traces' } },
+    fallback: { quality: 'estimate', queries: { c: tempo(`${INVOCATIONS} | count_over_time()`), e: hasBilled('invocations') }, used: '$c', how: 'API requests and cron runs recorded in traces' } },
   { id: 'vercelCpu', service: 'vercel', label: 'Active CPU', unit: 'h', kind: 'month', quality: 'exact', alert: false, limit: null,
     queries: { a: billed('activeCpu', 'quantity') }, used: '$a', how: "Vercel's billing API (hours)",
-    fallback: { quality: 'upper bound', queries: { c: tempo(`${INVOCATIONS} | sum_over_time(duration)`) }, used: '$c / 3600', how: 'total function run time; Vercel only counts CPU time, so the real figure is lower' } },
+    fallback: { quality: 'upper bound', queries: { c: tempo(`${INVOCATIONS} | sum_over_time(duration)`), e: hasBilled('activeCpu') }, used: '$c / 3600', how: 'total function run time; Vercel only counts CPU time, so the real figure is lower' } },
   { id: 'vercelMemory', service: 'vercel', label: 'Provisioned memory', unit: 'GB·h', kind: 'month', quality: 'exact', alert: false, limit: null,
     queries: { a: billed('memory', 'quantity') }, used: '$a', how: "Vercel's billing API (GB-hours)",
-    fallback: { quality: 'estimate', queries: { c: tempo(`${INVOCATIONS} | sum_over_time(duration)`) }, used: `$c / 3600 * ${mem}`, how: `function run time × ${mem} GB` } },
+    fallback: { quality: 'estimate', queries: { c: tempo(`${INVOCATIONS} | sum_over_time(duration)`), e: hasBilled('memory') }, used: `$c / 3600 * ${mem}`, how: `function run time × ${mem} GB` } },
   { id: 'vercelEdge', service: 'vercel', label: 'Edge requests', unit: 'short', kind: 'month', quality: 'exact', alert: false, limit: null,
     queries: { a: billed('edgeRequests', 'quantity') }, used: '$a', how: "Vercel's billing API",
-    fallback: { quality: 'estimate', queries: { c: loki(PAGE_VIEWS), d: tempo(`${INVOCATIONS} | count_over_time()`) }, used: `$c * ${pv.requests} + $d`, how: `page views × ${pv.requests} files, plus API calls` } },
+    fallback: { quality: 'estimate', queries: { c: loki(PAGE_VIEWS), d: tempo(`${INVOCATIONS} | count_over_time()`), e: hasBilled('edgeRequests') }, used: `$c * ${pv.requests} + $d`, how: `page views × ${pv.requests} files, plus API calls` } },
   { id: 'vercelTransfer', service: 'vercel', label: 'Data transfer', unit: 'decbytes', kind: 'month', quality: 'exact', alert: false, limit: null,
     queries: { a: billed('transfer', 'quantity', 1e9) }, used: '$a', how: "Vercel's billing API (Fast Data Transfer)",
-    fallback: { quality: 'estimate', queries: { c: loki(PAGE_VIEWS) }, used: `$c * ${pv.bytes}`, how: `page views × ${pv.bytes / 1e6} MB` } },
+    fallback: { quality: 'estimate', queries: { c: loki(PAGE_VIEWS), e: hasBilled('transfer') }, used: `$c * ${pv.bytes}`, how: `page views × ${pv.bytes / 1e6} MB` } },
   // Supabase
   { id: 'supabaseDb', service: 'supabase', label: 'Database size', unit: 'decbytes', kind: 'level', quality: 'exact', alert: true,
     limit: S.dbBytes.limit, queries: { a: prom('prom', `max(pg_database_size_bytes{${SUPABASE}, datname="postgres"})`) }, used: '$a',
@@ -113,7 +120,7 @@ const pctExpr = (a) => (a.limitRef ? `(${a.used}) / $${a.limitRef} * 100` : `(${
 let nextId = 1;
 const PCT_PANEL = {}; // service id -> its '% of plan used' panel, for alert links
 const refOf = (a, key) => `${a.id}_${key}`;
-const withRefs = (a, expr) => expr.replace(/\$([a-d])\b/g, (_, k) => `$${refOf(a, k)}`);
+const withRefs = (a, expr) => expr.replace(/\$([a-e])\b/g, (_, k) => `$${refOf(a, k)}`);
 function target(a, key) {
   const q = allQueries(a)[key];
   const base = { refId: refOf(a, key), datasource: DS[q.ds], hide: true };
@@ -148,7 +155,8 @@ function usagePanels(service, y) {
     description: list.map((a) => `${a.label}: ${a.how}${a.fallback ? ` (until billing data arrives: ≈ ${a.fallback.how})` : ''}.`).join(' '),
     datasource: { type: 'datasource', uid: '-- Mixed --' }, gridPos: { x: 12, y, w: 12, h },
     targets: [...raw, ...list.map((a) => math(`U_${a.id}`, withRefs(a, a.used))),
-      ...list.filter((a) => a.fallback).map((a) => math(`E_${a.id}`, withRefs(a, a.fallback.used)))],
+      // The estimate is NaN (shown as "billed data in use") once billed data exists for the month.
+      ...list.filter((a) => a.fallback).map((a) => math(`E_${a.id}`, withRefs(a, `(${a.fallback.used}) * (1 - $e) / (1 - $e)`)))],
     options: { reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false }, orientation: 'auto', textMode: 'value_and_name', colorMode: 'none', graphMode: 'none', justifyMode: 'auto', wideLayout: true },
     fieldConfig: {
       defaults: { decimals: 2, color: { mode: 'fixed', fixedColor: 'text' }, noValue: '–' },
@@ -159,6 +167,7 @@ function usagePanels(service, y) {
           { id: 'decimals', value: a.unit === 'short' ? 0 : 2 }
         ])),
         ...list.filter((a) => a.fallback).map((a) => byRef(`E_${a.id}`, [
+          { id: 'mappings', value: [{ type: 'special', options: { match: 'nan', result: { text: 'billed data in use' } } }, { type: 'special', options: { match: 'null+nan', result: { text: 'billed data in use' } } }] },
           { id: 'displayName', value: `${a.label} ${a.fallback.quality === 'upper bound' ? '≤' : '≈'} estimate` },
           { id: 'unit', value: a.unit === 'GB·h' ? 'suffix: GB·h' : a.unit },
           { id: 'decimals', value: a.unit === 'short' ? 0 : 2 }
@@ -217,6 +226,7 @@ function buildBindings() {
   const b = {};
   for (const a of ALLOWANCES) {
     for (const [k, q] of Object.entries(allQueries(a))) {
+      if (k === 'e') continue; // dashboard-only (switches the estimate off); a page allows at most 32 bindings
       const name = refOf(a, k);
       const title = `${serviceTitle(a.service)} · ${a.label} (${k === 'b' && a.limitRef ? 'allowance' : k === 'c' || k === 'd' ? 'estimate' : 'raw'})`;
       if (q.ds === 'traces') b[name] = { title, datasourceUid: DS.traces.uid, query: { query: q.query, queryType: 'traceql', metricsQueryType: 'instant' } };
@@ -238,12 +248,12 @@ function jsString(value) {
 function buildPageTable() {
   // `used` is turned into a JS function of the raw values (a, b).
   const rows = ALLOWANCES.map((a) => {
-    const fn = a.used.replace(/\$([ab])\b/g, '$1');
+    const fn = (a.usedJs || a.used).replace(/\$([ab])\b/g, '$1');
     const f = a.fallback;
     const fallback = f
-      ? `,\n    fallback: { quality: '${f.quality}', refs: ${JSON.stringify(Object.keys(f.queries).map((k) => refOf(a, k)))}, used: (a: number, b: number) => ${f.used.replace(/\$c\b/g, 'a').replace(/\$d\b/g, 'b')}, how: ${jsString(f.how)} }`
+      ? `,\n    fallback: { quality: '${f.quality}', refs: ${JSON.stringify(Object.keys(f.queries).filter((k) => k !== 'e').map((k) => refOf(a, k)))}, used: (a: number, b: number) => ${f.used.replace(/\$c\b/g, 'a').replace(/\$d\b/g, 'b')}, how: ${jsString(f.how)} }`
       : '';
-    return `  { id: '${a.id}', service: '${a.service}', label: ${jsString(a.label)}, unit: '${a.unit}', kind: '${a.kind}', quality: '${a.quality}', alert: ${a.alert},\n` +
+    return `  { id: '${a.id}', service: '${a.service}', label: ${jsString(a.label)}, unit: '${a.unit}', kind: '${a.kind}', quality: '${a.quality}', alert: ${a.alert}, verdict: ${a.verdict !== false},\n` +
       `    limit: ${a.limit === null ? 'null' : a.limit}, limitName: ${jsString(a.limitName || 'limit')}, refs: ${JSON.stringify(Object.keys(a.queries).map((k) => refOf(a, k)))}, limitRef: ${a.limitRef ? `'${refOf(a, a.limitRef)}'` : 'null'},\n` +
       `    used: (a: number, b: number) => ${fn}, how: ${jsString(a.how)}${fallback} },`;
   });
@@ -254,7 +264,7 @@ function buildPageTable() {
     `export const CHECKED = '${limits.checked}';`,
     `export const SERVICES = ${JSON.stringify(SERVICES, null, 2)} as const;`,
     '',
-    'export type Allowance = { id: string; service: string; label: string; unit: string; kind: "month" | "level"; quality: string; alert: boolean;',
+    'export type Allowance = { id: string; service: string; label: string; unit: string; kind: "month" | "level"; quality: string; alert: boolean; verdict: boolean;',
     '  limit: number | null; limitName: string; refs: string[]; limitRef: string | null; used: (a: number, b: number) => number; how: string;',
     '  fallback?: { quality: string; refs: string[]; used: (a: number, b: number) => number; how: string } };',
     '',
@@ -275,7 +285,7 @@ function buildAlerts() {
       const from = q.ds === 'usage' ? 600 : a.kind === 'month' || q.ds === 'traces' ? 2592000 : 600;
       const model = { refId, datasource: DS[q.ds] };
       if (q.ds === 'traces') Object.assign(model, { queryType: 'traceql', query: q.query, metricsQueryType: 'instant', tableType: 'traces', limit: 20 });
-      else if (q.ds === 'logs') Object.assign(model, { expr: q.query.replace('[$__range]', '[30d]'), queryType: 'instant' });
+      else if (q.ds === 'logs') Object.assign(model, { expr: q.query.replace('[$__range]', `[${q.alertWindow || '30d'}]`), queryType: 'instant' });
       else Object.assign(model, { expr: q.query.replace('[$__range]', '[30d]'), instant: true, range: false });
       return { refId, ...(q.ds === 'traces' ? { queryType: 'traceql' } : {}), datasourceUid: DS[q.ds].uid, relativeTimeRange: { from, to: 0 }, model };
     });

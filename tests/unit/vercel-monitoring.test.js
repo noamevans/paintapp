@@ -16,9 +16,22 @@ function mockRes() {
 }
 
 describe('vercel log drain', () => {
-  it('drops query strings and templates ids in paths', () => {
+  it('exports only known routes, so no id or address survives in a path', () => {
     expect(templatePath('/api/ticket-orders/3fa85f64-5717-4562-b3fc-2c963f66afa6?token=abc#x')).toBe('/api/ticket-orders/:id');
-    expect(templatePath('/api/jobs/12345/photos')).toBe('/api/jobs/:id/photos');
+    expect(templatePath('/api/jobs/bob@example.com')).toBe('/api/jobs/:id');
+    expect(templatePath('/api/jobs/bob%40example.com')).toBe('/api/jobs/:id');
+    expect(templatePath('/api/staff')).toBe('/api/staff');
+    expect(templatePath('/api/nobody/secret@example.com')).toBe('/api/other');
+    expect(templatePath('/some/jane.doe')).toBe('/other');
+  });
+
+  it('redacts before cutting, and tokens before phone numbers', () => {
+    // An email that crosses the 1000-character cut is redacted whole, not left in part.
+    expect(scrubMessage('x'.repeat(990) + 'bob@example.com')).toBe('[email]');
+    expect(scrubMessage('x'.repeat(995) + ' bob@example.com')).not.toMatch(/bob|@/);
+    // Digits inside a long token don't split it.
+    expect(scrubMessage('abcDEF1234567890123456789012345678901234xyz tail')).toBe('[token] tail');
+    expect(scrubMessage('call +972 50-123-4567')).toBe('call [number]');
   });
 
   it('redacts emails, phones, tokens and URL queries in messages', () => {
