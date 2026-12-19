@@ -1088,7 +1088,9 @@ function renderJobs() {
   const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
 
   renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', isEventBusiness() ? activeJobs : ongoing);
-  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', isEventBusiness() ? [] : upcoming);
+  // Treat legacy/unrecognized non-completed statuses as upcoming so existing service jobs
+  // remain visible instead of disappearing between the status-specific groups.
+  renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', isEventBusiness() ? [] : activeJobs.filter(j => j.status !== 'ongoing'));
 
   document.getElementById('doneJobsCount').textContent = done.length;
   document.getElementById('doneJobsList').innerHTML = done.map(renderDoneJobRow).join('');
