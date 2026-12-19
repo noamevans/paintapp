@@ -335,7 +335,7 @@ body {
   padding: 0 4px;
   margin: 22px 0 10px;
 }
-.page-head h2 { font-size: 1.2rem; font-weight: 800; color: var(--white); }
+.page-head h2 { font-size: 1.2rem; font-weight: 800; color: var(--ink); }
 .page-head-title { display: flex; align-items: center; gap: 10px; }
 .page > .page-head:first-child { margin-top: 0; }
 
@@ -381,6 +381,9 @@ body {
 .expense-add-link:hover { color: var(--ink); }
 [data-theme="dark"] { --ink: #fff; --ink-soft: #a9b4ca; --coral: #ff8a55; --coral-dark: #ffb18b; }
 [data-theme="dark"] .event-mini-dash .mini-stat-value { color: #fff; }
+[data-theme="dark"] .quick-add-btn { color: #fff; background: #252936; border-color: rgba(255,255,255,.12); }
+[data-theme="light"] .quick-add-btn { color: #263247; background: #fff; border-color: rgba(18,42,77,.14); box-shadow: 0 4px 12px rgba(27,38,44,.12); }
+[data-theme="light"] .quick-add-btn:hover { background: #f1f5fa; }
 [data-theme="dark"] .page-head h2,
 [data-theme="dark"] .job-card-title,
 [data-theme="dark"] .done-job-title,
@@ -390,6 +393,13 @@ body {
 [data-theme="dark"] .page-add-btn,
 [data-theme="dark"] .icon-btn-success,
 [data-theme="dark"] .job-card-manage-btn { color: #fff; }
+[data-theme="light"] .job-card-title,
+[data-theme="light"] .done-job-title,
+[data-theme="light"] .modal-head h3,
+[data-theme="light"] .section-heading { color: #122a4d; }
+[data-theme="dark"] .page-head-title button,
+[data-theme="dark"] .page-head > button:not(.quick-add-btn),
+[data-theme="dark"] .dash-section-head button { color: #fff; }
 [data-theme="dark"] .expense-add-link { color: #c5ccda; }
 [data-theme="light"] .btn-ghost { border-color: rgba(18,42,77,.18); }
 [data-theme="light"] .contact-form input, [data-theme="light"] .contact-form textarea { border-color: rgba(18,42,77,.18); }
