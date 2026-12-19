@@ -40,14 +40,30 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   await expect(page.locator('#authGateView')).toBeVisible();
   await prepareForA11yAudit();
   const quickAdd = page.locator('#quickAddToggle');
-  await quickAdd.evaluate(button => { button.style.pointerEvents = 'none'; });
+  const hoverRule = await page.evaluate(() => {
+    for (const sheet of document.styleSheets) {
+      if (!sheet.href?.endsWith('/css/dashboard.css')) continue;
+      for (let index = 0; index < sheet.cssRules.length; index++) {
+        const rule = sheet.cssRules[index];
+        if (rule.selectorText === '.quick-add-btn:hover') {
+          const cssText = rule.cssText;
+          sheet.deleteRule(index);
+          return { index, cssText };
+        }
+      }
+    }
+    throw new Error('quick-add hover rule was not found');
+  });
   await expect(quickAdd).toHaveCSS('color', 'rgb(18, 42, 77)');
   const audit = async () => (await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()).violations.filter(v => ['critical', 'serious'].includes(v.impact));
   severe.push(...await audit());
 
-  await quickAdd.evaluate(button => { button.style.pointerEvents = ''; });
+  await page.evaluate(({ index, cssText }) => {
+    const sheet = [...document.styleSheets].find(item => item.href?.endsWith('/css/dashboard.css'));
+    sheet.insertRule(cssText, index);
+  }, hoverRule);
   await quickAdd.hover();
   severe.push(...await audit());
   expect(severe.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(node => node.target) })),
