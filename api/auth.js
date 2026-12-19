@@ -58,14 +58,22 @@ async function handleLogout(req, res) {
   }
   const everywhere = !!(req.body && req.body.everywhere === true);
   let revoked = 0;
+  let session = null;
   try {
-    ({ revoked } = await endSession(req, res, { everywhere }));
+    ({ session, revoked } = await endSession(req, res, { everywhere }));
   } catch (e) {
     // Revoking failed (e.g. the database is down): still clear this browser's cookie, and
     // report the failure, since the session stays live on the server.
     res.setHeader('Set-Cookie', [`${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`]);
     securityEvent(req, 'auth.logout', { 'app.everywhere': everywhere, 'app.revoke_failed': true }, 'ERROR');
     res.status(500).json({ error: 'Could not end the session on the server' });
+    return;
+  }
+  if (everywhere && !session) {
+    // This browser's own session had already ended (expired or revoked), so we can't tell whose
+    // sessions to end. Reporting success here would leave the user's other devices signed in.
+    // The cookie is cleared; the user signs in again and retries.
+    res.status(401).json({ error: 'Sign in again to sign out of all devices', reason: 'no_session' });
     return;
   }
   securityEvent(req, 'auth.logout', { 'app.everywhere': everywhere, 'app.sessions_revoked': revoked });

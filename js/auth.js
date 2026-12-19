@@ -30,7 +30,9 @@ async function signOut({ everywhere = false } = {}) {
     return;
   }
   if (!res.ok) {
-    // The server cleared this browser's cookie but couldn't end the session(s) in the database.
+    // The server cleared this browser's cookie but didn't end the session(s): the database
+    // failed, or (401) this browser's session had already ended, so "everywhere" couldn't tell
+    // whose sessions to end. Either way the user signs in again and retries.
     alert(everywhere
       ? 'המכשיר הזה התנתק, אבל לא הצלחנו לנתק את המכשירים האחרים. התחברו שוב ונסו שוב "התנתקות מכל המכשירים".'
       : 'המכשיר הזה התנתק, אבל ההתנתקות לא נרשמה בשרת. אם החשבון מחובר גם במכשיר אחר, התחברו ובחרו "התנתקות מכל המכשירים".');

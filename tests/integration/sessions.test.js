@@ -123,6 +123,35 @@ describe('server-side sessions', () => {
     expect((await signedInUser(owner.cookie)).id).toBe(ownerId);
   });
 
+  it('signing in again revokes the session the browser was carrying, and no other', async () => {
+    const old = await createTestSession(pool, ownerId);
+    const otherDevice = await createTestSession(pool, ownerId);
+    const res = fakeRes();
+    await session.startSession({ headers: { cookie: old.cookie } }, res, ownerId);
+    const fresh = cookieOf(res).split(';')[0];
+    // A stolen copy of the superseded cookie no longer works.
+    expect(await signedInUser(old.cookie)).toBeNull();
+    expect((await signedInUser(fresh)).id).toBe(ownerId);
+    expect((await signedInUser(otherDevice.cookie)).id).toBe(ownerId);
+  });
+
+  it('refuses "sign out everywhere" from a browser whose own session already ended', async () => {
+    const stale = await createTestSession(pool, partnerId);
+    const phone = await createTestSession(pool, partnerId);
+    await pool.query('update sessions set revoked_at = now() where token_hash = $1', [session.hashToken(stale.token)]);
+    const result = await call(authHandler, {
+      cookie: stale.cookie, method: 'POST', query: { action: 'logout' }, body: { everywhere: true }
+    });
+    expect(result.statusCode).toBe(401);
+    expect(result.body.reason).toBe('no_session');
+    expect(result.headers['Set-Cookie']).toContain('sid=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+    // Nothing was falsely reported as signed out: the phone is still signed in.
+    expect((await signedInUser(phone.cookie)).id).toBe(partnerId);
+    // A plain logout with an ended session still just clears the cookie.
+    const plain = await call(authHandler, { cookie: stale.cookie, method: 'POST', query: { action: 'logout' }, body: {} });
+    expect(plain.statusCode).toBe(200);
+  });
+
   it('ends a session after the idle limit and after the absolute limit', async () => {
     const idle = await createTestSession(pool, ownerId);
     await pool.query(`update sessions set expires_at = now() - interval '1 minute' where token_hash = $1`, [session.hashToken(idle.token)]);

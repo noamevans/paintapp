@@ -121,13 +121,22 @@ async function getActiveBusinessIdFromRequest(req) {
 }
 
 // Signs the user in: a new session (never a reused one), its cookie, and the old JWT cookie cleared.
+// If the browser already carried a session cookie, that session is revoked in the same statement:
+// the new cookie overwrites it here, but a stolen copy of the old one must not stay valid.
+// Other devices' sessions are untouched.
 async function startSession(req, res, userId, businessId = null) {
   const token = crypto.randomBytes(32).toString('base64url');
+  const previous = parseCookies(req)[COOKIE_NAME];
+  const previousHash = previous && TOKEN_PATTERN.test(previous) ? hashToken(previous) : null;
   const { rows } = await query(
-    `insert into sessions (token_hash, user_id, business_id, expires_at)
+    `with superseded as (
+       update sessions set revoked_at = now()
+       where $5::text is not null and token_hash = $5 and revoked_at is null
+     )
+     insert into sessions (token_hash, user_id, business_id, expires_at)
      values ($1, $2, $3, now() + make_interval(days => $4))
      returning id`,
-    [hashToken(token), userId, businessId, IDLE_DAYS]
+    [hashToken(token), userId, businessId, IDLE_DAYS, previousHash]
   );
   req.sessionPromise = Promise.resolve({ id: rows[0].id, userId, businessId });
   setCookies(res, [
