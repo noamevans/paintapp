@@ -216,7 +216,7 @@
       "id": 5,
       "type": "stat",
       "title": "New signups",
-      "description": "In the selected time range.",
+      "description": "Whole Israel-time days touched by the selected range (the database keeps daily totals, so a range starting mid-day includes that whole day).",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "paintapp-db-metrics"
@@ -234,7 +234,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "paintapp-db-metrics"
           },
-          "rawSql": "select coalesce(sum(users), 0) from metrics.daily_signups where $__timeFilter(day)",
+          "rawSql": "select coalesce(sum(users), 0) from metrics.daily_signups where day > $__timeFrom()::timestamptz - interval '1 day' and day <= $__timeTo()::timestamptz",
           "rawQuery": true,
           "editorMode": "code",
           "format": "table"
@@ -270,7 +270,7 @@
       "id": 6,
       "type": "stat",
       "title": "Ticket revenue",
-      "description": "Gross amount of confirmed ticket orders in the selected range.",
+      "description": "Gross amount of confirmed ticket orders on the whole Israel-time days touched by the selected range.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "paintapp-db-metrics"
@@ -288,7 +288,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "paintapp-db-metrics"
           },
-          "rawSql": "select coalesce(sum(gross_cents), 0) / 100.0 from metrics.daily_ticket_orders where status = 'confirmed' and $__timeFilter(day)",
+          "rawSql": "select coalesce(sum(gross_cents), 0) / 100.0 from metrics.daily_ticket_orders where status = 'confirmed' and day > $__timeFrom()::timestamptz - interval '1 day' and day <= $__timeTo()::timestamptz",
           "rawQuery": true,
           "editorMode": "code",
           "format": "table"
