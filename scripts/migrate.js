@@ -334,7 +334,10 @@ async function main() {
     process.exit(1);
   }
   const connectionString = raw.replace('sslmode=require', 'sslmode=no-verify');
-  const client = new Client({ connectionString, ssl: { rejectUnauthorized: false } });
+  const client = new Client({
+    connectionString,
+    ssl: process.env.POSTGRES_SSL === 'false' ? false : { rejectUnauthorized: false }
+  });
   await client.connect();
   try {
     await client.query(SQL);
