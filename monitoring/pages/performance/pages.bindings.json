@@ -1,0 +1,179 @@
+{
+  "lcpP75": {
+    "title": "Largest Contentful Paint, 75th percentile over all page loads in range (ms)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "quantile_over_time(0.75, {service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"measurement\"} | logfmt | type=\"web-vitals\" | value_lcp!=\"\" | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` | unwrap value_lcp [$__range]) by ()",
+      "queryType": "instant"
+    }
+  },
+  "inpP75": {
+    "title": "Interaction to Next Paint, 75th percentile over all interactions in range (ms)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "quantile_over_time(0.75, {service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"measurement\"} | logfmt | type=\"web-vitals\" | value_inp!=\"\" | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` | unwrap value_inp [$__range]) by ()",
+      "queryType": "instant"
+    }
+  },
+  "clsP75": {
+    "title": "Cumulative Layout Shift, 75th percentile over all page loads in range",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "quantile_over_time(0.75, {service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"measurement\"} | logfmt | type=\"web-vitals\" | value_cls!=\"\" | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` | unwrap value_cls [$__range]) by ()",
+      "queryType": "instant"
+    }
+  },
+  "ttfbP75": {
+    "title": "Time to First Byte for page requests, 75th percentile in range (ms)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "quantile_over_time(0.75, {service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"measurement\"} | logfmt | type=\"web-vitals\" | value_ttfb!=\"\" | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` | unwrap value_ttfb [$__range]) by ()",
+      "queryType": "instant"
+    }
+  },
+  "pageLoads": {
+    "title": "Page loads in range",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` [$__range]))",
+      "queryType": "instant"
+    }
+  },
+  "jsErrors": {
+    "title": "Uncaught JavaScript errors in range",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"exception\"} [$__range])) or vector(0)",
+      "queryType": "instant"
+    }
+  },
+  "browserApiP95": {
+    "title": "API calls measured on the user's device, 95th percentile duration in range (ms)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "quantile_over_time(0.95, {service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"event\"} | logfmt | event_name=\"faro.tracing.fetch\" | event_data_url_template=~\".*/api/.*\" | label_format endpoint=`{{ regexReplaceAll \"/([0-9a-fA-F-]{8,}|[0-9]+)(/|$)\" (regexReplaceAll \"^https?://[^/]+|[?#].*$\" .event_data_url_template \"\") \"/:id$2\" }}` | unwrap event_data_duration_ns [$__range]) by () / 1000000",
+      "queryType": "instant"
+    }
+  },
+  "lcpByPage": {
+    "title": "Largest Contentful Paint p75 over time, by page (ms)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "quantile_over_time(0.75, {service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"measurement\"} | logfmt | type=\"web-vitals\" | value_lcp!=\"\" | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` | unwrap value_lcp [$__interval]) by (page)",
+      "queryType": "range",
+      "legendFormat": "{{page}}"
+    }
+  },
+  "browserApiByEndpoint": {
+    "title": "API call duration on the user's device, p95 over time, by endpoint (ms)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "quantile_over_time(0.95, {service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"event\"} | logfmt | event_name=\"faro.tracing.fetch\" | event_data_url_template=~\".*/api/.*\" | label_format endpoint=`{{ regexReplaceAll \"/([0-9a-fA-F-]{8,}|[0-9]+)(/|$)\" (regexReplaceAll \"^https?://[^/]+|[?#].*$\" .event_data_url_template \"\") \"/:id$2\" }}` | unwrap event_data_duration_ns [$__interval]) by (endpoint) / 1000000",
+      "queryType": "range",
+      "legendFormat": "{{endpoint}}"
+    }
+  },
+  "pageLoadsByPage": {
+    "title": "Page loads over time, by page",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "sum by (page) (count_over_time({service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` [$__interval]))",
+      "queryType": "range",
+      "legendFormat": "{{page}}"
+    }
+  },
+  "topErrors": {
+    "title": "Most frequent JavaScript errors in range, by message and page",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "topk(10, sum by (type, value, page) (count_over_time({service_name=\"paintapp\", deployment_environment=\"${env}\", kind=\"exception\"} | logfmt | label_format page=`{{ regexReplaceAll \"^https?://[^/]+|[?#].*$\" .page_url \"\" }}` [$__range])))",
+      "queryType": "instant"
+    }
+  },
+  "apiRequests": {
+    "title": "API requests handled by the backend in range, excluding uptime probes",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\"} | count_over_time()",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "apiErrors": {
+    "title": "API requests that failed (5xx or exception) in range, excluding uptime probes",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\" && status=error} | count_over_time()",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "apiP95": {
+    "title": "Backend time per API request, 95th percentile in range, excluding uptime probes (s)",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\"} | quantile_over_time(duration, .95)",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "coldStarts": {
+    "title": "API requests that started a new function instance in range, excluding uptime probes",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server && span.http.route != \"/api/health\" && span.faas.coldstart=true} | count_over_time()",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "dbP95": {
+    "title": "Postgres query time, 95th percentile in range, excluding the health-check ping (s)",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\" && name =~ \"pg.query.*\" && span.db.query.text != \"select 1\"} | quantile_over_time(duration, .95)",
+      "queryType": "traceql",
+      "metricsQueryType": "instant"
+    }
+  },
+  "requestsByRoute": {
+    "title": "API requests per minute, by route",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server} | count_over_time() by (span.http.route)",
+      "queryType": "traceql",
+      "metricsQueryType": "range",
+      "step": "1m"
+    }
+  },
+  "latencyByRoute": {
+    "title": "Backend time per API request, p95 over time, by route (s)",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && kind=server} | quantile_over_time(duration, .95) by (span.http.route)",
+      "queryType": "traceql",
+      "metricsQueryType": "range"
+    }
+  },
+  "slowQueries": {
+    "title": "Recent Postgres queries slower than 100 ms, with their SQL",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\" && name =~ \"pg.query.*\" && duration > 100ms} | select(span.db.query.text)",
+      "queryType": "traceql",
+      "tableType": "spans",
+      "limit": 20,
+      "spss": 10
+    }
+  },
+  "cronRuns": {
+    "title": "Runs of the reminder cron job and what each sent",
+    "datasourceUid": "grafanacloud-traces",
+    "query": {
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.app.job=\"send-reminders\"} | select(span.job.remindersProcessed, span.job.tasksNotified, span.job.jobsNotified, span.job.pushesSent, span.job.pushesFailed)",
+      "queryType": "traceql",
+      "tableType": "spans",
+      "limit": 20,
+      "spss": 10
+    }
+  }
+}

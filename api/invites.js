@@ -3,6 +3,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin } = require('./_lib/permissions');
+const { withTracing } = require('./_lib/telemetry');
 
 const ALLOWED_ROLES = new Set(['partner', 'manager', 'worker']);
 
@@ -87,7 +88,7 @@ async function handleRedeem(req, res, userId) {
   res.status(200).json({ business });
 }
 
-module.exports = async (req, res) => {
+module.exports = withTracing('invites', async (req, res) => {
   const userId = getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
@@ -100,4 +101,4 @@ module.exports = async (req, res) => {
 
   if (req.query.action === 'redeem') return handleRedeem(req, res, userId);
   return handleCreate(req, res, userId);
-};
+});

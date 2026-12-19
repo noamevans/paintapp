@@ -1,0 +1,26 @@
+apiVersion: syntheticmonitoring.ext.grafana.app/v1alpha1
+kind: Check
+metadata:
+  name: "paintapp-health-103853"
+spec:
+  job: paintapp-health
+  target: https://paintapp-kohl.vercel.app/api/health
+  frequency: 120000
+  timeout: 10000
+  enabled: true
+  labels:
+    - name: app
+      value: paintapp
+  probes:
+    - Frankfurt
+    - Paris
+  alertSensitivity: none
+  basicMetricsOnly: true
+  settings:
+    http:
+      method: GET
+      ipVersion: V4
+      validStatusCodes:
+        - 200
+      failIfBodyNotMatchesRegexp:
+        - "\"ok\":true"

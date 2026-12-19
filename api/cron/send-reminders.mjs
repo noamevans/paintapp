@@ -1,5 +1,6 @@
 import { handleSchedule } from '@vercel/schedules';
 import { query } from '../_lib/db.js';
+import { traceJob } from '../_lib/telemetry.js';
 import { setVapidDetails, sendNotification } from 'web-push';
 
 setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
@@ -70,7 +71,7 @@ async function sendPushToBusiness(businessId, payload, stats) {
   }
 }
 
-export const POST = handleSchedule(async () => {
+export const POST = handleSchedule(() => traceJob('send-reminders', async () => {
   const nowStr = nowIsraelString();
   const in5Days = israelDateStringOffset(5);
   const in1Day = israelDateStringOffset(1);
@@ -172,4 +173,5 @@ export const POST = handleSchedule(async () => {
   }
 
   console.log(JSON.stringify(stats));
-});
+  return stats;
+}));

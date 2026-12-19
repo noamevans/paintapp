@@ -2,6 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
+const { withTracing } = require('./_lib/telemetry');
 
 const QUOTE_SELECT = `id, title, description, contact_name as "contactName", contact_phone as "contactPhone",
   location, valid_until as "validUntil", job_date as "jobDate", status, lines, created_date as "createdAt"`;
@@ -109,7 +110,7 @@ async function handleItem(req, res, business, id) {
   res.status(405).json({ error: 'Method not allowed' });
 }
 
-module.exports = async (req, res) => {
+module.exports = withTracing('quotes', async (req, res) => {
   const userId = getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
@@ -128,4 +129,4 @@ module.exports = async (req, res) => {
   const { id } = req.query;
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business);
-};
+});

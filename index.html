@@ -328,5 +328,9 @@
 </a>
 
 <script src="js/script.js"></script>
+<!-- Monitoring loads after the page's own script and never blocks it. No fetch
+     tracing here: the landing page makes no API calls. -->
+<script src="js/vendor/faro-web-sdk-2.18.0.iife.js" defer></script>
+<script src="js/faro.js" defer></script>
 </body>
 </html>

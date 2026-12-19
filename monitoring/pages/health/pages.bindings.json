@@ -1,0 +1,128 @@
+{
+  "siteNow": {
+    "title": "Website: share of uptime probes that succeeded in the last 5 min (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * avg(avg_over_time(probe_success{job=\"paintapp-site\"}[5m]))",
+      "instant": true
+    }
+  },
+  "apiNow": {
+    "title": "API + database (/api/health): share of probes that succeeded in the last 5 min (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * avg(avg_over_time(probe_success{job=\"paintapp-health\"}[5m]))",
+      "instant": true
+    }
+  },
+  "pgUp": {
+    "title": "Postgres reachable by the Supabase exporter (1 = up)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "max(pg_up{supabase_project_ref=\"czkkdskwgxdyliwneutm\"})",
+      "instant": true
+    }
+  },
+  "connPct": {
+    "title": "Postgres connections in use as a share of max_connections (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * sum(pg_stat_database_num_backends{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}) / max(max_connections_connection_count{supabase_project_ref=\"czkkdskwgxdyliwneutm\"})",
+      "instant": true
+    }
+  },
+  "diskPct": {
+    "title": "Database data disk used (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * (1 - sum(node_filesystem_avail_bytes{mountpoint=\"/data\", supabase_project_ref=\"czkkdskwgxdyliwneutm\"}) / sum(node_filesystem_size_bytes{mountpoint=\"/data\", supabase_project_ref=\"czkkdskwgxdyliwneutm\"}))",
+      "instant": true
+    }
+  },
+  "cpuPct": {
+    "title": "Database server CPU used over the last 5 min (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * (1 - sum(rate(node_cpu_seconds_total{mode=\"idle\", supabase_project_ref=\"czkkdskwgxdyliwneutm\"}[5m])) / sum(rate(node_cpu_seconds_total{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}[5m])))",
+      "instant": true
+    }
+  },
+  "memPct": {
+    "title": "Database server memory used (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}) / sum(node_memory_MemTotal_bytes{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}))",
+      "instant": true
+    }
+  },
+  "siteUptime": {
+    "title": "Website uptime over the selected range (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * avg(avg_over_time(probe_success{job=\"paintapp-site\"}[$__range]))",
+      "instant": true
+    }
+  },
+  "apiUptime": {
+    "title": "API + database uptime over the selected range (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * avg(avg_over_time(probe_success{job=\"paintapp-health\"}[$__range]))",
+      "instant": true
+    }
+  },
+  "probeSuccess": {
+    "title": "Uptime probe success over time, by check (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * avg by (job) (avg_over_time(probe_success{job=~\"paintapp-.*\"}[5m]))",
+      "range": true,
+      "legendFormat": "{{job}}"
+    }
+  },
+  "probeLatency": {
+    "title": "Response time seen by the uptime probes, by check (s)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "avg by (job) (probe_duration_seconds{job=~\"paintapp-.*\"})",
+      "range": true,
+      "legendFormat": "{{job}}"
+    }
+  },
+  "connSeries": {
+    "title": "Open Postgres connections",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "sum(pg_stat_database_num_backends{supabase_project_ref=\"czkkdskwgxdyliwneutm\"})",
+      "range": true,
+      "legendFormat": "open connections"
+    }
+  },
+  "cpuSeries": {
+    "title": "Database server CPU used (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * (1 - sum(rate(node_cpu_seconds_total{mode=\"idle\", supabase_project_ref=\"czkkdskwgxdyliwneutm\"}[5m])) / sum(rate(node_cpu_seconds_total{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}[5m])))",
+      "range": true,
+      "legendFormat": "CPU"
+    }
+  },
+  "memSeries": {
+    "title": "Database server memory used (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}) / sum(node_memory_MemTotal_bytes{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}))",
+      "range": true,
+      "legendFormat": "memory"
+    }
+  },
+  "diskSeries": {
+    "title": "Database data disk used (%)",
+    "datasourceUid": "grafanacloud-prom",
+    "query": {
+      "expr": "100 * (1 - sum(node_filesystem_avail_bytes{mountpoint=\"/data\", supabase_project_ref=\"czkkdskwgxdyliwneutm\"}) / sum(node_filesystem_size_bytes{mountpoint=\"/data\", supabase_project_ref=\"czkkdskwgxdyliwneutm\"}))",
+      "range": true,
+      "legendFormat": "disk"
+    }
+  }
+}

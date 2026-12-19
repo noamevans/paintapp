@@ -1,6 +1,7 @@
 const { OAuth2Client } = require('google-auth-library');
 const { query } = require('./_lib/db');
 const { setSessionCookie, clearSessionCookie } = require('./_lib/session');
+const { withTracing } = require('./_lib/telemetry');
 
 const client = new OAuth2Client();
 
@@ -52,9 +53,9 @@ function handleLogout(req, res) {
   res.status(200).json({ ok: true });
 }
 
-module.exports = async (req, res) => {
+module.exports = withTracing('auth', async (req, res) => {
   const action = req.query.action;
   if (action === 'google') return handleGoogle(req, res);
   if (action === 'logout') return handleLogout(req, res);
   res.status(404).json({ error: 'Not found' });
-};
+});

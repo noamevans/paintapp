@@ -2,6 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
+const { withTracing } = require('./_lib/telemetry');
 
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const PATCHABLE_FIELDS = {
@@ -111,7 +112,7 @@ async function handleItem(req, res, business, id) {
   res.status(405).json({ error: 'Method not allowed' });
 }
 
-module.exports = async (req, res) => {
+module.exports = withTracing('reminders', async (req, res) => {
   const userId = getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
@@ -126,4 +127,4 @@ module.exports = async (req, res) => {
   const { id } = req.query;
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business, userId);
-};
+});

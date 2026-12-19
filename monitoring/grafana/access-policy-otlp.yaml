@@ -1,0 +1,8 @@
+# Write-only policy for the Vercel functions to send traces.
+# Create a token for it at grafana.com → Access Policies → paintapp-otlp-write → Add token.
+name: paintapp-otlp-write
+displayName: paintapp OTLP write (Vercel functions)
+scopes: [traces:write]
+realms:
+  - type: stack
+    identifier: "1970770"

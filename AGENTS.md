@@ -1,0 +1,59 @@
+# AGENTS.md
+
+Notes for coding agents (and people) working on this repo. The README covers what the
+project is; this file covers the rules that aren't obvious from the code.
+
+## What this is
+- `index.html`: the public Hebrew/RTL site. `dashboard.html` + `js/dashboard.js`: the
+  team app (jobs, staff, shifts, quotes, expenses, event ticketing).
+- Plain HTML/CSS/JS with **no build step and no framework**. Browser libraries live in
+  `js/vendor/`, named by version, and are loaded with `<script>` tags.
+- The backend is Vercel serverless functions in `api/` (CommonJS), on Supabase Postgres
+  via `pg`. Shared code goes in `api/_lib/`.
+- Every push to `main` deploys to production. Pushes to other branches get a Vercel preview.
+
+## Hard constraints
+- **Vercel Hobby allows at most 12 functions.** Today there are 12: 11 `api/*.js` files plus
+  `api/cron/send-reminders.mjs`, so **don't add a new file under `api/`**. Add the feature to
+  an existing function, behind a `resource` (or `action`) query value, and give it a public
+  URL with a rewrite in `vercel.json`. See `/api/shifts` → `/api/staff?resource=shifts`, or the
+  ticketing routes. Check the count with `ls api/*.js api/cron/* | wc -l`.
+- **For every new rewrite, add the same mapping to `REWRITTEN_ROUTES` in
+  `api/_lib/telemetry.js`.** Without it, traces and the Performance dashboard label the route
+  as the host function (e.g. `/api/staff`).
+- **Every handler is exported wrapped in tracing:**
+  `module.exports = withTracing('<function name>', async (req, res) => { ... })`.
+  Background jobs use `traceJob(name, fn)`.
+- **Always use parameterized SQL** (`query('... where id = $1', [id])`). Use
+  `withTransaction(fn)` from `api/_lib/db.js` for multi-statement writes. `healthQuery` is
+  only for `/api/health`.
+- **Check permissions on the server** with the helpers in `api/_lib/permissions.js`
+  (`hasFullAccess`, `canEditBusiness`, `canManageShifts`, `isAdmin`). Scope every query to
+  the caller's `business.id`. The UI hiding a button is not access control.
+- **Schema changes** go in `scripts/migrate.js` as idempotent statements
+  (`create ... if not exists`, `alter table ... add column if not exists`). Run it with
+  `node scripts/migrate.js`.
+
+## Privacy and secrets
+- **Never commit secrets** (`.env*`, tokens). Configuration lives in Vercel env vars.
+- **URLs are sent to Grafana**, so don't put secrets or personal data (tokens, email, phone)
+  in URL paths. Faro strips query strings and fragments (`js/faro.js`), but not paths.
+- **Server traces redact error messages** before export (`redacting()` in
+  `api/_lib/telemetry.js`). Don't put user input into span names or attributes.
+
+## Monitoring (Grafana Cloud)
+- Everything is set up with the `gcx` CLI. Dashboards are JSON in `monitoring/dashboards/`
+  and are installed with `npm run push-dashboards`, into the Grafana folder `paintapp`.
+- The Grafana Pages (`monitoring/pages/<name>/`) keep only their own files in git. **Never
+  push a page from a fresh checkout**, because it deletes the SDK from the draft. Follow the
+  pull-then-push steps in the README.
+- Backend tracing only turns on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Locally it's off,
+  and the wrappers just call the handler.
+
+## Checking your work
+- There's no test suite. At a minimum, run `node --check` on every changed JS file and keep
+  the function count at 12 or fewer.
+- To run the app locally, use `npx vercel dev` (port 5173, see `.claude/launch.json`).
+  Anything that touches `/api` needs the Vercel env vars (`vercel env pull`).
+- For UI changes, open the page and check it in RTL and at phone width. The team uses it on
+  their phones.
