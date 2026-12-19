@@ -18,12 +18,10 @@ function safeErrorText(status) {
 }
 function redactEvent(event) {
   if (event.name !== 'exception' || !event.attributes) return event;
-  const { 'exception.type': type, 'exception.stacktrace': stack } = event.attributes;
-  const attributes = {};
-  if (type !== undefined) attributes['exception.type'] = type;
-  // Keep only the stack frames: the first line repeats the message.
-  if (typeof stack === 'string') attributes['exception.stacktrace'] = stack.split('\n').filter((l) => /^\s+at /.test(l)).join('\n');
-  return { ...event, attributes };
+  // Only the type survives: the message, and the stack (which repeats the message,
+  // including any multi-line continuation), can carry user input.
+  const type = event.attributes['exception.type'];
+  return { ...event, attributes: type === undefined ? {} : { 'exception.type': type } };
 }
 function redacting(exporter) {
   return {

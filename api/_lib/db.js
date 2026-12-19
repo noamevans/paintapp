@@ -40,17 +40,26 @@ async function healthQuery(text) {
     healthPool.on('error', () => {}); // An idle client dying must not crash the function.
   }
   const client = await healthPool.connect();
+  // The pool drops its idle error listener at checkout. Without one, a connection
+  // lost mid-query emits an unhandled 'error' and crashes the function; with it,
+  // the query's rejection reaches the catch below and we answer 503.
+  const ignore = () => {};
+  client.on('error', ignore);
+  const release = (discard) => {
+    client.removeListener('error', ignore);
+    client.release(discard);
+  };
   const remaining = deadline - Date.now();
   if (remaining <= 0) {
-    client.release(true);
+    release(true);
     throw new Error('health check timed out');
   }
   try {
     const result = await client.query({ text, query_timeout: remaining });
-    client.release();
+    release();
     return result;
   } catch (err) {
-    client.release(true); // Discard it: it may be stuck mid-query.
+    release(true); // Discard it: it may be stuck mid-query.
     throw err;
   }
 }

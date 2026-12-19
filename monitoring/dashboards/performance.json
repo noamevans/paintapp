@@ -598,7 +598,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"$env\", kind=\"exception\"} [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"$env\", kind=\"exception\"} [$__range])) or (0 * sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"$env\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "",
           "refId": "A"

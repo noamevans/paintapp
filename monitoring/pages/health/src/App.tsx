@@ -45,11 +45,13 @@ export function App() {
 
   // Team app + database
   let app: { level: Level; headline: string; detail: string };
-  if (!isSettled(apiNow, apiUptime, pgUp)) app = { level: 'loading', headline: '', detail: '' };
+  const pg = isSettled(pgUp) ? lastValue(pgUp) : undefined;
+  // A confirmed database outage shows at once, without waiting for the uptime history.
+  if (pg !== undefined && pg < 1) app = { level: 'bad', headline: 'The database is down', detail: 'Supabase reports Postgres as unreachable' };
+  else if (!isSettled(apiNow, apiUptime, pgUp)) app = { level: 'loading', headline: '', detail: '' };
   else {
-    const now = lastValue(apiNow), up = lastValue(apiUptime), pg = lastValue(pgUp);
-    if (pg !== undefined && pg < 1) app = { level: 'bad', headline: 'The database is down', detail: 'Supabase reports Postgres as unreachable' };
-    else if (now === undefined) app = { level: 'idle', headline: 'No recent checks', detail: 'The /api/health check has not reported in the last 5 minutes.' };
+    const now = lastValue(apiNow), up = lastValue(apiUptime);
+    if (now === undefined) app = { level: 'idle', headline: 'No recent checks', detail: 'The /api/health check has not reported in the last 5 minutes.' };
     else if (now >= 100) app = { level: 'ok', headline: 'The team app can reach its data', detail: `Up ${fmtPct(up, 1)} of the selected time` };
     else if (now >= 50) app = { level: 'warn', headline: 'The team app is unreliable', detail: `${fmtPct(now)} of /api/health checks passed in the last 5 min` };
     else app = { level: 'bad', headline: 'The team app cannot reach its data', detail: `/api/health is failing · database ${pg === 1 ? 'is up' : 'state unknown'}` };
@@ -91,7 +93,7 @@ export function App() {
     ok: ['Everything is working.', 'The website, the team app and the database are healthy.'],
     partial: ['Partly checked.', `What reported is healthy, but there is no recent data for ${listOf(missing)}.`],
     warn: ['Working, but something needs attention.', 'See the item marked “Needs attention” below.'],
-    bad: ['Something is down.', 'See the item marked “Problem” below for what is affected.'],
+    bad: ['Something needs fixing now.', 'An outage or a resource at its limit: see the item marked “Problem” below.'],
     idle: ['No recent data.', 'None of the checks reported in the last 5 minutes.'],
     loading: ['', ''],
   }[overall];

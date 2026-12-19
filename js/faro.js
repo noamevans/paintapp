@@ -16,10 +16,21 @@
       : 'production';
     // URLs can carry secrets (e.g. the ?invite= token on dashboard.html), so drop
     // every query string and fragment before anything leaves the browser.
-    var URL_WITH_QUERY = /(https?:\/\/[^"?#\s]*)[?#][^"\s]*/g;
+    var URL_WITH_QUERY = /(https?:\/\/[^?#\s"'<>]*)[?#][^\s"'<>]*/g;
+    function scrub(value) {
+      if (typeof value === 'string') return value.replace(URL_WITH_QUERY, '$1');
+      if (Array.isArray(value)) return value.map(scrub);
+      if (value && typeof value === 'object') {
+        var out = {};
+        for (var k in value) out[k] = scrub(value[k]);
+        return out;
+      }
+      return value;
+    }
     function scrubUrls(item) {
       try {
-        return JSON.parse(JSON.stringify(item).replace(URL_WITH_QUERY, '$1'));
+        // Clone to plain data, then scrub each decoded string value.
+        return scrub(JSON.parse(JSON.stringify(item)));
       } catch (e) {
         return null; // If it can't be scrubbed, don't send it.
       }

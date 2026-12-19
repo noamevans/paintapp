@@ -89,8 +89,11 @@ export function App() {
   if (isSettled(reqs, p95, db, cold)) {
     const n = lastValue(reqs), v = lastValue(p95), d = lastValue(db), c = lastValue(cold);
     const ms = v === undefined ? undefined : v * 1000;
-    const usage = `${n} requests, ${c ?? 0} cold starts · uptime probes excluded`;
-    if (!n) serverRow = { level: 'idle', headline: 'The API is not reporting yet', detail: 'No backend traces in this time range.' };
+    // A failed count is unknown, not zero.
+    const reqFailed = reqs.state === 'error';
+    const usage = `${reqFailed ? 'request count unavailable' : `${n ?? 0} requests`}, ${cold.state === 'error' ? 'cold starts unavailable' : `${c ?? 0} cold starts`} · uptime probes excluded`;
+    if (reqFailed && ms === undefined) serverRow = { level: 'idle', headline: 'Server data unavailable', detail: 'The request and latency queries returned nothing usable; try refreshing.' };
+    else if (!reqFailed && !n) serverRow = { level: 'idle', headline: 'The API is not reporting yet', detail: 'No backend traces in this time range.' };
     else if (ms === undefined) serverRow = { level: 'idle', headline: 'Server timing unavailable', detail: `${p95.state === 'error' ? 'The latency query failed' : 'No latency sample'} · ${usage}` };
     else {
       const level = grade(ms, 800, 2000);
@@ -120,7 +123,9 @@ export function App() {
     const detail = `JavaScript errors in the browser · 5xx responses${n ? ` (of ${n} requests, uptime probes excluded)` : ''}`;
     if (level === 'ok') errorRow = { level, headline: 'No errors', detail };
     else if (level !== 'idle') errorRow = { level, headline: counts, detail };
-    else if (j === undefined && e === undefined && !n && !l) errorRow = { level, headline: 'No activity to check', detail: 'No page loads or API requests in this time range.' };
+    // "No activity" needs both activity counts to have succeeded and be empty.
+    else if (j === undefined && e === undefined && !n && !l && reqs.state !== 'error' && loads.state !== 'error') errorRow = { level, headline: 'No activity to check', detail: 'No page loads or API requests in this time range.' };
+    else if (j === undefined && e === undefined) errorRow = { level, headline: 'Error counts unavailable', detail: 'The error or activity queries failed; try refreshing.' };
     else errorRow = { level, headline: 'Errors partly checked', detail: counts };
   }
 
