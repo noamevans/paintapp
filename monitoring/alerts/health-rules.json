@@ -607,5 +607,359 @@
       "__dashboardUid__": "paintapp-performance",
       "__panelId__": "27"
     }
+  },
+  {
+    "uid": "paintapp-health-cron-failing",
+    "title": "Reminder cron failing",
+    "folderUID": "paintapp",
+    "ruleGroup": "health",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "A",
+        "queryType": "traceql",
+        "datasourceUid": "grafanacloud-traces",
+        "relativeTimeRange": {
+          "from": 3600,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "grafanacloud-traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\" && status=error} | count_over_time()",
+          "metricsQueryType": "instant",
+          "tableType": "traces",
+          "limit": 20
+        }
+      },
+      {
+        "refId": "ERRS",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "ERRS",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "A",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "ERRS",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  2
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "health",
+      "area": "cron"
+    },
+    "annotations": {
+      "summary": "{{ humanize $values.ERRS.Value }} send-reminders runs failed in production in the last hour.",
+      "description": "The run threw (this includes the daily privacy audit, which runs inside it at 03:00). The trace for a failed run has the exception.",
+      "__dashboardUid__": "paintapp-performance",
+      "__panelId__": "27"
+    }
+  },
+  {
+    "uid": "paintapp-health-push-failing",
+    "title": "Push notifications failing",
+    "folderUID": "paintapp",
+    "ruleGroup": "health",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "S",
+        "queryType": "traceql",
+        "datasourceUid": "grafanacloud-traces",
+        "relativeTimeRange": {
+          "from": 86400,
+          "to": 0
+        },
+        "model": {
+          "refId": "S",
+          "datasource": {
+            "type": "tempo",
+            "uid": "grafanacloud-traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | sum_over_time(span.job.pushesSent)",
+          "metricsQueryType": "instant",
+          "tableType": "traces",
+          "limit": 20
+        }
+      },
+      {
+        "refId": "F",
+        "queryType": "traceql",
+        "datasourceUid": "grafanacloud-traces",
+        "relativeTimeRange": {
+          "from": 86400,
+          "to": 0
+        },
+        "model": {
+          "refId": "F",
+          "datasource": {
+            "type": "tempo",
+            "uid": "grafanacloud-traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | sum_over_time(span.job.pushesFailed)",
+          "metricsQueryType": "instant",
+          "tableType": "traces",
+          "limit": 20
+        }
+      },
+      {
+        "refId": "SN",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "SN",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "S",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FN",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FN",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "F",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "PCT",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "PCT",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "($FN >= 3) * ($FN / ($SN + $FN) * 100)"
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "PCT",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  50
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "health",
+      "area": "cron"
+    },
+    "annotations": {
+      "summary": "{{ humanize $values.PCT.Value }}% of push notifications to the team failed in the last 24 hours.",
+      "description": "Counted by the send-reminders cron (pushesFailed vs pushesSent); only when at least 3 failed. Expired subscriptions are pruned automatically, so a high rate usually means the VAPID keys or the push service.",
+      "__dashboardUid__": "paintapp-performance",
+      "__panelId__": "27"
+    }
+  },
+  {
+    "uid": "paintapp-health-privacy-findings",
+    "title": "Privacy audit found issues",
+    "folderUID": "paintapp",
+    "ruleGroup": "health",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "P",
+        "queryType": "traceql",
+        "datasourceUid": "grafanacloud-traces",
+        "relativeTimeRange": {
+          "from": 90000,
+          "to": 0
+        },
+        "model": {
+          "refId": "P",
+          "datasource": {
+            "type": "tempo",
+            "uid": "grafanacloud-traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | sum_over_time(span.job.privacyAudit.photoFindings)",
+          "metricsQueryType": "instant",
+          "tableType": "traces",
+          "limit": 20
+        }
+      },
+      {
+        "refId": "I",
+        "queryType": "traceql",
+        "datasourceUid": "grafanacloud-traces",
+        "relativeTimeRange": {
+          "from": 90000,
+          "to": 0
+        },
+        "model": {
+          "refId": "I",
+          "datasource": {
+            "type": "tempo",
+            "uid": "grafanacloud-traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | sum_over_time(span.job.privacyAudit.inviteFindings)",
+          "metricsQueryType": "instant",
+          "tableType": "traces",
+          "limit": 20
+        }
+      },
+      {
+        "refId": "PN",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "PN",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "P",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "IN",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "IN",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "I",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FOUND",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FOUND",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$PN + $IN"
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "FOUND",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "health",
+      "area": "privacy"
+    },
+    "annotations": {
+      "summary": "The daily privacy audit found {{ humanize $values.FOUND.Value }} issue(s) (old buyer photos or stale invites).",
+      "description": "Details and resolve buttons are on the in-app admin page (admin.html, Findings). Repeats daily until fixed.",
+      "__dashboardUid__": "paintapp-performance",
+      "__panelId__": "27"
+    }
   }
 ]

@@ -1828,7 +1828,7 @@
             "uid": "${DS_TEMPO}"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.app.job=\"send-reminders\"} | select(span.job.remindersProcessed, span.job.tasksNotified, span.job.jobsNotified, span.job.pushesSent, span.job.pushesFailed, span.job.subscriptionsPruned)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.app.job=\"send-reminders\"} | select(span.job.remindersProcessed, span.job.tasksNotified, span.job.jobsNotified, span.job.pushesSent, span.job.pushesFailed, span.job.subscriptionsPruned, span.job.privacyAudit.photoFindings, span.job.privacyAudit.inviteFindings)",
           "limit": 20,
           "tableType": "spans",
           "spss": 10,

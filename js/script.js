@@ -44,6 +44,9 @@ const formNote = document.getElementById('formNote');
 
 form.addEventListener('submit', (e) => {
   e.preventDefault();
+  // The form doesn't send anywhere yet; count submissions in Grafana so lost enquiries are
+  // visible. Never attach the form's fields (name, phone) to the event.
+  window.faro?.api?.pushEvent('contact_form_submitted');
   const name = form.name.value.trim();
   formNote.textContent = `תודה ${name || ''}! קיבלנו את הפנייה ונחזור אליך בהקדם.`;
   formNote.classList.add('success');
