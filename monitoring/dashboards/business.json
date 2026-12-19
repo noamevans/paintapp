@@ -269,7 +269,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Ticket revenue (confirmed)",
+      "title": "Ticket revenue",
       "description": "Gross amount of confirmed ticket orders in the selected range.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -323,8 +323,8 @@
     {
       "id": 7,
       "type": "stat",
-      "title": "Website enquiries lost",
-      "description": "Contact form submissions in the selected range. The form doesn't deliver them anywhere yet.",
+      "title": "Enquiries lost (30d)",
+      "description": "Contact form submissions in the last 30 days (Loki keeps queries to 30 days). The form doesn't deliver them anywhere yet.",
       "datasource": {
         "type": "loki",
         "uid": "grafanacloud-logs"
@@ -370,7 +370,9 @@
         "graphMode": "none",
         "textMode": "value",
         "justifyMode": "center"
-      }
+      },
+      "timeFrom": "30d",
+      "hideTimeOverride": true
     },
     {
       "id": 8,
@@ -417,7 +419,8 @@
           },
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -455,7 +458,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "paintapp-db-metrics"
           },
-          "rawSql": "select $__timeGroupAlias(day, '7d'), business_type as metric, sum(businesses) as value from metrics.daily_businesses where $__timeFilter(day) group by 1, 2 order by 1",
+          "rawSql": "select $__timeGroupAlias(day, '7d', 0), business_type as metric, sum(businesses) as value from metrics.daily_businesses where $__timeFilter(day) group by 1, 2 order by 1",
           "rawQuery": true,
           "editorMode": "code",
           "format": "time_series"
@@ -478,7 +481,8 @@
           },
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -550,7 +554,8 @@
           },
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -588,7 +593,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "paintapp-db-metrics"
           },
-          "rawSql": "select $__timeGroupAlias(day, '7d'), status as metric, sum(orders) as value from metrics.daily_ticket_orders where $__timeFilter(day) group by 1, 2 order by 1",
+          "rawSql": "select $__timeGroupAlias(day, '7d', 0), status as metric, sum(orders) as value from metrics.daily_ticket_orders where $__timeFilter(day) group by 1, 2 order by 1",
           "rawQuery": true,
           "editorMode": "code",
           "format": "time_series"
@@ -611,7 +616,8 @@
           },
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -672,7 +678,8 @@
           },
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -691,7 +698,7 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "Website enquiries lost per week",
+      "title": "Website enquiries lost per week (30 days)",
       "description": "Homepage contact form submissions (Faro event contact_form_submitted, no form contents). Not delivered anywhere until the form is wired up.",
       "datasource": {
         "type": "loki",
@@ -731,7 +738,9 @@
           },
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "min": 0,
+          "noValue": "None in the last 30 days"
         },
         "overrides": []
       },
@@ -746,7 +755,8 @@
           "sort": "none"
         }
       },
-      "interval": "7d"
+      "interval": "7d",
+      "timeFrom": "30d"
     }
   ]
 }

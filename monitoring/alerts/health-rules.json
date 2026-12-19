@@ -839,7 +839,7 @@
         "queryType": "traceql",
         "datasourceUid": "grafanacloud-traces",
         "relativeTimeRange": {
-          "from": 90000,
+          "from": 86400,
           "to": 0
         },
         "model": {
@@ -849,7 +849,7 @@
             "uid": "grafanacloud-traces"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | sum_over_time(span.job.privacyAudit.photoFindings)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | max_over_time(span.job.privacyAudit.photoFindings)",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -860,7 +860,7 @@
         "queryType": "traceql",
         "datasourceUid": "grafanacloud-traces",
         "relativeTimeRange": {
-          "from": 90000,
+          "from": 86400,
           "to": 0
         },
         "model": {
@@ -870,7 +870,7 @@
             "uid": "grafanacloud-traces"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | sum_over_time(span.job.privacyAudit.inviteFindings)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && span.app.job=\"send-reminders\"} | max_over_time(span.job.privacyAudit.inviteFindings)",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -957,7 +957,7 @@
     },
     "annotations": {
       "summary": "The daily privacy audit found {{ humanize $values.FOUND.Value }} issue(s) (old buyer photos or stale invites).",
-      "description": "Details and resolve buttons are on the in-app admin page (admin.html, Findings). Repeats daily until fixed.",
+      "description": "Each count is the highest from the last 24 hours of audit runs (the audit runs a few times in the 03:00 hour and reports outstanding issues each time, so counts are not summed). After a fix it clears within a day. Details and resolve buttons are on the in-app admin page (admin.html, Findings).",
       "__dashboardUid__": "paintapp-performance",
       "__panelId__": "27"
     }
