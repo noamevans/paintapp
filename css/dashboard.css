@@ -355,7 +355,7 @@ body {
   border-radius: 12px;
   border: none;
   background: var(--coral);
-  color: var(--ink);
+  color: var(--white);
   font-family: inherit;
   font-size: 0.88rem;
   font-weight: 700;

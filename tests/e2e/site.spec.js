@@ -54,7 +54,7 @@ test('public page and sign-in gate have no critical or serious axe violations', 
     }
     throw new Error('quick-add hover rule was not found');
   });
-  await expect(quickAdd).toHaveCSS('color', 'rgb(18, 42, 77)');
+  await expect(quickAdd).toHaveCSS('color', 'rgb(18, 20, 28)');
   const audit = async () => (await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()).violations.filter(v => ['critical', 'serious'].includes(v.impact));
@@ -65,6 +65,7 @@ test('public page and sign-in gate have no critical or serious axe violations', 
     sheet.insertRule(cssText, index);
   }, hoverRule);
   await quickAdd.hover();
+  await expect(quickAdd).toHaveCSS('color', 'rgb(18, 20, 28)');
   severe.push(...await audit());
   expect(severe.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(node => node.target) })),
     'severe accessibility violations').toEqual([]);
