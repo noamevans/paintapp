@@ -5,7 +5,7 @@ const { isAdmin, canManageShifts, hasFullAccess, canEditBusiness } = require('./
 const { generateTicketCode, qrDataUrl } = require('./_lib/qr');
 const { computePlatformFee } = require('./_lib/billing');
 const { withTracing, setRequestIdentity, securityEvent } = require('./_lib/telemetry');
-const { checkImage } = require('./_lib/validate');
+const { checkImage, isUuid } = require('./_lib/validate');
 
 const SHIFT_FIELDS = `id, staff_id as "staffId", clock_in as "clockIn", clock_out as "clockOut"`;
 const SHIFT_SELECT = `sh.id, sh.staff_id as "staffId", sh.clock_in as "clockIn", sh.clock_out as "clockOut"`;
@@ -18,6 +18,7 @@ class HttpError extends Error {
 }
 
 async function assertJobInBusiness(jobId, businessId) {
+  if (!isUuid(jobId)) throw new HttpError(404, 'Event not found');
   const { rows } = await query('select id from jobs where id = $1 and business_id = $2', [jobId, businessId]);
   if (!rows[0]) throw new HttpError(404, 'Event not found');
 }
@@ -112,7 +113,9 @@ async function handleShiftsCollection(req, res, business) {
         res.status(400).json({ error: 'staffId and clockIn are required' });
         return;
       }
-      const { rows: staffRows } = await query('select id from staff where id = $1 and business_id = $2', [staffId, business.id]);
+      const { rows: staffRows } = isUuid(staffId)
+        ? await query('select id from staff where id = $1 and business_id = $2', [staffId, business.id])
+        : { rows: [] };
       if (staffRows.length === 0) {
         res.status(400).json({ error: 'Invalid staff member' });
         return;
@@ -164,6 +167,10 @@ async function handleShiftsItem(req, res, business, id) {
       const setClauses = [];
       const params = [id, business.id];
       if (Object.prototype.hasOwnProperty.call(body, 'staffId')) {
+        if (!isUuid(body.staffId)) {
+          res.status(400).json({ error: 'Invalid staff member' });
+          return;
+        }
         params.push(body.staffId);
         setClauses.push(`staff_id = $${params.length}`);
       }
@@ -344,6 +351,7 @@ async function handleOrders(req, res, business) {
     const { jobId, ticketCategoryId, buyerName, buyerEmail, buyerPhone, buyerInstagram, buyerAge, buyerGender, buyerPhotoDataUrl, couponCode, soldByStaffId } = req.body || {};
     const quantity = Math.max(1, Math.floor(Number(req.body?.quantity) || 1));
     if (!jobId || !ticketCategoryId) { res.status(400).json({ error: 'jobId and ticketCategoryId are required' }); return; }
+    if (!isUuid(jobId) || !isUuid(ticketCategoryId)) { res.status(404).json({ error: 'Ticket round not found' }); return; }
     if (buyerGender !== 'male' && buyerGender !== 'female') { res.status(400).json({ error: 'יש לבחור מגדר (גבר/אישה)' }); return; }
     const photoError = checkImage(buyerPhotoDataUrl, MAX_PHOTO_BYTES, 'Photo');
     if (photoError) {
@@ -382,7 +390,7 @@ async function handleOrders(req, res, business) {
         const grossCents = applyCouponDiscount(category.price_cents * quantity, coupon);
         const feeCents = computePlatformFee(grossCents, business.platformFeeBps);
         let soldByStaffIdValue = null;
-        if (soldByStaffId) {
+        if (isUuid(soldByStaffId)) {
           const staffRes = await client.query('select id from staff where id = $1 and business_id = $2', [soldByStaffId, business.id]);
           if (staffRes.rows[0]) soldByStaffIdValue = soldByStaffId;
         }
@@ -901,6 +909,15 @@ module.exports = withTracing('staff', async (req, res) => {
     res.status(401).json({ error: 'Not signed in' });
     return;
   }
+  // Checked before any SQL: a non-uuid id can't match a row, and Postgres would reject it
+  // with a 500. Any id that's present counts, even an empty one: guest check-in passes
+  // req.query.id straight to SQL. jobId and orderId filter ticketing reads; they're only
+  // checked when non-empty, because an empty one is never sent to SQL (it means "all events").
+  const { id, resource, jobId, orderId } = req.query;
+  if ((id !== undefined && !isUuid(id)) || (jobId && !isUuid(jobId)) || (orderId && !isUuid(orderId))) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
@@ -908,7 +925,6 @@ module.exports = withTracing('staff', async (req, res) => {
     return;
   }
 
-  const { id, resource } = req.query;
   if (resource === 'shifts') {
     if (id) return handleShiftsItem(req, res, business, id);
     return handleShiftsCollection(req, res, business);

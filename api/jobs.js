@@ -3,7 +3,7 @@ const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
-const { checkImage } = require('./_lib/validate');
+const { checkImage, isUuid } = require('./_lib/validate');
 
 const JOB_SELECT = `id, title, description, location, contact_name as "contactName",
   contact_phone as "contactPhone", date, time, price::float8 as price, status, staff_ids as "staffIds",
@@ -188,6 +188,13 @@ module.exports = withTracing('jobs', async (req, res) => {
     res.status(401).json({ error: 'Not signed in' });
     return;
   }
+  // Checked before any SQL: a non-uuid id (even an empty one) can't match a row, and Postgres
+  // would reject it with a 500.
+  const { id } = req.query;
+  if (id !== undefined && !isUuid(id)) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
@@ -195,7 +202,6 @@ module.exports = withTracing('jobs', async (req, res) => {
     return;
   }
 
-  const { id } = req.query;
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business);
 });

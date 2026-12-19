@@ -12,12 +12,14 @@ const quotesHandler = require('../../api/quotes');
 const invitesHandler = require('../../api/invites');
 const tasksHandler = require('../../api/tasks');
 const remindersHandler = require('../../api/reminders');
+const businessHandler = require('../../api/business');
 
 const ownerId = '10000000-0000-4000-8000-000000000001';
 const businessId = '20000000-0000-4000-8000-000000000001';
 const otherBusinessId = '20000000-0000-4000-8000-000000000002';
 const otherOwnerId = '10000000-0000-4000-8000-000000000002';
 const workerId = '10000000-0000-4000-8000-000000000003';
+const adminId = '10000000-0000-4000-8000-000000000004';
 const otherJobId = '20000000-0000-4000-8000-000000000003';
 let workerStaffId;
 let otherStaffId;
@@ -49,6 +51,7 @@ const invokeQuotes = options => invokeWith(quotesHandler, options);
 const invokeInvites = options => invokeWith(invitesHandler, options);
 const invokeTasks = options => invokeWith(tasksHandler, options);
 const invokeReminders = options => invokeWith(remindersHandler, options);
+const invokeBusiness = options => invokeWith(businessHandler, options);
 
 async function cleanTenantFixtures() {
   const businessIds = [businessId, otherBusinessId];
@@ -69,7 +72,7 @@ async function cleanTenantFixtures() {
   await pool.query('delete from business_members where business_id = any($1::uuid[])', [businessIds]);
   await pool.query('delete from staff where business_id = any($1::uuid[])', [businessIds]);
   await pool.query('delete from businesses where id = any($1::uuid[])', [businessIds]);
-  await pool.query('delete from users where id = any($1::uuid[])', [[ownerId, otherOwnerId, workerId]]);
+  await pool.query('delete from users where id = any($1::uuid[])', [[ownerId, otherOwnerId, workerId, adminId]]);
 }
 
 beforeAll(async () => {
@@ -278,6 +281,127 @@ describe('jobs API with Postgres', () => {
       pendingCount: 0
     });
   });
+  it('answers 404 for non-uuid ids before any SQL runs, and changes no rows', async () => {
+    // A legacy localStorage id, as sent by every failing PATCH /api/jobs/:id in production.
+    // Postgres rejects it against a uuid column (22P02), which used to surface as a 500.
+    const bad = 'mxqgk2dkao9e6';
+    const snapshot = async () => (await pool.query(
+      `select
+         ${['jobs', 'expenses', 'quotes', 'staff', 'tasks', 'reminders', 'shifts', 'ticket_categories',
+           'ticket_orders', 'ticket_guests', 'coupons', 'event_artists', 'business_members']
+           .map(table => `(select md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from ${table} t
+              where business_id = any($1::uuid[])) as ${table}`).join(',\n')},
+         (select md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from tickets t
+            join ticket_orders o on o.id = t.order_id where o.business_id = any($1::uuid[])) as tickets`,
+      [[businessId, otherBusinessId]]
+    )).rows[0];
+    await pool.query(
+      `insert into users (id, google_sub, email, name, is_super_admin)
+       values ($1, 'test-admin-sub', 'admin@example.test', 'Test Admin', true)`,
+      [adminId]
+    );
+    const before = await snapshot();
+
+    const attempts = {
+      'jobs PUT': invokeJobs({ method: 'PUT', query: { id: bad }, body: { title: 'Renamed job' } }),
+      'jobs PATCH': invokeJobs({ method: 'PATCH', query: { id: bad }, body: { status: 'done' } }),
+      'jobs DELETE': invokeJobs({ method: 'DELETE', query: { id: bad } }),
+      'expenses DELETE': invokeExpenses({ method: 'DELETE', query: { id: bad } }),
+      'quotes PUT': invokeQuotes({
+        method: 'PUT',
+        query: { id: bad },
+        body: { title: 'Renamed quote', lines: [{ description: 'x', price: 1 }] }
+      }),
+      'quotes DELETE': invokeQuotes({ method: 'DELETE', query: { id: bad } }),
+      'staff DELETE': invokeStaff({ method: 'DELETE', query: { id: bad } }),
+      'tasks PATCH': invokeTasks({ method: 'PATCH', query: { id: bad }, body: { text: 'Renamed task' } }),
+      'tasks DELETE': invokeTasks({ method: 'DELETE', query: { id: bad } }),
+      'reminders PATCH': invokeReminders({ method: 'PATCH', query: { id: bad }, body: { jobId: null } }),
+      'reminders DELETE': invokeReminders({ method: 'DELETE', query: { id: bad } }),
+      'shifts PATCH': invokeStaff({
+        method: 'PATCH',
+        query: { resource: 'shifts', id: bad },
+        body: { clockOut: '2026-01-11T18:00:00Z' }
+      }),
+      'shifts DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'shifts', id: bad } }),
+      'categories PATCH': invokeStaff({ method: 'PATCH', query: { resource: 'categories', id: bad }, body: { priceCents: 1 } }),
+      'categories DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'categories', id: bad } }),
+      'orders PATCH': invokeStaff({ method: 'PATCH', query: { resource: 'orders', id: bad }, body: { status: 'refunded' } }),
+      'coupons DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'coupons', id: bad } }),
+      'guests DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'guests', id: bad } }),
+      'guests check-in': invokeStaff({ method: 'PATCH', query: { resource: 'guests', action: 'checkin', id: bad } }),
+      'admin-findings PATCH': invokeBusiness({
+        userId: adminId, method: 'PATCH', query: { resource: 'admin-findings', id: bad }, body: {}
+      }),
+      'admin-product PATCH': invokeBusiness({
+        userId: adminId, method: 'PATCH', query: { resource: 'admin-product', id: bad }, body: {}
+      }),
+      // An empty id is present, so it's checked too (guest check-in sends req.query.id to SQL).
+      'guests check-in empty id': invokeStaff({ method: 'PATCH', query: { resource: 'guests', action: 'checkin', id: '' } }),
+      'jobs PATCH empty id': invokeJobs({ method: 'PATCH', query: { id: '' }, body: { status: 'done' } }),
+      'admin-findings PATCH empty id': invokeBusiness({
+        userId: adminId, method: 'PATCH', query: { resource: 'admin-findings', id: '' }, body: {}
+      }),
+      'repeated id parameter': invokeJobs({ method: 'PATCH', query: { id: [bad, otherJobId] }, body: { status: 'done' } }),
+      // Ticketing reads filtered by event or order id.
+      'categories GET jobId': invokeStaff({ query: { resource: 'categories', jobId: bad } }),
+      'orders GET jobId': invokeStaff({ query: { resource: 'orders', jobId: bad } }),
+      'tickets GET jobId': invokeStaff({ query: { resource: 'tickets', jobId: bad } }),
+      'tickets GET orderId': invokeStaff({ query: { resource: 'tickets', orderId: bad } }),
+      'guests GET jobId': invokeStaff({ query: { resource: 'guests', jobId: bad } }),
+      'coupons GET jobId': invokeStaff({ query: { resource: 'coupons', jobId: bad } }),
+      'artists GET jobId': invokeStaff({ query: { resource: 'artists', jobId: bad } }),
+      'summary GET jobId': invokeStaff({ query: { resource: 'summary', jobId: bad } }),
+      // Writes that name their event in the body.
+      'categories POST jobId': invokeStaff({
+        method: 'POST',
+        query: { resource: 'categories' },
+        body: { jobId: bad, name: 'Round', priceCents: 1, quantity: 1 }
+      }),
+      'guests POST jobId': invokeStaff({ method: 'POST', query: { resource: 'guests' }, body: { jobId: bad, name: 'Guest' } }),
+      'coupons POST jobId': invokeStaff({
+        method: 'POST',
+        query: { resource: 'coupons' },
+        body: { jobId: bad, code: 'BAD10', discountType: 'percentage', discountValue: 10 }
+      }),
+      'orders POST jobId': invokeStaff({
+        method: 'POST',
+        query: { resource: 'orders' },
+        body: { jobId: bad, ticketCategoryId: other.categoryId, buyerGender: 'female', couponCode: 'X' }
+      }),
+      'orders POST ticketCategoryId': invokeStaff({
+        method: 'POST',
+        query: { resource: 'orders' },
+        body: { jobId: privateJobId, ticketCategoryId: bad, buyerGender: 'female' }
+      })
+    };
+    const results = await Promise.all(Object.values(attempts));
+    const statuses = Object.fromEntries(Object.keys(attempts).map((name, index) => [name, results[index].statusCode]));
+    expect(statuses).toEqual(Object.fromEntries(Object.keys(attempts).map(name => [name, 404])));
+
+    // Other id-like inputs that point at uuid rows are refused without a database error too.
+    const [shiftStaff, inviteStaff, switchBusiness] = await Promise.all([
+      invokeStaff({
+        method: 'POST',
+        query: { resource: 'shifts' },
+        body: { staffId: bad, clockIn: '2026-01-11T08:00:00Z' }
+      }),
+      invokeInvites({ method: 'POST', body: { role: 'worker', staffId: bad } }),
+      invokeBusiness({ method: 'POST', query: { action: 'switch' }, body: { businessId: bad } })
+    ]);
+    expect([shiftStaff.statusCode, inviteStaff.statusCode, switchBusiness.statusCode]).toEqual([400, 400, 403]);
+
+    // Admin routes check the session and admin flag before the id, so a non-admin or anonymous
+    // caller is still refused (and logged) with 403, not told 404.
+    const [nonAdmin, anonymousAdmin] = await Promise.all([
+      invokeBusiness({ method: 'PATCH', query: { resource: 'admin-findings', id: bad }, body: {} }),
+      invokeBusiness({ anonymous: true, method: 'PATCH', query: { resource: 'admin-product', id: bad }, body: {} })
+    ]);
+    expect([nonAdmin.statusCode, anonymousAdmin.statusCode]).toEqual([403, 403]);
+
+    expect(await snapshot()).toEqual(before);
+  });
+
   it('rejects writes to another business\'s records by id and leaves them intact', async () => {
     const attempts = {
       'jobs PUT': invokeJobs({ method: 'PUT', query: { id: otherJobId }, body: { title: 'Hijacked job' } }),
