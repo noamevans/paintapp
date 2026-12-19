@@ -2,7 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { canEditBusiness, hasFullAccess } = require('./_lib/permissions');
-const { withTracing } = require('./_lib/telemetry');
+const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -71,6 +71,7 @@ module.exports = withTracing('expenses', async (req, res) => {
     return;
   }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
     return;

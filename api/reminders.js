@@ -2,7 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
-const { withTracing } = require('./_lib/telemetry');
+const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const PATCHABLE_FIELDS = {
@@ -119,6 +119,7 @@ module.exports = withTracing('reminders', async (req, res) => {
     return;
   }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+  setRequestIdentity(req, { userId, business });
   if (!business) {
     res.status(404).json({ error: 'No business found for this user' });
     return;

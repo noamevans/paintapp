@@ -12,7 +12,12 @@ function parseCookies(req) {
     if (idx === -1) return;
     const key = pair.slice(0, idx).trim();
     const value = pair.slice(idx + 1).trim();
-    cookies[key] = decodeURIComponent(value);
+    try {
+      cookies[key] = decodeURIComponent(value);
+    } catch (e) {
+      // Malformed %-encoding (in any cookie, ours or not) must not crash the request.
+      cookies[key] = value;
+    }
   });
   return cookies;
 }
@@ -40,9 +45,30 @@ function getSessionPayload(req) {
   const token = cookies[COOKIE_NAME];
   if (!token) return null;
   try {
-    return jwt.verify(token, process.env.SESSION_SECRET);
+    const payload = jwt.verify(token, process.env.SESSION_SECRET);
+    req.securityIdentity = { ...(req.securityIdentity || {}), userId: payload.userId };
+    return payload;
   } catch (e) {
+    reportInvalidSession(req, e);
     return null;
+  }
+}
+
+// A session cookie was present but didn't verify. Expired is routine; a bad
+// signature means someone tampered with or forged the cookie. getSessionPayload
+// runs more than once per request (user id, active business), so report once.
+function reportInvalidSession(req, err) {
+  if (req.sessionInvalidReported) return;
+  req.sessionInvalidReported = true;
+  try {
+    let reason = 'malformed';
+    if (err && err.name === 'TokenExpiredError') reason = 'expired';
+    else if (err && err.message === 'invalid signature') reason = 'bad_signature';
+    // Required lazily so this module doesn't change telemetry's load order (db.js loads it first).
+    const { securityEvent } = require('./telemetry');
+    securityEvent(req, 'session.invalid', { 'app.reason': reason }, reason === 'bad_signature' ? 'ERROR' : 'WARN');
+  } catch (e) {
+    // Monitoring is best-effort.
   }
 }
 

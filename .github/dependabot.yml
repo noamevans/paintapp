@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Asia/Jerusalem
+    open-pull-requests-limit: 5
+    groups:
+      opentelemetry:
+        patterns: ["@opentelemetry/*"]
+      minor-and-patch:
+        update-types: [minor, patch]
+        exclude-patterns: ["@opentelemetry/*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Asia/Jerusalem
+    groups:
+      actions:
+        patterns: ["*"]

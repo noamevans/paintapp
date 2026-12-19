@@ -1,7 +1,7 @@
 const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
-const { withTracing } = require('./_lib/telemetry');
+const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 
@@ -78,6 +78,8 @@ module.exports = withTracing('business', async (req, res) => {
       res.status(403).json({ error: 'Not a member of this business' });
       return;
     }
+    setRequestIdentity(req, { userId, business });
+    securityEvent(req, 'business.switched', { 'app.business.from_id': String(getActiveBusinessIdFromRequest(req) || '') });
     setSessionCookie(res, userId, business.id);
     res.status(200).json({ business });
     return;
@@ -108,6 +110,8 @@ module.exports = withTracing('business', async (req, res) => {
       `insert into business_members (business_id, user_id, role) values ($1, $2, 'owner')`,
       [business.id, userId]
     );
+    setRequestIdentity(req, { userId, business: { id: business.id, role: 'owner' } });
+    securityEvent(req, 'business.created', { 'app.business.type': type });
 
     setSessionCookie(res, userId, business.id);
     res.status(200).json({ business });
@@ -116,6 +120,7 @@ module.exports = withTracing('business', async (req, res) => {
 
   if (req.method === 'PUT') {
     const existing = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
+    setRequestIdentity(req, { userId, business: existing });
     if (!existing) {
       res.status(404).json({ error: 'No business found for this user' });
       return;
@@ -139,6 +144,7 @@ module.exports = withTracing('business', async (req, res) => {
       [existing.id, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null]
     );
 
+    securityEvent(req, 'business.settings_updated', { 'app.logo_changed': !!logoDataUrl });
     res.status(200).json({ business: rows[0] });
     return;
   }

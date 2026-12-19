@@ -1,8 +1,10 @@
-# Write-only policy for the Vercel functions to send traces.
+# Write-only policy for the Vercel functions to send traces and security-event logs.
 # Create a token for it at grafana.com → Access Policies → paintapp-otlp-write → Add token.
+# Update: gcx cloud access-policies update e96f44eb-22c0-491b-8412-b3f2eb7801ce -f <file> --region prod-eu-west-2 --org punynautilus2473
+# (the policy region is prod-eu-west-2, even though the stack cluster is prod-eu-west-4)
 name: paintapp-otlp-write
 displayName: paintapp OTLP write (Vercel functions)
-scopes: [traces:write]
+scopes: [traces:write, logs:write]
 realms:
   - type: stack
     identifier: "1970770"
