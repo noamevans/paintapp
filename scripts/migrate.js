@@ -364,6 +364,57 @@ create table if not exists admin_product_ideas (
   updated_at timestamptz default now()
 );
 create index if not exists admin_product_ideas_status_idx on admin_product_ideas(status);
+
+-- Business trends for Grafana (monitoring/dashboards/business.json). Grafana connects as
+-- grafana_metrics, which can read ONLY these aggregate views: daily counts and sums, no
+-- personal columns. Views run with their owner's rights, so the role never gets table
+-- access. Add new business metrics as aggregate views here. The role's password is set by
+-- hand in Supabase (alter role grafana_metrics password '...') and lives only there and in
+-- the Grafana datasource, never in this repo. Days are Israel-time midnights.
+create schema if not exists metrics;
+
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'grafana_metrics') then
+    create role grafana_metrics login;
+  end if;
+end $$;
+alter role grafana_metrics set statement_timeout = '10s';
+alter role grafana_metrics set search_path = metrics;
+
+create or replace view metrics.daily_signups as
+  select date_trunc('day', created_at at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem' as day,
+         count(*)::int as users
+  from users group by 1;
+
+create or replace view metrics.daily_businesses as
+  select date_trunc('day', created_at at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem' as day,
+         business_type, billing_model, count(*)::int as businesses
+  from businesses group by 1, 2, 3;
+
+create or replace view metrics.daily_jobs as
+  select date_trunc('day', created_at at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem' as day,
+         count(*)::int as jobs
+  from jobs group by 1;
+
+create or replace view metrics.daily_quotes as
+  select date_trunc('day', created_at at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem' as day,
+         count(*)::int as quotes
+  from quotes group by 1;
+
+create or replace view metrics.daily_ticket_orders as
+  select date_trunc('day', created_at at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem' as day,
+         status, count(*)::int as orders, coalesce(sum(gross_amount_cents), 0)::bigint as gross_cents
+  from ticket_orders group by 1, 2;
+
+create or replace view metrics.totals as
+  select (select count(*) from users)::int as users,
+         (select count(*) from users where last_seen_at > now() - interval '7 days')::int as active_7d,
+         (select count(*) from businesses)::int as businesses,
+         (select count(*) from jobs)::int as jobs,
+         (select count(*) from ticket_orders where status = 'confirmed')::int as confirmed_orders;
+
+grant usage on schema metrics to grafana_metrics;
+grant select on all tables in schema metrics to grafana_metrics;
 `;
 
 async function main() {
