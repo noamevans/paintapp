@@ -1,6 +1,30 @@
 {
+  "vercelSpend_a": {
+    "title": "Vercel · On-demand spend (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_billed_usd [3h]))",
+      "queryType": "instant"
+    }
+  },
+  "vercelCredit_a": {
+    "title": "Vercel · Monthly credit used (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [3h]))",
+      "queryType": "instant"
+    }
+  },
   "vercelInvocations_a": {
     "title": "Vercel · Function invocations (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"invocations\" | unwrap vercel_usage_quantity [3h]))",
+      "queryType": "instant"
+    }
+  },
+  "vercelInvocations_c": {
+    "title": "Vercel · Function invocations (estimate)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
       "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
@@ -10,6 +34,14 @@
   },
   "vercelCpu_a": {
     "title": "Vercel · Active CPU (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"activeCpu\" | unwrap vercel_usage_quantity [3h]))",
+      "queryType": "instant"
+    }
+  },
+  "vercelCpu_c": {
+    "title": "Vercel · Active CPU (estimate)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
       "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
@@ -19,6 +51,14 @@
   },
   "vercelMemory_a": {
     "title": "Vercel · Provisioned memory (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"memory\" | unwrap vercel_usage_quantity [3h]))",
+      "queryType": "instant"
+    }
+  },
+  "vercelMemory_c": {
+    "title": "Vercel · Provisioned memory (estimate)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
       "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
@@ -30,12 +70,20 @@
     "title": "Vercel · Edge requests (raw)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"edgeRequests\" | unwrap vercel_usage_quantity [3h]))",
+      "queryType": "instant"
+    }
+  },
+  "vercelEdge_c": {
+    "title": "Vercel · Edge requests (estimate)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
       "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",
       "queryType": "instant"
     }
   },
-  "vercelEdge_b": {
-    "title": "Vercel · Edge requests (raw)",
+  "vercelEdge_d": {
+    "title": "Vercel · Edge requests (estimate)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
       "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
@@ -45,6 +93,14 @@
   },
   "vercelTransfer_a": {
     "title": "Vercel · Data transfer (raw)",
+    "datasourceUid": "grafanacloud-logs",
+    "query": {
+      "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"transfer\" | unwrap vercel_usage_quantity [3h])) * 1000000000",
+      "queryType": "instant"
+    }
+  },
+  "vercelTransfer_c": {
+    "title": "Vercel · Data transfer (estimate)",
     "datasourceUid": "grafanacloud-logs",
     "query": {
       "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",

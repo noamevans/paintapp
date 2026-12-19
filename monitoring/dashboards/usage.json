@@ -45,14 +45,14 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**Free-plan usage.** On free plans the risk is being paused or cut off, not a bill. Orange from 80% of a limit, red from 95%. Alerts fire at 80%.\n\n- **Vercel** (Hobby): Vercel pauses a Hobby team that exceeds its limits; it stays paused until resumed after the 30-day period.\n- **Supabase** (Free): Free projects can't buy extra usage; they are also paused after 1 week of inactivity (the uptime checks keep this one active).\n- **Grafana Cloud** (Free (trial until 2027-01-01)): After the trial the stack keeps the free allowances; usage beyond them is dropped or needs a paid plan.\n\n≈ marks estimates (Vercel exposes no usage data on Hobby, so its numbers come from our traces and Faro page views). ≤ marks upper bounds. Limits checked 2026-12-19; edit `monitoring/limits.json` when a plan changes."
+        "content": "**Plan usage.** Vercel is on Pro: the risk is the bill, so it shows spend against the budget and the monthly credit, plus resources for information. Supabase and Grafana are on free plans, where the risk is being paused or cut off. Orange from 80%, red from 95%. Alerts fire at 80%.\n\n- **Vercel** (Pro): Pro doesn't pause at a limit: usage beyond the $20 monthly credit is billed on demand. Spend management emails at 50%, 75% and 100% of the budget, and can pause production at 100% if that option is on.\n- **Supabase** (Free): Free projects can't buy extra usage; they are also paused after 1 week of inactivity (the uptime checks keep this one active).\n- **Grafana Cloud** (Free (trial until 2027-01-01)): After the trial the stack keeps the free allowances; usage beyond them is dropped or needs a paid plan.\n\nVercel figures come from its billing API, reported hourly by the cron. Until that is set up (VERCEL_BILLING_TOKEN), the resource rows show ≈ estimates from our traces and Faro page views. ≈ marks estimates, ≤ upper bounds. Limits checked 2026-12-19; edit `monitoring/limits.json` when a plan changes. **The Vercel budget is a placeholder** (Vercel's $200 default): set the real one in limits.json."
       }
     },
     {
       "id": 2,
       "type": "stat",
       "title": "Grafana overage this month",
-      "description": "Exact, from Grafana's billing data. Vercel Hobby and Supabase Free can't be billed: they stop at the limit instead.",
+      "description": "Exact, from Grafana's billing data. Vercel spend is in the Vercel row below; Supabase Free can't be billed (it stops at the limit instead).",
       "datasource": {
         "type": "prometheus",
         "uid": "grafanacloud-usage"
@@ -114,7 +114,7 @@
     {
       "id": 3,
       "type": "row",
-      "title": "Vercel · Hobby",
+      "title": "Vercel · Pro",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -127,7 +127,7 @@
     {
       "id": 4,
       "type": "bargauge",
-      "title": "Vercel: % of plan used",
+      "title": "Vercel: % of budget and credit used",
       "description": "≈ estimate · ≤ upper bound (the real figure is lower). Month-to-date for amounts that build up over the month.",
       "datasource": {
         "type": "datasource",
@@ -137,11 +137,41 @@
         "x": 0,
         "y": 10,
         "w": 12,
-        "h": 9.5
+        "h": 12.5
       },
       "targets": [
         {
+          "refId": "vercelSpend_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_billed_usd [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelCredit_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [3h]))",
+          "queryType": "instant"
+        },
+        {
           "refId": "vercelInvocations_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"invocations\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelInvocations_c",
           "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
@@ -156,6 +186,16 @@
         {
           "refId": "vercelCpu_a",
           "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"activeCpu\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelCpu_c",
+          "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
           },
@@ -168,6 +208,16 @@
         },
         {
           "refId": "vercelMemory_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"memory\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelMemory_c",
           "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
@@ -186,11 +236,21 @@
             "uid": "grafanacloud-logs"
           },
           "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"edgeRequests\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelEdge_c",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
           "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",
           "queryType": "instant"
         },
         {
-          "refId": "vercelEdge_b",
+          "refId": "vercelEdge_d",
           "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
@@ -209,53 +269,36 @@
             "uid": "grafanacloud-logs"
           },
           "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"transfer\" | unwrap vercel_usage_quantity [3h])) * 1000000000",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelTransfer_c",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
           "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",
           "queryType": "instant"
         },
         {
-          "refId": "P_vercelInvocations",
+          "refId": "P_vercelSpend",
           "datasource": {
             "type": "__expr__",
             "uid": "__expr__"
           },
           "type": "math",
-          "expression": "($vercelInvocations_a) / 1000000 * 100"
+          "expression": "($vercelSpend_a) / 200 * 100"
         },
         {
-          "refId": "P_vercelCpu",
+          "refId": "P_vercelCredit",
           "datasource": {
             "type": "__expr__",
             "uid": "__expr__"
           },
           "type": "math",
-          "expression": "($vercelCpu_a / 3600) / 4 * 100"
-        },
-        {
-          "refId": "P_vercelMemory",
-          "datasource": {
-            "type": "__expr__",
-            "uid": "__expr__"
-          },
-          "type": "math",
-          "expression": "($vercelMemory_a / 3600 * 2) / 360 * 100"
-        },
-        {
-          "refId": "P_vercelEdge",
-          "datasource": {
-            "type": "__expr__",
-            "uid": "__expr__"
-          },
-          "type": "math",
-          "expression": "($vercelEdge_a * 14 + $vercelEdge_b) / 1000000 * 100"
-        },
-        {
-          "refId": "P_vercelTransfer",
-          "datasource": {
-            "type": "__expr__",
-            "uid": "__expr__"
-          },
-          "type": "math",
-          "expression": "($vercelTransfer_a * 2000000) / 100000000000 * 100"
+          "expression": "($vercelCredit_a) / 20 * 100"
         }
       ],
       "options": {
@@ -305,60 +348,24 @@
           {
             "matcher": {
               "id": "byFrameRefID",
-              "options": "P_vercelInvocations"
+              "options": "P_vercelSpend"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Function invocations ≈"
+                "value": "On-demand spend"
               }
             ]
           },
           {
             "matcher": {
               "id": "byFrameRefID",
-              "options": "P_vercelCpu"
+              "options": "P_vercelCredit"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Active CPU ≤"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "P_vercelMemory"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Provisioned memory ≈"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "P_vercelEdge"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Edge requests ≈"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "P_vercelTransfer"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Data transfer ≈"
+                "value": "Monthly credit used"
               }
             ]
           }
@@ -369,7 +376,7 @@
       "id": 5,
       "type": "stat",
       "title": "Vercel: used this month",
-      "description": "Function invocations: API requests and cron runs recorded in traces. Active CPU: total function run time; Vercel only counts CPU time, so the real figure is lower. Provisioned memory: function run time × 2 GB. Edge requests: page views × 14 files, plus API calls. Data transfer: page views × 2 MB.",
+      "description": "On-demand spend: billed usage this month after the monthly credit, from Vercel's billing API; budget from limits.json, matching Vercel spend management. Monthly credit used: usage at list price against the $20 monthly credit; beyond it is billed. Function invocations: Vercel's billing API (until billing data arrives: ≈ API requests and cron runs recorded in traces). Active CPU: Vercel's billing API (hours) (until billing data arrives: ≈ total function run time; Vercel only counts CPU time, so the real figure is lower). Provisioned memory: Vercel's billing API (GB-hours) (until billing data arrives: ≈ function run time × 2 GB). Edge requests: Vercel's billing API (until billing data arrives: ≈ page views × 14 files, plus API calls). Data transfer: Vercel's billing API (Fast Data Transfer) (until billing data arrives: ≈ page views × 2 MB).",
       "datasource": {
         "type": "datasource",
         "uid": "-- Mixed --"
@@ -378,11 +385,41 @@
         "x": 12,
         "y": 10,
         "w": 12,
-        "h": 9.5
+        "h": 12.5
       },
       "targets": [
         {
+          "refId": "vercelSpend_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_billed_usd [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelCredit_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"total\" | unwrap vercel_usage_list_usd [3h]))",
+          "queryType": "instant"
+        },
+        {
           "refId": "vercelInvocations_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"invocations\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelInvocations_c",
           "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
@@ -397,6 +434,16 @@
         {
           "refId": "vercelCpu_a",
           "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"activeCpu\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelCpu_c",
+          "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
           },
@@ -409,6 +456,16 @@
         },
         {
           "refId": "vercelMemory_a",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"memory\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelMemory_c",
           "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
@@ -427,11 +484,21 @@
             "uid": "grafanacloud-logs"
           },
           "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"edgeRequests\" | unwrap vercel_usage_quantity [3h]))",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelEdge_c",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
           "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",
           "queryType": "instant"
         },
         {
-          "refId": "vercelEdge_b",
+          "refId": "vercelEdge_d",
           "datasource": {
             "type": "tempo",
             "uid": "grafanacloud-traces"
@@ -450,8 +517,36 @@
             "uid": "grafanacloud-logs"
           },
           "hide": true,
+          "expr": "max(last_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.usage\" | vercel_usage_id=\"transfer\" | unwrap vercel_usage_quantity [3h])) * 1000000000",
+          "queryType": "instant"
+        },
+        {
+          "refId": "vercelTransfer_c",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "hide": true,
           "expr": "sum(count_over_time({service_name=\"paintapp\", deployment_environment=~\"production|preview\", kind=\"event\"} | logfmt | event_name=\"faro.performance.navigation\" [$__range])) or vector(0)",
           "queryType": "instant"
+        },
+        {
+          "refId": "U_vercelSpend",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$vercelSpend_a"
+        },
+        {
+          "refId": "U_vercelCredit",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$vercelCredit_a"
         },
         {
           "refId": "U_vercelInvocations",
@@ -469,7 +564,7 @@
             "uid": "__expr__"
           },
           "type": "math",
-          "expression": "$vercelCpu_a / 3600"
+          "expression": "$vercelCpu_a"
         },
         {
           "refId": "U_vercelMemory",
@@ -478,7 +573,7 @@
             "uid": "__expr__"
           },
           "type": "math",
-          "expression": "$vercelMemory_a / 3600 * 2"
+          "expression": "$vercelMemory_a"
         },
         {
           "refId": "U_vercelEdge",
@@ -487,7 +582,7 @@
             "uid": "__expr__"
           },
           "type": "math",
-          "expression": "$vercelEdge_a * 14 + $vercelEdge_b"
+          "expression": "$vercelEdge_a"
         },
         {
           "refId": "U_vercelTransfer",
@@ -496,7 +591,52 @@
             "uid": "__expr__"
           },
           "type": "math",
-          "expression": "$vercelTransfer_a * 2000000"
+          "expression": "$vercelTransfer_a"
+        },
+        {
+          "refId": "E_vercelInvocations",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$vercelInvocations_c"
+        },
+        {
+          "refId": "E_vercelCpu",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$vercelCpu_c / 3600"
+        },
+        {
+          "refId": "E_vercelMemory",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$vercelMemory_c / 3600 * 2"
+        },
+        {
+          "refId": "E_vercelEdge",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$vercelEdge_c * 14 + $vercelEdge_d"
+        },
+        {
+          "refId": "E_vercelTransfer",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "math",
+          "expression": "$vercelTransfer_c * 2000000"
         }
       ],
       "options": {
@@ -527,12 +667,52 @@
           {
             "matcher": {
               "id": "byFrameRefID",
+              "options": "U_vercelSpend"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "On-demand spend (of $200 budget (placeholder))"
+              },
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "U_vercelCredit"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Monthly credit used (of $20 credit)"
+              },
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
               "options": "U_vercelInvocations"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Function invocations ≈ (of 1M)"
+                "value": "Function invocations (billed)"
               },
               {
                 "id": "unit",
@@ -552,7 +732,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Active CPU ≤ (of 4 h)"
+                "value": "Active CPU (billed)"
               },
               {
                 "id": "unit",
@@ -572,7 +752,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Provisioned memory ≈ (of 360 GB·h)"
+                "value": "Provisioned memory (billed)"
               },
               {
                 "id": "unit",
@@ -592,7 +772,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Edge requests ≈ (of 1M)"
+                "value": "Edge requests (billed)"
               },
               {
                 "id": "unit",
@@ -612,7 +792,107 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Data transfer ≈ (of 100 GB)"
+                "value": "Data transfer (billed)"
+              },
+              {
+                "id": "unit",
+                "value": "decbytes"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E_vercelInvocations"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Function invocations ≈ estimate"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E_vercelCpu"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Active CPU ≤ estimate"
+              },
+              {
+                "id": "unit",
+                "value": "h"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E_vercelMemory"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Provisioned memory ≈ estimate"
+              },
+              {
+                "id": "unit",
+                "value": "suffix: GB·h"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E_vercelEdge"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Edge requests ≈ estimate"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E_vercelTransfer"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Data transfer ≈ estimate"
               },
               {
                 "id": "unit",
@@ -634,7 +914,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 19.5,
+        "y": 22.5,
         "w": 24,
         "h": 1
       },
@@ -651,7 +931,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20.5,
+        "y": 23.5,
         "w": 12,
         "h": 6
       },
@@ -779,7 +1059,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20.5,
+        "y": 23.5,
         "w": 12,
         "h": 6
       },
@@ -858,7 +1138,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Database size (of 500 MB)"
+                "value": "Database size (of 500 MB allowance)"
               },
               {
                 "id": "unit",
@@ -878,7 +1158,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Egress ≤ (of 5 GB)"
+                "value": "Egress ≤ (of 5 GB allowance)"
               },
               {
                 "id": "unit",
@@ -900,7 +1180,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 26.5,
+        "y": 29.5,
         "w": 24,
         "h": 1
       },
@@ -917,7 +1197,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 27.5,
+        "y": 30.5,
         "w": 12,
         "h": 11
       },
@@ -1239,7 +1519,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 27.5,
+        "y": 30.5,
         "w": 12,
         "h": 11
       },

@@ -10,6 +10,7 @@ const { trace, context, propagation, logs, SpanKind, SpanStatusCode } = require(
 const enabled = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 let provider;
 let loggerProvider;
+let vercelLoggerProvider;
 let coldStart = true;
 
 // Error messages and stack headers can echo user input (Postgres errors quote the
@@ -90,6 +91,17 @@ if (enabled) {
     processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })]
   });
   logs.setGlobalLoggerProvider(loggerProvider);
+
+  // Data about Vercel itself (log drain records, billed usage) goes out as its own
+  // service, paintapp-vercel, so it never mixes with the app's own logs and traces.
+  vercelLoggerProvider = new LoggerProvider({
+    resource: resourceFromAttributes({
+      [ATTR_SERVICE_NAME]: 'paintapp-vercel',
+      'deployment.environment.name': process.env.VERCEL_ENV || 'development',
+      'cloud.provider': 'vercel'
+    }),
+    processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })]
+  });
 }
 
 const tracer = trace.getTracer('paintapp-api');
@@ -99,7 +111,8 @@ function flushLater() {
   if (!provider) return;
   const flush = Promise.all([
     provider.forceFlush().catch(() => {}),
-    loggerProvider ? loggerProvider.forceFlush().catch(() => {}) : null
+    loggerProvider ? loggerProvider.forceFlush().catch(() => {}) : null,
+    vercelLoggerProvider ? vercelLoggerProvider.forceFlush().catch(() => {}) : null
   ]);
   try {
     require('@vercel/functions').waitUntil(flush);
@@ -117,7 +130,7 @@ function takeColdStart() {
 // Public routes that vercel.json rewrites onto another function, keyed by
 // function name and the `resource` query value the rewrite adds.
 const REWRITTEN_ROUTES = {
-  me: { health: '/api/health' },
+  me: { health: '/api/health', 'vercel-drain': '/api/vercel-drain' },
   staff: {
     shifts: '/api/shifts',
     categories: '/api/ticket-categories',
@@ -280,4 +293,27 @@ function securityEvent(req, name, attrs = {}, severity = 'INFO') {
   }
 }
 
-module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity, REWRITTEN_ROUTES };
+// Emit one log record as service paintapp-vercel (see vercelLoggerProvider). Callers
+// scrub personal data first. `traceId`/`spanId` (hex) link the record to its trace.
+function vercelLog({ body, severity = 'INFO', attributes = {}, timestamp, traceId, spanId }) {
+  if (!vercelLoggerProvider) return;
+  try {
+    let ctx;
+    if (/^[0-9a-f]{32}$/.test(traceId || '') && /^[0-9a-f]{16}$/.test(spanId || '')) {
+      ctx = trace.setSpanContext(context.active(), { traceId, spanId, traceFlags: 1, isRemote: true });
+    }
+    vercelLoggerProvider.getLogger('paintapp-vercel').emit({
+      body,
+      severityText: severity,
+      severityNumber: SEVERITY[severity] || SEVERITY.INFO,
+      attributes,
+      ...(timestamp ? { timestamp } : {}),
+      ...(ctx ? { context: ctx } : {}),
+      ...(attributes['event.name'] ? { eventName: attributes['event.name'] } : {})
+    });
+  } catch (e) {
+    // Monitoring must never break a request.
+  }
+}
+
+module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity, vercelLog, REWRITTEN_ROUTES };

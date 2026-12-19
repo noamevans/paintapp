@@ -59,6 +59,9 @@ project is; this file covers the rules that aren't obvious from the code.
   columns) and never grant that role anything in `public`.
 - Background jobs report what they did by returning numbers from the `traceJob` callback: they become
   `job.<key>` span attributes (one nested level: `job.<key>.<sub>`). Never return personal data there.
+- Data about Vercel itself (log drain records, billed usage) is logged as service `paintapp-vercel` with
+  `vercelLog()` from `api/_lib/telemetry.js`, never as `paintapp-api`. The drain receiver
+  (`api/_lib/vercel-drain.js`) scrubs every record; keep any new field it forwards free of personal data.
 - Backend tracing only turns on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Locally it's off,
   and the wrappers just call the handler.
 

@@ -69,7 +69,7 @@ jobs API requests. Use `BASE_URL=https://your-preview.example SESSION_TOKEN=<tes
 npm run test:perf` for a 1-user smoke profile or the same environment with
 `npm run test:perf:baseline` for a 5-to-20-user baseline. Preview deployments may share
 production's environment variables (check `vercel env ls`), in which case a preview run reads
-the production database, and every request counts toward Vercel Hobby and Grafana usage limits. Review the existing Grafana
+the production database, and every request counts toward Vercel and Grafana usage. Review the existing Grafana
 Performance and Health dashboards alongside the run.
 
 ## Deployment
@@ -133,20 +133,50 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic <base64 of "1970770:<token>">
 
 The token comes from grafana.com → Access Policies → `paintapp-otlp-write` → Add token.
 
+### Vercel drains (Pro)
+
+Vercel's own view of production requests reaches Grafana through two Team-level drains
+(Vercel → Team Settings → Drains):
+
+- **Logs** → `https://<production domain>/api/vercel-drain` (JSON, sources Functions, Edge and Firewall,
+  production only, with a custom header `x-paintapp-drain-secret: <VERCEL_DRAIN_SECRET>`). Vercel can't send
+  logs as OTLP, so `api/_lib/vercel-drain.js` (resource `vercel-drain` on `api/me.js`) checks the secret,
+  keeps production records, drops query strings, replaces ids in paths with `:id`, drops client IP, user
+  agent and referer, redacts emails, phone numbers and tokens in messages, tags crashes, timeouts and
+  out-of-memory kills (`vercel_problem`) and re-sends each record to Loki as service `paintapp-vercel`.
+  Without `VERCEL_DRAIN_SECRET` the endpoint returns 404. It never drains its own requests.
+- **Traces** → `https://otlp-gateway-prod-eu-west-4.grafana.net/otlp/v1/traces` (OTLP/HTTP, production,
+  header `Authorization: Basic …`, the same value as in `OTEL_EXPORTER_OTLP_HEADERS`). These are
+  Vercel's platform spans; our own `paintapp-api` spans keep going straight from the SDK, so nothing
+  is sent twice. If Vercel passes `traceparent` to the function, `withTracing` continues it and
+  both sets of spans share a trace id; check one trace in Explore after setting the drain up, and add a
+  sampling rule on the drain if its volume is high.
+
+Drains cost $0.50/GB. Panels: Health → Vercel functions, Performance → Vercel functions. Alert:
+`vercel` group below.
+
 ### Usage & limits
 
-On free plans the risk is being paused or cut off, not a bill: Vercel pauses a Hobby team at its
-limits, and Supabase Free and Grafana's free tier can't buy more. The usage dashboard and page show
-each allowance as a % used this month (with a month-end projection on the page), and 12 alert rules
-fire at 80%.
+Vercel is on **Pro** (since 2026-12-19): it doesn't stop at a limit, usage beyond the $20 monthly
+credit is billed, so the risk is the bill. On Supabase Free and Grafana's free tier the risk is being
+paused or cut off. The usage dashboard and page show each limit as a % used this month (with a
+month-end projection on the page), and the usage alert rules fire at 80%.
 
 - **Grafana Cloud**: exact, from its own billing data; its allowances are read live.
 - **Supabase**: database size is exact. Egress is an upper bound (all traffic leaving the database
   server, including Supabase's backups and monitoring), so it has no alert; Supabase's usage page has
   the billed figure.
-- **Vercel**: estimates. Hobby exposes no usage data (the Grafana Vercel plugin has no usage or billing
-  queries), so invocations and run time come from our traces, and edge requests and transfer from
-  Faro page views × the measured weight of a page view (`pageView` in `limits.json`).
+- **Vercel**: exact, from Vercel's billing API (`GET /v1/billing/charges`, FOCUS format). Once an
+  hour the reminder cron (`api/_lib/vercel-usage.js`) reads month-to-date charges and logs them as
+  `vercel.usage` records (service `paintapp-vercel`): on-demand spend against the budget
+  (`vercel.budgetUsd`, alert at 80%), use of the monthly credit, and each resource's billed quantity.
+  Pro has no fixed per-resource allowances, so those rows are for information. It needs the Vercel env
+  vars `VERCEL_BILLING_TOKEN` (a token for the team) and `VERCEL_TEAM_ID`. Until they're set, the
+  resource rows fall back to estimates: invocations and run time from our traces, edge requests and
+  transfer from Faro page views × the weight of a page view (`pageView` in `limits.json`). The Grafana
+  Vercel plugin has no usage or billing queries.
+- **Vercel budget**: keep `vercel.budgetUsd.value` equal to the budget in Vercel → Settings → Billing
+  → Spend Management (`placeholder: true` means it hasn't been set yet).
 
 When a plan or a vendor's allowance changes, edit `monitoring/limits.json`, then:
 
@@ -166,7 +196,8 @@ group's evaluation interval (`GROUP_INTERVALS` in `scripts/push-alerts.js`).
 |---|---|---|---|
 | `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`, or its metrics missing) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · more than 10 browser errors in 15 min · reminder cron with no run in an hour, or 3+ failed runs in an hour · over half of push notifications failing in 24 h (at least 3) · daily privacy audit findings |
 | `security` | `security-rules.json` (hand-written) | every minute | Forged session cookie (any) · 5+ already-used tickets at check-in in 10 min · 10+ invalid invite codes in 15 min · 20+ failed sign-ins in 15 min (production; notifications carry counts only, details are on the Security dashboard) |
-| `usage` | `usage-rules.json` (generated from `limits.json`) | hourly | any free allowance above 80% this month |
+| `vercel` | `vercel-rules.json` (hand-written) | every minute | any function crash, timeout or out-of-memory kill in 10 min (production, from the Vercel log drain: failures our traces can't record because the function died) |
+| `usage` | `usage-rules.json` (generated from `limits.json`) | hourly | any free allowance, or the Vercel on-demand budget, above 80% this month |
 
 Each rule links to its dashboard panel. Notifications go through the default notification policy
 to the contact point `paintapp-contractpoint` (email and Grafana OnCall), grouped by rule, repeated

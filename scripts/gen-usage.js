@@ -38,31 +38,45 @@ const PAGE_VIEWS = 'sum(count_over_time({service_name="paintapp", deployment_env
 const tempo = (query) => ({ ds: 'traces', query });
 const loki = (query) => ({ ds: 'logs', query });
 const prom = (ds, query) => ({ ds, query });
+// Real Vercel usage and spend: the latest month-to-date figure that the cron reports from
+// Vercel's billing API (api/_lib/vercel-usage.js). No data when VERCEL_BILLING_TOKEN is unset.
+// `scale` converts units inside LogQL (an empty result stays empty instead of erroring in math).
+const billed = (id, field, scale) => loki(`max(last_over_time({service_name="paintapp-vercel", deployment_environment_name="production"} | event_name="vercel.usage" | vercel_usage_id="${id}" | unwrap vercel_usage_${field} [3h]))${scale ? ` * ${scale}` : ''}`);
 
 // kind: 'month' = builds up over the month (projected to month end);
 //       'level' = a current amount (database size, series, users).
 // quality: 'exact' | 'estimate' | 'upper bound'
-const V = limits.vercel.allowances;
+const VP = limits.vercel;
 const S = limits.supabase.allowances;
 const mem = limits.vercel.functionMemoryGb;
 const pv = limits.pageView;
 const ALLOWANCES = [
-  // Vercel: estimated from our own traces and Faro page views.
-  { id: 'vercelInvocations', service: 'vercel', label: 'Function invocations', unit: 'short', kind: 'month', quality: 'estimate', alert: true,
-    limit: V.invocations.limit, queries: { a: tempo(`${INVOCATIONS} | count_over_time()`) }, used: '$a',
-    how: 'API requests and cron runs recorded in traces' },
-  { id: 'vercelCpu', service: 'vercel', label: 'Active CPU', unit: 'h', kind: 'month', quality: 'upper bound', alert: true,
-    limit: V.activeCpuHours.limit, queries: { a: tempo(`${INVOCATIONS} | sum_over_time(duration)`) }, used: '$a / 3600',
-    how: 'total function run time; Vercel only counts CPU time, so the real figure is lower' },
-  { id: 'vercelMemory', service: 'vercel', label: 'Provisioned memory', unit: 'GB·h', kind: 'month', quality: 'estimate', alert: true,
-    limit: V.memoryGbHours.limit, queries: { a: tempo(`${INVOCATIONS} | sum_over_time(duration)`) }, used: `$a / 3600 * ${mem}`,
-    how: `function run time × ${mem} GB` },
-  { id: 'vercelEdge', service: 'vercel', label: 'Edge requests', unit: 'short', kind: 'month', quality: 'estimate', alert: true,
-    limit: V.edgeRequests.limit, queries: { a: loki(PAGE_VIEWS), b: tempo(`${INVOCATIONS} | count_over_time()`) }, used: `$a * ${pv.requests} + $b`,
-    how: `page views × ${pv.requests} files, plus API calls` },
-  { id: 'vercelTransfer', service: 'vercel', label: 'Data transfer', unit: 'decbytes', kind: 'month', quality: 'estimate', alert: true,
-    limit: V.transferBytes.limit, queries: { a: loki(PAGE_VIEWS) }, used: `$a * ${pv.bytes}`,
-    how: `page views × ${pv.bytes / 1e6} MB` },
+  // Vercel (Pro): spend and credit from Vercel's billing API (exact). Pro has no fixed
+  // per-resource allowances, so resources are shown for information (limit: null), with
+  // the trace/Faro estimates as a fallback until billing data arrives.
+  { id: 'vercelSpend', service: 'vercel', label: 'On-demand spend', unit: 'currencyUSD', kind: 'month', quality: 'exact', alert: true,
+    limit: VP.budgetUsd.value, limitName: VP.budgetUsd.placeholder ? 'budget (placeholder)' : 'budget',
+    queries: { a: billed('total', 'billed_usd') }, used: '$a',
+    how: "billed usage this month after the monthly credit, from Vercel's billing API; budget from limits.json, matching Vercel spend management" },
+  { id: 'vercelCredit', service: 'vercel', label: 'Monthly credit used', unit: 'currencyUSD', kind: 'month', quality: 'exact', alert: false,
+    limit: VP.creditUsd, limitName: 'credit',
+    queries: { a: billed('total', 'list_usd') }, used: '$a',
+    how: `usage at list price against the $${VP.creditUsd} monthly credit; beyond it is billed` },
+  { id: 'vercelInvocations', service: 'vercel', label: 'Function invocations', unit: 'short', kind: 'month', quality: 'exact', alert: false, limit: null,
+    queries: { a: billed('invocations', 'quantity') }, used: '$a', how: "Vercel's billing API",
+    fallback: { quality: 'estimate', queries: { c: tempo(`${INVOCATIONS} | count_over_time()`) }, used: '$c', how: 'API requests and cron runs recorded in traces' } },
+  { id: 'vercelCpu', service: 'vercel', label: 'Active CPU', unit: 'h', kind: 'month', quality: 'exact', alert: false, limit: null,
+    queries: { a: billed('activeCpu', 'quantity') }, used: '$a', how: "Vercel's billing API (hours)",
+    fallback: { quality: 'upper bound', queries: { c: tempo(`${INVOCATIONS} | sum_over_time(duration)`) }, used: '$c / 3600', how: 'total function run time; Vercel only counts CPU time, so the real figure is lower' } },
+  { id: 'vercelMemory', service: 'vercel', label: 'Provisioned memory', unit: 'GB·h', kind: 'month', quality: 'exact', alert: false, limit: null,
+    queries: { a: billed('memory', 'quantity') }, used: '$a', how: "Vercel's billing API (GB-hours)",
+    fallback: { quality: 'estimate', queries: { c: tempo(`${INVOCATIONS} | sum_over_time(duration)`) }, used: `$c / 3600 * ${mem}`, how: `function run time × ${mem} GB` } },
+  { id: 'vercelEdge', service: 'vercel', label: 'Edge requests', unit: 'short', kind: 'month', quality: 'exact', alert: false, limit: null,
+    queries: { a: billed('edgeRequests', 'quantity') }, used: '$a', how: "Vercel's billing API",
+    fallback: { quality: 'estimate', queries: { c: loki(PAGE_VIEWS), d: tempo(`${INVOCATIONS} | count_over_time()`) }, used: `$c * ${pv.requests} + $d`, how: `page views × ${pv.requests} files, plus API calls` } },
+  { id: 'vercelTransfer', service: 'vercel', label: 'Data transfer', unit: 'decbytes', kind: 'month', quality: 'exact', alert: false, limit: null,
+    queries: { a: billed('transfer', 'quantity', 1e9) }, used: '$a', how: "Vercel's billing API (Fast Data Transfer)",
+    fallback: { quality: 'estimate', queries: { c: loki(PAGE_VIEWS) }, used: `$c * ${pv.bytes}`, how: `page views × ${pv.bytes / 1e6} MB` } },
   // Supabase
   { id: 'supabaseDb', service: 'supabase', label: 'Database size', unit: 'decbytes', kind: 'level', quality: 'exact', alert: true,
     limit: S.dbBytes.limit, queries: { a: prom('prom', `max(pg_database_size_bytes{${SUPABASE}, datname="postgres"})`) }, used: '$a',
@@ -90,15 +104,18 @@ const SERVICES = [
   { id: 'grafana', title: 'Grafana Cloud', plan: limits.grafana.plan, note: limits.grafana.onLimit }
 ];
 const serviceTitle = (id) => SERVICES.find((s) => s.id === id).title;
+const hasLimit = (a) => a.limit !== null || Boolean(a.limitRef);
+// Real queries (a, b) plus fallback estimate queries (c, d).
+const allQueries = (a) => ({ ...a.queries, ...(a.fallback ? a.fallback.queries : {}) });
 const pctExpr = (a) => (a.limitRef ? `(${a.used}) / $${a.limitRef} * 100` : `(${a.used}) / ${a.limit} * 100`);
 
 // ---------- Dashboard ----------
 let nextId = 1;
 const PCT_PANEL = {}; // service id -> its '% of plan used' panel, for alert links
 const refOf = (a, key) => `${a.id}_${key}`;
-const withRefs = (a, expr) => expr.replace(/\$([ab])\b/g, (_, k) => `$${refOf(a, k)}`);
+const withRefs = (a, expr) => expr.replace(/\$([a-d])\b/g, (_, k) => `$${refOf(a, k)}`);
 function target(a, key) {
-  const q = a.queries[key];
+  const q = allQueries(a)[key];
   const base = { refId: refOf(a, key), datasource: DS[q.ds], hide: true };
   if (q.ds === 'traces') return { ...base, queryType: 'traceql', query: q.query, metricsQueryType: 'instant', tableType: 'traces', limit: 20 };
   if (q.ds === 'logs') return { ...base, expr: q.query, queryType: 'instant' };
@@ -109,35 +126,44 @@ const byRef = (refId, props) => ({ matcher: { id: 'byFrameRefID', options: refId
 
 function usagePanels(service, y) {
   const list = ALLOWANCES.filter((a) => a.service === service.id);
-  const raw = list.flatMap((a) => Object.keys(a.queries).map((k) => target(a, k)));
+  const limited = list.filter(hasLimit);
+  const raw = list.flatMap((a) => Object.keys(allQueries(a)).map((k) => target(a, k)));
   const h = Math.max(6, 2 + list.length * 1.5);
   const mark = (a) => (a.quality === 'exact' ? '' : a.quality === 'estimate' ? ' ≈' : ' ≤');
   const pct = {
-    id: nextId++, type: 'bargauge', title: `${service.title}: % of plan used`,
+    id: nextId++, type: 'bargauge', title: `${service.title}: % of ${service.id === 'vercel' ? 'budget and credit' : 'plan'} used`,
     description: '≈ estimate · ≤ upper bound (the real figure is lower). Month-to-date for amounts that build up over the month.',
     datasource: { type: 'datasource', uid: '-- Mixed --' }, gridPos: { x: 0, y, w: 12, h },
-    targets: [...raw, ...list.map((a) => math(`P_${a.id}`, withRefs(a, pctExpr(a))))],
+    targets: [...raw, ...limited.map((a) => math(`P_${a.id}`, withRefs(a, pctExpr(a))))],
     options: { orientation: 'horizontal', displayMode: 'gradient', showUnfilled: true, valueMode: 'color', namePlacement: 'left', minVizHeight: 16, maxVizHeight: 24, reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false } },
     fieldConfig: {
       defaults: { unit: 'percent', min: 0, max: 100, decimals: 1, color: { mode: 'thresholds' },
         thresholds: { mode: 'absolute', steps: [{ color: 'green', value: null }, { color: 'orange', value: limits.alertAt * 100 }, { color: 'red', value: 95 }] } },
-      overrides: list.map((a) => byRef(`P_${a.id}`, [{ id: 'displayName', value: a.label + mark(a) }]))
+      overrides: limited.map((a) => byRef(`P_${a.id}`, [{ id: 'displayName', value: a.label + mark(a) }]))
     }
   };
   PCT_PANEL[service.id] = pct.id;
   const used = {
     id: nextId++, type: 'stat', title: `${service.title}: used this month`,
-    description: list.map((a) => `${a.label}: ${a.how}.`).join(' '),
+    description: list.map((a) => `${a.label}: ${a.how}${a.fallback ? ` (until billing data arrives: ≈ ${a.fallback.how})` : ''}.`).join(' '),
     datasource: { type: 'datasource', uid: '-- Mixed --' }, gridPos: { x: 12, y, w: 12, h },
-    targets: [...raw, ...list.map((a) => math(`U_${a.id}`, withRefs(a, a.used)))],
+    targets: [...raw, ...list.map((a) => math(`U_${a.id}`, withRefs(a, a.used))),
+      ...list.filter((a) => a.fallback).map((a) => math(`E_${a.id}`, withRefs(a, a.fallback.used)))],
     options: { reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false }, orientation: 'auto', textMode: 'value_and_name', colorMode: 'none', graphMode: 'none', justifyMode: 'auto', wideLayout: true },
     fieldConfig: {
       defaults: { decimals: 2, color: { mode: 'fixed', fixedColor: 'text' }, noValue: '–' },
-      overrides: list.map((a) => byRef(`U_${a.id}`, [
-        { id: 'displayName', value: `${a.label}${mark(a)} (of ${a.limit === null ? 'free allowance' : fmtLimit(a)})` },
-        { id: 'unit', value: a.unit === 'GB·h' ? 'suffix: GB·h' : a.unit },
-        { id: 'decimals', value: a.unit === 'short' ? 0 : 2 }
-      ]))
+      overrides: [
+        ...list.map((a) => byRef(`U_${a.id}`, [
+          { id: 'displayName', value: `${a.label}${mark(a)} ${a.limitRef ? '(of free allowance)' : a.limit === null ? '(billed)' : `(of ${fmtLimit(a)} ${a.limitName || 'allowance'})`}` },
+          { id: 'unit', value: a.unit === 'GB·h' ? 'suffix: GB·h' : a.unit },
+          { id: 'decimals', value: a.unit === 'short' ? 0 : 2 }
+        ])),
+        ...list.filter((a) => a.fallback).map((a) => byRef(`E_${a.id}`, [
+          { id: 'displayName', value: `${a.label} ${a.fallback.quality === 'upper bound' ? '≤' : '≈'} estimate` },
+          { id: 'unit', value: a.unit === 'GB·h' ? 'suffix: GB·h' : a.unit },
+          { id: 'decimals', value: a.unit === 'short' ? 0 : 2 }
+        ]))
+      ]
     }
   };
   return { panels: [pct, used], height: h };
@@ -146,6 +172,7 @@ function fmtLimit(a) {
   const n = a.limit;
   if (a.unit === 'decbytes') return n >= 1e9 ? `${n / 1e9} GB` : `${n / 1e6} MB`;
   if (a.unit === 'h') return `${n} h`;
+  if (a.unit === 'currencyUSD') return `$${n}`;
   if (a.unit === 'GB·h') return `${n} GB·h`;
   return n >= 1e6 ? `${n / 1e6}M` : n.toLocaleString('en-US');
 }
@@ -154,15 +181,15 @@ function buildDashboard() {
   nextId = 1;
   const panels = [];
   const intro = [
-    '**Free-plan usage.** On free plans the risk is being paused or cut off, not a bill. Orange from 80% of a limit, red from 95%. Alerts fire at 80%.',
+    `**Plan usage.** Vercel is on Pro: the risk is the bill, so it shows spend against the budget and the monthly credit, plus resources for information. Supabase and Grafana are on free plans, where the risk is being paused or cut off. Orange from 80%, red from 95%. Alerts fire at ${limits.alertAt * 100}%.`,
     '',
     ...SERVICES.map((s) => `- **${s.title}** (${s.plan}): ${s.note}`),
     '',
-    `≈ marks estimates (Vercel exposes no usage data on Hobby, so its numbers come from our traces and Faro page views). ≤ marks upper bounds. Limits checked ${limits.checked}; edit \`monitoring/limits.json\` when a plan changes.`
+    `Vercel figures come from its billing API, reported hourly by the cron. Until that is set up (VERCEL_BILLING_TOKEN), the resource rows show ≈ estimates from our traces and Faro page views. ≈ marks estimates, ≤ upper bounds. Limits checked ${limits.checked}; edit \`monitoring/limits.json\` when a plan changes.${VP.budgetUsd.placeholder ? ' **The Vercel budget is a placeholder** (Vercel\'s $200 default): set the real one in limits.json.' : ''}`
   ].join('\n');
   panels.push({ id: nextId++, type: 'text', title: 'How to read this', gridPos: { x: 0, y: 0, w: 16, h: 9 }, options: { mode: 'markdown', content: intro } });
   panels.push({
-    id: nextId++, type: 'stat', title: 'Grafana overage this month', description: "Exact, from Grafana's billing data. Vercel Hobby and Supabase Free can't be billed: they stop at the limit instead.",
+    id: nextId++, type: 'stat', title: 'Grafana overage this month', description: "Exact, from Grafana's billing data. Vercel spend is in the Vercel row below; Supabase Free can't be billed (it stops at the limit instead).",
     datasource: DS.usage, gridPos: { x: 16, y: 0, w: 8, h: 9 },
     targets: [{ refId: 'A', datasource: DS.usage, expr: 'max(avg without(monetary) (grafanacloud_org_total_overage))', instant: true, range: false }],
     options: { reduceOptions: { calcs: ['lastNotNull'], fields: '', values: false }, colorMode: 'value', graphMode: 'none', textMode: 'value' },
@@ -189,9 +216,9 @@ function buildDashboard() {
 function buildBindings() {
   const b = {};
   for (const a of ALLOWANCES) {
-    for (const [k, q] of Object.entries(a.queries)) {
+    for (const [k, q] of Object.entries(allQueries(a))) {
       const name = refOf(a, k);
-      const title = `${serviceTitle(a.service)} · ${a.label} (${k === 'b' && a.limitRef ? 'allowance' : 'raw'})`;
+      const title = `${serviceTitle(a.service)} · ${a.label} (${k === 'b' && a.limitRef ? 'allowance' : k === 'c' || k === 'd' ? 'estimate' : 'raw'})`;
       if (q.ds === 'traces') b[name] = { title, datasourceUid: DS.traces.uid, query: { query: q.query, queryType: 'traceql', metricsQueryType: 'instant' } };
       else if (q.ds === 'logs') b[name] = { title, datasourceUid: DS.logs.uid, query: { expr: q.query, queryType: 'instant' } };
       else b[name] = { title, datasourceUid: DS[q.ds].uid, query: { expr: q.query, instant: true } };
@@ -205,9 +232,13 @@ function buildPageTable() {
   // `used` is turned into a JS function of the raw values (a, b).
   const rows = ALLOWANCES.map((a) => {
     const fn = a.used.replace(/\$([ab])\b/g, '$1');
+    const f = a.fallback;
+    const fallback = f
+      ? `,\n    fallback: { quality: '${f.quality}', refs: ${JSON.stringify(Object.keys(f.queries).map((k) => refOf(a, k)))}, used: (a: number, b: number) => ${f.used.replace(/\$c\b/g, 'a').replace(/\$d\b/g, 'b')}, how: ${JSON.stringify(f.how)} }`
+      : '';
     return `  { id: '${a.id}', service: '${a.service}', label: ${JSON.stringify(a.label)}, unit: '${a.unit}', kind: '${a.kind}', quality: '${a.quality}', alert: ${a.alert},\n` +
-      `    limit: ${a.limit === null ? 'null' : a.limit}, refs: ${JSON.stringify(Object.keys(a.queries).map((k) => refOf(a, k)))}, limitRef: ${a.limitRef ? `'${refOf(a, a.limitRef)}'` : 'null'},\n` +
-      `    used: (a: number, b: number) => ${fn}, how: ${JSON.stringify(a.how)} },`;
+      `    limit: ${a.limit === null ? 'null' : a.limit}, limitName: ${JSON.stringify(a.limitName || 'limit')}, refs: ${JSON.stringify(Object.keys(a.queries).map((k) => refOf(a, k)))}, limitRef: ${a.limitRef ? `'${refOf(a, a.limitRef)}'` : 'null'},\n` +
+      `    used: (a: number, b: number) => ${fn}, how: ${JSON.stringify(a.how)}${fallback} },`;
   });
   return [
     '// Generated by scripts/gen-usage.js from monitoring/limits.json. Do not edit by hand.',
@@ -217,7 +248,8 @@ function buildPageTable() {
     `export const SERVICES = ${JSON.stringify(SERVICES, null, 2)} as const;`,
     '',
     'export type Allowance = { id: string; service: string; label: string; unit: string; kind: "month" | "level"; quality: string; alert: boolean;',
-    '  limit: number | null; refs: string[]; limitRef: string | null; used: (a: number, b: number) => number; how: string };',
+    '  limit: number | null; limitName: string; refs: string[]; limitRef: string | null; used: (a: number, b: number) => number; how: string;',
+    '  fallback?: { quality: string; refs: string[]; used: (a: number, b: number) => number; how: string } };',
     '',
     'export const ALLOWANCES: Allowance[] = [',
     ...rows,
@@ -228,7 +260,7 @@ function buildPageTable() {
 
 // ---------- Alert rules (Grafana provisioning API format) ----------
 function buildAlerts() {
-  return ALLOWANCES.filter((a) => a.alert).map((a) => {
+  return ALLOWANCES.filter((a) => a.alert && hasLimit(a)).map((a) => {
     const data = Object.entries(a.queries).map(([k, q]) => {
       const refId = k.toUpperCase();
       // 'month' amounts: Grafana's billing metrics are already month-to-date; our own
@@ -251,12 +283,14 @@ function buildAlerts() {
     data.push({ refId: 'OVER', datasourceUid: '__expr__', model: { refId: 'OVER', datasource: DS.expr, type: 'threshold', expression: 'PCT', conditions: [{ evaluator: { type: 'gt', params: [limits.alertAt * 100] } }] } });
     const svc = serviceTitle(a.service);
     return {
-      uid: `paintapp-usage-${a.id}`.slice(0, 40), title: `${svc}: ${a.label} above ${limits.alertAt * 100}% of plan`,
+      uid: `paintapp-usage-${a.id}`.slice(0, 40), title: `${svc}: ${a.label} above ${limits.alertAt * 100}% of ${a.limitName === 'budget' || a.limitName === 'budget (placeholder)' ? 'budget' : 'plan'}`,
       folderUID: 'paintapp', ruleGroup: 'usage', condition: 'OVER', data, for: '1h',
       noDataState: 'OK', execErrState: 'Error',
       labels: { app: 'paintapp', kind: 'usage', service: a.service },
       annotations: {
-        summary: `${svc} ${a.label} is at {{ humanize $values.PCT.Value }}% of the ${SERVICES.find((s) => s.id === a.service).plan} plan.`,
+        summary: a.limitName && a.limitName.startsWith('budget')
+          ? `${svc} ${a.label} is at {{ humanize $values.PCT.Value }}% of the $${a.limit} ${a.limitName}.`
+          : `${svc} ${a.label} is at {{ humanize $values.PCT.Value }}% of the ${SERVICES.find((s) => s.id === a.service).plan} plan.`,
         description: `Measured as ${a.how} (${a.quality}). Limits live in monitoring/limits.json.`,
         __dashboardUid__: 'paintapp-usage',
         __panelId__: String(PCT_PANEL[a.service])
