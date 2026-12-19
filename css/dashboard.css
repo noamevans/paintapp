@@ -1067,6 +1067,12 @@ body {
 /* ---------- Artist lineup (added/removed like quote lines) ---------- */
 .artist-lines { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
 .artist-line-row { background: var(--sand); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.artist-line-row.artist-line-saved { flex-direction: row; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; }
+.artist-line-saved .artist-line-avatar-img,.artist-saved-avatar { width: 38px; height: 38px; border-radius: 50%; flex: 0 0 38px; object-fit: cover; }
+.artist-saved-avatar { display:grid; place-items:center; background:var(--white); color:var(--ink); font-weight:700; }
+.artist-saved-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
+.artist-saved-time { color:var(--ink-soft); font-size:.82rem; }
+.artist-finalize-btn { color:#fff; background:#16834b; }
 .artist-line-top { display: flex; align-items: center; gap: 10px; }
 .artist-line-avatar-btn {
   position: relative;
