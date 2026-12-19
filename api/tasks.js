@@ -2,6 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
+const { isUuid } = require('./_lib/validate');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 
 const TASK_SELECT = 'id, text, done, due_date as "dueDate", staff_ids as "staffIds"';
@@ -137,6 +138,12 @@ module.exports = withTracing('tasks', async (req, res) => {
     res.status(401).json({ error: 'Not signed in' });
     return;
   }
+  // Checked before any SQL: a non-uuid id can't match a row, and Postgres would reject it with a 500.
+  const { id } = req.query;
+  if (id && !isUuid(id)) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
@@ -144,7 +151,6 @@ module.exports = withTracing('tasks', async (req, res) => {
     return;
   }
 
-  const { id } = req.query;
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business, userId);
 });

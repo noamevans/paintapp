@@ -101,10 +101,21 @@ for (const file of walk(path.join(root, 'api'), ['.js', '.mjs'])) {
   });
 }
 
+// 6. Every handler that reads req.query.id checks it with isUuid() before using it. A non-uuid
+// id in `where id = $1` makes Postgres throw 22P02, which surfaces as a 500 instead of a 404.
+const READS_QUERY_ID = /req\.query\.id\b|\{[^}]*\bid\b[^}]*\}\s*=\s*req\.query\b/;
+for (const file of functionFiles) {
+  const src = fs.readFileSync(path.join(root, file), 'utf8');
+  if (READS_QUERY_ID.test(src) && !/\bisUuid\(/.test(src)) {
+    fail(`${file} reads req.query.id but never calls isUuid(). Answer 404 for a non-uuid id before any SQL: ` +
+      "if (id && !isUuid(id)) { res.status(404).json({ error: 'Not found' }); return; } (isUuid is in api/_lib/validate.js).");
+  }
+}
+
 if (problems.length) {
   console.error(`AGENTS.md rule check failed (${problems.length}):\n`);
   for (const p of problems) console.error(`- ${p}\n`);
   process.exit(1);
 }
 console.log(`AGENTS.md rules OK: ${jsFiles.length} files parse, ${functionFiles.length}/${MAX_FUNCTIONS} functions, ` +
-  `${(vercel.rewrites || []).length} rewrites mapped, handlers traced, no req/body data interpolated directly into template strings.`);
+  `${(vercel.rewrites || []).length} rewrites mapped, handlers traced, no req/body data interpolated directly into template strings, query ids checked with isUuid().`);
