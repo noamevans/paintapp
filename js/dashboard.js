@@ -181,6 +181,13 @@ const EVENT_TERMS = {
 function isEventBusiness() {
   return currentBusiness?.businessType === 'event_production';
 }
+function applyTheme() {
+  const key = `paintapp-theme-${currentBusiness?.id || 'default'}`;
+  const theme = localStorage.getItem(key) || (isEventBusiness() ? 'dark' : 'light');
+  document.documentElement.dataset.theme = theme;
+  const select = document.getElementById('themeSelect');
+  if (select) select.value = theme;
+}
 function t(word) {
   return (isEventBusiness() && EVENT_TERMS[word]) || word;
 }
@@ -242,6 +249,7 @@ function applyRoleGating() {
 
 function applyBusinessBranding(business) {
   currentBusiness = business;
+  applyTheme();
   perms = computePerms(business);
   document.title = business?.name ? `${business.name} | מאנג׳ר` : 'מאנג׳ר | לוח בקרה';
   const headerLogo = document.getElementById('headerLogoImg');
@@ -579,6 +587,7 @@ function openSettingsModal() {
   if (!currentBusiness) return;
   const form = document.getElementById('settingsForm');
   form.reset();
+  applyTheme();
   document.getElementById('settingsName').value = currentBusiness.name || '';
   document.getElementById('settingsAddress').value = currentBusiness.address || '';
   document.getElementById('settingsPhone').value = currentBusiness.phone || '';
@@ -592,6 +601,10 @@ function openSettingsModal() {
   loadBusinessList();
   openModal('settings');
 }
+document.getElementById('themeSelect').addEventListener('change', (e) => {
+  localStorage.setItem(`paintapp-theme-${currentBusiness?.id || 'default'}`, e.target.value);
+  applyTheme();
+});
 
 // ---------- Multi-business: list, switch, add ----------
 const BUSINESS_TYPE_LABELS = { service: 'עסק שירות', event_production: 'הפקת אירועים' };
@@ -1129,8 +1142,6 @@ function renderEventCard(job) {
       ${head}
       ${renderEventMiniDashboard(job.id)}
       <div class="job-card-meta job-card-meta-compact">
-        <span class="meta-item"><span class="meta-label">מיקום</span>${escapeHtml(job.location)}</span>
-        ${assigned.length ? `<span class="meta-item"><span class="meta-label">צוות</span>${assigned.map(s => escapeHtml(s.name)).join(', ')}</span>` : ''}
       </div>
       ${renderRoundProgressBars(job.id)}
       <div class="job-card-actions" data-stop>
@@ -2961,7 +2972,7 @@ function ticketOrderRow(o, { pending }) {
     ? `<button type="button" class="icon-btn icon-btn-xs icon-btn-success" data-action="approve-order" title="אישור" aria-label="אישור">${ICONS.check}</button>
        <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="deny-order" title="דחייה" aria-label="דחייה">${ICONS.trash}</button>`
     : `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת קוד" aria-label="הצגת קוד">${ICONS.ticket}</button>
-       <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="cancel-order" title="ביטול" aria-label="ביטול">${ICONS.trash}</button>`;
+       ${o.status === 'confirmed' ? '' : `<button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="cancel-order" title="ביטול" aria-label="ביטול">${ICONS.trash}</button>`}`;
   return `
     <div class="done-job-row ticket-order-row ${genderClass}" data-id="${o.id}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
       <div style="display:flex;align-items:center;gap:10px;min-width:0">

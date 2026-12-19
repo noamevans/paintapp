@@ -5,7 +5,7 @@
 /* Dark/tech theme for the team app (dashboard.html + admin.html, which both load this file).
    style.css's :root stays untouched so the public site (index.html) keeps its light branding —
    this second :root wins at equal specificity because it loads after style.css's. */
-:root {
+[data-theme="dark"] {
   --ink: #eaeef7;
   --ink-soft: #8991a8;
   --teal: #2dd4bf;
@@ -18,6 +18,13 @@
   --white: #12141c;
   --shadow-soft: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
   --shadow-strong: 0 20px 45px -15px rgba(0, 0, 0, 0.8);
+}
+
+:root, [data-theme="light"] {
+  --ink: #122a4d; --ink-soft: #4a5a78; --teal: #1e6fd9; --teal-dark: #0d1f3c;
+  --coral: #f7941d; --coral-dark: #b85f00; --peach: #ffd9a6; --cream: #f7fafd;
+  --sand: #e8eef6; --white: #ffffff;
+  --shadow-soft: 0 10px 30px -10px rgba(27,38,44,.15); --shadow-strong: 0 20px 45px -15px rgba(27,38,44,.25);
 }
 
 html { height: 100%; }
@@ -367,6 +374,11 @@ body {
   white-space: nowrap;
 }
 .quick-add-btn:hover { background: var(--coral-dark); }
+.quick-add-btn { width: 46px; padding: 0; color: #fff; }
+.quick-add-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+[data-theme="dark"] { --ink: #fff; --ink-soft: #a9b4ca; --coral: #ff8a55; --coral-dark: #ffb18b; }
+[data-theme="light"] .btn-ghost { border-color: rgba(18,42,77,.18); }
+[data-theme="light"] .contact-form input, [data-theme="light"] .contact-form textarea { border-color: rgba(18,42,77,.18); }
 
 .count-badge {
   background: var(--sand);
