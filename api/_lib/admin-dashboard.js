@@ -9,8 +9,12 @@ const FINDING_SELECT = `id, category, severity, title, detail,
 const IDEA_SELECT = `id, title, description, status, priority,
   created_at as "createdAt", updated_at as "updatedAt"`;
 
+// The platform takes a flat 5% cut on top of ticket price; profit is derived from gross
+// ticket sales rather than trusting each business's (currently unused) platform_fee_bps.
+const PLATFORM_FEE_RATE = 0.05;
+
 async function handleOverview(req, res) {
-  const [usersAgg, businessesAgg, activeNowAgg, eventsAgg, ticketsAgg, ticketCountAgg] = await Promise.all([
+  const [usersAgg, businessesAgg, activeNowAgg, eventsAgg, ticketsAgg, ticketCountAgg, subSalesAgg] = await Promise.all([
     query(`select count(*)::int as total,
              count(*) filter (where created_at > now() - interval '7 days')::int as "last7d"
            from users`),
@@ -23,28 +27,69 @@ async function handleOverview(req, res) {
     query(`select coalesce(sum(gross_amount_cents) filter (where status = 'confirmed'), 0)::bigint as "grossCents",
              coalesce(sum(quantity) filter (where status = 'confirmed'), 0)::int as "confirmedQty"
            from ticket_orders`),
-    query(`select count(*)::int as total from tickets`)
+    query(`select count(*)::int as total from tickets`),
+    query(`select coalesce(sum(o.gross_amount_cents) filter (where o.status = 'confirmed'), 0)::bigint as "grossCents"
+           from ticket_orders o
+           join businesses b on b.id = o.business_id
+           where b.billing_model = 'subscription'`)
   ]);
 
   const confirmedQty = ticketsAgg.rows[0].confirmedQty || 0;
   const grossCents = Number(ticketsAgg.rows[0].grossCents) || 0;
   const avgTicketPrice = confirmedQty > 0 ? Math.round(grossCents / confirmedQty) / 100 : 0;
+  const subSalesCents = Number(subSalesAgg.rows[0].grossCents) || 0;
 
   res.status(200).json({
     users: { total: usersAgg.rows[0].total, last7d: usersAgg.rows[0].last7d },
     businesses: {
       total: businessesAgg.rows[0].total,
       subscriptions: businessesAgg.rows[0].subscriptions,
-      commission: businessesAgg.rows[0].commission
+      commission: businessesAgg.rows[0].commission,
+      subscriptionSales: subSalesCents / 100
     },
     activeNow: activeNowAgg.rows[0].total,
     events: { total: eventsAgg.rows[0].total },
     tickets: {
       sold: ticketCountAgg.rows[0].total,
       avgPrice: avgTicketPrice,
-      grossRevenue: grossCents / 100
+      grossRevenue: grossCents / 100,
+      profit: Math.round(grossCents * PLATFORM_FEE_RATE) / 100
     }
   });
+}
+
+async function handleAccounts(req, res) {
+  const { rows } = await query(
+    `select b.id, b.name, b.business_type as "businessType", b.billing_model as "billingModel",
+            b.logo_data_url as "logoDataUrl", b.created_at as "createdAt",
+            u.name as "ownerName", u.email as "ownerEmail", u.picture as "ownerPicture",
+            coalesce(t."grossCents", 0)::bigint as "grossCents"
+     from businesses b
+     join users u on u.id = b.owner_user_id
+     left join (
+       select business_id, sum(gross_amount_cents) filter (where status = 'confirmed') as "grossCents"
+       from ticket_orders
+       group by business_id
+     ) t on t.business_id = b.id
+     order by b.created_at desc`
+  );
+  const accounts = rows.map(r => {
+    const grossCents = Number(r.grossCents) || 0;
+    return {
+      id: r.id,
+      name: r.name,
+      businessType: r.businessType,
+      billingModel: r.billingModel,
+      logoDataUrl: r.logoDataUrl,
+      createdAt: r.createdAt,
+      ownerName: r.ownerName,
+      ownerEmail: r.ownerEmail,
+      ownerPicture: r.ownerPicture,
+      sales: grossCents / 100,
+      profit: Math.round(grossCents * PLATFORM_FEE_RATE) / 100
+    };
+  });
+  res.status(200).json({ accounts });
 }
 
 async function handleFindings(req, res) {
@@ -147,6 +192,7 @@ async function handleProductItem(req, res, id) {
 async function handleAdminResource(req, res, resource, adminUser) {
   const { id } = req.query;
   if (resource === 'admin-overview') { await handleOverview(req, res); return true; }
+  if (resource === 'admin-accounts') { await handleAccounts(req, res); return true; }
   if (resource === 'admin-findings') {
     if (id) await handleFindingItem(req, res, id);
     else await handleFindings(req, res);
