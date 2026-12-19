@@ -342,7 +342,8 @@ async function migrateLocalDataToServer() {
       body: JSON.stringify({
         title: q.title, description: q.description, contactName: q.contactName,
         contactPhone: q.contactPhone, location: q.location, validUntil: q.validUntil,
-        jobDate: q.jobDate, lines: q.lines
+        // Optional, but the API rejects an invalid one; drop it rather than abort the import.
+        jobDate: isIsoDate(q.jobDate) ? q.jobDate : '', lines: q.lines
       })
     });
     const { quote } = await res.json();

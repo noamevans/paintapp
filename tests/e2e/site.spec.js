@@ -124,6 +124,29 @@ test('approving a quote with an invalid job date still creates the job', async (
   await expect(card).toHaveCount(0);
 });
 
+test('the legacy local-data import gets past invalid job and quote dates', async ({ page, context, baseURL }, testInfo) => {
+  const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
+  await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  // Both projects share the seeded business, so keep titles distinct.
+  const suffix = testInfo.project.name;
+  await page.addInitScript(({ suffix }) => {
+    if (sessionStorage.getItem('legacySeeded')) return;
+    sessionStorage.setItem('legacySeeded', '1');
+    localStorage.removeItem('tzviaBenoamDashboard_v1_serverMigrated');
+    localStorage.setItem('tzviaBenoamDashboard_v1', JSON.stringify({
+      staff: [], expenses: [], reminders: [], tasks: [], shifts: [],
+      jobs: [{ id: 'legacy-job', title: `E2E legacy job ${suffix}`, date: '2026-02-30', status: 'upcoming', staffIds: [] }],
+      quotes: [{ id: 'legacy-quote', title: `E2E legacy quote ${suffix}`, jobDate: '2026-02-30', lines: [{ description: 'Paint', price: 100 }] }]
+    }));
+  }, { suffix });
+
+  await page.goto('/dashboard.html');
+  // The import sets this flag only after its last step; before the fix it threw at the first invalid date.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('tzviaBenoamDashboard_v1_serverMigrated'))).toBe('1');
+  await page.locator('#bottomNav [data-page="quotes"]').click();
+  await expect(page.locator('#quotesList .job-card-title').filter({ hasText: `E2E legacy quote ${suffix}` })).toBeVisible();
+});
+
 test('the job form refuses to save a job without a date', async ({ page, context, baseURL }) => {
   const session = jwt.sign({ userId: '30000000-0000-4000-8000-000000000001' }, process.env.SESSION_SECRET);
   await context.addCookies([{ name: 'session', value: session, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
