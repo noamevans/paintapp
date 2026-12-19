@@ -288,6 +288,29 @@ describe('invite expiry and revocation', () => {
     expect(revoked[second.body.id]).toBe(false);
   });
 
+  it('privacy audit flags only invites that are still usable past their expiry', async () => {
+    const { runPrivacyAudit } = require('../../api/_lib/privacy-audit');
+    const title = 'Invite links still usable past their expiry';
+    const openFinding = async () => (await pool.query(
+      `select 1 from admin_audit_findings where title = $1 and resolved_at is null`, [title]
+    )).rowCount;
+    // Old links that expired, were cancelled or were used are harmless and must not be reported.
+    await pool.query(`update business_invites set created_at = now() - interval '40 days',
+      expires_at = least(expires_at, now() - interval '1 minute') where business_id = $1`, [businessId]);
+    await runPrivacyAudit();
+    expect(await openFinding()).toBe(0);
+
+    // A link that is old and still redeemable means expiry isn't working.
+    const invite = await asOwner({ method: 'POST', body: { role: 'worker' } });
+    await pool.query(`update business_invites set created_at = now() - interval '40 days' where id = $1`, [invite.body.id]);
+    expect((await runPrivacyAudit()).inviteFindings).toBe(1);
+    expect(await openFinding()).toBe(1);
+
+    await asOwner({ method: 'POST', query: { action: 'revoke' }, body: { id: invite.body.id } });
+    await runPrivacyAudit();
+    expect(await openFinding()).toBe(0);
+  });
+
   it('rejects a malformed invite id with 404 instead of a database error', async () => {
     const result = await asOwner({ method: 'POST', query: { action: 'revoke' }, body: { id: 'not-a-uuid' } });
     expect(result.statusCode).toBe(404);
