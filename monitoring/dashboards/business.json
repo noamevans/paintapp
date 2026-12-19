@@ -234,7 +234,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "paintapp-db-metrics"
           },
-          "rawSql": "select coalesce(sum(users), 0) from metrics.daily_signups where day > $__timeFrom()::timestamptz - interval '1 day' and day <= $__timeTo()::timestamptz",
+          "rawSql": "select coalesce(sum(users), 0) from metrics.daily_signups where day >= date_trunc('day', $__timeFrom()::timestamptz at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem' and day <= $__timeTo()::timestamptz",
           "rawQuery": true,
           "editorMode": "code",
           "format": "table"
@@ -288,7 +288,7 @@
             "type": "grafana-postgresql-datasource",
             "uid": "paintapp-db-metrics"
           },
-          "rawSql": "select coalesce(sum(gross_cents), 0) / 100.0 from metrics.daily_ticket_orders where status = 'confirmed' and day > $__timeFrom()::timestamptz - interval '1 day' and day <= $__timeTo()::timestamptz",
+          "rawSql": "select coalesce(sum(gross_cents), 0) / 100.0 from metrics.daily_ticket_orders where status = 'confirmed' and day >= date_trunc('day', $__timeFrom()::timestamptz at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem' and day <= $__timeTo()::timestamptz",
           "rawQuery": true,
           "editorMode": "code",
           "format": "table"
