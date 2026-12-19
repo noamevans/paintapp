@@ -3545,7 +3545,7 @@ function artistLineRowHtml(artist = {}) {
           <input type="file" accept="image/*" class="artist-line-photo-input" hidden>
         </label>
         <input type="text" class="artist-line-name" placeholder="שם האמן/ית" value="${escapeHtml(artist.name || '')}">
-        <input type="time" class="artist-line-time" title="שעת הופעה" value="${artist.startTime || ''}">
+        <input type="time" class="artist-line-time" title="שעת הופעה" value="${escapeHtml(artist.startTime || '')}">
         <button type="button" class="quote-line-remove" data-action="remove-artist" title="הסרת אמן" aria-label="הסרת אמן">✕</button>
         <button type="button" class="icon-btn icon-btn-xs artist-finalize-btn" data-action="finalize-artist" title="סיום עריכה" aria-label="סיום עריכה">${ICONS.check}</button>
       </div>
