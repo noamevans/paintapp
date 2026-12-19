@@ -130,6 +130,7 @@ const REWRITTEN_ROUTES = {
   },
   business: {
     'admin-overview': '/api/admin-overview',
+    'admin-accounts': '/api/admin-accounts',
     'admin-findings': '/api/admin-findings',
     'admin-product': '/api/admin-product'
   }

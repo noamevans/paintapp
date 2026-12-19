@@ -19,6 +19,8 @@ function fmtCurrency(n) {
 const SEVERITY_LABELS = { info: 'מידע', warning: 'אזהרה', critical: 'קריטי' };
 const STATUS_LABELS = { idea: 'רעיון', planned: 'מתוכנן', in_progress: 'בעבודה', done: 'בוצע' };
 const STATUS_ORDER = ['idea', 'planned', 'in_progress', 'done'];
+const BUSINESS_TYPE_LABELS = { service: 'שירות', event_production: 'הפקת אירועים' };
+const BILLING_MODEL_LABELS = { subscription: 'מנוי', commission: 'עמלה' };
 
 async function fetchJson(url, options) {
   const res = await fetch(url, options);
@@ -36,11 +38,11 @@ function renderOverview(data) {
     { label: 'פעילים כרגע', value: fmtNumber(data.activeNow), sub: '5 דקות אחרונות' },
     { label: 'סה״כ עסקים', value: fmtNumber(data.businesses.total) },
     { label: 'מנויים (subscription)', value: fmtNumber(data.businesses.subscriptions) },
-    { label: 'עסקים בעמלה', value: fmtNumber(data.businesses.commission) },
+    { label: 'מכירות ממנויים', value: fmtCurrency(data.businesses.subscriptionSales) },
     { label: 'אירועים עם כרטיסים', value: fmtNumber(data.events.total) },
     { label: 'כרטיסים שנמכרו', value: fmtNumber(data.tickets.sold) },
     { label: 'מחיר ממוצע לכרטיס', value: fmtCurrency(data.tickets.avgPrice) },
-    { label: 'הכנסה כוללת מכרטיסים', value: fmtCurrency(data.tickets.grossRevenue) }
+    { label: 'רווח מכרטיסים (5%)', value: fmtCurrency(data.tickets.profit) }
   ];
   document.getElementById('overviewCards').innerHTML = cards.map(c => `
     <div class="admin-card">
@@ -49,6 +51,39 @@ function renderOverview(data) {
       ${c.sub ? `<div class="admin-card-sub">${escapeHtml(c.sub)}</div>` : ''}
     </div>
   `).join('');
+}
+
+function renderAccounts(accounts) {
+  const el = document.getElementById('accountsList');
+  if (!accounts || accounts.length === 0) {
+    el.innerHTML = '<div class="admin-findings-empty">אין עדיין עסקים</div>';
+    return;
+  }
+  el.innerHTML = accounts.map(a => {
+    const pic = a.logoDataUrl || a.ownerPicture;
+    const avatar = pic
+      ? `<img class="admin-account-avatar" src="${escapeHtml(pic)}" alt="">`
+      : `<div class="admin-account-avatar admin-account-avatar-fallback">${escapeHtml((a.name || '?').trim()[0] || '?')}</div>`;
+    return `
+      <div class="admin-account-row">
+        ${avatar}
+        <div class="admin-account-main">
+          <div class="admin-account-name">${escapeHtml(a.name)}</div>
+          <div class="admin-account-owner">${escapeHtml(a.ownerName || '')} · ${escapeHtml(a.ownerEmail || '')}</div>
+        </div>
+        <span class="admin-account-tag">${escapeHtml(BUSINESS_TYPE_LABELS[a.businessType] || a.businessType)}</span>
+        <span class="admin-account-tag admin-account-tag-billing">${escapeHtml(BILLING_MODEL_LABELS[a.billingModel] || a.billingModel)}</span>
+        <div class="admin-account-stat">
+          <span class="admin-account-stat-value">${fmtCurrency(a.sales)}</span>
+          <span class="admin-account-stat-label">מכירות</span>
+        </div>
+        <div class="admin-account-stat">
+          <span class="admin-account-stat-value">${fmtCurrency(a.profit)}</span>
+          <span class="admin-account-stat-label">רווח</span>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function renderFindings(containerId, findings) {
@@ -130,6 +165,11 @@ async function loadOverview() {
   renderOverview(data);
 }
 
+async function loadAccounts() {
+  const data = await fetchJson('/api/admin-accounts');
+  renderAccounts(data.accounts);
+}
+
 async function loadFindings() {
   const data = await fetchJson('/api/admin-findings?category=privacy');
   renderFindings('privacyFindings', data.findings);
@@ -141,7 +181,7 @@ async function loadProduct() {
 }
 
 async function loadAll() {
-  await Promise.all([loadOverview(), loadFindings(), loadProduct()]);
+  await Promise.all([loadOverview(), loadAccounts(), loadFindings(), loadProduct()]);
   document.getElementById('adminUpdatedAt').textContent = `עודכן לאחרונה: ${new Date().toLocaleTimeString('he-IL')}`;
 }
 

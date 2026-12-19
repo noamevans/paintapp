@@ -1,3 +1,28 @@
+/* Super-admin dashboard: dark, high-contrast "tech" theme, scoped to this page only via a
+   second :root block (admin.css loads after style.css/dashboard.css, so it wins at equal
+   specificity). Every component below still reads the same variable names (--ink, --teal,
+   --white, etc.) — only the values change, so header/buttons/dropdowns restyle for free. */
+:root {
+  --ink: #eaeef7;
+  --ink-soft: #8991a8;
+  --teal: #2dd4bf;
+  --teal-dark: #060709;
+  --coral: #ff7a45;
+  --coral-dark: #ffab7a;
+  --peach: #2d2013;
+  --cream: #0a0b0f;
+  --sand: #171922;
+  --white: #12141c;
+  --shadow-soft: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+  --shadow-strong: 0 20px 45px -15px rgba(0, 0, 0, 0.8);
+}
+
+/* dashboard.css hardcodes a navy body background (bypassing --cream); override it here. */
+body { background: var(--cream); }
+
+.dash-header { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.account-dropdown, .admin-card, .admin-panel, .admin-gate { border: 1px solid rgba(255, 255, 255, 0.07); }
+
 .admin-main {
   padding: 24px 0 80px;
   max-width: 1040px;
@@ -27,10 +52,11 @@
 .admin-section { margin-bottom: 36px; }
 
 .admin-section-title {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 800;
   margin-bottom: 14px;
   color: var(--ink);
+  letter-spacing: 0.01em;
 }
 
 .admin-cards-grid {
@@ -44,7 +70,9 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-soft);
   padding: 16px 18px;
+  transition: border-color 0.15s ease;
 }
+.admin-card:hover { border-color: rgba(45, 212, 191, 0.35); }
 
 .admin-card-label {
   font-size: 0.78rem;
@@ -56,6 +84,7 @@
   font-size: 1.5rem;
   font-weight: 800;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .admin-card-sub {
@@ -88,15 +117,66 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: var(--cream);
+  background: var(--sand);
+  border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: var(--radius-sm);
   padding: 12px 14px;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.admin-link-card:hover { background: var(--sand); }
+.admin-link-card:hover { background: #1c1f2b; border-color: rgba(45, 212, 191, 0.4); }
 
 .admin-link-title { font-weight: 700; font-size: 0.86rem; color: var(--teal); }
 .admin-link-sub { font-size: 0.76rem; color: var(--ink-soft); }
+
+/* ---------- Accounts ---------- */
+.admin-accounts-list { display: flex; flex-direction: column; gap: 8px; }
+
+.admin-account-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--sand);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.admin-account-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--teal-dark);
+}
+.admin-account-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--teal);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.admin-account-main { min-width: 0; flex: 1 1 160px; }
+.admin-account-name { font-weight: 700; font-size: 0.9rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-account-owner { font-size: 0.76rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.admin-account-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.12);
+  color: var(--teal);
+  white-space: nowrap;
+}
+.admin-account-tag-billing { background: rgba(255, 122, 69, 0.14); color: var(--coral-dark); }
+
+.admin-account-stat { display: flex; flex-direction: column; align-items: flex-end; min-width: 76px; }
+.admin-account-stat-value { font-weight: 800; font-size: 0.88rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.admin-account-stat-label { font-size: 0.68rem; color: var(--ink-soft); }
 
 .admin-findings-list { display: flex; flex-direction: column; gap: 10px; }
 
@@ -105,7 +185,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  background: var(--cream);
+  background: var(--sand);
+  border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
 }
@@ -126,9 +207,9 @@
   vertical-align: middle;
 }
 
-.admin-severity-info { background: var(--sand); color: var(--ink-soft); }
+.admin-severity-info { background: rgba(255, 255, 255, 0.08); color: var(--ink-soft); }
 .admin-severity-warning { background: var(--peach); color: var(--coral-dark); }
-.admin-severity-critical { background: #fde0de; color: #c0392b; }
+.admin-severity-critical { background: rgba(239, 68, 68, 0.18); color: #ff8a80; }
 
 .admin-findings-empty { color: var(--ink-soft); font-size: 0.85rem; }
 
@@ -142,10 +223,16 @@
 .admin-idea-form input, .admin-idea-form textarea, .admin-idea-form select {
   font-family: inherit;
   padding: 8px 10px;
-  border: 1px solid var(--sand);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-sm);
-  background: var(--cream);
+  background: var(--sand);
+  color: var(--ink);
   resize: vertical;
+}
+.admin-idea-form input::placeholder, .admin-idea-form textarea::placeholder { color: var(--ink-soft); }
+.admin-idea-form input:focus, .admin-idea-form textarea:focus, .admin-idea-form select:focus {
+  outline: none;
+  border-color: var(--teal);
 }
 
 .admin-board {
@@ -162,7 +249,8 @@
 }
 
 .admin-idea-card {
-  background: var(--cream);
+  background: var(--sand);
+  border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   margin-bottom: 8px;
@@ -183,8 +271,9 @@
   font-size: 0.72rem;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--sand);
-  background: var(--white);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--teal-dark);
+  color: var(--ink);
 }
 
 .admin-idea-delete {
@@ -194,15 +283,17 @@
   cursor: pointer;
   font-size: 0.72rem;
 }
-.admin-idea-delete:hover { color: #c0392b; }
+.admin-idea-delete:hover { color: #ff8a80; }
 
-.admin-priority-high { border-inline-start: 3px solid #c0392b; }
+.admin-priority-high { border-inline-start: 3px solid #ff8a80; }
 .admin-priority-medium { border-inline-start: 3px solid var(--coral); }
 .admin-priority-low { border-inline-start: 3px solid var(--teal); }
 
 @media (max-width: 760px) {
   .admin-idea-form { grid-template-columns: 1fr; }
   .admin-board { grid-template-columns: 1fr 1fr; }
+  .admin-account-row { justify-content: flex-start; }
+  .admin-account-stat { align-items: flex-start; }
 }
 
 @media (max-width: 480px) {
