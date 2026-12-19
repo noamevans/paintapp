@@ -377,6 +377,7 @@ body {
 .quick-add-btn { width: 46px; padding: 0; color: #fff; }
 .quick-add-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 [data-theme="dark"] { --ink: #fff; --ink-soft: #a9b4ca; --coral: #ff8a55; --coral-dark: #ffb18b; }
+[data-theme="dark"] .event-mini-dash .mini-stat-value { color: #fff; }
 [data-theme="light"] .btn-ghost { border-color: rgba(18,42,77,.18); }
 [data-theme="light"] .contact-form input, [data-theme="light"] .contact-form textarea { border-color: rgba(18,42,77,.18); }
 
