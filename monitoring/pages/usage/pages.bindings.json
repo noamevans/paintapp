@@ -3,7 +3,7 @@
     "title": "Vercel · Function invocations (raw)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
@@ -12,7 +12,7 @@
     "title": "Vercel · Active CPU (raw)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
@@ -21,7 +21,7 @@
     "title": "Vercel · Provisioned memory (raw)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
@@ -38,7 +38,7 @@
     "title": "Vercel · Edge requests (raw)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }

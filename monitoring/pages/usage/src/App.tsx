@@ -7,12 +7,16 @@ import { ALERT_AT, ALLOWANCES, CHECKED, SERVICES, type Allowance } from './usage
 const MTD = { range: { from: 'now/M', to: 'now' } };
 const DAY = 86400000;
 
-const now = new Date();
-const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-// At least one day, so a projection made on the 1st doesn't multiply by 30+.
-const elapsed = Math.max(now.getTime() - monthStart.getTime(), DAY);
-const monthLength = monthEnd.getTime() - monthStart.getTime();
+// The month so far, recomputed on every render (each query refresh re-renders),
+// so an open page never pairs new usage with a stale clock or last month's dates.
+type Clock = { now: Date; monthStart: Date; elapsed: number; monthLength: number };
+function monthClock(now = new Date()): Clock {
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  // At least one day, so a projection made on the 1st doesn't multiply by 30+.
+  const elapsed = Math.max(now.getTime() - monthStart.getTime(), DAY);
+  return { now, monthStart, elapsed, monthLength: monthEnd.getTime() - monthStart.getTime() };
+}
 
 const MARK: Record<string, string> = { exact: '', estimate: '≈ ', 'upper bound': '≤ ' };
 
@@ -35,7 +39,7 @@ type Measured = Allowance & {
   value?: number; limitValue?: number; pct?: number; projectedPct?: number; reachBy?: Date; failed: boolean; settled: boolean;
 };
 
-function measure(a: Allowance, results: Record<string, QueryResult>): Measured {
+function measure(a: Allowance, results: Record<string, QueryResult>, { monthStart, elapsed, monthLength }: Clock): Measured {
   const rs = a.refs.map((r) => results[r]);
   const settled = isSettled(...rs, ...(a.limitRef ? [results[a.limitRef]] : []));
   const failed = rs.some((r) => r.state === 'error');
@@ -70,7 +74,9 @@ export function App() {
   const overage = useQuery('grafanaOverage', MTD);
   const org = useQuery('grafanaOrg', MTD);
 
-  const measured = ALLOWANCES.map((a) => measure(a, results));
+  const clock = monthClock();
+  const { now, monthStart } = clock;
+  const measured = ALLOWANCES.map((a) => measure(a, results, clock));
 
   const rows = SERVICES.map((s) => {
     const items = measured.filter((m) => m.service === s.id);
@@ -81,7 +87,8 @@ export function App() {
     const partial = summary.level === 'partial';
     const level: Level = partial ? 'ok' : (summary.level as Level);
     const known = items.filter((m) => m.pct !== undefined);
-    const top = [...known].sort((x, y) => Math.max(y.pct!, y.projectedPct ?? 0) - Math.max(x.pct!, x.projectedPct ?? 0))[0];
+    // Ranked by current use: projected risks are named separately (`reaching`).
+    const top = [...known].sort((x, y) => y.pct! - x.pct!)[0];
     const missing = items.filter((m) => m.settled && m.pct === undefined).map((m) => m.label.toLowerCase());
     let headline = '';
     if (level === 'idle') headline = 'No usage data';

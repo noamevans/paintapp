@@ -27,8 +27,9 @@ const DS = {
   expr: { type: '__expr__', uid: '__expr__' }
 };
 const SUPABASE = 'supabase_project_ref="czkkdskwgxdyliwneutm"';
-// Vercel bills every function run, in every environment: API requests and the cron.
-const INVOCATIONS = '{resource.service.name="paintapp-api" && (kind=server || name=~"job .*")}';
+// Vercel bills every function run on its deployments (production and previews):
+// API requests and the cron. Local development is not Vercel usage.
+const INVOCATIONS = '{resource.service.name="paintapp-api" && resource.deployment.environment.name=~"production|preview" && (kind=server || name=~"job .*")}';
 // Page views on Vercel deployments (localhost development is not Vercel traffic).
 const PAGE_VIEWS = 'sum(count_over_time({service_name="paintapp", deployment_environment=~"production|preview", kind="event"} | logfmt | event_name="faro.performance.navigation" [$__range])) or vector(0)';
 

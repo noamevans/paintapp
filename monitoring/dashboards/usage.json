@@ -148,7 +148,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -161,7 +161,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -174,7 +174,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -197,7 +197,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -389,7 +389,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -402,7 +402,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -415,7 +415,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | sum_over_time(duration)",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20
@@ -438,7 +438,7 @@
           },
           "hide": true,
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && (kind=server || name=~\"job .*\")} | count_over_time()",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"production|preview\" && (kind=server || name=~\"job .*\")} | count_over_time()",
           "metricsQueryType": "instant",
           "tableType": "traces",
           "limit": 20

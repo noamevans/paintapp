@@ -42,7 +42,10 @@ for (const rule of rules) {
 
 // All rules share the 'usage' group in the paintapp folder; set its interval.
 const group = api('GET', '/api/v1/provisioning/folder/paintapp/rule-groups/usage');
-if (group.ok && group.body.interval !== GROUP_INTERVAL_SECONDS) {
+if (!group.ok) {
+  console.log(`FAILED to read group 'usage', so its interval wasn't set: ${group.text.slice(0, 300)}`);
+  failed++;
+} else if (group.body.interval !== GROUP_INTERVAL_SECONDS) {
   const res = api('PUT', '/api/v1/provisioning/folder/paintapp/rule-groups/usage', { ...group.body, interval: GROUP_INTERVAL_SECONDS });
   console.log(res.ok ? `group 'usage' now evaluates every ${GROUP_INTERVAL_SECONDS / 60} min` : `FAILED to set group interval: ${res.text.slice(0, 300)}`);
   if (!res.ok) failed++;
