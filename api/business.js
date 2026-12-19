@@ -1,4 +1,4 @@
-const { query } = require('./_lib/db');
+const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
@@ -103,17 +103,21 @@ module.exports = withTracing('business', async (req, res) => {
     }
     const type = BUSINESS_TYPES.includes(businessType) ? businessType : 'service';
 
-    const { rows } = await query(
-      `insert into businesses (owner_user_id, name, address, phone, logo_data_url, business_type)
-       values ($1, $2, $3, $4, $5, $6)
-       returning id, name, address, phone, logo_data_url, business_type as "businessType"`,
-      [userId, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null, type]
-    );
-    const business = rows[0];
-    await query(
-      `insert into business_members (business_id, user_id, role) values ($1, $2, 'owner')`,
-      [business.id, userId]
-    );
+    // One transaction: a business without its owner membership would be unreachable
+    // (and unaudited). business.created is emitted only after the commit.
+    const business = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `insert into businesses (owner_user_id, name, address, phone, logo_data_url, business_type)
+         values ($1, $2, $3, $4, $5, $6)
+         returning id, name, address, phone, logo_data_url, business_type as "businessType"`,
+        [userId, name.trim(), (address || '').trim(), (phone || '').trim(), logoDataUrl || null, type]
+      );
+      await client.query(
+        `insert into business_members (business_id, user_id, role) values ($1, $2, 'owner')`,
+        [rows[0].id, userId]
+      );
+      return rows[0];
+    });
     setRequestIdentity(req, { userId, business: { id: business.id, role: 'owner' } });
     securityEvent(req, 'business.created', { 'app.business.type': type });
 

@@ -59,13 +59,19 @@ async function handleItem(req, res, business, id) {
       res.status(403).json({ error: 'Not allowed to manage staff' });
       return;
     }
-    const { rowCount } = await query('delete from staff where id = $1 and business_id = $2', [id, business.id]);
-    if (rowCount === 0) {
+    // One transaction: removing the staff member and clearing their job/reminder
+    // assignments commit together, and the event is emitted only after the commit.
+    const deleted = await withTransaction(async (client) => {
+      const { rowCount } = await client.query('delete from staff where id = $1 and business_id = $2', [id, business.id]);
+      if (rowCount === 0) return false;
+      await client.query('update jobs set staff_ids = staff_ids - $1 where business_id = $2', [id, business.id]);
+      await client.query('update reminders set staff_id = null where staff_id = $1 and business_id = $2', [id, business.id]);
+      return true;
+    });
+    if (!deleted) {
       res.status(404).json({ error: 'Not found' });
       return;
     }
-    await query('update jobs set staff_ids = staff_ids - $1 where business_id = $2', [id, business.id]);
-    await query('update reminders set staff_id = null where staff_id = $1 and business_id = $2', [id, business.id]);
     securityEvent(req, 'staff.deleted', { 'app.target.id': String(id) });
     res.status(200).json({ ok: true });
     return;
@@ -558,10 +564,18 @@ async function handleTickets(req, res, business) {
       res.status(409).json({ error: 'Ticket already checked in', ticket });
       return;
     }
+    // Conditional update: if the same ticket is scanned at two doors at once, both pass
+    // the check above but only one update matches `checked_in_at is null`.
     const { rows: updated } = await query(
-      'update tickets set checked_in_at = now(), checked_in_by = $2 where id = $1 returning checked_in_at as "checkedInAt"',
+      `update tickets set checked_in_at = now(), checked_in_by = $2
+       where id = $1 and checked_in_at is null returning checked_in_at as "checkedInAt"`,
       [ticket.id, userId]
     );
+    if (!updated[0]) {
+      securityEvent(req, 'ticket.checkin_rejected', { 'app.reason': 'already_checked_in', 'app.ticket.id': String(ticket.id) }, 'WARN');
+      res.status(409).json({ error: 'Ticket already checked in', ticket });
+      return;
+    }
     securityEvent(req, 'ticket.checked_in', { 'app.ticket.id': String(ticket.id) });
     res.status(200).json({ ticket: { ...ticket, checkedInAt: updated[0].checkedInAt } });
     return;
