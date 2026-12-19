@@ -400,6 +400,11 @@ body {
 [data-theme="dark"] .page-head-title button,
 [data-theme="dark"] .page-head > button:not(.quick-add-btn),
 [data-theme="dark"] .dash-section-head button { color: #fff; }
+[data-theme="light"] .page-head-title button,
+[data-theme="light"] .page-head > button:not(.quick-add-btn),
+[data-theme="light"] .dash-section-head button { color: var(--teal-dark); }
+.event-picker { cursor: pointer; }
+.event-picker-select { flex: 1 1 auto; width: 100%; min-height: 34px; }
 [data-theme="dark"] .expense-add-link { color: #c5ccda; }
 [data-theme="light"] .btn-ghost { border-color: rgba(18,42,77,.18); }
 [data-theme="light"] .contact-form input, [data-theme="light"] .contact-form textarea { border-color: rgba(18,42,77,.18); }

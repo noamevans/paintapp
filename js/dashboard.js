@@ -211,6 +211,10 @@ function applyTerminology() {
   document.getElementById('canEditLabelText').textContent = `אפשרות להוסיף ולערוך ${t('פרויקטים')}, משימות ותזכורות`;
   const dpHint = document.getElementById('datePickerHint');
   if (dpHint) dpHint.textContent = `נקודה מתחת ליום = כבר יש בו ${t('פרויקט')} מתוכנן`;
+  document.querySelector('#ongoingJobsGroup .job-group-head h3').textContent = eventMode ? 'אירועים' : 'בעבודה כעת';
+  document.getElementById('ongoingJobsGroup').hidden = !eventMode;
+  document.getElementById('upcomingJobsGroup').hidden = eventMode;
+  document.getElementById('doneJobsLabel').textContent = eventMode ? 'אירועים קודמים' : `${t('פרויקטים')} שהושלמו`;
 }
 
 function applyRoleGating() {
@@ -1077,7 +1081,8 @@ function renderJobs() {
   const upcoming = state.jobs.filter(j => j.status === 'upcoming').sort(byDateTime);
   const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
 
-  renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing);
+  if (isEventBusiness()) renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', [...ongoing, ...upcoming].sort(byDateTime));
+  else renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', ongoing);
   renderJobGroup('jobsList', 'jobsEmpty', 'jobsCount', upcoming);
 
   document.getElementById('doneJobsCount').textContent = done.length;
@@ -2913,6 +2918,12 @@ document.getElementById('ticketsEventSelect').addEventListener('change', (e) => 
   ticketsJobId = e.target.value || null;
   updateTicketsEventPickerMeta();
   loadTicketsPage();
+});
+document.querySelector('.event-picker').addEventListener('click', (e) => {
+  if (e.target.closest('select')) return;
+  const select = document.getElementById('ticketsEventSelect');
+  if (typeof select.showPicker === 'function') select.showPicker();
+  else select.focus();
 });
 
 let ticketsLatestSummary = null;
