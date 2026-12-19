@@ -280,4 +280,4 @@ function securityEvent(req, name, attrs = {}, severity = 'INFO') {
   }
 }
 
-module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity };
+module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity, REWRITTEN_ROUTES };

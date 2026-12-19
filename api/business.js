@@ -2,6 +2,7 @@ const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
+const { checkImage, RASTER_IMAGE_TYPES } = require('./_lib/validate');
 const { requireSuperAdmin } = require('./_lib/admin');
 const { handleAdminResource } = require('./_lib/admin-dashboard');
 
@@ -19,13 +20,17 @@ async function handleLogo(req, res) {
     res.status(404).end();
     return;
   }
-  const match = /^data:([^;]+);base64,(.+)$/.exec(business.logo_data_url);
-  if (!match) {
+  const match = /^data:image\/([a-z0-9.+-]+);base64,(.+)$/i.exec(business.logo_data_url);
+  // Serve raster images only: a logo stored before validation could be SVG (or anything),
+  // and served from our origin it would run as a page. The sandbox CSP is a second guard.
+  if (!match || !RASTER_IMAGE_TYPES.includes(match[1].toLowerCase())) {
     res.status(404).end();
     return;
   }
-  const [, mimeType, base64] = match;
-  res.setHeader('Content-Type', mimeType);
+  const [, subtype, base64] = match;
+  res.setHeader('Content-Type', `image/${subtype.toLowerCase()}`);
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, max-age=300');
   res.status(200).send(Buffer.from(base64, 'base64'));
 }
@@ -106,8 +111,9 @@ module.exports = withTracing('business', async (req, res) => {
       res.status(400).json({ error: 'Business name is required' });
       return;
     }
-    if (logoDataUrl && logoDataUrl.length > MAX_LOGO_BYTES) {
-      res.status(400).json({ error: 'Logo image is too large' });
+    const logoError = checkImage(logoDataUrl, MAX_LOGO_BYTES, 'Logo image');
+    if (logoError) {
+      res.status(400).json({ error: logoError });
       return;
     }
     const type = BUSINESS_TYPES.includes(businessType) ? businessType : 'service';
@@ -148,8 +154,9 @@ module.exports = withTracing('business', async (req, res) => {
       res.status(400).json({ error: 'Business name is required' });
       return;
     }
-    if (logoDataUrl && logoDataUrl.length > MAX_LOGO_BYTES) {
-      res.status(400).json({ error: 'Logo image is too large' });
+    const logoError = checkImage(logoDataUrl, MAX_LOGO_BYTES, 'Logo image');
+    if (logoError) {
+      res.status(400).json({ error: logoError });
       return;
     }
 
