@@ -72,7 +72,7 @@
       "kind": "security"
     },
     "annotations": {
-      "summary": "{{ humanize $values.N.Value }} request(s) in the last 15 minutes carried a session cookie with a bad signature.",
+      "summary": "{{ humanize $values.N.Value }} request(s) in the last 15 minutes carried a session token the server never issued (guessed or forged).",
       "description": "A well-formed session token the server never issued: someone guessing or forging session cookies. (Revoked and expired sessions are reported separately and don't alert.) See Invalid sessions by reason and Top addresses.",
       "__dashboardUid__": "paintapp-security",
       "__panelId__": "5"
