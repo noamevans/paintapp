@@ -64,8 +64,8 @@ project is; this file covers the rules that aren't obvious from the code.
 
 ## Checking your work
 - There's no test suite. Run `npm run check` before pushing: it checks syntax, the 12-function
-  limit, the `withTracing` wrappers, `REWRITTEN_ROUTES` for every rewrite, and request data in SQL
-  strings. CI runs it too (the `rules` job), along with a check that `npm run gen-usage` is up to date.
+  limit, the `withTracing` wrappers, `REWRITTEN_ROUTES` for every rewrite, and `req`/`body` values written
+  directly into template strings (CodeQL does the full SQL-injection analysis). CI runs it too (the `rules` job), along with a check that `npm run gen-usage` is up to date.
 - **Images are data URLs.** Validate every image a handler accepts with `checkImage()` from
   `api/_lib/validate.js`, and wrap every value interpolated into HTML (text *and* attributes such as
   `src`, `href`, `value`) in `escapeHtml()` in the browser.

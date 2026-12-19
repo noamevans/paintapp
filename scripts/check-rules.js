@@ -40,13 +40,20 @@ for (const file of jsFiles) {
   }
 }
 
-// 2. Vercel Hobby allows at most 12 functions.
+// 2. Vercel Hobby allows at most 12 functions. Vercel deploys every source file under api/,
+// at any depth, except paths with a segment starting with `_` or `.` (like api/_lib).
 const MAX_FUNCTIONS = 12;
-const isFunctionFile = (name) => /\.(js|mjs|cjs|ts)$/.test(name);
-const functionFiles = [
-  ...fs.readdirSync(path.join(root, 'api')).filter(isFunctionFile).map((f) => `api/${f}`),
-  ...fs.readdirSync(path.join(root, 'api/cron')).filter(isFunctionFile).map((f) => `api/cron/${f}`)
-];
+function findFunctions(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (/^[_.]/.test(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...findFunctions(full));
+    else if (/\.(js|mjs|cjs|ts|tsx|jsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(rel(full));
+  }
+  return out;
+}
+const functionFiles = findFunctions(path.join(root, 'api')).sort();
 if (functionFiles.length > MAX_FUNCTIONS) {
   fail(`${functionFiles.length} serverless functions (max ${MAX_FUNCTIONS} on Vercel Hobby): ${functionFiles.join(', ')}. ` +
     'Add the feature to an existing function behind a `resource` query value instead.');
@@ -81,12 +88,14 @@ for (const { source, destination } of vercel.rewrites || []) {
   }
 }
 
-// 5. SQL never interpolates request data (use $1 parameters).
+// 5. A tripwire for the most common mistake: request data written straight into a template
+// string. It doesn't follow values through variables; CodeQL (a required check on main) does
+// that taint analysis, including js/sql-injection.
 for (const file of walk(path.join(root, 'api'), ['.js', '.mjs'])) {
   const lines = fs.readFileSync(file, 'utf8').split('\n');
   lines.forEach((line, i) => {
     if (/\$\{\s*(req\.|body\b|request\.)/.test(line)) {
-      fail(`${rel(file)}:${i + 1} interpolates request data into a template string. ` +
+      fail(`${rel(file)}:${i + 1} interpolates req/body data directly into a template string. ` +
         'Pass values as query parameters ($1, $2, ...) instead.');
     }
   });
@@ -98,4 +107,4 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`AGENTS.md rules OK: ${jsFiles.length} files parse, ${functionFiles.length}/${MAX_FUNCTIONS} functions, ` +
-  `${(vercel.rewrites || []).length} rewrites mapped, handlers traced, no request data in SQL strings.`);
+  `${(vercel.rewrites || []).length} rewrites mapped, handlers traced, no req/body data interpolated directly into template strings.`);
