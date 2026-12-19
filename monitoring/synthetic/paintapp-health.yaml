@@ -5,7 +5,7 @@ metadata:
 spec:
   job: paintapp-health
   target: https://paintapp-kohl.vercel.app/api/health
-  frequency: 120000
+  frequency: 180000
   timeout: 10000
   enabled: true
   labels:

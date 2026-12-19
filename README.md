@@ -51,7 +51,7 @@ see `.github/` and `SECURITY.md`.
 
 Files:
 - `monitoring/dashboards/*.json`: the dashboards. After editing, run `npm run push-dashboards`.
-- `monitoring/synthetic/*.yaml`: uptime checks (every 2 min from Frankfurt and Paris). The health
+- `monitoring/synthetic/*.yaml`: uptime checks (every 3 min from Frankfurt and Paris: about 60k runs a month of the free 100k; every 2 min would be ~89k, past the 80% usage alert). The health
   dashboard finds them by job name. To change one: `gcx sm checks update <id> -f <file>`.
 - `monitoring/pages/<name>/`: Grafana Page projects (React). Only the page's own files (`src/`,
   `pages.bindings.json`, `page.json`) are in git. The SDK and tooling are not, so **never push from a fresh
@@ -116,6 +116,7 @@ group's evaluation interval (`GROUP_INTERVALS` in `scripts/push-alerts.js`).
 | Group | File | Checked | Rules |
 |---|---|---|---|
 | `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`, or its metrics missing) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · more than 10 browser errors in 15 min · reminder cron with no run in an hour, or 3+ failed runs in an hour · over half of push notifications failing in 24 h (at least 3) · daily privacy audit findings |
+| `security` | `security-rules.json` (hand-written) | every minute | Forged session cookie (any) · 5+ already-used tickets at check-in in 10 min · 10+ invalid invite codes in 15 min · 20+ failed sign-ins in 15 min (production; notifications carry counts only, details are on the Security dashboard) |
 | `usage` | `usage-rules.json` (generated from `limits.json`) | hourly | any free allowance above 80% this month |
 
 Each rule links to its dashboard panel. Notifications go through the default notification policy
