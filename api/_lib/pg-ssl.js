@@ -3,8 +3,7 @@
 // The connection is verified against Supabase's root CA ("Supabase Root 2021 CA",
 // prod-ca-2021.crt from the dashboard's Database settings, valid until 2031-04-26), and the
 // certificate must match the host name. Without this, anyone on the network path could pose
-// as the database. sslmode and the other ssl* parameters are removed from the connection
-// string, because pg lets them override the ssl option below.
+// as the database.
 //
 // POSTGRES_SSL=false turns TLS off, for a local test database only.
 const SUPABASE_ROOT_CA = `-----BEGIN CERTIFICATE-----
@@ -32,7 +31,10 @@ o/bKiIz+Fq8=
 -----END CERTIFICATE-----
 `;
 
-const SSL_PARAMS = ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslpassword', 'uselibpqcompat'];
+// Every connection-string parameter pg reads into its ssl settings. Any of them left in the URL
+// would override the verified config below (e.g. ?ssl=0 turns TLS off, ?ssl=no-verify skips
+// certificate checks), so all are removed.
+const SSL_PARAMS = ['ssl', 'sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslpassword', 'uselibpqcompat'];
 
 function pgConnectionConfig(rawUrl) {
   if (!rawUrl) return { connectionString: rawUrl };
