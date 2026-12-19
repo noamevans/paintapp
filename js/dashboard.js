@@ -1815,18 +1815,27 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
     };
     let newJobId = null;
     if (id) {
-      await fetch(`/api/jobs/${id}`, {
+      const res = await fetch(`/api/jobs/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן היה לשמור את הפרויקט. נסו שוב.');
+        return;
+      }
     } else {
       const res = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
-      const created = await res.json();
+      const created = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(created.error || 'לא ניתן היה ליצור את הפרויקט. נסו שוב.');
+        return;
+      }
       newJobId = created.job?.id || null;
     }
     if (newJobId && isEventBusiness()) {
@@ -2249,17 +2258,27 @@ document.getElementById('quoteForm').addEventListener('submit', async (e) => {
       lines
     };
     if (id) {
-      await fetch(`/api/quotes/${id}`, {
+      const res = await fetch(`/api/quotes/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן היה לשמור את הצעת המחיר. נסו שוב.');
+        return;
+      }
     } else {
-      await fetch('/api/quotes', {
+      const res = await fetch('/api/quotes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'לא ניתן היה ליצור את הצעת המחיר. נסו שוב.');
+        return;
+      }
     }
     await fetchQuotes();
     closeModals();
