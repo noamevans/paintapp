@@ -45,8 +45,11 @@ async function handleCreate(req, res, userId) {
     // A new link for the same staff member replaces any earlier unused one, so only one
     // live link per person is ever in circulation. Locking the staff row first serializes
     // concurrent creations (e.g. a double tap): the second waits, then revokes the first's link.
+    // FOR NO KEY UPDATE, not FOR UPDATE: redeeming an invite inserts a business_members row
+    // referencing this staff row, and that foreign-key check takes KEY SHARE, which FOR UPDATE
+    // would block while redemption holds the invite row we're about to update (a deadlock).
     if (validStaffId) {
-      await client.query('select id from staff where id = $1 and business_id = $2 for update', [validStaffId, business.id]);
+      await client.query('select id from staff where id = $1 and business_id = $2 for no key update', [validStaffId, business.id]);
       await client.query(
         `update business_invites set revoked_at = now()
          where business_id = $1 and staff_id = $2 and used_by is null and revoked_at is null`,
@@ -90,6 +93,11 @@ async function handleRevoke(req, res, userId) {
   const { id } = req.body || {};
   if (!id || typeof id !== 'string') {
     res.status(400).json({ error: 'Missing invite id' });
+    return;
+  }
+  // A non-uuid can't match a row, and Postgres would reject it with a 500.
+  if (!isUuid(id)) {
+    res.status(404).json({ error: 'Invite not found or already used' });
     return;
   }
   const { rowCount } = await query(

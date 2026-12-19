@@ -208,3 +208,34 @@ test('offline, logging out and cancelling an invite keep the user signed in and 
   await page.locator('#confirmOkBtn').click();
   await expect(page.locator('#inviteRevokeBtn')).toHaveText('הקישור בוטל');
 });
+
+test('a late cancel response for an old invite leaves a newer invite link untouched', async ({ page, context, baseURL }, testInfo) => {
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+  const addInvitee = async label => {
+    await page.evaluate(() => openModal('staff'));
+    await page.locator('#staffForm [name="name"]').fill(`E2E ${label} ${testInfo.project.name} ${Date.now()}`);
+    await page.locator('#staffForm button[type="submit"]').click();
+    await expect(page.locator('#inviteModal')).toBeVisible();
+    return page.locator('#inviteLinkInput').inputValue();
+  };
+
+  await addInvitee('first');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/invites?action=revoke', async route => { await held; await route.continue(); });
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  // Close while the cancellation is still in flight, and invite someone else.
+  await page.locator('#inviteModal [data-close]').click();
+  const secondLink = await addInvitee('second');
+
+  release();
+  await page.waitForResponse('**/api/invites?action=revoke');
+  await page.waitForTimeout(200);
+  await expect(page.locator('#inviteLinkInput')).toHaveValue(secondLink);
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('ביטול הקישור');
+  await expect(page.locator('#inviteRevokeBtn')).toBeEnabled();
+  await expect(page.locator('#inviteWhatsappBtn')).toBeVisible();
+});

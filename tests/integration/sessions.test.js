@@ -287,4 +287,43 @@ describe('invite expiry and revocation', () => {
     expect(revoked[first.body.id]).toBe(true);
     expect(revoked[second.body.id]).toBe(false);
   });
+
+  it('rejects a malformed invite id with 404 instead of a database error', async () => {
+    const result = await asOwner({ method: 'POST', query: { action: 'revoke' }, body: { id: 'not-a-uuid' } });
+    expect(result.statusCode).toBe(404);
+  });
+
+  it('does not deadlock when a link is created while the same person is redeeming the previous one', async () => {
+    const staff = await call(staffHandler, {
+      cookie: (await createTestSession(pool, ownerId)).cookie, method: 'POST', body: { name: 'Redeeming Now' }
+    });
+    const staffId = staff.body.staff.id;
+    const first = await asOwner({ method: 'POST', body: { role: 'worker', staffId } });
+
+    // Replay redemption's steps on our own connection, so the interleaving is exact:
+    // 1. redemption locks the invite row.
+    const redeemer = await pool.connect();
+    try {
+      await redeemer.query('begin');
+      await redeemer.query('select id from business_invites where id = $1 for update', [first.body.id]);
+      // 2. a new link for the same person starts: it locks the staff row, then waits for the
+      //    invite row that redemption holds.
+      const creating = asOwner({ method: 'POST', body: { role: 'worker', staffId } });
+      await new Promise(resolve => setTimeout(resolve, 300));
+      // 3. redemption adds the member, whose staff_id foreign key needs the staff row. With
+      //    FOR UPDATE on the staff row this deadlocks and Postgres aborts one side.
+      await redeemer.query(
+        `insert into business_members (business_id, user_id, role, staff_id) values ($1, $2, 'worker', $3)`,
+        [businessId, outsiderId, staffId] // not a member of this business
+      ).catch(async err => {
+        await redeemer.query('rollback');
+        throw err;
+      });
+      await redeemer.query('rollback'); // Keep the fixture unchanged; only the locking matters.
+      const created = await creating;
+      expect(created.statusCode).toBe(200);
+    } finally {
+      redeemer.release();
+    }
+  });
 });

@@ -1949,12 +1949,16 @@ document.getElementById('inviteRevokeBtn').addEventListener('click', async (e) =
   });
   if (!ok) return;
   btn.disabled = true;
+  const inviteId = currentInviteId;
   // A network failure (e.g. offline) must leave the button usable for a retry.
   const res = await fetch('/api/invites?action=revoke', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: currentInviteId })
+    body: JSON.stringify({ id: inviteId })
   }).catch(() => null);
+  // The dialog may have been closed and reopened for a different invite meanwhile: this
+  // response is about the old one, so it must not touch the new link's controls.
+  if (currentInviteId !== inviteId) return;
   if (res && res.ok) {
     currentInviteId = null;
     btn.textContent = 'הקישור בוטל';
