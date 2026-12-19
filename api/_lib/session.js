@@ -89,8 +89,9 @@ async function loadSession(req) {
   }
 
   if (Date.now() - new Date(row.last_seen_at).getTime() > TOUCH_AFTER_MS) {
-    // Fire-and-forget: sliding expiry must never block or fail the real request.
-    query(
+    // Awaited, so the write finishes before the function can be suspended (it runs at most
+    // once an hour per session). A failure only skips this renewal; it never fails the request.
+    await query(
       `update sessions set last_seen_at = now(),
          expires_at = least(now() + make_interval(days => $2), created_at + make_interval(days => $3))
        where id = $1`,

@@ -23,12 +23,17 @@ async function signOut({ everywhere = false } = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ everywhere })
   }).catch(() => null);
-  // This browser is signed out either way (the server clears the cookie even on failure),
-  // but the session may still be live elsewhere, which matters most for "everywhere".
-  if (!res || !res.ok) {
+  if (!res) {
+    // The request never reached the server (e.g. offline): nothing changed, this device is
+    // still signed in, so keep the signed-in screen and let the user retry.
+    alert('אין חיבור לשרת, ולכן לא התנתקת. בדקו את החיבור ונסו שוב.');
+    return;
+  }
+  if (!res.ok) {
+    // The server cleared this browser's cookie but couldn't end the session(s) in the database.
     alert(everywhere
-      ? 'המכשיר הזה התנתק, אבל לא הצלחנו לנתק את המכשירים האחרים. נסו שוב בעוד רגע.'
-      : 'לא הצלחנו להשלים את ההתנתקות בשרת. נסו שוב בעוד רגע.');
+      ? 'המכשיר הזה התנתק, אבל לא הצלחנו לנתק את המכשירים האחרים. התחברו שוב ונסו שוב "התנתקות מכל המכשירים".'
+      : 'המכשיר הזה התנתק, אבל ההתנתקות לא נרשמה בשרת. אם החשבון מחובר גם במכשיר אחר, התחברו ובחרו "התנתקות מכל המכשירים".');
   }
   if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
   renderAuth(null);
@@ -84,7 +89,9 @@ document.getElementById('signOutBtn').addEventListener('click', () => {
   signOut();
 });
 // For a lost phone or a shared computer: ends every session of this account, on all devices.
-document.getElementById('signOutEverywhereBtn').addEventListener('click', async () => {
+// Dashboard only: admin.html loads this script too but has no such button (or askConfirm),
+// and a throw here would stop Google sign-in below from starting.
+document.getElementById('signOutEverywhereBtn')?.addEventListener('click', async () => {
   closeAccountMenu();
   const ok = await askConfirm('החשבון יתנתק בכל הטלפונים והמחשבים שמחוברים אליו, כולל זה. להמשיך?', {
     title: 'התנתקות מכל המכשירים',

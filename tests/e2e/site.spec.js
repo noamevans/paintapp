@@ -165,3 +165,46 @@ test('a signed-in owner keeps the account menu and can cancel an invite link', a
   expect((await redeem.json()).reason).toBe('revoked');
   expect(pageErrors).toEqual([]);
 });
+
+test('the admin page loads without script errors, so Google sign-in can start', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/admin.html');
+  await page.waitForLoadState('load');
+  // admin.html shares js/auth.js with the dashboard but has none of its dashboard-only controls.
+  expect(pageErrors).toEqual([]);
+});
+
+test('offline, logging out and cancelling an invite keep the user signed in and able to retry', async ({ page, context, baseURL }, testInfo) => {
+  const dialogs = [];
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.accept(); });
+  await context.addCookies([{ name: 'sid', value: E2E_SESSION_TOKEN, url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('.dash-main')).toBeVisible();
+  await page.waitForFunction(() => window.google?.accounts?.id, null, { timeout: 10000 }).catch(() => {});
+
+  await page.route('**/api/auth?action=logout', route => route.abort('internetdisconnected'));
+  await page.locator('#accountMenuToggle').click();
+  await page.locator('#signOutBtn').click();
+  await expect.poll(() => dialogs.length).toBe(1);
+  expect(dialogs[0]).toContain('לא התנתקת');
+  await expect(page.locator('#accountMenuWrap')).toBeVisible();
+  await expect(page.locator('#authGateView')).toBeHidden();
+
+  await page.evaluate(() => openModal('staff'));
+  await page.locator('#staffForm [name="name"]').fill(`E2E offline ${testInfo.project.name} ${Date.now()}`);
+  await page.locator('#staffForm button[type="submit"]').click();
+  await expect(page.locator('#inviteModal')).toBeVisible();
+  await page.route('**/api/invites?action=revoke', route => route.abort('internetdisconnected'));
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect.poll(() => dialogs.length).toBe(2);
+  await expect(page.locator('#inviteRevokeBtn')).toBeEnabled();
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('ביטול הקישור');
+
+  // Back online, the retry goes through.
+  await page.unroute('**/api/invites?action=revoke');
+  await page.locator('#inviteRevokeBtn').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect(page.locator('#inviteRevokeBtn')).toHaveText('הקישור בוטל');
+});

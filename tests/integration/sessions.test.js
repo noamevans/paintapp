@@ -256,6 +256,22 @@ describe('invite expiry and revocation', () => {
     expect(stillLive.rows[0].revoked_at).toBeNull();
   });
 
+  it('leaves exactly one live link when two are created for the same staff member at once', async () => {
+    const staff = await call(staffHandler, {
+      cookie: (await createTestSession(pool, ownerId)).cookie, method: 'POST', body: { name: 'Double Tap' }
+    });
+    const staffId = staff.body.staff.id;
+    for (let round = 0; round < 5; round += 1) {
+      const results = await Promise.all([1, 2, 3].map(() => asOwner({ method: 'POST', body: { role: 'worker', staffId } })));
+      expect(results.map(r => r.statusCode)).toEqual([200, 200, 200]);
+      const live = await pool.query(
+        'select count(*)::int as n from business_invites where staff_id = $1 and revoked_at is null and used_by is null',
+        [staffId]
+      );
+      expect(live.rows[0].n).toBe(1);
+    }
+  });
+
   it('replaces an earlier unused link when a new one is made for the same staff member', async () => {
     const staff = await call(staffHandler, {
       cookie: (await createTestSession(pool, ownerId)).cookie, method: 'POST', body: { name: 'Link Holder' }

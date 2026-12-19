@@ -1949,12 +1949,13 @@ document.getElementById('inviteRevokeBtn').addEventListener('click', async (e) =
   });
   if (!ok) return;
   btn.disabled = true;
+  // A network failure (e.g. offline) must leave the button usable for a retry.
   const res = await fetch('/api/invites?action=revoke', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: currentInviteId })
-  });
-  if (res.ok) {
+  }).catch(() => null);
+  if (res && res.ok) {
     currentInviteId = null;
     btn.textContent = 'הקישור בוטל';
     document.getElementById('inviteLinkInput').value = '';

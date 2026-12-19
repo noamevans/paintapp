@@ -43,8 +43,10 @@ async function handleCreate(req, res, userId) {
   const token = crypto.randomBytes(24).toString('base64url');
   const invite = await withTransaction(async (client) => {
     // A new link for the same staff member replaces any earlier unused one, so only one
-    // live link per person is ever in circulation.
+    // live link per person is ever in circulation. Locking the staff row first serializes
+    // concurrent creations (e.g. a double tap): the second waits, then revokes the first's link.
     if (validStaffId) {
+      await client.query('select id from staff where id = $1 and business_id = $2 for update', [validStaffId, business.id]);
       await client.query(
         `update business_invites set revoked_at = now()
          where business_id = $1 and staff_id = $2 and used_by is null and revoked_at is null`,
