@@ -196,8 +196,15 @@ async function traceJob(name, fn) {
   try {
     const result = await context.with(trace.setSpan(context.active(), span), fn);
     if (result && typeof result === 'object') {
+      // Numbers become job.<key>; one level of nested numbers becomes job.<key>.<sub>
+      // (e.g. the daily privacy audit's { privacyAudit: { photoFindings } }).
       for (const [key, value] of Object.entries(result)) {
         if (typeof value === 'number') span.setAttribute(`job.${key}`, value);
+        else if (value && typeof value === 'object') {
+          for (const [sub, n] of Object.entries(value)) {
+            if (typeof n === 'number') span.setAttribute(`job.${key}.${sub}`, n);
+          }
+        }
       }
     }
     return result;

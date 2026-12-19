@@ -1,6 +1,6 @@
 {
   "uid": "paintapp-health",
-  "title": "Paintapp \u2014 Health",
+  "title": "Paintapp — Health",
   "tags": [
     "paintapp",
     "health"
@@ -1091,5 +1091,78 @@
         }
       }
     }
-  ]
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "Production deploys",
+        "enable": true,
+        "hide": false,
+        "iconColor": "purple",
+        "datasource": {
+          "type": "grafana-vercel-datasource",
+          "uid": "bg7oe8ao3ffnkc"
+        },
+        "target": {
+          "refId": "Deploys",
+          "datasource": {
+            "type": "grafana-vercel-datasource",
+            "uid": "bg7oe8ao3ffnkc"
+          },
+          "queryType": "deploymentsList",
+          "params": {
+            "target": "production",
+            "state": "READY"
+          }
+        },
+        "mappings": {
+          "time": {
+            "source": "field",
+            "value": "ready"
+          },
+          "title": {
+            "source": "text",
+            "value": "Production deploy"
+          },
+          "text": {
+            "source": "field",
+            "value": "inspectorUrl"
+          },
+          "timeEnd": {
+            "source": "skip"
+          },
+          "tags": {
+            "source": "skip"
+          },
+          "id": {
+            "source": "skip"
+          },
+          "color": {
+            "source": "skip"
+          },
+          "login": {
+            "source": "skip"
+          },
+          "avatar": {
+            "source": "skip"
+          },
+          "email": {
+            "source": "skip"
+          }
+        }
+      }
+    ]
+  }
 }

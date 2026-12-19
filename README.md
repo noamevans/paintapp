@@ -39,6 +39,7 @@ Everything lives in Grafana Cloud in the **paintapp** folder
 | [Performance](https://punynautilus2473.grafana.net/d/paintapp-performance) | Is it fast for users, and where is it slow? | Faro (browser), OpenTelemetry traces (API) |
 | [Security](https://punynautilus2473.grafana.net/d/paintapp-security) | Who is failing to sign in, getting denied, forging cookies or guessing invites? Who joined, and with what rights? | Security events in Loki (OpenTelemetry logs) |
 | [Usage & limits](https://punynautilus2473.grafana.net/d/paintapp-usage) | How much of each free plan (Vercel, Supabase, Grafana Cloud) is used this month, and what does it cost? | Grafana billing data, Supabase metrics, traces and Faro (Vercel estimates) |
+| [Business trends](https://punynautilus2473.grafana.net/d/paintapp-business) | Are businesses and users signing up, and are jobs, quotes and ticket sales growing? How many website enquiries are being lost? | Aggregate views in the app's database (`metrics` schema), Faro |
 | [Health page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/1980c3f8-4cdb-47af-9c7b-1492cbe6d09b) | The same as Health, in plain language: one verdict plus a line per area | same as Health |
 | [Performance page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/f4633c54-e1f4-4f0e-b96b-98d7119234ea) | The same as Performance, in plain language, with production / preview / development | same as Performance |
 | [Usage page](https://punynautilus2473.grafana.net/a/grafana-assistant-app/pages/82e1142c-efac-40ea-b56d-2a442a455769) | The same as Usage & limits, in plain language, with a month-end projection per allowance | same as Usage & limits |
@@ -50,7 +51,7 @@ see `.github/` and `SECURITY.md`.
 
 Files:
 - `monitoring/dashboards/*.json`: the dashboards. After editing, run `npm run push-dashboards`.
-- `monitoring/synthetic/*.yaml`: uptime checks (every 2 min from Frankfurt and Paris). The health
+- `monitoring/synthetic/*.yaml`: uptime checks (every 3 min from Frankfurt and Paris: about 60k runs a month of the free 100k; every 2 min would be ~89k, past the 80% usage alert). The health
   dashboard finds them by job name. To change one: `gcx sm checks update <id> -f <file>`.
 - `monitoring/pages/<name>/`: Grafana Page projects (React). Only the page's own files (`src/`,
   `pages.bindings.json`, `page.json`) are in git. The SDK and tooling are not, so **never push from a fresh
@@ -63,7 +64,7 @@ Files:
   cp -r /tmp/<name>/src /tmp/<name>/pages.bindings.json monitoring/pages/<name>/   # back into git
   ```
 - `monitoring/limits.json`: plan allowances for the usage dashboard, page and alerts (see below).
-- `monitoring/alerts/usage-rules.json`: the usage alert rules (generated). Apply with `npm run push-alerts`.
+- `monitoring/alerts/*-rules.json`: alert rules (see Alerts below). Apply with `npm run push-alerts`.
 - `monitoring/frontend/paintapp.yaml`: the Frontend Observability (Faro) app.
 - `monitoring/grafana/access-policy-otlp.yaml`: the write-only access policy the API uses to send traces and logs.
 
@@ -106,8 +107,31 @@ npm run push-dashboards && npm run push-alerts
 # and push/publish the usage page (pull-then-push steps above)
 ```
 
-The alerts go to the default notification policy. Add a contact point (e.g. email) in Grafana →
-Alerting → Contact points and set it as the default policy's receiver to get notified.
+### Alerts
+
+Grafana-managed rules in the **paintapp** folder, one group per file in `monitoring/alerts/`.
+`npm run push-alerts` creates or updates every rule by uid (re-running is safe) and sets each
+group's evaluation interval (`GROUP_INTERVALS` in `scripts/push-alerts.js`).
+
+| Group | File | Checked | Rules |
+|---|---|---|---|
+| `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`, or its metrics missing) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · more than 10 browser errors in 15 min · reminder cron with no run in an hour, or 3+ failed runs in an hour · over half of push notifications failing in 24 h (at least 3) · daily privacy audit findings |
+| `security` | `security-rules.json` (hand-written) | every minute | Forged session cookie (any) · 5+ already-used tickets at check-in in 10 min · 10+ invalid invite codes in 15 min · 20+ failed sign-ins in 15 min (production; notifications carry counts only, details are on the Security dashboard) |
+| `usage` | `usage-rules.json` (generated from `limits.json`) | hourly | any free allowance above 80% this month |
+
+Each rule links to its dashboard panel. Notifications go through the default notification policy
+to the contact point `paintapp-contractpoint` (email and Grafana OnCall), grouped by rule, repeated
+daily while firing, plus a message when it clears. Change recipients in Grafana → Alerting →
+Contact points; rules don't need to change.
+
+Grafana reads the app's database only through the `metrics` schema (see `scripts/migrate.js`):
+views with daily counts and sums, read by the `grafana_metrics` role, which has no access to the tables or
+to personal data. Its password lives only in Supabase and in the Grafana datasource `paintapp-db-metrics`
+(Connections → Data sources). To change it: `alter role grafana_metrics password '…'` in the Supabase SQL
+editor, then paste the same password into the datasource.
+
+The Health and Performance dashboards also mark each production deploy (from the Vercel datasource),
+so a change after a deploy is easy to spot.
 
 ### Security events
 
