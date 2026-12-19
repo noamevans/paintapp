@@ -46,7 +46,7 @@
       <img src="assets/default-logo.png" alt="לוגו העסק" class="logo-img logo-img-sm" id="headerLogoImg">
     </div>
     <div class="dash-header-menu-zone">
-      <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="פעולות" title="פעולות">פעולות</button>
+      <button id="quickAddToggle" class="quick-add-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="פעולות" title="פעולות"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     </div>
   </div>
 </header>
@@ -610,6 +610,7 @@
       <button class="modal-close" data-close>✕</button>
     </div>
     <form class="contact-form" id="settingsForm">
+      <label>ערכת נושא <select id="themeSelect"><option value="light">בהירה</option><option value="dark">כהה</option></select></label>
       <label>שם העסק <input type="text" name="name" id="settingsName" required></label>
       <label>כתובת <input type="text" name="address" id="settingsAddress" placeholder="רחוב, עיר"></label>
       <label>טלפון <input type="tel" name="phone" id="settingsPhone" placeholder="050-0000000"></label>
