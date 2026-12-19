@@ -23,6 +23,55 @@ python3 -m http.server 5173
 
 Then open `http://localhost:5173`.
 
+## Tests
+
+Tests use Vitest, Playwright, and k6 (all open-source). No hosted test service is required.
+GitHub Actions runs unit tests, API integration tests against a disposable PostgreSQL 16
+service, and desktop/mobile Chromium smoke tests on pull requests and pushes to `main`.
+
+Run unit tests with `npm run test:unit`. For API integration tests, point
+`POSTGRES_URL` at an isolated local database, apply the current schema, then run the suite:
+
+```sh
+POSTGRES_URL_NON_POOLING=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
+POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false npm run test:integration
+```
+
+Integration tests create and remove their own fixed test users and businesses; use a
+disposable database only. The integration and E2E suites refuse to start unless `POSTGRES_URL`
+points at `localhost`/`127.0.0.1`, so a shell with the production URL loaded (for example after
+`vercel env pull`) can't touch real data. Set `ALLOW_REMOTE_TEST_DATABASE=1` only for a remote
+database that really is disposable. Ticketing integration coverage includes competing capacity
+reservations, coupon discounts and rejection, idempotent ticket issuance, concurrent
+check-in attempts, and event deletion with dependent ticketing records. Membership tests
+cover invite redemption and replay rejection, manager edit and finance role flags, and
+cross-business isolation for jobs, staff, shifts, expenses, quotes, tasks, reminders, and
+ticketing data, both for reads and for edits or deletes aimed at another business's records by
+id. Browser E2E tests use a local test server that serves the site and invokes the real Vercel
+handlers, with a seeded test user/business and signed test
+session. Run them with:
+
+```sh
+POSTGRES_URL_NON_POOLING=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
+POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false npm run test:e2e
+```
+
+The E2E suite covers Hebrew/RTL public rendering, the anonymous sign-in gate, axe
+accessibility checks of the public page, the sign-in gate and the signed-in dashboard, and an
+authenticated owner creating a job through the dashboard and API on desktop and phone
+viewports. It creates and removes its fixed test business and records; use only a
+disposable database.
+
+Performance scripts require the open-source k6 CLI, an isolated preview/staging URL, and
+a seeded test account session token. The scripts require both `BASE_URL` and
+`SESSION_TOKEN`, block the production hostname, and issue read-only health and authenticated
+jobs API requests. Use `BASE_URL=https://your-preview.example SESSION_TOKEN=<test-session>
+npm run test:perf` for a 1-user smoke profile or the same environment with
+`npm run test:perf:baseline` for a 5-to-20-user baseline. Preview deployments may share
+production's environment variables (check `vercel env ls`), in which case a preview run reads
+the production database, and every request counts toward Vercel Hobby and Grafana usage limits. Review the existing Grafana
+Performance and Health dashboards alongside the run.
+
 ## Deployment
 
 Connected to Vercel — every push to `main` deploys automatically.

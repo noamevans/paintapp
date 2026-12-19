@@ -1,0 +1,135 @@
+const { test, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
+const jwt = require('jsonwebtoken');
+
+test('public site renders in Hebrew RTL on desktop and mobile', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+  await expect(page.locator('h1').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(pageErrors).toEqual([]);
+});
+
+test('dashboard presents the sign-in gate without a session', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/dashboard.html');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('#authGateView')).toBeVisible();
+  await expect(page.locator('#authGateView h2')).toContainText('ברוכים הבאים');
+  expect(pageErrors).toEqual([]);
+});
+
+// Animations and scroll-reveal would otherwise make axe measure half-faded text.
+async function prepareForA11yAudit(page) {
+  await page.addStyleTag({
+    content: '*, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1 !important; transform: none !important; }'
+  });
+  await page.locator('.reveal').evaluateAll(elements => elements.forEach(element => element.classList.add('is-visible')));
+}
+
+async function severeA11yViolations(page, label) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  return violations
+    .filter(v => ['critical', 'serious'].includes(v.impact))
+    .map(v => ({ state: label, id: v.id, impact: v.impact, nodes: v.nodes.map(node => node.target) }));
+}
+
+test('public page and sign-in gate have no critical or serious axe violations', async ({ page }) => {
+  const severe = [];
+  await page.goto('/');
+  await prepareForA11yAudit(page);
+  severe.push(...await severeA11yViolations(page, 'public page'));
+
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#authGateView')).toBeVisible();
+  await prepareForA11yAudit(page);
+  const quickAdd = page.locator('#quickAddToggle');
+  for (const theme of ['light', 'dark']) {
+    const quickAddColor = theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(38, 50, 71)';
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    const hoverRule = await page.evaluate(() => {
+      for (const sheet of document.styleSheets) {
+        if (!sheet.href?.endsWith('/css/dashboard.css')) continue;
+        for (let index = 0; index < sheet.cssRules.length; index++) {
+          const rule = sheet.cssRules[index];
+          if (rule.selectorText === '.quick-add-btn:hover') {
+            const cssText = rule.cssText;
+            sheet.deleteRule(index);
+            return { index, cssText };
+          }
+        }
+      }
+      throw new Error('quick-add hover rule was not found');
+    });
+    await expect(quickAdd).toHaveCSS('color', quickAddColor);
+    severe.push(...await severeA11yViolations(page, `sign-in gate, ${theme} theme`));
+    await page.evaluate(({ index, cssText }) => {
+      const sheet = [...document.styleSheets].find(item => item.href?.endsWith('/css/dashboard.css'));
+      sheet.insertRule(cssText, index);
+    }, hoverRule);
+    await quickAdd.hover();
+    await expect(quickAdd).toHaveCSS('color', quickAddColor);
+    severe.push(...await severeA11yViolations(page, `sign-in gate, ${theme} theme, quick-add hovered`));
+  }
+
+  expect(severe, 'severe accessibility violations').toEqual([]);
+});
+
+test('a seeded owner session can create a job through the dashboard and API', async ({ page, context, baseURL }, testInfo) => {
+  const session = jwt.sign(
+    { userId: '30000000-0000-4000-8000-000000000001' },
+    process.env.SESSION_SECRET
+  );
+  await context.addCookies([{
+    name: 'session',
+    value: session,
+    url: baseURL,
+    httpOnly: true,
+    sameSite: 'Lax'
+  }]);
+
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#authGateView')).toBeHidden();
+  await expect(page.locator('.dash-main')).toBeVisible();
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await prepareForA11yAudit(page);
+  expect(await severeA11yViolations(page, 'signed-in dashboard'), 'severe accessibility violations').toEqual([]);
+
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  await page.locator('#openAddJobBtn').click();
+
+  const form = page.locator('#jobForm');
+  // Both projects share the seeded business and run in parallel, so keep titles distinct.
+  const title = `E2E project ${testInfo.project.name} ${Date.now()}`;
+  await form.locator('[name="title"]').fill(title);
+  await form.locator('[name="location"]').fill('Test address');
+  await form.locator('[name="contactName"]').fill('Test contact');
+  await form.locator('[name="contactPhone"]').fill('0500000000');
+  const targetDate = await page.evaluate(offset => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    return date.toISOString().slice(0, 10);
+  }, testInfo.project.name === 'mobile-chromium' ? 6 : 5);
+  const dateInput = form.locator('[name="date"]');
+  await dateInput.evaluate((input, value) => { input.value = value; }, targetDate);
+  await dateInput.evaluate(input => input.click());
+  await expect(page.locator('.date-picker-pop')).toBeVisible();
+  await page.locator(`[data-dp-grid] .cal-day[data-date="${targetDate}"]`).click();
+
+  const createdResponse = page.waitForResponse(response =>
+    response.url().endsWith('/api/jobs') &&
+    response.request().method() === 'POST'
+  );
+  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(18, 20, 28)');
+  await page.locator('#jobSubmitBtn').hover();
+  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(18, 20, 28)');
+  await page.locator('#jobSubmitBtn').click();
+  expect((await createdResponse).status()).toBe(200);
+  await expect(page.locator('#jobsList .job-card-title').filter({ hasText: title })).toBeVisible();
+});

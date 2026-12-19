@@ -63,11 +63,14 @@ project is; this file covers the rules that aren't obvious from the code.
   and the wrappers just call the handler.
 
 ## Checking your work
-- There's no test suite. Run `npm run check` before pushing: it checks syntax, the 12-function
-  limit, the `withTracing` wrappers, `REWRITTEN_ROUTES` for every rewrite, and `req`/`body` values written
-  directly into template strings (CodeQL does the full SQL-injection analysis). CI runs it too (the `rules` job), along with a check that `npm run gen-usage` is up to date.
+- Run `npm run check` before pushing: it checks syntax, the 12-function limit, tracing wrappers,
+  rewrites, and unsafe request data in template strings. CI also checks generated usage files.
+- Tests live in `tests/` (see README → Tests): `npm run test:unit`, `npm run test:integration`
+  and `npm run test:e2e`, the latter two use a disposable local Postgres database and refuse
+  non-local `POSTGRES_URL` values unless explicitly overridden. New API endpoints should get an
+  integration test, including a check that another business's ids return 404 and leave rows untouched.
 - **Images are data URLs.** Validate every image a handler accepts with `checkImage()` from
-  `api/_lib/validate.js`, and wrap every value interpolated into HTML (text *and* attributes such as
+  `api/_lib/validate.js`, and wrap every value interpolated into HTML (text and attributes such as
   `src`, `href`, `value`) in `escapeHtml()` in the browser.
 - To run the app locally, use `npx vercel dev` (port 5173, see `.claude/launch.json`).
   Anything that touches `/api` needs the Vercel env vars (`vercel env pull`).
