@@ -5,8 +5,13 @@ import { LoadingIndicator } from '@grafana-design/components';
 
 export type Level = 'ok' | 'warn' | 'bad' | 'idle' | 'loading';
 
-/** Last value of the first numeric field, or undefined when there is none. */
+/**
+ * Last value of the first numeric field, or undefined when there is none. A
+ * failed refresh counts as no data: Pages keeps the previous frames after an
+ * error, and those must not be shown as current.
+ */
 export function lastValue(r: QueryResult): number | undefined {
+  if (r.state === 'error') return undefined;
   for (const frame of r.frames) {
     const field = frame.fields.find((f) => f.type === 'number');
     if (!field) continue;
@@ -25,14 +30,15 @@ export function isSettled(...results: QueryResult[]) {
 export type Overall = Level | 'partial';
 
 /**
- * The page's overall state. Problems and warnings always win. "ok" needs every
+ * The page's overall state. Confirmed problems and warnings win, even while
+ * other queries are still loading. "ok" needs every
  * area to have data: when some areas are good and others have none, the result
  * is "partial" and `missing` names the areas without data.
  */
 export function summarize(rows: { topic: string; level: Level }[]): { level: Overall; missing: string[] } {
   const levels = rows.map((r) => r.level);
   const missing = rows.filter((r) => r.level === 'idle').map((r) => r.topic.toLowerCase());
-  for (const l of ['loading', 'bad', 'warn'] as Level[]) if (levels.includes(l)) return { level: l, missing };
+  for (const l of ['bad', 'warn', 'loading'] as Level[]) if (levels.includes(l)) return { level: l, missing };
   if (missing.length === rows.length) return { level: 'idle', missing };
   return { level: missing.length ? 'partial' : 'ok', missing };
 }

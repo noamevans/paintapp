@@ -26,18 +26,33 @@ function query(text, params) {
 // pg discards a client whose query timed out.
 const HEALTH_TIMEOUT_MS = 3000;
 let healthPool;
-function healthQuery(text) {
+// One deadline covers both getting the connection and running the query, so a
+// probe never waits longer than HEALTH_TIMEOUT_MS in total.
+async function healthQuery(text) {
+  const deadline = Date.now() + HEALTH_TIMEOUT_MS;
   if (!healthPool) {
     healthPool = new Pool({
       ...connectionOptions(),
       max: 1,
       connectionTimeoutMillis: HEALTH_TIMEOUT_MS,
-      query_timeout: HEALTH_TIMEOUT_MS,
       idleTimeoutMillis: 10000
     });
     healthPool.on('error', () => {}); // An idle client dying must not crash the function.
   }
-  return healthPool.query(text);
+  const client = await healthPool.connect();
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    client.release(true);
+    throw new Error('health check timed out');
+  }
+  try {
+    const result = await client.query({ text, query_timeout: remaining });
+    client.release();
+    return result;
+  } catch (err) {
+    client.release(true); // Discard it: it may be stuck mid-query.
+    throw err;
+  }
 }
 
 // Checks out a dedicated client so multi-statement writes (e.g. a row lock followed by a

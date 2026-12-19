@@ -130,7 +130,7 @@
     "title": "Postgres query time, 95th percentile in range, excluding the health-check ping (s)",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\" && span.db.query.text != \"select 1\"} | quantile_over_time(duration, .95)",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\" && name =~ \"pg.query.*\" && span.db.query.text != \"select 1\"} | quantile_over_time(duration, .95)",
       "queryType": "traceql",
       "metricsQueryType": "instant"
     }
@@ -158,7 +158,7 @@
     "title": "Recent Postgres queries slower than 100 ms, with their SQL",
     "datasourceUid": "grafanacloud-traces",
     "query": {
-      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\" && duration > 100ms} | select(span.db.query.text)",
+      "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"${env}\" && span.db.system.name=\"postgresql\" && name =~ \"pg.query.*\" && duration > 100ms} | select(span.db.query.text)",
       "queryType": "traceql",
       "tableType": "spans",
       "limit": 20,

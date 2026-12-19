@@ -1,6 +1,6 @@
 {
   "uid": "paintapp-health",
-  "title": "Paintapp — Health",
+  "title": "Paintapp \u2014 Health",
   "tags": [
     "paintapp",
     "health"
@@ -120,7 +120,7 @@
               },
               {
                 "color": "orange",
-                "value": 95
+                "value": 50
               },
               {
                 "color": "green",
@@ -202,7 +202,7 @@
               },
               {
                 "color": "orange",
-                "value": 95
+                "value": 50
               },
               {
                 "color": "green",

@@ -76,6 +76,8 @@ export function App() {
     if (c === undefined && m === undefined && k === undefined) load = { level: 'idle', headline: 'No data', detail: 'Supabase has not reported load.' };
     else if (peak > 95) load = { level: 'bad', headline: 'The database is overloaded', detail };
     else if (peak > 80) load = { level: 'warn', headline: 'The database is busy', detail };
+    // "Coping easily" needs all three numbers; any missing one leaves it unconfirmed.
+    else if (c === undefined || m === undefined || k === undefined) load = { level: 'idle', headline: 'Partly reported', detail: `No problem in what reported, but some load metrics are missing · ${detail}` };
     else load = { level: 'ok', headline: 'The database is coping easily', detail };
   }
 

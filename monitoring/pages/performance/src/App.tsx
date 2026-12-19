@@ -92,21 +92,28 @@ export function App() {
   // Errors
   let errorRow: Row = loading;
   if (isSettled(jsErr, errs, reqs, loads)) {
-    // A failed count is unknown, not zero. An empty result from a successful
-    // query does mean zero (no matching events).
-    const j = jsErr.state === 'error' ? undefined : lastValue(jsErr) ?? 0;
-    const e = errs.state === 'error' ? undefined : lastValue(errs) ?? 0;
     const n = lastValue(reqs), l = lastValue(loads);
-    const counted = [j, e].filter((x): x is number => x !== undefined);
-    const level: Level = (j ?? 0) > 20 || (e ?? 0) > 10 ? 'bad' : counted.some((x) => x > 0) ? 'warn' : counted.length < 2 ? 'idle' : 'ok';
-    const part = (x: number | undefined, one: string, many: string) => (x === undefined ? `${many}: unavailable` : `${x} ${x === 1 ? one : many}`);
+    // A count is known when its query succeeded. An empty result means zero, but
+    // zero only counts if that source had activity: with no page loads (or no
+    // backend traces) "0 errors" just means nobody was measured.
+    const known = (r: typeof jsErr, active: boolean) => {
+      if (r.state === 'error') return undefined;
+      const v = lastValue(r) ?? 0;
+      return v === 0 && !active ? undefined : v;
+    };
+    const j = known(jsErr, !!l), e = known(errs, !!n);
+    const level: Level = (j ?? 0) > 20 || (e ?? 0) > 10 ? 'bad'
+      : (j ?? 0) > 0 || (e ?? 0) > 0 ? 'warn'
+      : j !== undefined && e !== undefined ? 'ok' : 'idle';
+    const part = (x: number | undefined, one: string, many: string) => (x === undefined ? `${many}: no data` : `${x} ${x === 1 ? one : many}`);
     const counts = `${part(j, 'app error', 'app errors')}, ${part(e, 'failed server request', 'failed server requests')}`;
     const detail = `JavaScript errors in the browser · 5xx responses${n ? ` (of ${n} requests, uptime probes excluded)` : ''}`;
-    if (level === 'idle') errorRow = { level, headline: 'Error counts unavailable', detail: counts };
-    // "No errors" only means something when the app was actually used.
-    else if (level === 'ok' && !n && !l) errorRow = { level: 'idle', headline: 'No activity to check', detail: 'No page loads or API requests in this time range.' };
-    else errorRow = { level, headline: level === 'ok' ? 'No errors' : counts, detail };
+    if (level === 'ok') errorRow = { level, headline: 'No errors', detail };
+    else if (level !== 'idle') errorRow = { level, headline: counts, detail };
+    else if (j === undefined && e === undefined && !n && !l) errorRow = { level, headline: 'No activity to check', detail: 'No page loads or API requests in this time range.' };
+    else errorRow = { level, headline: 'Errors partly checked', detail: counts };
   }
+
 
   const { level: overall, missing } = summarize([
     { topic: 'Page loading', level: loadRow.level },

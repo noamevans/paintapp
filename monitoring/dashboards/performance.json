@@ -1,6 +1,6 @@
 {
   "uid": "paintapp-performance",
-  "title": "Paintapp — Performance",
+  "title": "Paintapp \u2014 Performance",
   "tags": [
     "paintapp",
     "performance"
@@ -89,7 +89,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "UI — real users (Grafana Faro)",
+      "title": "UI \u2014 real users (Grafana Faro)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1037,7 +1037,7 @@
     {
       "id": 15,
       "type": "row",
-      "title": "Backend — API functions (OpenTelemetry → Tempo)",
+      "title": "Backend \u2014 API functions (OpenTelemetry \u2192 Tempo)",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -1461,7 +1461,7 @@
             "uid": "${DS_TEMPO}"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.db.system.name=\"postgresql\" && span.db.query.text != \"select 1\"} | quantile_over_time(duration, .95)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.db.system.name=\"postgresql\" && name =~ \"pg.query.*\" && span.db.query.text != \"select 1\"} | quantile_over_time(duration, .95)",
           "limit": 20,
           "metricsQueryType": "instant",
           "refId": "A"
@@ -1729,7 +1729,7 @@
             "uid": "${DS_TEMPO}"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.db.system.name=\"postgresql\"} | quantile_over_time(duration, .95) by (name)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.db.system.name=\"postgresql\" && name =~ \"pg.query.*\"} | quantile_over_time(duration, .95) by (name)",
           "limit": 20,
           "metricsQueryType": "range",
           "refId": "A"
@@ -1788,7 +1788,7 @@
             "uid": "${DS_TEMPO}"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.db.system.name=\"postgresql\" && duration > 100ms} | select(span.db.query.text)",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=~\"$env\" && span.db.system.name=\"postgresql\" && name =~ \"pg.query.*\" && duration > 100ms} | select(span.db.query.text)",
           "limit": 20,
           "tableType": "spans",
           "spss": 10,

@@ -7,10 +7,12 @@
     var tracing = window.GrafanaFaroWebTracing;
     if (!sdk) return;
     // Same names as VERCEL_ENV on the backend. Preview deployments live at
-    // paintapp-<hash|git-branch>-noam-evans-projects.vercel.app.
+    // paintapp-<hash|git-branch>-noam-evans-projects.vercel.app; the git-main
+    // alias is the production branch, so it counts as production. (The site has
+    // no build step to inject VERCEL_ENV, so the hostname is what we have.)
     var host = location.hostname;
     var environment = /^(localhost|127\.0\.0\.1)$/.test(host) ? 'development'
-      : /^paintapp-.+-noam-evans-projects\.vercel\.app$/.test(host) ? 'preview'
+      : /^paintapp-(?!git-main-).+-noam-evans-projects\.vercel\.app$/.test(host) ? 'preview'
       : 'production';
     // URLs can carry secrets (e.g. the ?invite= token on dashboard.html), so drop
     // every query string and fragment before anything leaves the browser.

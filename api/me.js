@@ -5,8 +5,13 @@ const { withTracing } = require('./_lib/telemetry');
 
 // Public uptime probe target (/api/health is rewritten here). Lives inside this
 // function instead of its own file to stay within Vercel Hobby's 12-function limit.
-async function handleHealth(res) {
+async function handleHealth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD');
+    res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
   const started = Date.now();
   try {
     await healthQuery('select 1');
@@ -19,7 +24,7 @@ async function handleHealth(res) {
 
 module.exports = withTracing('me', async (req, res) => {
   if (req.query && req.query.resource === 'health') {
-    await handleHealth(res);
+    await handleHealth(req, res);
     return;
   }
 
