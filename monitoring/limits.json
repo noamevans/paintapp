@@ -3,37 +3,71 @@
   "checked": "2026-12-19",
   "alertAt": 0.8,
   "pageView": {
-    "_note": "Measured on production 2026-12-19 (dashboard.html, first visit). Used to turn Faro page loads into Vercel edge-request and transfer estimates.",
+    "_note": "Measured on production 2026-12-19 (dashboard.html, first visit). Fallback only: turns Faro page loads into Vercel edge-request and transfer estimates when real billing data isn't available (VERCEL_BILLING_TOKEN unset).",
     "requests": 14,
     "bytes": 2000000
   },
   "vercel": {
-    "plan": "Hobby",
+    "plan": "Pro",
+    "upgraded": "2026-12-19",
     "functionMemoryGb": 2,
-    "onLimit": "Vercel pauses a Hobby team that exceeds its limits; it stays paused until resumed after the 30-day period.",
-    "sources": ["https://vercel.com/docs/plans/hobby", "https://vercel.com/pricing", "https://vercel.com/docs/limits/fair-use-guidelines"],
-    "allowances": {
-      "invocations": { "limit": 1000000 },
-      "activeCpuHours": { "limit": 4 },
-      "memoryGbHours": { "limit": 360 },
-      "edgeRequests": { "limit": 1000000 },
-      "transferBytes": { "limit": 100000000000 }
+    "onLimit": "Pro doesn't pause at a limit: usage beyond the $20 monthly credit is billed on demand. Spend management emails at 50%, 75% and 100% of the budget, and can pause production at 100% if that option is on.",
+    "sources": [
+      "https://vercel.com/pricing",
+      "https://vercel.com/docs/pricing",
+      "https://vercel.com/docs/pricing/regional-pricing/fra1",
+      "https://vercel.com/docs/plans/pro-plan",
+      "https://vercel.com/docs/spend-management",
+      "https://vercel.com/docs/drains",
+      "https://vercel.com/docs/rest-api/billing/list-focus-billing-charges"
+    ],
+    "creditUsd": 20,
+    "budgetUsd": {
+      "value": 200,
+      "placeholder": true,
+      "_note": "PLACEHOLDER: $200 is Vercel's default on-demand budget for new Pro teams. Set the real budget in Vercel → Settings → Billing → Spend Management, copy the amount here, set placeholder to false, and run npm run gen-usage."
     },
-    "pro": { "baseUsd": 20, "invocationsPerMillionUsd": 0.6, "activeCpuPerHourUsd": 0.128 }
+    "prices": {
+      "_note": "On-demand prices beyond the monthly credit, Frankfurt (fra1, where the functions run). Invocations and drains are global prices.",
+      "platformFeeUsd": 20,
+      "extraSeatUsd": 20,
+      "activeCpuPerHourUsd": 0.184,
+      "memoryPerGbHourUsd": 0.0152,
+      "invocationsPerMillionUsd": 0.6,
+      "cdnRequestsPerMillionUsd": 2.6,
+      "fastDataTransferPerGbUsd": 0.15,
+      "fastOriginTransferPerGbUsd": 0.06,
+      "drainsPerGbUsd": 0.5
+    }
   },
   "supabase": {
     "plan": "Free",
     "onLimit": "Free projects can't buy extra usage; they are also paused after 1 week of inactivity (the uptime checks keep this one active).",
-    "sources": ["https://supabase.com/pricing", "https://supabase.com/docs/guides/platform/billing-on-supabase"],
+    "sources": [
+      "https://supabase.com/pricing",
+      "https://supabase.com/docs/guides/platform/billing-on-supabase"
+    ],
     "allowances": {
-      "dbBytes": { "limit": 500000000 },
-      "egressBytes": { "limit": 5000000000 }
+      "dbBytes": {
+        "limit": 500000000
+      },
+      "egressBytes": {
+        "limit": 5000000000
+      }
     },
-    "pro": { "baseUsd": 25, "dbIncludedGb": 8, "dbPerGbUsd": 0.125, "egressIncludedGb": 250, "egressPerGbUsd": 0.09 }
+    "pro": {
+      "baseUsd": 25,
+      "dbIncludedGb": 8,
+      "dbPerGbUsd": 0.125,
+      "egressIncludedGb": 250,
+      "egressPerGbUsd": 0.09
+    }
   },
   "grafana": {
     "plan": "Free (trial until 2027-01-01)",
     "onLimit": "After the trial the stack keeps the free allowances; usage beyond them is dropped or needs a paid plan.",
-    "sources": ["https://grafana.com/pricing/"]
+    "sources": [
+      "https://grafana.com/pricing/"
+    ]
   }
 }
