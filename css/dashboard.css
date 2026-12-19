@@ -5,7 +5,7 @@
 /* Dark/tech theme for the team app (dashboard.html + admin.html, which both load this file).
    style.css's :root stays untouched so the public site (index.html) keeps its light branding —
    this second :root wins at equal specificity because it loads after style.css's. */
-[data-theme="dark"] {
+:root[data-theme="dark"] {
   --ink: #eaeef7;
   --ink-soft: #8991a8;
   --teal: #2dd4bf;
@@ -20,7 +20,7 @@
   --shadow-strong: 0 20px 45px -15px rgba(0, 0, 0, 0.8);
 }
 
-:root, [data-theme="light"] {
+:root:not([data-theme="dark"]), :root[data-theme="light"] {
   --ink: #122a4d; --ink-soft: #4a5a78; --teal: #1e6fd9; --teal-dark: #0d1f3c;
   --coral: #f7941d; --coral-dark: #b85f00; --peach: #ffd9a6; --cream: #f7fafd;
   --sand: #e8eef6; --white: #ffffff;
