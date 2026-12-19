@@ -19,6 +19,7 @@ const businessId = '20000000-0000-4000-8000-000000000001';
 const otherBusinessId = '20000000-0000-4000-8000-000000000002';
 const otherOwnerId = '10000000-0000-4000-8000-000000000002';
 const workerId = '10000000-0000-4000-8000-000000000003';
+const adminId = '10000000-0000-4000-8000-000000000004';
 const otherJobId = '20000000-0000-4000-8000-000000000003';
 let workerStaffId;
 let otherStaffId;
@@ -71,7 +72,7 @@ async function cleanTenantFixtures() {
   await pool.query('delete from business_members where business_id = any($1::uuid[])', [businessIds]);
   await pool.query('delete from staff where business_id = any($1::uuid[])', [businessIds]);
   await pool.query('delete from businesses where id = any($1::uuid[])', [businessIds]);
-  await pool.query('delete from users where id = any($1::uuid[])', [[ownerId, otherOwnerId, workerId]]);
+  await pool.query('delete from users where id = any($1::uuid[])', [[ownerId, otherOwnerId, workerId, adminId]]);
 }
 
 beforeAll(async () => {
@@ -294,6 +295,11 @@ describe('jobs API with Postgres', () => {
             join ticket_orders o on o.id = t.order_id where o.business_id = any($1::uuid[])) as tickets`,
       [[businessId, otherBusinessId]]
     )).rows[0];
+    await pool.query(
+      `insert into users (id, google_sub, email, name, is_super_admin)
+       values ($1, 'test-admin-sub', 'admin@example.test', 'Test Admin', true)`,
+      [adminId]
+    );
     const before = await snapshot();
 
     const attempts = {
@@ -324,8 +330,12 @@ describe('jobs API with Postgres', () => {
       'coupons DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'coupons', id: bad } }),
       'guests DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'guests', id: bad } }),
       'guests check-in': invokeStaff({ method: 'PATCH', query: { resource: 'guests', action: 'checkin', id: bad } }),
-      'admin-findings PATCH': invokeBusiness({ method: 'PATCH', query: { resource: 'admin-findings', id: bad }, body: {} }),
-      'admin-product PATCH': invokeBusiness({ method: 'PATCH', query: { resource: 'admin-product', id: bad }, body: {} }),
+      'admin-findings PATCH': invokeBusiness({
+        userId: adminId, method: 'PATCH', query: { resource: 'admin-findings', id: bad }, body: {}
+      }),
+      'admin-product PATCH': invokeBusiness({
+        userId: adminId, method: 'PATCH', query: { resource: 'admin-product', id: bad }, body: {}
+      }),
       'repeated id parameter': invokeJobs({ method: 'PATCH', query: { id: [bad, otherJobId] }, body: { status: 'done' } }),
       // Ticketing reads filtered by event or order id.
       'categories GET jobId': invokeStaff({ query: { resource: 'categories', jobId: bad } }),
@@ -374,6 +384,14 @@ describe('jobs API with Postgres', () => {
       invokeBusiness({ method: 'POST', query: { action: 'switch' }, body: { businessId: bad } })
     ]);
     expect([shiftStaff.statusCode, inviteStaff.statusCode, switchBusiness.statusCode]).toEqual([400, 400, 403]);
+
+    // Admin routes check the session and admin flag before the id, so a non-admin or anonymous
+    // caller is still refused (and logged) with 403, not told 404.
+    const [nonAdmin, anonymousAdmin] = await Promise.all([
+      invokeBusiness({ method: 'PATCH', query: { resource: 'admin-findings', id: bad }, body: {} }),
+      invokeBusiness({ anonymous: true, method: 'PATCH', query: { resource: 'admin-product', id: bad }, body: {} })
+    ]);
+    expect([nonAdmin.statusCode, anonymousAdmin.statusCode]).toEqual([403, 403]);
 
     expect(await snapshot()).toEqual(before);
   });

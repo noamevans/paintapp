@@ -67,14 +67,16 @@ module.exports = withTracing('business', async (req, res) => {
   if (req.query.view === 'manifest') return handleManifest(req, res);
 
   if (typeof req.query.resource === 'string' && req.query.resource.startsWith('admin-')) {
+    // Session and admin check first, so a forged cookie still logs session.invalid and a
+    // refusal is still a logged 403. That lookup only uses the verified session's user id.
+    const adminUser = await requireSuperAdmin(req, res);
+    if (!adminUser) return;
     // admin-findings/:id and admin-product/:id: a non-uuid id can't match a row, and Postgres
     // would reject it with a 500.
     if (req.query.id && !isUuid(req.query.id)) {
       res.status(404).json({ error: 'Not found' });
       return;
     }
-    const adminUser = await requireSuperAdmin(req, res);
-    if (!adminUser) return;
     await handleAdminResource(req, res, req.query.resource, adminUser);
     return;
   }
