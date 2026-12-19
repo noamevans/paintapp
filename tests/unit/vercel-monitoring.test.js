@@ -47,6 +47,13 @@ describe('vercel log drain', () => {
     expect(out).toContain('/api/jobs/:id');
   });
 
+  it('drops credentials from URLs in messages', () => {
+    const out = scrubMessage('connect to https://admin:hunter2@db.example.com:5432/app?sslmode=require failed; postgres://u:p%40ss@host/db and ftp://bob@files.example.com/x');
+    expect(out).not.toMatch(/admin|hunter2|p%40ss|u:p|bob|sslmode/);
+    expect(out).toContain('https://db.example.com:5432');
+    expect(out).toContain('files.example.com');
+  });
+
   it('classifies a crash that comes after the 1,000-character cut', () => {
     const r = toRecord({ ...base, statusCode: 500, message: 'x '.repeat(800) + 'Runtime exited with error: exit status 1' });
     expect(r.attributes['vercel.problem']).toBe('crash');

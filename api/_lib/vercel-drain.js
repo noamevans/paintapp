@@ -49,10 +49,13 @@ function templatePath(p) {
 // Complete tokens and emails are redacted before the text is cut, so a cut can't leave
 // half of one behind, and tokens go before phone numbers so digits inside a token can't
 // split it.
-// URLs and /api paths inside a message get the same treatment as `url.path`: no query string
-// or fragment, and the path reduced to a known route.
+// URLs and /api paths inside a message get the same treatment as `url.path`: no credentials,
+// query string or fragment, and the path reduced to a known route. (No origin or host field is
+// exported by itself; hosts only appear inside messages.)
 function scrubUrls(text) {
   return text
+    // Credentials in a URL (https://user:pass@host) go first, before the origin is split off.
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s\/?#"'<>]*@/gi, '$1')
     .replace(/(https?:\/\/[^\s\/?#"'<>]+)([^\s"'<>]*)/g, (_, origin, rest) => (rest.startsWith('/') ? origin + templatePath(rest) : origin))
     .replace(/(^|[^A-Za-z0-9_.-])(\/api\/[^\s"'<>)]*)/g, (_, pre, p) => pre + templatePath(p));
 }
