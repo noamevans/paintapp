@@ -147,7 +147,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(pg_up{supabase_project_ref=\"czkkdskwgxdyliwneutm\"})",
+          "expr": "max(pg_up{supabase_project_ref=\"czkkdskwgxdyliwneutm\"}) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -185,8 +185,8 @@
       "area": "database"
     },
     "annotations": {
-      "summary": "Supabase reports Postgres is not up.",
-      "description": "From Supabase's own metrics (pg_up). A Supabase Free project is also paused after a week without activity; check the Supabase dashboard.",
+      "summary": "Supabase reports Postgres is not up, or has stopped reporting metrics.",
+      "description": "From Supabase's own metrics (pg_up); missing metrics count as down, since a paused or unreachable project stops reporting them. A Supabase Free project is paused after a week without activity; check the Supabase dashboard.",
       "__dashboardUid__": "paintapp-health",
       "__panelId__": "4"
     }

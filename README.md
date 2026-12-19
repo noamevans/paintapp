@@ -114,7 +114,7 @@ group's evaluation interval (`GROUP_INTERVALS` in `scripts/push-alerts.js`).
 
 | Group | File | Checked | Rules |
 |---|---|---|---|
-| `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · more than 10 browser errors in 15 min · reminder cron with no run in an hour |
+| `health` | `health-rules.json` (hand-written) | every minute | Website down, API or database down (uptime checks under 50% for 5 min) · Postgres down (Supabase `pg_up`, or its metrics missing) · API error rate over 5% or p95 over 3 s in 15 min (production, at least 10 requests) · more than 10 browser errors in 15 min · reminder cron with no run in an hour |
 | `usage` | `usage-rules.json` (generated from `limits.json`) | hourly | any free allowance above 80% this month |
 
 Each rule links to its dashboard panel. Notifications go through the default notification policy
