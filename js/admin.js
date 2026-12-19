@@ -1,0 +1,241 @@
+// ===================================================
+// לוח ניהול־על — platform-wide admin dashboard
+// ===================================================
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function fmtNumber(n) {
+  return new Intl.NumberFormat('he-IL').format(Number(n) || 0);
+}
+
+function fmtCurrency(n) {
+  return new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 }).format(Number(n) || 0);
+}
+
+const SEVERITY_LABELS = { info: 'מידע', warning: 'אזהרה', critical: 'קריטי' };
+const STATUS_LABELS = { idea: 'רעיון', planned: 'מתוכנן', in_progress: 'בעבודה', done: 'בוצע' };
+const STATUS_ORDER = ['idea', 'planned', 'in_progress', 'done'];
+const BUSINESS_TYPE_LABELS = { service: 'שירות', event_production: 'הפקת אירועים' };
+const BILLING_MODEL_LABELS = { subscription: 'מנוי', commission: 'עמלה' };
+
+async function fetchJson(url, options) {
+  const res = await fetch(url, options);
+  if (!res.ok) {
+    let error = 'שגיאה';
+    try { error = (await res.json()).error || error; } catch (e) { /* ignore */ }
+    throw new Error(error);
+  }
+  return res.json();
+}
+
+function renderOverview(data) {
+  const cards = [
+    { label: 'סה״כ משתמשים', value: fmtNumber(data.users.total), sub: `${fmtNumber(data.users.last7d)} חדשים ב-7 ימים` },
+    { label: 'פעילים כרגע', value: fmtNumber(data.activeNow), sub: '5 דקות אחרונות' },
+    { label: 'סה״כ עסקים', value: fmtNumber(data.businesses.total) },
+    { label: 'מנויים (subscription)', value: fmtNumber(data.businesses.subscriptions) },
+    { label: 'מכירות ממנויים', value: fmtCurrency(data.businesses.subscriptionSales) },
+    { label: 'אירועים עם כרטיסים', value: fmtNumber(data.events.total) },
+    { label: 'כרטיסים שנמכרו', value: fmtNumber(data.tickets.sold) },
+    { label: 'מחיר ממוצע לכרטיס', value: fmtCurrency(data.tickets.avgPrice) },
+    { label: 'רווח מכרטיסים (5%)', value: fmtCurrency(data.tickets.profit) }
+  ];
+  document.getElementById('overviewCards').innerHTML = cards.map(c => `
+    <div class="admin-card">
+      <div class="admin-card-label">${escapeHtml(c.label)}</div>
+      <div class="admin-card-value">${c.value}</div>
+      ${c.sub ? `<div class="admin-card-sub">${escapeHtml(c.sub)}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function renderAccounts(accounts) {
+  const el = document.getElementById('accountsList');
+  if (!accounts || accounts.length === 0) {
+    el.innerHTML = '<div class="admin-findings-empty">אין עדיין עסקים</div>';
+    return;
+  }
+  el.innerHTML = accounts.map(a => {
+    const pic = a.logoDataUrl || a.ownerPicture;
+    const avatar = pic
+      ? `<img class="admin-account-avatar" src="${escapeHtml(pic)}" alt="">`
+      : `<div class="admin-account-avatar admin-account-avatar-fallback">${escapeHtml((a.name || '?').trim()[0] || '?')}</div>`;
+    return `
+      <div class="admin-account-row">
+        ${avatar}
+        <div class="admin-account-main">
+          <div class="admin-account-name">${escapeHtml(a.name)}</div>
+          <div class="admin-account-owner">${escapeHtml(a.ownerName || '')} · ${escapeHtml(a.ownerEmail || '')}</div>
+        </div>
+        <span class="admin-account-tag">${escapeHtml(BUSINESS_TYPE_LABELS[a.businessType] || a.businessType)}</span>
+        <span class="admin-account-tag admin-account-tag-billing">${escapeHtml(BILLING_MODEL_LABELS[a.billingModel] || a.billingModel)}</span>
+        <div class="admin-account-stat">
+          <span class="admin-account-stat-value">${fmtCurrency(a.sales)}</span>
+          <span class="admin-account-stat-label">מכירות</span>
+        </div>
+        <div class="admin-account-stat">
+          <span class="admin-account-stat-value">${fmtCurrency(a.profit)}</span>
+          <span class="admin-account-stat-label">רווח</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderFindings(containerId, findings) {
+  const el = document.getElementById(containerId);
+  const open = (findings || []).filter(f => !f.resolvedAt);
+  if (open.length === 0) {
+    el.innerHTML = '<li class="admin-findings-empty">אין ממצאים פתוחים כרגע</li>';
+    return;
+  }
+  el.innerHTML = open.map(f => `
+    <li class="admin-finding" data-id="${f.id}">
+      <div class="admin-finding-body">
+        <span class="admin-finding-title">${escapeHtml(f.title)}</span>
+        <span class="admin-severity admin-severity-${f.severity}">${escapeHtml(SEVERITY_LABELS[f.severity] || f.severity)}</span>
+        <div class="admin-finding-detail">${escapeHtml(f.detail || '')}</div>
+      </div>
+      <button type="button" class="btn btn-ghost admin-resolve-btn" data-id="${f.id}">סימון כטופל</button>
+    </li>
+  `).join('');
+  el.querySelectorAll('.admin-resolve-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await fetchJson(`/api/admin-findings/${btn.dataset.id}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resolved: true })
+        });
+        await loadFindings();
+      } catch (e) { alert(e.message); btn.disabled = false; }
+    });
+  });
+}
+
+function renderIdeaBoard(ideas) {
+  const board = document.getElementById('ideaBoard');
+  board.innerHTML = STATUS_ORDER.map(status => {
+    const items = (ideas || []).filter(i => i.status === status);
+    return `
+      <div class="admin-board-col">
+        <div class="admin-board-col-title">${STATUS_LABELS[status]} (${items.length})</div>
+        ${items.map(i => `
+          <div class="admin-idea-card admin-priority-${i.priority}" data-id="${i.id}">
+            <div class="admin-idea-title">${escapeHtml(i.title)}</div>
+            ${i.description ? `<div class="admin-idea-desc">${escapeHtml(i.description)}</div>` : ''}
+            <div class="admin-idea-actions">
+              <select class="admin-idea-status-select" data-id="${i.id}">
+                ${STATUS_ORDER.map(s => `<option value="${s}" ${s === i.status ? 'selected' : ''}>${STATUS_LABELS[s]}</option>`).join('')}
+              </select>
+              <button type="button" class="admin-idea-delete" data-id="${i.id}">מחיקה</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }).join('');
+
+  board.querySelectorAll('.admin-idea-status-select').forEach(sel => {
+    sel.addEventListener('change', async () => {
+      try {
+        await fetchJson(`/api/admin-product/${sel.dataset.id}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: sel.value })
+        });
+        await loadProduct();
+      } catch (e) { alert(e.message); }
+    });
+  });
+  board.querySelectorAll('.admin-idea-delete').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('למחוק את הרעיון?')) return;
+      try {
+        await fetchJson(`/api/admin-product/${btn.dataset.id}`, { method: 'DELETE' });
+        await loadProduct();
+      } catch (e) { alert(e.message); }
+    });
+  });
+}
+
+async function loadOverview() {
+  const data = await fetchJson('/api/admin-overview');
+  renderOverview(data);
+}
+
+async function loadAccounts() {
+  const data = await fetchJson('/api/admin-accounts');
+  renderAccounts(data.accounts);
+}
+
+async function loadFindings() {
+  const data = await fetchJson('/api/admin-findings?category=privacy');
+  renderFindings('privacyFindings', data.findings);
+}
+
+async function loadProduct() {
+  const data = await fetchJson('/api/admin-product');
+  renderIdeaBoard(data.ideas);
+}
+
+async function loadAll() {
+  await Promise.all([loadOverview(), loadAccounts(), loadFindings(), loadProduct()]);
+  document.getElementById('adminUpdatedAt').textContent = `עודכן לאחרונה: ${new Date().toLocaleTimeString('he-IL')}`;
+}
+
+document.getElementById('ideaForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = document.getElementById('ideaTitle').value.trim();
+  if (!title) return;
+  const description = document.getElementById('ideaDescription').value.trim();
+  const priority = document.getElementById('ideaPriority').value;
+  try {
+    await fetchJson('/api/admin-product', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, description, priority })
+    });
+    document.getElementById('ideaForm').reset();
+    document.getElementById('ideaPriority').value = 'medium';
+    await loadProduct();
+  } catch (e2) { alert(e2.message); }
+});
+
+document.getElementById('adminRefreshBtn').addEventListener('click', loadAll);
+
+async function fetchMe() {
+  const res = await fetch('/api/me');
+  return res.json();
+}
+
+async function bootstrapApp() {
+  const signedOut = document.getElementById('adminSignedOut');
+  const denied = document.getElementById('adminDenied');
+  const content = document.getElementById('adminContent');
+
+  const me = await fetchMe();
+  if (window.renderAuth) window.renderAuth(me.user);
+
+  if (!me.user) {
+    signedOut.hidden = false;
+    denied.hidden = true;
+    content.hidden = true;
+    return;
+  }
+
+  if (!me.user.isSuperAdmin) {
+    signedOut.hidden = true;
+    denied.hidden = false;
+    content.hidden = true;
+    return;
+  }
+
+  signedOut.hidden = true;
+  denied.hidden = true;
+  content.hidden = false;
+  await loadAll();
+}
+window.bootstrapApp = bootstrapApp;
+
+bootstrapApp();

@@ -35,7 +35,7 @@ module.exports = withTracing('me', async (req, res) => {
   }
 
   const { rows: userRows } = await query(
-    'select id, email, name, picture from users where id = $1',
+    'select id, email, name, picture, is_super_admin as "isSuperAdmin" from users where id = $1',
     [userId]
   );
   const user = userRows[0] || null;
@@ -43,6 +43,10 @@ module.exports = withTracing('me', async (req, res) => {
     res.status(200).json({ user: null, business: null });
     return;
   }
+
+  // Fire-and-forget: powers the admin dashboard's "active now" count. Must never block or
+  // fail the real response.
+  query('update users set last_seen_at = now() where id = $1', [userId]).catch(() => {});
 
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
