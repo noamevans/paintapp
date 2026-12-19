@@ -25,6 +25,28 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --audit-level=high --omit=dev
 
+  # The AGENTS.md rules a script can check: syntax, the 12-function limit, tracing
+  # wrappers, REWRITTEN_ROUTES for every rewrite, no request data in SQL strings.
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - name: Generated usage files match monitoring/limits.json
+        run: |
+          npm run gen-usage
+          if [ -n "$(git status --porcelain monitoring)" ]; then
+            git status --short monitoring
+            echo "::error::Usage outputs are stale or were hand-edited. Edit monitoring/limits.json or scripts/gen-usage.js, run 'npm run gen-usage', and commit."
+            exit 1
+          fi
+
   # js/vendor holds browser libraries copied from node_modules (npm run vendor).
   # Fails when a dependency bump (e.g. from Dependabot) hasn't been re-vendored,
   # or when dashboard.html points at a vendored file that doesn't exist.
