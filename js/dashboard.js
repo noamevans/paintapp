@@ -212,7 +212,7 @@ function applyTerminology() {
   const dpHint = document.getElementById('datePickerHint');
   if (dpHint) dpHint.textContent = `נקודה מתחת ליום = כבר יש בו ${t('פרויקט')} מתוכנן`;
   document.querySelector('#ongoingJobsGroup .job-group-head h3').textContent = eventMode ? 'אירועים' : 'בעבודה כעת';
-  document.getElementById('ongoingJobsGroup').hidden = !eventMode;
+  document.getElementById('ongoingJobsGroup').hidden = false;
   document.getElementById('upcomingJobsGroup').hidden = eventMode;
   document.getElementById('doneJobsLabel').textContent = eventMode ? 'אירועים קודמים' : `${t('פרויקטים')} שהושלמו`;
 }
@@ -1485,8 +1485,9 @@ async function fetchJobs() {
   try {
     const res = await fetch('/api/jobs');
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Projects request failed (${res.status})`);
     state.jobs = data.jobs || [];
-  } catch (e) { /* keep whatever was already in state.jobs */ }
+  } catch (e) { console.error('Could not load projects:', e); }
 }
 
 async function fetchExpenses() {
@@ -1501,8 +1502,9 @@ async function fetchQuotes() {
   try {
     const res = await fetch('/api/quotes');
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Quotes request failed (${res.status})`);
     state.quotes = data.quotes || [];
-  } catch (e) { /* keep whatever was already in state.quotes */ }
+  } catch (e) { console.error('Could not load quotes:', e); }
 }
 
 async function fetchShifts() {
