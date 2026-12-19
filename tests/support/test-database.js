@@ -8,15 +8,19 @@ function assertDisposableDatabase() {
   if (!raw) {
     throw new Error('POSTGRES_URL must point to a disposable local test database.');
   }
-  let hostname;
+  let hostnames;
   try {
-    hostname = new URL(raw).hostname.toLowerCase();
+    const connection = new URL(raw);
+    const hostOverrides = connection.searchParams.getAll('host');
+    const effectiveHost = hostOverrides[hostOverrides.length - 1] || connection.hostname;
+    hostnames = effectiveHost.split(',').map(host => host.trim().toLowerCase());
   } catch {
     throw new Error('POSTGRES_URL is not a valid connection URL.');
   }
-  if (!LOCAL_HOSTS.has(hostname) && process.env.ALLOW_REMOTE_TEST_DATABASE !== '1') {
+  const remoteHosts = hostnames.filter(host => !LOCAL_HOSTS.has(host));
+  if (remoteHosts.length && process.env.ALLOW_REMOTE_TEST_DATABASE !== '1') {
     throw new Error(
-      `Refusing to run database tests against "${hostname}". These tests write and delete rows; ` +
+      `Refusing to run database tests against "${remoteHosts.join(', ')}". These tests write and delete rows; ` +
       'use a local disposable database, or set ALLOW_REMOTE_TEST_DATABASE=1 if this remote ' +
       'database really is disposable.'
     );

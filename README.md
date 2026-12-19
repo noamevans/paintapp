@@ -33,7 +33,7 @@ Run unit tests with `npm run test:unit`. For API integration tests, point
 `POSTGRES_URL` at an isolated local database, apply the current schema, then run the suite:
 
 ```sh
-POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
+POSTGRES_URL_NON_POOLING=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
 POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false npm run test:integration
 ```
 
@@ -52,7 +52,7 @@ handlers, with a seeded test user/business and signed test
 session. Run them with:
 
 ```sh
-POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
+POSTGRES_URL_NON_POOLING=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false node scripts/migrate.js
 POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_SSL=false npm run test:e2e
 ```
 
