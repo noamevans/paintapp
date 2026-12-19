@@ -38,7 +38,10 @@ POSTGRES_URL=postgres://paintapp:paintapp@localhost:5432/paintapp_test POSTGRES_
 Integration tests create and remove their own fixed test users and businesses; use a
 disposable database only. Ticketing integration coverage includes competing capacity
 reservations, coupon discounts and rejection, idempotent ticket issuance, concurrent
-check-in attempts, and event deletion with dependent ticketing records. Browser E2E tests
+check-in attempts, and event deletion with dependent ticketing records. Membership tests
+cover invite redemption and replay rejection, manager edit and finance role flags, and
+cross-business isolation for jobs, staff, shifts, expenses, quotes, tasks, reminders, and
+ticketing data. Browser E2E tests
 use a local test server that serves the site
 and invokes the real Vercel handlers, with a seeded test user/business and signed test
 session. Run them with:
