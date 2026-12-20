@@ -3160,7 +3160,7 @@ function openTicketQrModal(tickets) {
   openModal('ticketQr');
 }
 
-document.getElementById('ticketsOrdersList').addEventListener('click', async (e) => {
+const handleTicketOrderClick = async (e) => {
   const row = e.target.closest('[data-id]');
   if (!row) return;
   const id = row.dataset.id;
@@ -3194,7 +3194,9 @@ document.getElementById('ticketsOrdersList').addEventListener('click', async (e)
     openTicketQrModal(data.tickets || []);
     return;
   }
-});
+};
+document.getElementById('ticketsOrdersList').addEventListener('click', handleTicketOrderClick);
+document.getElementById('ticketsSearchResultsList').addEventListener('click', handleTicketOrderClick);
 
 const ticketOrderPhotoDropzone = setupImageDropzone({
   inputId: 'ticketOrderPhotoInput', placeholderId: 'ticketOrderPhotoPlaceholder',
