@@ -3028,7 +3028,7 @@ const GENDER_ROW_CLASS = { male: 'ticket-row-male', female: 'ticket-row-female' 
 function ticketOrderRow(o) {
   const avatar = o.buyerPhotoDataUrl
     ? `<img class="staff-avatar" style="width:40px;height:40px;object-fit:cover" src="${escapeHtml(o.buyerPhotoDataUrl)}" alt="">`
-    : `<span class="staff-avatar" style="width:40px;height:40px;font-size:0.9rem">${escapeHtml((o.buyerName || '?').trim().charAt(0))}</span>`;
+    : `<span class="staff-avatar ticket-default-avatar" style="width:40px;height:40px;font-size:0.9rem">${escapeHtml((o.buyerName || '?').trim().charAt(0))}</span>`;
   const nameLine = `${escapeHtml(o.buyerName || 'ללא שם')}${o.buyerAge ? `, ${o.buyerAge}` : ''}`;
   const subParts = [];
   if (o.categoryName) subParts.push(escapeHtml(o.categoryName));
