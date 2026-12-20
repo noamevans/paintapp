@@ -51,13 +51,19 @@ async function handleAdminGrafana(res) {
     const value = Number(data.data?.result?.[0]?.value?.[1]);
     return Number.isFinite(value) ? value : null;
   }
+  async function optionalQuery(fn) {
+    try { return await fn(); } catch (err) {
+      console.warn('Optional Grafana admin query unavailable:', err.message);
+      return null;
+    }
+  }
   try {
     const [values, avgLoadMs, avgResponseMs, grafanaSpendUsd, vercelSpendUsd] = await Promise.all([
       Promise.all(Object.values(queries).map(instant)),
-      logInstant('avg_over_time({service_name="paintapp", deployment_environment=~"production|preview", kind="measurement"} | logfmt | type="web-vitals" | value_lcp!="" | unwrap value_lcp [24h])'),
-      logInstant('avg_over_time({service_name="paintapp", deployment_environment=~"production|preview", kind="event"} | logfmt | event_name="faro.tracing.fetch" | event_data_url_template=~".*/api/.*" | unwrap event_data_duration_ns [24h]) / 1000000'),
-      usageInstant('max(avg without(monetary) (grafanacloud_org_total_overage))'),
-      logInstant('max(last_over_time({service_name="paintapp-vercel", deployment_environment_name="production"} | event_name="vercel.usage" | vercel_usage_id="total" | unwrap vercel_usage_billed_usd [31d]))')
+      optionalQuery(() => logInstant('avg_over_time({service_name="paintapp", deployment_environment=~"production|preview", kind="measurement"} | logfmt | type="web-vitals" | value_lcp!="" | unwrap value_lcp [24h])')),
+      optionalQuery(() => logInstant('avg_over_time({service_name="paintapp", deployment_environment=~"production|preview", kind="event"} | logfmt | event_name="faro.tracing.fetch" | event_data_url_template=~".*/api/.*" | unwrap event_data_duration_ns [24h]) / 1000000')),
+      optionalQuery(() => usageInstant('max(avg without(monetary) (grafanacloud_org_total_overage))')),
+      optionalQuery(() => logInstant('max(last_over_time({service_name="paintapp-vercel", deployment_environment_name="production"} | event_name="vercel.usage" | vercel_usage_id="total" | unwrap vercel_usage_billed_usd [31d]))'))
     ]);
     const chartUrl = new URL(`${GRAFANA_BASE_URL}/api/datasources/proxy/uid/${GRAFANA_PROM_UID}/api/v1/query_range`);
     chartUrl.searchParams.set('query', queries.website);
@@ -65,9 +71,11 @@ async function handleAdminGrafana(res) {
     chartUrl.searchParams.set('end', String(Math.floor(Date.now() / 1000)));
     chartUrl.searchParams.set('step', '1800');
     const chartResponse = await fetch(chartUrl, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(7000) });
-    if (!chartResponse.ok) throw new Error(`Grafana history query failed (${chartResponse.status})`);
-    const chartData = await chartResponse.json();
-    const points = chartData.data?.result?.[0]?.values || [];
+    let points = [];
+    if (chartResponse.ok) {
+      const chartData = await chartResponse.json();
+      points = chartData.data?.result?.[0]?.values || [];
+    } else console.warn(`Grafana uptime history unavailable (${chartResponse.status})`);
     res.setHeader('Cache-Control', 'private, max-age=60');
     res.status(200).json({
       checkedAt: new Date().toISOString(),

@@ -2978,7 +2978,7 @@ document.querySelector('.event-picker').addEventListener('click', (e) => {
 });
 
 let ticketsLatestSummary = null;
-let ticketsExtendedOpen = false;
+let ticketsExtendedOpen = window.matchMedia('(min-width: 1000px)').matches;
 
 function renderTicketsStats(summary) {
   ticketsLatestSummary = summary;
