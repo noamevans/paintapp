@@ -289,7 +289,8 @@
 .admin-priority-low { border-inline-start: 3px solid var(--teal); }
 
 @media (min-width: 900px) {
-  #adminContent:not([hidden]) { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:0 22px; align-items:start; }
+  #adminContent:not([hidden]) { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:24px 22px; align-items:stretch; }
+  #adminContent > .admin-section { margin:0; min-width:0; }
   #adminContent > .admin-toolbar, #adminContent > .admin-section:first-of-type, .admin-accounts-section { grid-column:1 / -1; }
   #adminContent > .admin-section:nth-of-type(2) { grid-column:span 7; }
   #adminContent > .admin-section:nth-of-type(3) { grid-column:span 5; }
@@ -297,6 +298,11 @@
   #adminContent > .admin-section:nth-of-type(5), #adminContent > .admin-section:nth-of-type(6) { grid-column:span 6; }
   .admin-main { padding-inline:28px; }
   .admin-panel { padding:22px; }
+  .admin-live-cards { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+  .admin-performance-cards { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
+  #adminContent > .admin-accounts-section .admin-panel,
+  #adminContent > .admin-section:nth-of-type(5) .admin-panel,
+  #adminContent > .admin-section:nth-of-type(6) .admin-panel { height:100%; }
   .admin-accounts-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
   .admin-account-row { min-width:0; }
 }
