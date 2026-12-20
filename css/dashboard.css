@@ -1608,6 +1608,37 @@ body {
   .job-card-top { flex-direction: column; }
 }
 
+/* Wide-screen workspace layouts. These rules start above tablet width so phones keep
+   their existing single-column flow. */
+@media (min-width: 1000px) {
+  .dash-main { max-width: 1440px; padding-inline: 32px; }
+  #jobsPage #ongoingJobsList,
+  #jobsPage #jobsList,
+  #jobsPage #doneJobsList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  #jobsPage .job-group-head { margin-bottom: 14px; }
+  #jobsPage .job-card { min-width: 0; }
+  #jobsPage #doneJobsList[hidden] { display: none; }
+  #quotesList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  #staffList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  #expensesList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  #ticketsPendingList, #ticketsApprovedList { display: flex; flex-direction: column; }
+  #homePage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: "rem-head sched-head" "reminders calendar" "task-head calendar" "tasks calendar" "finance-head finance-head" "finance finance"; gap: 0 22px; align-items: start; }
+  #homePage > .page-head:nth-child(1) { grid-area: rem-head; }
+  #homePage > .dash-section:nth-child(2) { grid-area: reminders; }
+  #homePage > .page-head:nth-child(3) { grid-area: task-head; }
+  #homePage > .dash-section:nth-child(4) { grid-area: tasks; }
+  #homePage > .page-head:nth-child(5) { grid-area: sched-head; }
+  #homePage > .dash-section:nth-child(6) { grid-area: calendar; margin-bottom: 22px; }
+  #homePage > .page-head:nth-child(7) { grid-area: finance-head; }
+  #homePage > .dash-section:nth-child(8) { grid-area: finance; }
+}
+@media (min-width: 1500px) {
+  #jobsPage #ongoingJobsList,
+  #jobsPage #jobsList,
+  #jobsPage #doneJobsList { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #staffList { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 /* ---------- Roles: worker/manager gating ---------- */
 /* .bottom-nav-btn/.dropdown-item/.btn all set their own `display`, which otherwise beats the
    [hidden] attribute's default display:none in the cascade (same specificity, author wins). */
