@@ -1030,6 +1030,11 @@ body {
 
 /* ---------- Tickets page: gender accent instead of text label ---------- */
 .ticket-order-row { border-inline-end: 4px solid transparent; }
+.tickets-orders-toolbar { display:flex; align-items:center; gap:10px; }
+.tickets-orders-toolbar h3 { margin:0; font-size:1rem; }
+.ticket-status-arrow { width:38px; height:38px; border:0; border-radius:10px; background:var(--sand); color:var(--ink); font-size:1.5rem; cursor:pointer; }
+.ticket-search-trigger { margin-inline-start:auto; }
+.ticket-search-trigger svg { width:20px; height:20px; }
 .ticket-default-avatar { background: #344054; color: #fff; }
 .ticket-swipe-shell { position: relative; overflow: hidden; border-radius: 12px; margin-bottom: 8px; touch-action: pan-y; }
 .ticket-swipe-shell .ticket-order-row { position: relative; z-index: 1; margin: 0; transition: transform 180ms ease; }

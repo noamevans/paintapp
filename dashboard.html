@@ -299,32 +299,18 @@
 
     <div class="dash-section tickets-orders-section">
       <div class="tickets-orders-toolbar">
-        <label for="ticketsStatusSelect">הצגת כרטיסים</label>
-        <select id="ticketsStatusSelect"><option value="pending">ממתינים</option><option value="confirmed">מאושרים</option><option value="denied">נדחו</option></select>
+        <select id="ticketsStatusSelect" hidden><option value="pending">ממתינים</option><option value="confirmed">מאושרים</option></select>
+        <button type="button" class="ticket-status-arrow" id="ticketsStatusPrev" aria-label="הצגת כרטיסים ממתינים">‹</button>
+        <h3 id="ticketsStatusTitle">כרטיסים ממתינים</h3>
+        <button type="button" class="ticket-status-arrow" id="ticketsStatusNext" aria-label="הצגת כרטיסים מאושרים">›</button>
         <span class="count-badge" id="ticketsStatusCount">0</span>
+        <button type="button" class="icon-btn ticket-search-trigger" id="ticketsSearchOpen" aria-label="חיפוש כרטיסים" title="חיפוש"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg></button>
       </div>
-      <input type="search" class="list-search-input" id="ticketsOrdersSearch" placeholder="חיפוש לפי שם...">
       <div class="scroll-capped tickets-orders-scroll" id="ticketsOrdersScroll"><div class="jobs-list" id="ticketsOrdersList"></div></div>
       <button type="button" class="list-expand-toggle" id="ticketsOrdersExpandBtn" hidden>הצגת הכל ›</button>
       <p class="empty-state" id="ticketsOrdersEmpty">אין כרטיסים בקטגוריה הזאת.</p>
     </div>
 
-    <div class="page-head">
-      <h2>אימות כניסה</h2>
-    </div>
-    <div class="dash-section">
-      <div class="checkin-row">
-        <form class="form-row checkin-code-form" id="ticketCheckinForm">
-          <label>קוד כרטיס <input type="text" name="code" id="ticketCheckinCode" placeholder="הדביקו קוד" required></label>
-          <button type="submit" class="btn btn-primary">אימות כניסה</button>
-        </form>
-        <button type="button" class="scan-fab-btn" id="openScanBtn" title="פתיחת סורק כרטיסים" aria-label="פתיחת סורק כרטיסים">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span>סריקה</span>
-        </button>
-      </div>
-      <p class="form-note" id="ticketCheckinResult"></p>
-    </div>
   </section>
 
   <!-- ===== Page: Staff ===== -->
@@ -891,6 +877,11 @@
       <button class="modal-close" data-close>✕</button>
     </div>
     <div class="contact-form" id="ticketQrList"></div>
+  </div>
+
+  <div class="modal" id="ticketSearchModal">
+    <div class="modal-head"><h3>חיפוש כרטיסים</h3><button class="modal-close" data-close>✕</button></div>
+    <div class="contact-form"><label>שם, טלפון או סבב <input type="search" id="ticketsOrdersSearch" placeholder="הקלידו לחיפוש..."></label></div>
   </div>
 
   <div class="modal" id="couponModal">

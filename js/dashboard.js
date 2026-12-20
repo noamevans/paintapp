@@ -894,6 +894,7 @@ const modals = {
   ticketCategory: document.getElementById('ticketCategoryModal'),
   ticketOrder: document.getElementById('ticketOrderModal'),
   ticketQr: document.getElementById('ticketQrModal'),
+  ticketSearch: document.getElementById('ticketSearchModal'),
   coupon: document.getElementById('couponModal'),
   eventDetail: document.getElementById('eventDetailModal'),
   addBusiness: document.getElementById('addBusinessModal'),
@@ -3109,15 +3110,26 @@ document.getElementById('ticketsOrdersSearch').addEventListener('input', (e) => 
   ticketsOrdersQuery = e.target.value.trim().toLowerCase();
   renderTicketsLists();
 });
-document.getElementById('ticketsStatusSelect').addEventListener('change', () => {
+document.getElementById('ticketsSearchOpen').addEventListener('click', () => {
+  openModal('ticketSearch');
+  document.getElementById('ticketsOrdersSearch').focus();
+});
+function switchTicketStatus(direction) {
+  const select = document.getElementById('ticketsStatusSelect');
+  const statuses = ['pending', 'confirmed'];
+  const index = Math.max(0, statuses.indexOf(select.value));
+  select.value = statuses[(index + direction + statuses.length) % statuses.length];
   document.getElementById('ticketsOrdersSearch').value = '';
   ticketsOrdersQuery = '';
   document.getElementById('ticketsOrdersScroll').classList.remove('expanded');
   renderTicketsLists();
-});
+}
+document.getElementById('ticketsStatusPrev').addEventListener('click', () => switchTicketStatus(-1));
+document.getElementById('ticketsStatusNext').addEventListener('click', () => switchTicketStatus(1));
 
 function renderTicketsLists() {
   const status = document.getElementById('ticketsStatusSelect').value;
+  document.getElementById('ticketsStatusTitle').textContent = status === 'pending' ? 'כרטיסים ממתינים' : 'כרטיסים מאושרים';
   const orders = ticketsData.orders.filter(o => o.status === status);
   const visible = orders.filter(o => matchesOrderQuery(o, ticketsOrdersQuery));
   document.getElementById('ticketsStatusCount').textContent = orders.length;
@@ -3711,12 +3723,6 @@ async function submitCheckinCode(code) {
   }
 }
 
-document.getElementById('ticketCheckinForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const code = document.getElementById('ticketCheckinCode').value.trim();
-  if (!code) return;
-  submitCheckinCode(code).then(() => { e.target.reset(); });
-});
 
 // ---------- Live QR scanner (stays open, approves/denies each scan in turn) ----------
 let scanStream = null;
@@ -3798,7 +3804,6 @@ async function handleScannedCode(code) {
   }
 }
 
-document.getElementById('openScanBtn').addEventListener('click', openScanModal);
 
 // ---------- Render all ----------
 // Each view renders on its own (renderEach() in js/render-each.js): one that throws must
