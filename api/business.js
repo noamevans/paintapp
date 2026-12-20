@@ -7,6 +7,51 @@ const { requireSuperAdmin } = require('./_lib/admin');
 const { handleAdminResource } = require('./_lib/admin-dashboard');
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
+const GRAFANA_BASE_URL = 'https://punynautilus2473.grafana.net';
+const GRAFANA_PROM_UID = 'grafanacloud-prom';
+
+async function handleAdminGrafana(res) {
+  const token = process.env.GRAFANA_API_TOKEN;
+  if (!token) {
+    res.status(503).json({ error: 'Grafana read token is not configured' });
+    return;
+  }
+  const queries = {
+    website: '100 * avg(avg_over_time(probe_success{job="paintapp-site"}[5m]))',
+    api: '100 * avg(avg_over_time(probe_success{job="paintapp-health"}[5m]))',
+    postgres: 'max(pg_up{supabase_project_ref="czkkdskwgxdyliwneutm"})'
+  };
+  async function instant(expr) {
+    const url = new URL(`${GRAFANA_BASE_URL}/api/datasources/proxy/uid/${GRAFANA_PROM_UID}/api/v1/query`);
+    url.searchParams.set('query', expr);
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(7000) });
+    if (!response.ok) throw new Error(`Grafana query failed (${response.status})`);
+    const data = await response.json();
+    const value = Number(data.data?.result?.[0]?.value?.[1]);
+    return Number.isFinite(value) ? value : null;
+  }
+  try {
+    const values = await Promise.all(Object.values(queries).map(instant));
+    const chartUrl = new URL(`${GRAFANA_BASE_URL}/api/datasources/proxy/uid/${GRAFANA_PROM_UID}/api/v1/query_range`);
+    chartUrl.searchParams.set('query', queries.website);
+    chartUrl.searchParams.set('start', String(Math.floor(Date.now() / 1000) - 86400));
+    chartUrl.searchParams.set('end', String(Math.floor(Date.now() / 1000)));
+    chartUrl.searchParams.set('step', '1800');
+    const chartResponse = await fetch(chartUrl, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(7000) });
+    if (!chartResponse.ok) throw new Error(`Grafana history query failed (${chartResponse.status})`);
+    const chartData = await chartResponse.json();
+    const points = chartData.data?.result?.[0]?.values || [];
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.status(200).json({
+      checkedAt: new Date().toISOString(),
+      statuses: { website: values[0], api: values[1], postgres: values[2] },
+      uptime24h: points.map(([time, value]) => [Number(time), Number(value)]).filter(([, value]) => Number.isFinite(value))
+    });
+  } catch (err) {
+    console.error('Grafana admin query failed:', err.message);
+    res.status(502).json({ error: 'Grafana data is temporarily unavailable' });
+  }
+}
 
 const DEFAULT_ICONS = [
   { src: '/assets/dashboard-icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -89,6 +134,11 @@ module.exports = withTracing('business', async (req, res) => {
     // would reject it with a 500.
     if (req.query.id !== undefined && !isUuid(req.query.id)) {
       res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    if (req.query.resource === 'admin-grafana') {
+      if (req.method !== 'GET') { res.status(405).json({ error: 'Method not allowed' }); return; }
+      await handleAdminGrafana(res);
       return;
     }
     await handleAdminResource(req, res, req.query.resource, adminUser);
