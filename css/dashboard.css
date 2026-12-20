@@ -382,6 +382,9 @@ body {
 .quick-add-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .expense-add-link { border: 0; padding: 6px 2px; background: none; color: var(--ink-soft); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
 .expense-add-link:hover { color: var(--ink); }
+.theme-setting-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:6px 0; color:var(--ink); font-weight:600; }
+.theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; min-width:94px; padding:8px 13px; border:1px solid rgba(127,140,160,.28); border-radius:999px; background:var(--sand); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+.theme-toggle span { font-size:.82rem; }
 [data-theme="dark"] { --ink: #fff; --ink-soft: #a9b4ca; --coral: #ff8a55; --coral-dark: #ffb18b; }
 [data-theme="dark"] .event-mini-dash .mini-stat-value { color: #fff; }
 [data-theme="dark"] .quick-add-btn { color: #fff; background: #252936; border-color: rgba(255,255,255,.12); }
