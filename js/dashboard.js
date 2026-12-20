@@ -3077,10 +3077,14 @@ document.getElementById('ticketsOrdersList').addEventListener('pointerup', (e) =
   ticketSwipeStart = null;
   const dx = e.clientX - x;
   const dy = e.clientY - y;
-  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+  if (Math.abs(dx) < Math.abs(dy)) return;
   document.querySelectorAll('.ticket-swipe-shell.is-open').forEach(row => row.classList.remove('is-open'));
-  if (dx < 0) shell.classList.add('is-open');
-  else shell.classList.remove('is-open');
+  if (Math.abs(dx) < 10 && window.matchMedia('(min-width: 1000px)').matches) {
+    shell.classList.toggle('is-open');
+  } else if (Math.abs(dx) >= 40) {
+    if (dx < 0) shell.classList.add('is-open');
+    else shell.classList.remove('is-open');
+  }
 });
 document.getElementById('ticketsOrdersList').addEventListener('pointercancel', () => { ticketSwipeStart = null; });
 
