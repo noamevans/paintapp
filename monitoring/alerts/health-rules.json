@@ -327,6 +327,90 @@
     }
   },
   {
+    "uid": "paintapp-health-route-5xx",
+    "title": "Route returning 5xx",
+    "folderUID": "paintapp",
+    "ruleGroup": "health",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "E",
+        "queryType": "traceql",
+        "datasourceUid": "grafanacloud-traces",
+        "relativeTimeRange": {
+          "from": 3600,
+          "to": 0
+        },
+        "model": {
+          "refId": "E",
+          "datasource": {
+            "type": "tempo",
+            "uid": "grafanacloud-traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"paintapp-api\" && resource.deployment.environment.name=\"production\" && kind=server && span.http.route != \"/api/health\" && span.http.response.status_code >= 500} | count_over_time() by (span.http.route)",
+          "metricsQueryType": "instant",
+          "tableType": "traces",
+          "limit": 20
+        }
+      },
+      {
+        "refId": "ERRS",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "ERRS",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "E",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "ERRS",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  2
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "health",
+      "area": "api"
+    },
+    "annotations": {
+      "summary": "{{ index $labels \"span.http.route\" }} returned a 5xx {{ humanize $values.ERRS.Value }} times in production in the last hour.",
+      "description": "One alert per route, so a single broken endpoint is caught even when the overall error rate stays under 5%. Open the route's failing traces in Tempo; a failed database query span carries its SQLSTATE in db.response.status_code (e.g. 22P02 = a value of the wrong type, such as a non-uuid id). /api/health is left out: the uptime alerts cover it.",
+      "__dashboardUid__": "paintapp-performance",
+      "__panelId__": "17"
+    }
+  },
+  {
     "uid": "paintapp-health-api-slow",
     "title": "API slow",
     "folderUID": "paintapp",

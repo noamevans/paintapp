@@ -3,7 +3,7 @@ const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
-const { checkImage } = require('./_lib/validate');
+const { checkImage, isUuid, isIsoDate } = require('./_lib/validate');
 
 const JOB_SELECT = `id, title, description, location, contact_name as "contactName",
   contact_phone as "contactPhone", date, time, price::float8 as price, status, staff_ids as "staffIds",
@@ -37,6 +37,11 @@ async function handleCollection(req, res, business) {
       res.status(400).json({ error: 'Title is required' });
       return;
     }
+    // A job without a valid date can't be scheduled, reminded about or shown in the calendar.
+    if (!isIsoDate(date)) {
+      res.status(400).json({ error: 'A valid date is required' });
+      return;
+    }
     const coverError = checkImage(coverImageDataUrl, MAX_COVER_IMAGE_BYTES, 'Cover image');
     if (coverError) {
       res.status(400).json({ error: coverError });
@@ -53,7 +58,7 @@ async function handleCollection(req, res, business) {
         (location || '').trim(),
         (contactName || '').trim(),
         (contactPhone || '').trim(),
-        date || null,
+        date,
         time || '',
         hasFullAccess(business) ? (Number(price) || 0) : 0,
         JSON.stringify(staffIds || []),
@@ -111,6 +116,11 @@ async function handleItem(req, res, business, id) {
       res.status(400).json({ error: 'Title is required' });
       return;
     }
+    // A job without a valid date can't be scheduled, reminded about or shown in the calendar.
+    if (!isIsoDate(date)) {
+      res.status(400).json({ error: 'A valid date is required' });
+      return;
+    }
     const coverError = checkImage(coverImageDataUrl, MAX_COVER_IMAGE_BYTES, 'Cover image');
     if (coverError) {
       res.status(400).json({ error: coverError });
@@ -131,7 +141,7 @@ async function handleItem(req, res, business, id) {
         (location || '').trim(),
         (contactName || '').trim(),
         (contactPhone || '').trim(),
-        date || null,
+        date,
         time || '',
         Number(price) || 0,
         JSON.stringify(staffIds || []),
@@ -188,6 +198,13 @@ module.exports = withTracing('jobs', async (req, res) => {
     res.status(401).json({ error: 'Not signed in' });
     return;
   }
+  // Checked before any SQL: a non-uuid id (even an empty one) can't match a row, and Postgres
+  // would reject it with a 500.
+  const { id } = req.query;
+  if (id !== undefined && !isUuid(id)) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
@@ -195,7 +212,6 @@ module.exports = withTracing('jobs', async (req, res) => {
     return;
   }
 
-  const { id } = req.query;
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business);
 });

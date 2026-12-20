@@ -102,11 +102,10 @@ let state = loadState();
 
 // ---------- Formatting helpers ----------
 const currencyFmt = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 });
-const dateFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 
 function formatCurrency(n) { return currencyFmt.format(n || 0); }
-function formatDate(iso) { return dateFmt.format(new Date(iso + 'T00:00:00')); }
+// formatDate() and isIsoDate() come from js/date-format.js.
 
 // ---------- Bottom nav / page switching ----------
 let activePage = localStorage.getItem('tzviaBenoamDashboard_page') || 'home';
@@ -320,7 +319,11 @@ async function migrateLocalDataToServer() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title: j.title, description: j.description, location: j.location,
-        contactName: j.contactName, contactPhone: j.contactPhone, date: j.date, time: j.time,
+        contactName: j.contactName, contactPhone: j.contactPhone,
+        // The API now requires a real date; an old local job without one (or with an
+        // impossible one like 2026-02-30) gets today's date rather than aborting the
+        // import partway, which could repeat its earlier writes on reload.
+        date: isIsoDate(j.date) ? j.date : todayISO(), time: j.time,
         price: j.price, staffIds: (j.staffIds || []).map(id => staffIdMap[id]).filter(Boolean)
       })
     });
@@ -343,7 +346,8 @@ async function migrateLocalDataToServer() {
       body: JSON.stringify({
         title: q.title, description: q.description, contactName: q.contactName,
         contactPhone: q.contactPhone, location: q.location, validUntil: q.validUntil,
-        jobDate: q.jobDate, lines: q.lines
+        // Optional, but the API rejects an invalid one; drop it rather than abort the import.
+        jobDate: isIsoDate(q.jobDate) ? q.jobDate : '', lines: q.lines
       })
     });
     const { quote } = await res.json();
@@ -1090,7 +1094,7 @@ function renderJobs() {
   const activeJobs = state.jobs.filter(j => j.status !== 'completed').sort(byDateTime);
   const ongoing = activeJobs.filter(j => j.status === 'ongoing');
   const upcoming = activeJobs.filter(j => j.status === 'upcoming');
-  const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => b.date.localeCompare(a.date));
+  const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', isEventBusiness() ? activeJobs : ongoing);
   // Treat legacy/unrecognized non-completed statuses as upcoming so existing service jobs
@@ -1813,6 +1817,13 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   try {
     const fd = new FormData(e.target);
+    // The date field is readonly (it opens our date picker), and browsers skip `required`
+    // on readonly inputs, so check it here. The API rejects a missing date too.
+    if (!fd.get('date')) {
+      alert('יש לבחור תאריך.');
+      e.target.querySelector('[name="date"]').scrollIntoView({ block: 'center' });
+      return;
+    }
     const id = document.getElementById('jobIdField').value;
     const coverFile = document.getElementById('jobCoverInput').files[0];
     const data = {
@@ -2316,13 +2327,20 @@ function approveQuote(id) {
         location: q.location,
         contactName: q.contactName,
         contactPhone: q.contactPhone,
-        date: q.jobDate || todayISO(7),
+        // Jobs need a real date; an older quote may hold none or an invalid one.
+        date: isIsoDate(q.jobDate) ? q.jobDate : todayISO(7),
         time: '',
         price: quoteTotal(q),
         staffIds: []
       })
     });
-    const { job: newJob } = await jobRes.json();
+    const data = await jobRes.json().catch(() => ({}));
+    if (!jobRes.ok || !data.job) {
+      // Keep the quote: it's only deleted once its job exists.
+      alert(data.error || `לא ניתן היה ליצור ${t('פרויקט')} מהצעת המחיר. נסו שוב.`);
+      return;
+    }
+    const newJob = data.job;
     await patchRemindersMatching(r => r.quoteId === id, { quoteId: null, jobId: newJob.id });
     await fetch(`/api/quotes/${id}`, { method: 'DELETE' });
     await Promise.all([fetchJobs(), fetchQuotes()]);
@@ -3789,18 +3807,11 @@ async function handleScannedCode(code) {
 document.getElementById('openScanBtn').addEventListener('click', openScanModal);
 
 // ---------- Render all ----------
+// Each view renders on its own (renderEach() in js/render-each.js): one that throws must
+// not stop the views after it, and the error is still reported to Faro.
 function renderAll() {
-  renderJobs();
-  renderStaff();
-  renderQuotes();
-  renderExpenses();
-  renderStats();
-  renderHomeStats();
-  renderCalendar();
-  renderHomeReminders();
-  renderHomeTasks();
-  renderReceiptsGallery();
-  renderHoursPage();
+  renderEach([renderJobs, renderStaff, renderQuotes, renderExpenses, renderStats, renderHomeStats,
+    renderCalendar, renderHomeReminders, renderHomeTasks, renderReceiptsGallery, renderHoursPage]);
 }
 
 renderAll();

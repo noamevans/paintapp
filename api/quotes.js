@@ -2,6 +2,7 @@ const { query } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
 const { hasFullAccess, canEditBusiness } = require('./_lib/permissions');
+const { isUuid, isIsoDate } = require('./_lib/validate');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 
 const QUOTE_SELECT = `id, title, description, contact_name as "contactName", contact_phone as "contactPhone",
@@ -29,6 +30,11 @@ async function handleCollection(req, res, business) {
     const { title, description, contactName, contactPhone, location, validUntil, jobDate, lines } = req.body || {};
     if (!Array.isArray(lines) || lines.length === 0) {
       res.status(400).json({ error: 'At least one line is required' });
+      return;
+    }
+    // Optional, but approving the quote turns it into a job, and jobs need a real date.
+    if (jobDate && !isIsoDate(jobDate)) {
+      res.status(400).json({ error: 'Job date must be a valid date' });
       return;
     }
     const { rows } = await query(
@@ -81,6 +87,11 @@ async function handleItem(req, res, business, id) {
       res.status(400).json({ error: 'At least one line is required' });
       return;
     }
+    // Optional, but approving the quote turns it into a job, and jobs need a real date.
+    if (jobDate && !isIsoDate(jobDate)) {
+      res.status(400).json({ error: 'Job date must be a valid date' });
+      return;
+    }
     const { rows } = await query(
       `update quotes set title = $3, description = $4, contact_name = $5, contact_phone = $6, location = $7,
          valid_until = $8, job_date = $9, lines = $10
@@ -116,6 +127,13 @@ module.exports = withTracing('quotes', async (req, res) => {
     res.status(401).json({ error: 'Not signed in' });
     return;
   }
+  // Checked before any SQL: a non-uuid id (even an empty one) can't match a row, and Postgres
+  // would reject it with a 500.
+  const { id } = req.query;
+  if (id !== undefined && !isUuid(id)) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
   if (!business) {
@@ -127,7 +145,6 @@ module.exports = withTracing('quotes', async (req, res) => {
     return;
   }
 
-  const { id } = req.query;
   if (id) return handleItem(req, res, business, id);
   return handleCollection(req, res, business);
 });

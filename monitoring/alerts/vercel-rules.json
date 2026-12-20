@@ -1,0 +1,82 @@
+[
+  {
+    "uid": "paintapp-vercel-crashes",
+    "title": "Function crashes or timeouts",
+    "folderUID": "paintapp",
+    "ruleGroup": "vercel",
+    "condition": "FIRE",
+    "data": [
+      {
+        "refId": "A",
+        "datasourceUid": "grafanacloud-logs",
+        "relativeTimeRange": {
+          "from": 600,
+          "to": 0
+        },
+        "model": {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "grafanacloud-logs"
+          },
+          "queryType": "instant",
+          "expr": "sum(count_over_time({service_name=\"paintapp-vercel\", deployment_environment_name=\"production\"} | event_name=\"vercel.log\" | vercel_problem=~\"crash|timeout|oom\" [10m]))"
+        }
+      },
+      {
+        "refId": "N",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "N",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "reduce",
+          "reducer": "last",
+          "expression": "A",
+          "settings": {
+            "mode": "dropNN"
+          }
+        }
+      },
+      {
+        "refId": "FIRE",
+        "datasourceUid": "__expr__",
+        "model": {
+          "refId": "FIRE",
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "threshold",
+          "expression": "N",
+          "conditions": [
+            {
+              "evaluator": {
+                "type": "gt",
+                "params": [
+                  0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "for": "0s",
+    "noDataState": "OK",
+    "execErrState": "Error",
+    "labels": {
+      "app": "paintapp",
+      "kind": "health",
+      "area": "api"
+    },
+    "annotations": {
+      "summary": "{{ humanize $values.N.Value }} function crash(es), timeout(s) or out-of-memory kill(s) in production in the last 10 minutes.",
+      "description": "From the Vercel log drain: failures our own traces miss, because the function died before it could export them. See Health → Vercel functions → Function errors for the message and path. Route-level 5xx from traces is a separate rule.",
+      "__dashboardUid__": "paintapp-health",
+      "__panelId__": "102"
+    }
+  }
+]
