@@ -47,25 +47,16 @@ function renderGrafanaLive(data) {
   const perf = data.performance24h || {};
   const duration = value => value == null ? 'אין נתונים' : `${(value / 1000).toFixed(2)} שנ׳`;
   const spend = data.spend || {};
-  const spendParts = [spend.vercelUsd, spend.grafanaUsd].filter(Number.isFinite);
+  const spendParts = [spend.vercelUsd].filter(Number.isFinite);
   const spendTotal = spendParts.length ? spendParts.reduce((sum, value) => sum + value, 0) : null;
   const metricCards = [
     ['זמן טעינה ממוצע', duration(perf.avgLoadMs), 'LCP ממוצע ב־24 שעות (טעינת התוכן העיקרי)'],
     ['זמן תגובה ממוצע', perf.avgResponseMs == null ? 'אין נתונים' : `${Math.round(perf.avgResponseMs)} מ״ש`, 'קריאות API מהדפדפן ב־24 שעות']
   ];
-  if (spendTotal != null) metricCards.push(['הוצאות מדווחות החודש', `$${spendTotal.toFixed(2)}`, 'Vercel חיוב בפועל + Grafana חריגה; Supabase Free לא מחויבת לפי שימוש']);
+  if (spendTotal != null) metricCards.push(['הוצאות מדווחות החודש', `$${spendTotal.toFixed(2)}`, 'חיוב Vercel; Supabase Free אינה מחויבת לפי שימוש']);
   if (Number.isFinite(spend.vercelUsd)) metricCards.push(['Vercel', `$${spend.vercelUsd.toFixed(2)}`, 'חיוב החודש אחרי הקרדיט']);
-  if (Number.isFinite(spend.grafanaUsd)) metricCards.push(['Grafana', `$${spend.grafanaUsd.toFixed(2)}`, 'חריגה מחויבת החודש']);
   document.getElementById('grafanaPerformanceCards').innerHTML = metricCards
     .map(([label, value, detail]) => `<article class="admin-live-card admin-performance-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`).join('');
-  const points = data.uptime24h || [];
-  const chart = document.getElementById('grafanaUptimeChart');
-  if (!points.length) { chart.textContent = 'אין עדיין נתוני זמינות לטווח הזה.'; }
-  else {
-    const width = 900, height = 170, pad = 12;
-    const coordinates = points.map((point, index) => `${pad + (index / Math.max(1, points.length - 1)) * (width - pad * 2)},${height - pad - (Math.max(0, Math.min(100, point[1])) / 100) * (height - pad * 2)}`);
-    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="זמינות האתר באחוזים"><line x1="${pad}" y1="${height-pad}" x2="${width-pad}" y2="${height-pad}"/><polyline points="${coordinates.join(' ')}"/></svg><div class="admin-chart-scale"><span>0%</span><span>100%</span></div>`;
-  }
   const checkedAt = new Date(data.checkedAt);
   document.getElementById('grafanaLiveUpdated').textContent = `עודכן ${checkedAt.toLocaleTimeString('he-IL')}`;
 }
@@ -80,7 +71,6 @@ async function loadGrafanaLive() {
       ? 'נדרש להגדיר ב־Vercel מפתח Grafana לקריאה בלבד כדי להציג נתונים חיים.'
       : 'נתוני Grafana לא זמינים כרגע.';
     document.getElementById('grafanaLiveCards').innerHTML = '';
-    document.getElementById('grafanaUptimeChart').textContent = '';
   }
 }
 
