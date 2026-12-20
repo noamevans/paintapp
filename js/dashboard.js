@@ -184,8 +184,12 @@ function applyTheme() {
   const key = `paintapp-theme-${currentBusiness?.id || 'default'}`;
   const theme = localStorage.getItem(key) || (isEventBusiness() ? 'dark' : 'light');
   document.documentElement.dataset.theme = theme;
-  const select = document.getElementById('themeSelect');
-  if (select) select.value = theme;
+  const toggle = document.getElementById('themeToggle');
+  if (toggle) {
+    toggle.dataset.theme = theme;
+    toggle.setAttribute('aria-pressed', String(theme === 'dark'));
+    toggle.innerHTML = theme === 'dark' ? '☾ <span>כהה</span>' : '☀ <span>בהירה</span>';
+  }
 }
 function t(word) {
   return (isEventBusiness() && EVENT_TERMS[word]) || word;
@@ -614,8 +618,9 @@ function openSettingsModal() {
   loadBusinessList();
   openModal('settings');
 }
-document.getElementById('themeSelect').addEventListener('change', (e) => {
-  localStorage.setItem(`paintapp-theme-${currentBusiness?.id || 'default'}`, e.target.value);
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(`paintapp-theme-${currentBusiness?.id || 'default'}`, nextTheme);
   applyTheme();
 });
 

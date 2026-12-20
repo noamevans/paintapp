@@ -3,7 +3,7 @@
 .account-dropdown, .admin-card, .admin-panel, .admin-gate { border: 1px solid rgba(255, 255, 255, 0.07); }
 
 .admin-main {
-  padding: 24px 0 80px;
+  padding: 24px 18px 80px;
   max-width: 1040px;
 }
 
@@ -276,5 +276,28 @@
 }
 
 @media (max-width: 480px) {
-  .admin-board { grid-template-columns: 1fr; }
+  .admin-main { padding: 18px 16px calc(40px + env(safe-area-inset-bottom)); }
+  .admin-toolbar { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .admin-updated { flex: 1 1 100%; line-height: 1.5; font-size: .82rem; }
+  .admin-section { margin-bottom: 26px; }
+  .admin-section-title { margin-bottom: 12px; line-height: 1.4; }
+  .admin-panel { padding: 16px; }
+  .admin-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-card { min-width: 0; padding: 14px; }
+  .admin-card-value { font-size: 1.25rem; overflow-wrap: anywhere; }
+  .admin-account-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 14px; }
+  .admin-account-main { flex-basis: auto; }
+  .admin-account-tag, .admin-account-stat { grid-column: 2; }
+  .admin-account-stat { min-width: 0; }
+  .admin-link-grid { grid-template-columns: 1fr; gap: 10px; }
+  .admin-link-card { min-height: 72px; padding: 14px; }
+  .admin-finding { align-items: flex-start; flex-wrap: wrap; gap: 10px; padding: 14px; }
+  .admin-resolve-btn { min-height: 42px; }
+  .admin-idea-form { gap: 12px; }
+  .admin-idea-form input, .admin-idea-form textarea, .admin-idea-form select,
+  .admin-idea-form button { min-height: 44px; font-size: 1rem; }
+  .admin-board { grid-template-columns: 1fr; gap: 14px; }
+  .admin-board-col { min-width: 0; }
+  .admin-idea-card { padding: 14px; }
+  .admin-idea-actions { flex-wrap: wrap; }
 }

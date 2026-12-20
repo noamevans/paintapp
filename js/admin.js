@@ -1,6 +1,20 @@
 // ===================================================
 // לוח ניהול־על — platform-wide admin dashboard
 // ===================================================
+const ADMIN_THEME_KEY = 'paintapp-admin-theme';
+function applyAdminTheme() {
+  const theme = localStorage.getItem(ADMIN_THEME_KEY) || 'dark';
+  document.documentElement.dataset.theme = theme;
+  const button = document.getElementById('adminThemeToggle');
+  button.dataset.theme = theme;
+  button.setAttribute('aria-pressed', String(theme === 'dark'));
+  button.innerHTML = theme === 'dark' ? '☾ <span>כהה</span>' : '☀ <span>בהירה</span>';
+}
+applyAdminTheme();
+document.getElementById('adminThemeToggle').addEventListener('click', () => {
+  localStorage.setItem(ADMIN_THEME_KEY, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  applyAdminTheme();
+});
 
 function escapeHtml(str) {
   return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({
