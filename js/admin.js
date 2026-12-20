@@ -36,6 +36,40 @@ const STATUS_ORDER = ['idea', 'planned', 'in_progress', 'done'];
 const BUSINESS_TYPE_LABELS = { service: 'שירות', event_production: 'הפקת אירועים' };
 const BILLING_MODEL_LABELS = { subscription: 'מנוי', commission: 'עמלה' };
 
+function renderGrafanaLive(data) {
+  const names = { website: 'האתר', api: 'API ובסיס נתונים', postgres: 'Postgres' };
+  const cards = Object.entries(names).map(([key, label]) => {
+    const value = data.statuses[key];
+    const healthy = value !== null && value >= (key === 'postgres' ? 1 : 99);
+    return `<article class="admin-live-card ${healthy ? 'is-healthy' : 'is-unhealthy'}"><span>${label}</span><strong>${value === null ? 'אין נתונים' : key === 'postgres' ? (healthy ? 'תקין' : 'לא זמין') : `${fmtNumber(value)}%`}</strong><i>${healthy ? '●' : '●'}</i></article>`;
+  }).join('');
+  document.getElementById('grafanaLiveCards').innerHTML = cards;
+  const points = data.uptime24h || [];
+  const chart = document.getElementById('grafanaUptimeChart');
+  if (!points.length) { chart.textContent = 'אין עדיין נתוני זמינות לטווח הזה.'; }
+  else {
+    const width = 900, height = 170, pad = 12;
+    const coordinates = points.map((point, index) => `${pad + (index / Math.max(1, points.length - 1)) * (width - pad * 2)},${height - pad - (Math.max(0, Math.min(100, point[1])) / 100) * (height - pad * 2)}`);
+    chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="זמינות האתר באחוזים"><line x1="${pad}" y1="${height-pad}" x2="${width-pad}" y2="${height-pad}"/><polyline points="${coordinates.join(' ')}"/></svg><div class="admin-chart-scale"><span>0%</span><span>100%</span></div>`;
+  }
+  const checkedAt = new Date(data.checkedAt);
+  document.getElementById('grafanaLiveUpdated').textContent = `עודכן ${checkedAt.toLocaleTimeString('he-IL')}`;
+}
+
+async function loadGrafanaLive() {
+  const updated = document.getElementById('grafanaLiveUpdated');
+  updated.textContent = 'טוען נתונים…';
+  try {
+    renderGrafanaLive(await fetchJson('/api/admin-grafana'));
+  } catch (error) {
+    updated.textContent = error.message === 'Grafana read token is not configured'
+      ? 'נדרש להגדיר ב־Vercel מפתח Grafana לקריאה בלבד כדי להציג נתונים חיים.'
+      : 'נתוני Grafana לא זמינים כרגע.';
+    document.getElementById('grafanaLiveCards').innerHTML = '';
+    document.getElementById('grafanaUptimeChart').textContent = '';
+  }
+}
+
 async function fetchJson(url, options) {
   const res = await fetch(url, options);
   if (!res.ok) {
@@ -217,6 +251,7 @@ document.getElementById('ideaForm').addEventListener('submit', async (e) => {
 });
 
 document.getElementById('adminRefreshBtn').addEventListener('click', loadAll);
+document.getElementById('grafanaLiveRefresh').addEventListener('click', loadGrafanaLive);
 
 async function fetchMe() {
   const res = await fetch('/api/me');
@@ -249,6 +284,7 @@ async function bootstrapApp() {
   denied.hidden = true;
   content.hidden = false;
   await loadAll();
+  await loadGrafanaLive();
 }
 window.bootstrapApp = bootstrapApp;
 

@@ -254,10 +254,11 @@
 
   <!-- ===== Page: Tickets (event production only) ===== -->
   <section class="page" data-page="tickets" id="ticketsPage">
-    <div class="page-head">
+    <div class="page-head tickets-page-head">
       <h2>כרטיסים</h2>
       <button type="button" class="link-btn" id="openAddTicketOrderBtn">הוספת כרטיס ›</button>
     </div>
+    <div class="tickets-summary-column">
     <div class="dash-section">
       <div class="event-picker">
         <span class="event-picker-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
@@ -294,35 +295,18 @@
       </div>
       <button type="button" class="list-expand-toggle" id="ticketsShowMoreBtn">הצגת נתונים נוספים ›</button>
     </div>
-
-    <div class="page-head">
-      <div class="page-head-title">
-        <h2>ממתינים לאישור</h2>
-        <span class="count-badge" id="ticketsPendingCount">0</span>
-      </div>
-    </div>
-    <div class="dash-section">
-      <input type="search" class="list-search-input" id="ticketsPendingSearch" placeholder="חיפוש לפי שם...">
-      <div class="scroll-capped" id="ticketsPendingScroll">
-        <div class="jobs-list" id="ticketsPendingList"></div>
-      </div>
-      <button type="button" class="list-expand-toggle" id="ticketsPendingExpandBtn" hidden>הצגת הכל ›</button>
-      <p class="empty-state" id="ticketsPendingEmpty">אין כרטיסים ממתינים לאישור.</p>
     </div>
 
-    <div class="page-head">
-      <div class="page-head-title">
-        <h2>מאושרים</h2>
-        <span class="count-badge" id="ticketsApprovedCount">0</span>
+    <div class="dash-section tickets-orders-section">
+      <div class="tickets-orders-toolbar">
+        <label for="ticketsStatusSelect">הצגת כרטיסים</label>
+        <select id="ticketsStatusSelect"><option value="pending">ממתינים</option><option value="confirmed">מאושרים</option><option value="denied">נדחו</option></select>
+        <span class="count-badge" id="ticketsStatusCount">0</span>
       </div>
-    </div>
-    <div class="dash-section">
-      <input type="search" class="list-search-input" id="ticketsApprovedSearch" placeholder="חיפוש לפי שם...">
-      <div class="scroll-capped" id="ticketsApprovedScroll">
-        <div class="jobs-list" id="ticketsApprovedList"></div>
-      </div>
-      <button type="button" class="list-expand-toggle" id="ticketsApprovedExpandBtn" hidden>הצגת הכל ›</button>
-      <p class="empty-state" id="ticketsApprovedEmpty">אין עדיין כרטיסים מאושרים.</p>
+      <input type="search" class="list-search-input" id="ticketsOrdersSearch" placeholder="חיפוש לפי שם...">
+      <div class="scroll-capped tickets-orders-scroll" id="ticketsOrdersScroll"><div class="jobs-list" id="ticketsOrdersList"></div></div>
+      <button type="button" class="list-expand-toggle" id="ticketsOrdersExpandBtn" hidden>הצגת הכל ›</button>
+      <p class="empty-state" id="ticketsOrdersEmpty">אין כרטיסים בקטגוריה הזאת.</p>
     </div>
 
     <div class="page-head">

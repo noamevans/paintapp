@@ -159,6 +159,7 @@ const REWRITTEN_ROUTES = {
   },
   business: {
     'admin-overview': '/api/admin-overview',
+    'admin-grafana': '/api/admin-grafana',
     'admin-accounts': '/api/admin-accounts',
     'admin-findings': '/api/admin-findings',
     'admin-product': '/api/admin-product'
