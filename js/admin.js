@@ -44,6 +44,19 @@ function renderGrafanaLive(data) {
     return `<article class="admin-live-card ${healthy ? 'is-healthy' : 'is-unhealthy'}"><span>${label}</span><strong>${value === null ? 'אין נתונים' : key === 'postgres' ? (healthy ? 'תקין' : 'לא זמין') : `${fmtNumber(value)}%`}</strong><i>${healthy ? '●' : '●'}</i></article>`;
   }).join('');
   document.getElementById('grafanaLiveCards').innerHTML = cards;
+  const perf = data.performance24h || {};
+  const duration = value => value == null ? 'אין נתונים' : `${(value / 1000).toFixed(2)} שנ׳`;
+  const spend = data.spend || {};
+  const spendTotal = [spend.vercelUsd, spend.supabaseUsd, spend.grafanaUsd].every(Number.isFinite)
+    ? spend.vercelUsd + spend.supabaseUsd + spend.grafanaUsd : null;
+  document.getElementById('grafanaPerformanceCards').innerHTML = [
+    ['זמן טעינה ממוצע', duration(perf.avgLoadMs), 'LCP ממוצע ב־24 שעות (טעינת התוכן העיקרי)'],
+    ['זמן תגובה ממוצע', perf.avgResponseMs == null ? 'אין נתונים' : `${Math.round(perf.avgResponseMs)} מ״ש`, 'קריאות API מהדפדפן ב־24 שעות'],
+    ['הוצאות החודש עד כה', spendTotal == null ? 'אין נתונים מלאים' : `$${spendTotal.toFixed(2)}`, 'Vercel + Supabase + Grafana'],
+    ['Vercel', spend.vercelUsd == null ? 'אין נתונים' : `$${spend.vercelUsd.toFixed(2)}`, 'חיוב החודש אחרי הקרדיט'],
+    ['Supabase', '$0.00', 'תוכנית Free — ללא חיוב יתר'],
+    ['Grafana', spend.grafanaUsd == null ? 'אין נתונים' : `$${spend.grafanaUsd.toFixed(2)}`, 'חריגה מחויבת החודש']
+  ].map(([label, value, detail]) => `<article class="admin-live-card admin-performance-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`).join('');
   const points = data.uptime24h || [];
   const chart = document.getElementById('grafanaUptimeChart');
   if (!points.length) { chart.textContent = 'אין עדיין נתוני זמינות לטווח הזה.'; }
@@ -102,12 +115,23 @@ function renderOverview(data) {
 }
 
 function renderAccounts(accounts) {
+  window.adminAccounts = accounts || [];
+  filterAccounts();
+}
+
+function filterAccounts() {
+  const accounts = window.adminAccounts || [];
   const el = document.getElementById('accountsList');
-  if (!accounts || accounts.length === 0) {
-    el.innerHTML = '<div class="admin-findings-empty">אין עדיין עסקים</div>';
+  const search = (document.getElementById('accountsSearch')?.value || '').trim().toLocaleLowerCase();
+  const type = document.getElementById('accountsTypeFilter')?.value || 'all';
+  const filtered = accounts.filter(a => (type === 'all' || a.businessType === type)
+    && (!search || [a.name, a.ownerName, a.ownerEmail].some(value => String(value || '').toLocaleLowerCase().includes(search))));
+  document.getElementById('accountsCount').textContent = `${filtered.length} מתוך ${accounts.length} עסקים`;
+  if (filtered.length === 0) {
+    el.innerHTML = accounts.length ? '<div class="admin-findings-empty">לא נמצאו עסקים לפי החיפוש והסינון.</div>' : '<div class="admin-findings-empty">אין עדיין עסקים</div>';
     return;
   }
-  el.innerHTML = accounts.map(a => {
+  el.innerHTML = filtered.map(a => {
     const pic = a.logoDataUrl || a.ownerPicture;
     const avatar = pic
       ? `<img class="admin-account-avatar" src="${escapeHtml(pic)}" alt="">`
@@ -252,6 +276,8 @@ document.getElementById('ideaForm').addEventListener('submit', async (e) => {
 
 document.getElementById('adminRefreshBtn').addEventListener('click', loadAll);
 document.getElementById('grafanaLiveRefresh').addEventListener('click', loadGrafanaLive);
+document.getElementById('accountsSearch').addEventListener('input', filterAccounts);
+document.getElementById('accountsTypeFilter').addEventListener('change', filterAccounts);
 
 async function fetchMe() {
   const res = await fetch('/api/me');

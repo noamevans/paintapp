@@ -9,6 +9,8 @@ const { handleAdminResource } = require('./_lib/admin-dashboard');
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB, counting the base64 data URL string itself
 const GRAFANA_BASE_URL = 'https://punynautilus2473.grafana.net';
 const GRAFANA_PROM_UID = 'grafanacloud-prom';
+const GRAFANA_LOGS_UID = 'grafanacloud-logs';
+const GRAFANA_USAGE_UID = 'grafanacloud-usage';
 
 async function handleAdminGrafana(res) {
   const token = process.env.GRAFANA_API_TOKEN;
@@ -30,8 +32,33 @@ async function handleAdminGrafana(res) {
     const value = Number(data.data?.result?.[0]?.value?.[1]);
     return Number.isFinite(value) ? value : null;
   }
+  async function logInstant(expr) {
+    const url = new URL(`${GRAFANA_BASE_URL}/api/datasources/proxy/uid/${GRAFANA_LOGS_UID}/loki/api/v1/query`);
+    url.searchParams.set('query', expr);
+    url.searchParams.set('time', String(Math.floor(Date.now() / 1000)));
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(7000) });
+    if (!response.ok) throw new Error(`Grafana log query failed (${response.status})`);
+    const data = await response.json();
+    const value = Number(data.data?.result?.[0]?.value?.[1]);
+    return Number.isFinite(value) ? value : null;
+  }
+  async function usageInstant(expr) {
+    const url = new URL(`${GRAFANA_BASE_URL}/api/datasources/proxy/uid/${GRAFANA_USAGE_UID}/api/v1/query`);
+    url.searchParams.set('query', expr);
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(7000) });
+    if (!response.ok) throw new Error(`Grafana usage query failed (${response.status})`);
+    const data = await response.json();
+    const value = Number(data.data?.result?.[0]?.value?.[1]);
+    return Number.isFinite(value) ? value : null;
+  }
   try {
-    const values = await Promise.all(Object.values(queries).map(instant));
+    const [values, avgLoadMs, avgResponseMs, grafanaSpendUsd, vercelSpendUsd] = await Promise.all([
+      Promise.all(Object.values(queries).map(instant)),
+      logInstant('avg_over_time({service_name="paintapp", deployment_environment=~"production|preview", kind="measurement"} | logfmt | type="web-vitals" | value_lcp!="" | unwrap value_lcp [24h])'),
+      logInstant('avg_over_time({service_name="paintapp", deployment_environment=~"production|preview", kind="event"} | logfmt | event_name="faro.tracing.fetch" | event_data_url_template=~".*/api/.*" | unwrap event_data_duration_ns [24h]) / 1000000'),
+      usageInstant('max(avg without(monetary) (grafanacloud_org_total_overage))'),
+      logInstant('max(last_over_time({service_name="paintapp-vercel", deployment_environment_name="production"} | event_name="vercel.usage" | vercel_usage_id="total" | unwrap vercel_usage_billed_usd [31d]))')
+    ]);
     const chartUrl = new URL(`${GRAFANA_BASE_URL}/api/datasources/proxy/uid/${GRAFANA_PROM_UID}/api/v1/query_range`);
     chartUrl.searchParams.set('query', queries.website);
     chartUrl.searchParams.set('start', String(Math.floor(Date.now() / 1000) - 86400));
@@ -45,6 +72,8 @@ async function handleAdminGrafana(res) {
     res.status(200).json({
       checkedAt: new Date().toISOString(),
       statuses: { website: values[0], api: values[1], postgres: values[2] },
+      performance24h: { avgLoadMs, avgResponseMs },
+      spend: { vercelUsd: vercelSpendUsd, supabaseUsd: 0, grafanaUsd: grafanaSpendUsd },
       uptime24h: points.map(([time, value]) => [Number(time), Number(value)]).filter(([, value]) => Number.isFinite(value))
     });
   } catch (err) {
