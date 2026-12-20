@@ -75,14 +75,8 @@
       <div class="admin-panel">
         <div class="admin-live-toolbar"><p class="admin-panel-hint" id="grafanaLiveUpdated">טוען נתונים…</p><button type="button" class="btn btn-ghost" id="grafanaLiveRefresh">רענון נתונים</button></div>
         <div class="admin-live-cards" id="grafanaLiveCards"></div>
+        <div class="admin-live-cards admin-performance-cards" id="grafanaPerformanceCards"></div>
         <div class="admin-live-chart-wrap"><h3>זמינות האתר ב־24 השעות האחרונות</h3><div id="grafanaUptimeChart" class="admin-live-chart" role="img" aria-label="גרף זמינות האתר"></div></div>
-      </div>
-    </section>
-
-    <section class="admin-section">
-      <h2 class="admin-section-title">עסקים</h2>
-      <div class="admin-panel">
-        <div class="admin-accounts-list" id="accountsList"></div>
       </div>
     </section>
 
@@ -112,6 +106,18 @@
             <span class="admin-link-sub">פסקי דין במקום גרפים</span>
           </a>
         </div>
+      </div>
+    </section>
+
+    <section class="admin-section admin-accounts-section">
+      <h2 class="admin-section-title">עסקים</h2>
+      <div class="admin-panel">
+        <div class="admin-accounts-toolbar">
+          <label class="admin-account-search"><span>חיפוש</span><input id="accountsSearch" type="search" placeholder="שם עסק, בעלים או אימייל"></label>
+          <label class="admin-account-filter"><span>סוג עסק</span><select id="accountsTypeFilter"><option value="all">כל סוגי העסקים</option><option value="event_production">הפקת אירועים</option><option value="service">שירות</option></select></label>
+          <span class="admin-account-count" id="accountsCount"></span>
+        </div>
+        <div class="admin-accounts-list" id="accountsList"></div>
       </div>
     </section>
 
