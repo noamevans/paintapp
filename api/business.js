@@ -36,6 +36,20 @@ async function handleLogo(req, res) {
 }
 
 async function handleManifest(req, res) {
+  if (req.query.view === 'admin-manifest') {
+    res.setHeader('Content-Type', 'application/manifest+json');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).json({
+      name: 'מאנג׳ר | לוח ניהול־על', short_name: 'ניהול־על', description: 'לוח ניהול־על',
+      start_url: '/admin.html', scope: '/', display: 'standalone',
+      background_color: '#0a0b0f', theme_color: '#122a4d', lang: 'he', dir: 'rtl',
+      icons: [
+        { src: '/assets/dashboard-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+        { src: '/assets/dashboard-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+      ]
+    });
+    return;
+  }
   const userId = getUserIdFromRequest(req);
   const business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
 
@@ -64,7 +78,7 @@ async function handleManifest(req, res) {
 
 module.exports = withTracing('business', async (req, res) => {
   if (req.query.view === 'logo') return handleLogo(req, res);
-  if (req.query.view === 'manifest') return handleManifest(req, res);
+  if (req.query.view === 'manifest' || req.query.view === 'admin-manifest') return handleManifest(req, res);
 
   if (typeof req.query.resource === 'string' && req.query.resource.startsWith('admin-')) {
     // Session and admin check first, so a forged cookie still logs session.invalid and a
