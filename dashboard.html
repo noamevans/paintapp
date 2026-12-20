@@ -216,10 +216,7 @@
       </div>
 
       <div class="job-group" id="upcomingJobsGroup">
-        <div class="job-group-head">
-          <h3 id="upcomingJobsTitle">פרויקטים קרובים</h3>
-          <span class="count-badge" id="jobsCount">0</span>
-        </div>
+        <span id="upcomingJobsTitle" hidden></span><span id="jobsCount" hidden>0</span>
         <div class="jobs-list" id="jobsList"></div>
         <p class="empty-state" id="jobsEmpty">אין פרויקטים מתוכננים כרגע. ניתן להוסיף פרויקט חדש מתפריט הפעולות.</p>
       </div>
@@ -303,8 +300,8 @@
         <button type="button" class="ticket-status-arrow" id="ticketsStatusPrev" aria-label="הצגת כרטיסים ממתינים">‹</button>
         <h3 id="ticketsStatusTitle">כרטיסים ממתינים</h3>
         <button type="button" class="ticket-status-arrow" id="ticketsStatusNext" aria-label="הצגת כרטיסים מאושרים">›</button>
-        <span class="count-badge" id="ticketsStatusCount">0</span>
         <button type="button" class="icon-btn ticket-search-trigger" id="ticketsSearchOpen" aria-label="חיפוש כרטיסים" title="חיפוש"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg></button>
+        <span class="count-badge" id="ticketsStatusCount">0</span>
       </div>
       <div class="scroll-capped tickets-orders-scroll" id="ticketsOrdersScroll"><div class="jobs-list" id="ticketsOrdersList"></div></div>
       <button type="button" class="list-expand-toggle" id="ticketsOrdersExpandBtn" hidden>הצגת הכל ›</button>
@@ -882,6 +879,7 @@
   <div class="modal" id="ticketSearchModal">
     <div class="modal-head"><h3>חיפוש כרטיסים</h3><button class="modal-close" data-close>✕</button></div>
     <div class="contact-form"><label>שם, טלפון או סבב <input type="search" id="ticketsOrdersSearch" placeholder="הקלידו לחיפוש..."></label></div>
+    <div class="tickets-search-results"><div class="jobs-list" id="ticketsSearchResultsList"></div><p class="empty-state" id="ticketsSearchEmpty">לא נמצאו כרטיסים.</p></div>
   </div>
 
   <div class="modal" id="couponModal">

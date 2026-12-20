@@ -3077,10 +3077,14 @@ document.getElementById('ticketsOrdersList').addEventListener('pointerup', (e) =
   ticketSwipeStart = null;
   const dx = e.clientX - x;
   const dy = e.clientY - y;
-  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+  if (Math.abs(dx) < Math.abs(dy)) return;
   document.querySelectorAll('.ticket-swipe-shell.is-open').forEach(row => row.classList.remove('is-open'));
-  if (dx < 0) shell.classList.add('is-open');
-  else shell.classList.remove('is-open');
+  if (Math.abs(dx) < 10 && window.matchMedia('(min-width: 1000px)').matches) {
+    shell.classList.toggle('is-open');
+  } else if (Math.abs(dx) >= 40) {
+    if (dx < 0) shell.classList.add('is-open');
+    else shell.classList.remove('is-open');
+  }
 });
 document.getElementById('ticketsOrdersList').addEventListener('pointercancel', () => { ticketSwipeStart = null; });
 
@@ -3108,12 +3112,20 @@ document.getElementById('ticketsOrdersExpandBtn').addEventListener('click', () =
 });
 document.getElementById('ticketsOrdersSearch').addEventListener('input', (e) => {
   ticketsOrdersQuery = e.target.value.trim().toLowerCase();
-  renderTicketsLists();
+  renderTicketSearchResults();
 });
 document.getElementById('ticketsSearchOpen').addEventListener('click', () => {
   openModal('ticketSearch');
+  ticketsOrdersQuery = '';
+  document.getElementById('ticketsOrdersSearch').value = '';
+  renderTicketSearchResults();
   document.getElementById('ticketsOrdersSearch').focus();
 });
+function renderTicketSearchResults() {
+  const matches = ticketsData.orders.filter(o => matchesOrderQuery(o, ticketsOrdersQuery));
+  document.getElementById('ticketsSearchResultsList').innerHTML = matches.map(ticketOrderRow).join('');
+  document.getElementById('ticketsSearchEmpty').classList.toggle('visible', matches.length === 0);
+}
 function switchTicketStatus(direction) {
   const select = document.getElementById('ticketsStatusSelect');
   const statuses = ['pending', 'confirmed'];
@@ -3135,6 +3147,7 @@ function renderTicketsLists() {
   document.getElementById('ticketsStatusCount').textContent = orders.length;
   document.getElementById('ticketsOrdersEmpty').classList.toggle('visible', visible.length === 0);
   document.getElementById('ticketsOrdersList').innerHTML = visible.map(ticketOrderRow).join('');
+  renderTicketSearchResults();
   setupScrollCapExpand('ticketsOrdersScroll', 'ticketsOrdersExpandBtn', 'ticketsOrdersList');
 }
 
@@ -3147,7 +3160,7 @@ function openTicketQrModal(tickets) {
   openModal('ticketQr');
 }
 
-document.getElementById('ticketsOrdersList').addEventListener('click', async (e) => {
+const handleTicketOrderClick = async (e) => {
   const row = e.target.closest('[data-id]');
   if (!row) return;
   const id = row.dataset.id;
@@ -3181,7 +3194,9 @@ document.getElementById('ticketsOrdersList').addEventListener('click', async (e)
     openTicketQrModal(data.tickets || []);
     return;
   }
-});
+};
+document.getElementById('ticketsOrdersList').addEventListener('click', handleTicketOrderClick);
+document.getElementById('ticketsSearchResultsList').addEventListener('click', handleTicketOrderClick);
 
 const ticketOrderPhotoDropzone = setupImageDropzone({
   inputId: 'ticketOrderPhotoInput', placeholderId: 'ticketOrderPhotoPlaceholder',
