@@ -10,6 +10,7 @@ const { trace, context, propagation, logs, SpanKind, SpanStatusCode } = require(
 const enabled = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 let provider;
 let loggerProvider;
+let vercelLoggerProvider;
 let coldStart = true;
 
 // Error messages and stack headers can echo user input (Postgres errors quote the
@@ -24,16 +25,32 @@ function redactEvent(event) {
   const type = event.attributes['exception.type'];
   return { ...event, attributes: type === undefined ? {} : { 'exception.type': type } };
 }
+// The pg instrumentation records a failed query as an exception event whose message is its
+// own fixed text, "PostgreSQL error of type '<name>' occurred (code: <SQLSTATE>)". The SQLSTATE
+// (e.g. 22P02, invalid input syntax) is what tells the cause apart, so it's kept as
+// db.response.status_code before the message is dropped. Only a five-character
+// [0-9A-Z] code can match, so nothing a user typed can come through.
+const PG_ERROR_MESSAGE = /^PostgreSQL error of type '[^']*' occurred \(code: ([0-9A-Z]{5})\)$/;
+function sqlStateOf(events) {
+  for (const event of events || []) {
+    if (event.name !== 'exception' || !event.attributes) continue;
+    const m = PG_ERROR_MESSAGE.exec(String(event.attributes['exception.message'] || ''));
+    if (m) return m[1];
+  }
+  return undefined;
+}
+function redactSpan(span) {
+  const copy = Object.create(span);
+  copy.status = { ...span.status, message: safeErrorText(span.status) };
+  copy.events = (span.events || []).map(redactEvent);
+  const sqlState = sqlStateOf(span.events);
+  if (sqlState) copy.attributes = { ...span.attributes, 'db.response.status_code': sqlState };
+  return copy;
+}
 function redacting(exporter) {
   return {
     export(spans, done) {
-      const clean = spans.map((span) => {
-        const copy = Object.create(span);
-        copy.status = { ...span.status, message: safeErrorText(span.status) };
-        copy.events = span.events.map(redactEvent);
-        return copy;
-      });
-      exporter.export(clean, done);
+      exporter.export(spans.map(redactSpan), done);
     },
     shutdown: () => exporter.shutdown(),
     forceFlush: () => (exporter.forceFlush ? exporter.forceFlush() : Promise.resolve())
@@ -90,6 +107,17 @@ if (enabled) {
     processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })]
   });
   logs.setGlobalLoggerProvider(loggerProvider);
+
+  // Data about Vercel itself (log drain records, billed usage) goes out as its own
+  // service, paintapp-vercel, so it never mixes with the app's own logs and traces.
+  vercelLoggerProvider = new LoggerProvider({
+    resource: resourceFromAttributes({
+      [ATTR_SERVICE_NAME]: 'paintapp-vercel',
+      'deployment.environment.name': process.env.VERCEL_ENV || 'development',
+      'cloud.provider': 'vercel'
+    }),
+    processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })]
+  });
 }
 
 const tracer = trace.getTracer('paintapp-api');
@@ -99,7 +127,8 @@ function flushLater() {
   if (!provider) return;
   const flush = Promise.all([
     provider.forceFlush().catch(() => {}),
-    loggerProvider ? loggerProvider.forceFlush().catch(() => {}) : null
+    loggerProvider ? loggerProvider.forceFlush().catch(() => {}) : null,
+    vercelLoggerProvider ? vercelLoggerProvider.forceFlush().catch(() => {}) : null
   ]);
   try {
     require('@vercel/functions').waitUntil(flush);
@@ -117,7 +146,7 @@ function takeColdStart() {
 // Public routes that vercel.json rewrites onto another function, keyed by
 // function name and the `resource` query value the rewrite adds.
 const REWRITTEN_ROUTES = {
-  me: { health: '/api/health' },
+  me: { health: '/api/health', 'vercel-drain': '/api/vercel-drain' },
   staff: {
     shifts: '/api/shifts',
     categories: '/api/ticket-categories',
@@ -280,4 +309,27 @@ function securityEvent(req, name, attrs = {}, severity = 'INFO') {
   }
 }
 
-module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity, REWRITTEN_ROUTES };
+// Emit one log record as service paintapp-vercel (see vercelLoggerProvider). Callers
+// scrub personal data first. `traceId`/`spanId` (hex) link the record to its trace.
+function vercelLog({ body, severity = 'INFO', attributes = {}, timestamp, traceId, spanId }) {
+  if (!vercelLoggerProvider) return;
+  try {
+    let ctx;
+    if (/^[0-9a-f]{32}$/.test(traceId || '') && /^[0-9a-f]{16}$/.test(spanId || '')) {
+      ctx = trace.setSpanContext(context.active(), { traceId, spanId, traceFlags: 1, isRemote: true });
+    }
+    vercelLoggerProvider.getLogger('paintapp-vercel').emit({
+      body,
+      severityText: severity,
+      severityNumber: SEVERITY[severity] || SEVERITY.INFO,
+      attributes,
+      ...(timestamp ? { timestamp } : {}),
+      ...(ctx ? { context: ctx } : {}),
+      ...(attributes['event.name'] ? { eventName: attributes['event.name'] } : {})
+    });
+  } catch (e) {
+    // Monitoring must never break a request.
+  }
+}
+
+module.exports = { withTracing, traceJob, securityEvent, setRequestIdentity, vercelLog, REWRITTEN_ROUTES, redactSpan };

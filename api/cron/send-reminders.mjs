@@ -2,6 +2,7 @@ import { handleSchedule } from '@vercel/schedules';
 import { query } from '../_lib/db.js';
 import { traceJob } from '../_lib/telemetry.js';
 import { runPrivacyAudit } from '../_lib/privacy-audit.js';
+import { reportVercelUsage } from '../_lib/vercel-usage.js';
 import { setVapidDetails, sendNotification } from 'web-push';
 
 setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
@@ -178,6 +179,17 @@ export const POST = handleSchedule(() => traceJob('send-reminders', async () => 
   // (Vercel Hobby's 12-function limit — see AGENTS.md).
   if (nowStr.slice(11, 13) === '03') {
     stats.privacyAudit = await runPrivacyAudit();
+  }
+
+  // Real Vercel usage and spend for Grafana, once an hour (the first run of each hour).
+  // Billing data only changes daily, and a failure here must not fail the reminders.
+  if (new Date().getUTCMinutes() < 15) {
+    try {
+      stats.vercelUsage = await reportVercelUsage();
+    } catch (err) {
+      console.error('vercel usage report failed:', err.name);
+      stats.vercelUsage = { failed: 1 };
+    }
   }
 
   console.log(JSON.stringify(stats));
