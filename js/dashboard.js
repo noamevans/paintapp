@@ -3108,12 +3108,20 @@ document.getElementById('ticketsOrdersExpandBtn').addEventListener('click', () =
 });
 document.getElementById('ticketsOrdersSearch').addEventListener('input', (e) => {
   ticketsOrdersQuery = e.target.value.trim().toLowerCase();
-  renderTicketsLists();
+  renderTicketSearchResults();
 });
 document.getElementById('ticketsSearchOpen').addEventListener('click', () => {
   openModal('ticketSearch');
+  ticketsOrdersQuery = '';
+  document.getElementById('ticketsOrdersSearch').value = '';
+  renderTicketSearchResults();
   document.getElementById('ticketsOrdersSearch').focus();
 });
+function renderTicketSearchResults() {
+  const matches = ticketsData.orders.filter(o => matchesOrderQuery(o, ticketsOrdersQuery));
+  document.getElementById('ticketsSearchResultsList').innerHTML = matches.map(ticketOrderRow).join('');
+  document.getElementById('ticketsSearchEmpty').classList.toggle('visible', matches.length === 0);
+}
 function switchTicketStatus(direction) {
   const select = document.getElementById('ticketsStatusSelect');
   const statuses = ['pending', 'confirmed'];
@@ -3135,6 +3143,7 @@ function renderTicketsLists() {
   document.getElementById('ticketsStatusCount').textContent = orders.length;
   document.getElementById('ticketsOrdersEmpty').classList.toggle('visible', visible.length === 0);
   document.getElementById('ticketsOrdersList').innerHTML = visible.map(ticketOrderRow).join('');
+  renderTicketSearchResults();
   setupScrollCapExpand('ticketsOrdersScroll', 'ticketsOrdersExpandBtn', 'ticketsOrdersList');
 }
 
