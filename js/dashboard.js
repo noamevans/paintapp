@@ -3035,13 +3035,14 @@ function ticketOrderRow(o) {
   if (o.couponCode) subParts.push(`קוד: ${escapeHtml(o.couponCode)}`);
   const genderClass = GENDER_ROW_CLASS[o.buyerGender] || '';
   const actions = o.status === 'pending'
-    ? `<button type="button" class="icon-btn icon-btn-xs icon-btn-success" data-action="approve-order" title="אישור" aria-label="אישור">${ICONS.check}</button>
-       <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="deny-order" title="דחייה" aria-label="דחייה">${ICONS.trash}</button>`
+    ? ''
     : o.status === 'confirmed'
       ? `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת קוד" aria-label="הצגת קוד">${ICONS.ticket}</button>`
       : '<span class="job-status-tag">נדחה</span>';
   return `
-    <div class="done-job-row ticket-order-row ${genderClass}" data-id="${o.id}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
+    <div class="ticket-swipe-shell ${o.status === 'pending' ? 'ticket-swipe-pending' : ''}" data-id="${o.id}">
+      ${o.status === 'pending' ? `<div class="ticket-swipe-actions"><button type="button" class="icon-btn icon-btn-xs icon-btn-success" data-action="approve-order" title="אישור" aria-label="אישור">${ICONS.check}</button><button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="deny-order" title="דחייה" aria-label="דחייה">${ICONS.trash}</button></div>` : ''}
+      <div class="done-job-row ticket-order-row ${genderClass}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
       <div style="display:flex;align-items:center;gap:10px;min-width:0">
         ${avatar}
         <div class="done-job-info">
@@ -3057,10 +3058,30 @@ function ticketOrderRow(o) {
         ` : ''}
         ${actions}
       </div>
+      </div>
     </div>`;
 }
 
 let ticketsOrdersQuery = '';
+
+let ticketSwipeStart = null;
+document.getElementById('ticketsOrdersList').addEventListener('pointerdown', (e) => {
+  const shell = e.target.closest('.ticket-swipe-pending');
+  if (!shell || e.target.closest('a, button')) return;
+  ticketSwipeStart = { shell, x: e.clientX, y: e.clientY };
+});
+document.getElementById('ticketsOrdersList').addEventListener('pointerup', (e) => {
+  if (!ticketSwipeStart) return;
+  const { shell, x, y } = ticketSwipeStart;
+  ticketSwipeStart = null;
+  const dx = e.clientX - x;
+  const dy = e.clientY - y;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+  document.querySelectorAll('.ticket-swipe-shell.is-open').forEach(row => row.classList.remove('is-open'));
+  if (dx < 0) shell.classList.add('is-open');
+  else shell.classList.remove('is-open');
+});
+document.getElementById('ticketsOrdersList').addEventListener('pointercancel', () => { ticketSwipeStart = null; });
 
 function matchesOrderQuery(o, query) {
   if (!query) return true;
