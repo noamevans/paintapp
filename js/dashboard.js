@@ -2979,7 +2979,7 @@ document.querySelector('.event-picker').addEventListener('click', (e) => {
 });
 
 let ticketsLatestSummary = null;
-let ticketsExtendedOpen = window.matchMedia('(min-width: 1000px)').matches;
+let ticketsExtendedOpen = true;
 
 function renderTicketsStats(summary) {
   ticketsLatestSummary = summary;
@@ -2999,9 +2999,7 @@ function renderTicketsStats(summary) {
 
 function renderTicketsExtendedStats() {
   const box = document.getElementById('ticketExtendedStats');
-  const btn = document.getElementById('ticketsShowMoreBtn');
-  box.hidden = !ticketsExtendedOpen;
-  btn.textContent = ticketsExtendedOpen ? 'הסתרת נתונים נוספים ‹' : 'הצגת נתונים נוספים ›';
+  box.hidden = false;
   const summary = ticketsLatestSummary;
   if (!ticketsExtendedOpen || !summary) return;
   document.getElementById('ticketsStatAvgAge').textContent = summary.averageAge ? Math.round(summary.averageAge) : '—';
@@ -3018,11 +3016,6 @@ function renderTicketsExtendedStats() {
       </div>`).join('')
     : '<p class="empty-hint">אין עדיין מכירות מאושרות.</p>';
 }
-
-document.getElementById('ticketsShowMoreBtn').addEventListener('click', () => {
-  ticketsExtendedOpen = !ticketsExtendedOpen;
-  renderTicketsExtendedStats();
-});
 
 const GENDER_ROW_CLASS = { male: 'ticket-row-male', female: 'ticket-row-female' };
 
@@ -3105,11 +3098,6 @@ function setupScrollCapExpand(scrollId, btnId, listId) {
   if (!overflowing && !scrollEl.classList.contains('expanded')) scrollEl.classList.remove('expanded');
 }
 
-document.getElementById('ticketsOrdersExpandBtn').addEventListener('click', () => {
-  const scrollEl = document.getElementById('ticketsOrdersScroll');
-  scrollEl.classList.toggle('expanded');
-  setupScrollCapExpand('ticketsOrdersScroll', 'ticketsOrdersExpandBtn', 'ticketsOrdersList');
-});
 document.getElementById('ticketsOrdersSearch').addEventListener('input', (e) => {
   ticketsOrdersQuery = e.target.value.trim().toLowerCase();
   renderTicketSearchResults();
@@ -3133,7 +3121,6 @@ function switchTicketStatus(direction) {
   select.value = statuses[(index + direction + statuses.length) % statuses.length];
   document.getElementById('ticketsOrdersSearch').value = '';
   ticketsOrdersQuery = '';
-  document.getElementById('ticketsOrdersScroll').classList.remove('expanded');
   renderTicketsLists();
 }
 document.getElementById('ticketsStatusPrev').addEventListener('click', () => switchTicketStatus(-1));
@@ -3148,7 +3135,6 @@ function renderTicketsLists() {
   document.getElementById('ticketsOrdersEmpty').classList.toggle('visible', visible.length === 0);
   document.getElementById('ticketsOrdersList').innerHTML = visible.map(ticketOrderRow).join('');
   renderTicketSearchResults();
-  setupScrollCapExpand('ticketsOrdersScroll', 'ticketsOrdersExpandBtn', 'ticketsOrdersList');
 }
 
 function openTicketQrModal(tickets) {
