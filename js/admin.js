@@ -47,16 +47,17 @@ function renderGrafanaLive(data) {
   const perf = data.performance24h || {};
   const duration = value => value == null ? 'אין נתונים' : `${(value / 1000).toFixed(2)} שנ׳`;
   const spend = data.spend || {};
-  const spendTotal = [spend.vercelUsd, spend.supabaseUsd, spend.grafanaUsd].every(Number.isFinite)
-    ? spend.vercelUsd + spend.supabaseUsd + spend.grafanaUsd : null;
-  document.getElementById('grafanaPerformanceCards').innerHTML = [
+  const spendParts = [spend.vercelUsd, spend.grafanaUsd].filter(Number.isFinite);
+  const spendTotal = spendParts.length ? spendParts.reduce((sum, value) => sum + value, 0) : null;
+  const metricCards = [
     ['זמן טעינה ממוצע', duration(perf.avgLoadMs), 'LCP ממוצע ב־24 שעות (טעינת התוכן העיקרי)'],
-    ['זמן תגובה ממוצע', perf.avgResponseMs == null ? 'אין נתונים' : `${Math.round(perf.avgResponseMs)} מ״ש`, 'קריאות API מהדפדפן ב־24 שעות'],
-    ['הוצאות החודש עד כה', spendTotal == null ? 'אין נתונים מלאים' : `$${spendTotal.toFixed(2)}`, 'Vercel + Supabase + Grafana'],
-    ['Vercel', spend.vercelUsd == null ? 'אין נתונים' : `$${spend.vercelUsd.toFixed(2)}`, 'חיוב החודש אחרי הקרדיט'],
-    ['Supabase', '$0.00', 'תוכנית Free — ללא חיוב יתר'],
-    ['Grafana', spend.grafanaUsd == null ? 'אין נתונים' : `$${spend.grafanaUsd.toFixed(2)}`, 'חריגה מחויבת החודש']
-  ].map(([label, value, detail]) => `<article class="admin-live-card admin-performance-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`).join('');
+    ['זמן תגובה ממוצע', perf.avgResponseMs == null ? 'אין נתונים' : `${Math.round(perf.avgResponseMs)} מ״ש`, 'קריאות API מהדפדפן ב־24 שעות']
+  ];
+  if (spendTotal != null) metricCards.push(['הוצאות מדווחות החודש', `$${spendTotal.toFixed(2)}`, 'Vercel חיוב בפועל + Grafana חריגה; Supabase Free לא מחויבת לפי שימוש']);
+  if (Number.isFinite(spend.vercelUsd)) metricCards.push(['Vercel', `$${spend.vercelUsd.toFixed(2)}`, 'חיוב החודש אחרי הקרדיט']);
+  if (Number.isFinite(spend.grafanaUsd)) metricCards.push(['Grafana', `$${spend.grafanaUsd.toFixed(2)}`, 'חריגה מחויבת החודש']);
+  document.getElementById('grafanaPerformanceCards').innerHTML = metricCards
+    .map(([label, value, detail]) => `<article class="admin-live-card admin-performance-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`).join('');
   const points = data.uptime24h || [];
   const chart = document.getElementById('grafanaUptimeChart');
   if (!points.length) { chart.textContent = 'אין עדיין נתוני זמינות לטווח הזה.'; }
