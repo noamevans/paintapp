@@ -1611,6 +1611,7 @@ body {
 /* Wide-screen workspace layouts. These rules start above tablet width so phones keep
    their existing single-column flow. */
 @media (min-width: 1000px) {
+  #homePage:not(.active) { display: none; }
   .dash-main { max-width: 1440px; padding-inline: 32px; }
   #jobsPage #ongoingJobsList,
   #jobsPage #jobsList,
@@ -1622,15 +1623,15 @@ body {
   #staffList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   #expensesList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   #ticketsPendingList, #ticketsApprovedList { display: flex; flex-direction: column; }
-  #homePage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: "rem-head sched-head" "reminders calendar" "task-head calendar" "tasks calendar" "finance-head finance-head" "finance finance"; gap: 0 22px; align-items: start; }
-  #homePage > .page-head:nth-child(1) { grid-area: rem-head; }
-  #homePage > .dash-section:nth-child(2) { grid-area: reminders; }
-  #homePage > .page-head:nth-child(3) { grid-area: task-head; }
-  #homePage > .dash-section:nth-child(4) { grid-area: tasks; }
-  #homePage > .page-head:nth-child(5) { grid-area: sched-head; }
-  #homePage > .dash-section:nth-child(6) { grid-area: calendar; margin-bottom: 22px; }
-  #homePage > .page-head:nth-child(7) { grid-area: finance-head; }
-  #homePage > .dash-section:nth-child(8) { grid-area: finance; }
+  #homePage.active { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: "work calendar" "finance-head finance-head" "finance finance"; gap: 0 22px; align-items: stretch; }
+  #homePage > .home-work-column { grid-area: work; display: grid; grid-template-rows: 1fr 1fr; gap: 14px; min-height: 100%; }
+  #homePage > .home-calendar-column { grid-area: calendar; display: flex; flex-direction: column; min-width: 0; }
+  #homePage > #homeFinanceHead { grid-area: finance-head; }
+  #homePage > #homeFinanceCard { grid-area: finance; }
+  .home-work-panel { display: flex; flex-direction: column; min-height: 0; }
+  .home-work-panel .page-head { margin: 0 0 8px; }
+  .home-work-panel .dash-section { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .home-calendar-column > .dash-section { flex: 1 1 auto; }
 }
 @media (min-width: 1500px) {
   #jobsPage #ongoingJobsList,
