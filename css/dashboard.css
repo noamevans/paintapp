@@ -1620,11 +1620,17 @@ body {
   .dash-main { margin-inline-end: 88px; padding-bottom: 28px; }
   #ticketsPage.active { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"head head" "summary orders" "checkhead checkhead" "check check"; align-items:stretch; gap:0 20px; }
   #ticketsPage > .tickets-page-head { grid-area:head; }
-  #ticketsPage > .tickets-summary-column { grid-area:summary; min-width:0; min-height:min(76vh, 900px); display:grid; grid-template-rows:1fr 1fr; gap:14px; }
+  #ticketsPage > .tickets-summary-column { grid-area:summary; min-width:0; min-height:min(76vh, 900px); display:grid; grid-template-rows:auto minmax(0,1fr); gap:14px; }
   #ticketsPage > .tickets-orders-section { grid-area:orders; min-width:0; height:min(76vh, 900px); min-height:560px; display:flex; flex-direction:column; }
   #ticketsPage > .page-head:not(.tickets-page-head) { grid-area:checkhead; }
   #ticketsPage > .dash-section:last-child { grid-area:check; }
   #ticketsPage .tickets-summary-column .dash-section { margin:0; min-height:0; }
+  #ticketsPage .tickets-summary-column .dash-section:first-child { padding:10px 12px; }
+  #ticketsPage .event-picker { gap:9px; padding:0; background:transparent; }
+  #ticketsPage .event-picker-icon { width:32px; height:32px; border-radius:9px; }
+  #ticketsPage .event-picker-icon svg { width:17px; height:17px; }
+  #ticketsPage .event-picker-select { font-size:.92rem; }
+  #ticketsPage .event-picker-meta { font-size:.72rem; }
   #ticketsPage .tickets-summary-column .dash-section:last-child { display:flex; flex-direction:column; }
   #ticketsMiniDash { flex:0 0 auto; }
   #ticketExtendedStats { flex:1 1 auto; overflow:auto; }
