@@ -48,9 +48,16 @@
     });
     // Count a browser session until 30 minutes without activity. The state lives
     // per tab across page navigations; only completed idle sessions are reported.
+    function secureRandomHex(bytes) {
+      var arr = new Uint8Array(bytes);
+      window.crypto.getRandomValues(arr);
+      var hex = '';
+      for (var i = 0; i < arr.length; i++) hex += arr[i].toString(16).padStart(2, '0');
+      return hex;
+    }
     var tabId = sessionStorage.getItem('paintapp-faro-tab');
     if (!tabId) {
-      tabId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      tabId = secureRandomHex(16) + Date.now().toString(36);
       sessionStorage.setItem('paintapp-faro-tab', tabId);
     }
     var sessionKey = 'paintapp-faro-session:' + tabId;
