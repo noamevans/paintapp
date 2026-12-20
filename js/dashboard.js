@@ -3025,7 +3025,7 @@ document.getElementById('ticketsShowMoreBtn').addEventListener('click', () => {
 
 const GENDER_ROW_CLASS = { male: 'ticket-row-male', female: 'ticket-row-female' };
 
-function ticketOrderRow(o, { pending }) {
+function ticketOrderRow(o) {
   const avatar = o.buyerPhotoDataUrl
     ? `<img class="staff-avatar" style="width:40px;height:40px;object-fit:cover" src="${escapeHtml(o.buyerPhotoDataUrl)}" alt="">`
     : `<span class="staff-avatar" style="width:40px;height:40px;font-size:0.9rem">${escapeHtml((o.buyerName || '?').trim().charAt(0))}</span>`;
@@ -3034,11 +3034,12 @@ function ticketOrderRow(o, { pending }) {
   if (o.categoryName) subParts.push(escapeHtml(o.categoryName));
   if (o.couponCode) subParts.push(`קוד: ${escapeHtml(o.couponCode)}`);
   const genderClass = GENDER_ROW_CLASS[o.buyerGender] || '';
-  const actions = pending
+  const actions = o.status === 'pending'
     ? `<button type="button" class="icon-btn icon-btn-xs icon-btn-success" data-action="approve-order" title="אישור" aria-label="אישור">${ICONS.check}</button>
        <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="deny-order" title="דחייה" aria-label="דחייה">${ICONS.trash}</button>`
-    : `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת קוד" aria-label="הצגת קוד">${ICONS.ticket}</button>
-       ${o.status === 'confirmed' ? '' : `<button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="cancel-order" title="ביטול" aria-label="ביטול">${ICONS.trash}</button>`}`;
+    : o.status === 'confirmed'
+      ? `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת קוד" aria-label="הצגת קוד">${ICONS.ticket}</button>`
+      : '<span class="job-status-tag">נדחה</span>';
   return `
     <div class="done-job-row ticket-order-row ${genderClass}" data-id="${o.id}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
       <div style="display:flex;align-items:center;gap:10px;min-width:0">
@@ -3059,8 +3060,7 @@ function ticketOrderRow(o, { pending }) {
     </div>`;
 }
 
-let ticketsPendingQuery = '';
-let ticketsApprovedQuery = '';
+let ticketsOrdersQuery = '';
 
 function matchesOrderQuery(o, query) {
   if (!query) return true;
@@ -3079,41 +3079,30 @@ function setupScrollCapExpand(scrollId, btnId, listId) {
   if (!overflowing && !scrollEl.classList.contains('expanded')) scrollEl.classList.remove('expanded');
 }
 
-document.getElementById('ticketsPendingExpandBtn').addEventListener('click', () => {
-  const scrollEl = document.getElementById('ticketsPendingScroll');
+document.getElementById('ticketsOrdersExpandBtn').addEventListener('click', () => {
+  const scrollEl = document.getElementById('ticketsOrdersScroll');
   scrollEl.classList.toggle('expanded');
-  setupScrollCapExpand('ticketsPendingScroll', 'ticketsPendingExpandBtn', 'ticketsPendingList');
+  setupScrollCapExpand('ticketsOrdersScroll', 'ticketsOrdersExpandBtn', 'ticketsOrdersList');
 });
-document.getElementById('ticketsApprovedExpandBtn').addEventListener('click', () => {
-  const scrollEl = document.getElementById('ticketsApprovedScroll');
-  scrollEl.classList.toggle('expanded');
-  setupScrollCapExpand('ticketsApprovedScroll', 'ticketsApprovedExpandBtn', 'ticketsApprovedList');
-});
-document.getElementById('ticketsPendingSearch').addEventListener('input', (e) => {
-  ticketsPendingQuery = e.target.value.trim().toLowerCase();
+document.getElementById('ticketsOrdersSearch').addEventListener('input', (e) => {
+  ticketsOrdersQuery = e.target.value.trim().toLowerCase();
   renderTicketsLists();
 });
-document.getElementById('ticketsApprovedSearch').addEventListener('input', (e) => {
-  ticketsApprovedQuery = e.target.value.trim().toLowerCase();
+document.getElementById('ticketsStatusSelect').addEventListener('change', () => {
+  document.getElementById('ticketsOrdersSearch').value = '';
+  ticketsOrdersQuery = '';
+  document.getElementById('ticketsOrdersScroll').classList.remove('expanded');
   renderTicketsLists();
 });
 
 function renderTicketsLists() {
-  const pendingAll = ticketsData.orders.filter(o => o.status === 'pending');
-  const approvedAll = ticketsData.orders.filter(o => o.status === 'confirmed');
-  const pending = pendingAll.filter(o => matchesOrderQuery(o, ticketsPendingQuery));
-  const approved = approvedAll.filter(o => matchesOrderQuery(o, ticketsApprovedQuery));
-
-  document.getElementById('ticketsPendingCount').textContent = pendingAll.length;
-  document.getElementById('ticketsPendingEmpty').classList.toggle('visible', pending.length === 0);
-  document.getElementById('ticketsPendingList').innerHTML = pending.map(o => ticketOrderRow(o, { pending: true })).join('');
-
-  document.getElementById('ticketsApprovedCount').textContent = approvedAll.length;
-  document.getElementById('ticketsApprovedEmpty').classList.toggle('visible', approved.length === 0);
-  document.getElementById('ticketsApprovedList').innerHTML = approved.map(o => ticketOrderRow(o, { pending: false })).join('');
-
-  setupScrollCapExpand('ticketsPendingScroll', 'ticketsPendingExpandBtn', 'ticketsPendingList');
-  setupScrollCapExpand('ticketsApprovedScroll', 'ticketsApprovedExpandBtn', 'ticketsApprovedList');
+  const status = document.getElementById('ticketsStatusSelect').value;
+  const orders = ticketsData.orders.filter(o => o.status === status);
+  const visible = orders.filter(o => matchesOrderQuery(o, ticketsOrdersQuery));
+  document.getElementById('ticketsStatusCount').textContent = orders.length;
+  document.getElementById('ticketsOrdersEmpty').classList.toggle('visible', visible.length === 0);
+  document.getElementById('ticketsOrdersList').innerHTML = visible.map(ticketOrderRow).join('');
+  setupScrollCapExpand('ticketsOrdersScroll', 'ticketsOrdersExpandBtn', 'ticketsOrdersList');
 }
 
 function openTicketQrModal(tickets) {
@@ -3125,7 +3114,7 @@ function openTicketQrModal(tickets) {
   openModal('ticketQr');
 }
 
-document.getElementById('ticketsPendingList').addEventListener('click', async (e) => {
+document.getElementById('ticketsOrdersList').addEventListener('click', async (e) => {
   const row = e.target.closest('[data-id]');
   if (!row) return;
   const id = row.dataset.id;
@@ -3151,29 +3140,13 @@ document.getElementById('ticketsPendingList').addEventListener('click', async (e
       body: JSON.stringify({ status: 'denied' })
     });
     await refreshTicketsPage();
+    return;
   }
-});
-
-document.getElementById('ticketsApprovedList').addEventListener('click', async (e) => {
-  const row = e.target.closest('[data-id]');
-  if (!row) return;
-  const id = row.dataset.id;
-
   if (e.target.closest('[data-action="view-codes"]')) {
     const res = await fetch(`/api/tickets?orderId=${id}`);
     const data = await res.json();
     openTicketQrModal(data.tickets || []);
     return;
-  }
-  if (e.target.closest('[data-action="cancel-order"]')) {
-    const ok = await askConfirm('לבטל את הכרטיס? הקוד שהונפק לא יהיה תקף יותר.', { title: 'ביטול כרטיס', okLabel: 'ביטול הכרטיס', danger: true });
-    if (!ok) return;
-    await fetch(`/api/ticket-orders/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'cancelled' })
-    });
-    await refreshTicketsPage();
   }
 });
 
