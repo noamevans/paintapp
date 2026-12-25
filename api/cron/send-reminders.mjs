@@ -3,6 +3,7 @@ import { query } from '../_lib/db.js';
 import { traceJob } from '../_lib/telemetry.js';
 import { runPrivacyAudit } from '../_lib/privacy-audit.js';
 import { reportVercelUsage } from '../_lib/vercel-usage.js';
+import { processDue } from '../_lib/messaging/engine.js';
 import { setVapidDetails, sendNotification } from 'web-push';
 
 setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
@@ -190,6 +191,15 @@ export const POST = handleSchedule(() => traceJob('send-reminders', async () => 
       console.error('vercel usage report failed:', err.name);
       stats.vercelUsage = { failed: 1 };
     }
+  }
+
+  // Customer messages left over from a crash or waiting for a retry. A failure here (including
+  // tables that don't exist until scripts/migrate.js has run) must not fail the reminders.
+  try {
+    stats.messaging = await processDue();
+  } catch (err) {
+    if (err.code !== '42P01' && err.code !== '42703') console.error('messaging run failed:', err.code || err.name);
+    stats.messaging = { failed: 1 };
   }
 
   console.log(JSON.stringify(stats));

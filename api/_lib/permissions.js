@@ -25,4 +25,10 @@ function isAdmin(business) {
   return business.role === 'owner' || business.role === 'partner';
 }
 
-module.exports = { hasFullAccess, canEditBusiness, canManageShifts, isAdmin };
+// Customer conversations (api/_lib/messaging): workers don't see them.
+function canUseMessages(business) {
+  if (!business) return false;
+  return business.role === 'owner' || business.role === 'partner' || business.role === 'manager';
+}
+
+module.exports = { hasFullAccess, canEditBusiness, canManageShifts, isAdmin, canUseMessages };
