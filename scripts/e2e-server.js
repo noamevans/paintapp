@@ -22,7 +22,7 @@ const rewrites = require('../vercel.json').rewrites.map(({ source, destination }
 });
 
 // Serve only what the deployed site serves to browsers, never repo files such as .env.local.
-const PUBLIC_FILES = new Set(['/index.html', '/dashboard.html', '/admin.html', '/manifest.webmanifest', '/sw.js']);
+const PUBLIC_FILES = new Set(['/index.html', '/dashboard.html', '/admin.html', '/event-editor.html', '/manifest.webmanifest', '/sw.js']);
 const PUBLIC_DIRS = ['/css/', '/js/', '/assets/'];
 const isPublicPath = pathname => PUBLIC_FILES.has(pathname) ||
   (PUBLIC_DIRS.some(dir => pathname.startsWith(dir)) && !pathname.split('/').some(part => part.startsWith('.')));
@@ -117,7 +117,7 @@ async function serveApi(req, res, url) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/e/')) {
       await serveApi(req, res, url);
       return;
     }

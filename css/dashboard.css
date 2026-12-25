@@ -730,7 +730,7 @@ button.job-card-title { cursor: pointer; }
 .event-detail-edit-btn { flex-shrink: 0; }
 .event-detail-edit-btn svg { width: 16px; height: 16px; }
 .event-detail-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 10px; }
-.event-detail-desc { font-size: 0.88rem; color: var(--ink-soft); margin: 0 0 4px; }
+.event-detail-desc { white-space: pre-line; font-size: 0.88rem; color: var(--ink-soft); margin: 0 0 4px; }
 .event-detail-desc[hidden] { display: none; }
 
 /* ---------- Artist lineup (added/removed like quote lines) ---------- */
@@ -761,7 +761,7 @@ button.job-card-title { cursor: pointer; }
 .artist-line-avatar-btn:hover { border-color: var(--teal); color: var(--teal); }
 .artist-line-avatar-placeholder svg { width: 18px; height: 18px; }
 .artist-line-avatar-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.artist-line-name {
+.artist-line-name, .artist-line-note {
   flex: 1 1 auto;
   min-width: 0;
   font-family: inherit;
@@ -1254,3 +1254,26 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .page.entering .job-card:nth-child(n+3) { animation-delay: 0.12s; }
 @keyframes arrive { from { opacity: 0; transform: translateY(16px); } }
 .paint-drop { position: fixed; z-index: 500; border-radius: 50%; pointer-events: none; }
+
+/* ---------- Events: creating one with its page, and the page's box in "manage event" ---------- */
+.review-artist { display: grid; grid-template-columns: minmax(0, 1fr) 104px auto; gap: 8px; align-items: center; padding: 10px; border: 1.5px solid var(--line); border-radius: 12px; }
+.review-artist [data-note] { grid-column: 1 / 3; }
+.review-artist input { min-width: 0; width: 100%; }
+#eventWizardForm .upload-dropzone-preview img { height: 150px; }
+#eventReviewForm .review-logo { display: flex; align-items: center; gap: 10px; }
+.review-logo input { width: 22px; height: 22px; flex-shrink: 0; }
+.review-logo img { height: 48px; max-width: 120px; margin-inline-start: auto; object-fit: contain; }
+.event-page-box { padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: color-mix(in srgb, var(--teal) 7%, transparent); }
+.event-page-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.event-page-head h4 { margin: 0; }
+.event-page-link { display: flex; align-items: center; min-height: 44px; color: var(--teal); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.event-page-actions { display: flex; margin: 4px 0 10px; border-block: 1px solid var(--line); }
+.artist-saved-who { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.artist-saved-note { font-size: 0.82rem; color: var(--ink-soft); }
+.artist-line-note { flex: none; }
+#eventReviewForm [dir="auto"], .artist-line-row [dir="auto"] { text-align: right; }
+.order-detail-name { font-size: 1.2rem; }
+.order-detail { margin: 8px 0 18px; }
+.order-detail > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.order-detail dt { color: var(--ink-soft); }
+.order-detail dd { font-weight: 600; text-align: end; overflow-wrap: anywhere; }

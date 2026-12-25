@@ -1,0 +1,191 @@
+const jwt = require('jsonwebtoken');
+const { Pool } = require('pg');
+const { assertDisposableDatabase } = require('../support/test-database');
+
+assertDisposableDatabase();
+process.env.SESSION_SECRET ||= 'event-pages-integration-session-secret';
+delete process.env.ANTHROPIC_API_KEY; // never call the paid service from a test
+const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
+const staffHandler = require('../../api/staff');
+const jobsHandler = require('../../api/jobs');
+const { forgetOldBuyerIds } = require('../../api/_lib/buyer-data');
+
+const ids = n => `5${n}000000-0000-4000-8000-0000000000e1`;
+const mine = { user: ids(1), business: ids(2) };
+const other = { user: ids(3), business: ids(4) };
+const worker = ids(5);
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+async function invoke(endpoint, { method = 'GET', body, query = {}, user, headers = {} } = {}) {
+  const cookie = user ? { cookie: `session=${jwt.sign({ userId: user }, process.env.SESSION_SECRET)}` } : {};
+  const res = {
+    statusCode: 200, headers: {},
+    setHeader(name, value) { this.headers[name] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; },
+    send(value) { this.body = value; return this; },
+    end() { return this; }
+  };
+  await endpoint({ method, body, query, headers: { ...cookie, ...headers } }, res);
+  return res;
+}
+const call = (resource, options = {}) => invoke(staffHandler, { ...options, query: { resource, ...options.query } });
+
+async function clean() {
+  const businesses = [mine.business, other.business];
+  await pool.query('delete from tickets where order_id in (select id from ticket_orders where business_id = any($1))', [businesses]);
+  for (const table of ['ticket_orders', 'ticket_categories', 'coupons', 'event_artists', 'event_pages', 'jobs', 'business_members']) {
+    await pool.query(`delete from ${table} where business_id = any($1)`, [businesses]);
+  }
+  await pool.query('delete from businesses where id = any($1)', [businesses]);
+  await pool.query('delete from users where id = any($1)', [[mine.user, other.user, worker]]);
+}
+
+beforeAll(async () => {
+  await clean();
+  for (const [i, who] of [mine, other].entries()) {
+    await pool.query('insert into users (id, google_sub, email) values ($1, $2, $3)', [who.user, `event-pages-${i}`, `e${i}@example.test`]);
+    await pool.query("insert into businesses (id, owner_user_id, name, business_type) values ($1, $2, 'Pages', 'event_production')", [who.business, who.user]);
+    await pool.query("insert into business_members (business_id, user_id, role) values ($1, $2, 'owner')", [who.business, who.user]);
+  }
+  await pool.query("insert into users (id, google_sub, email) values ($1, 'event-pages-worker', 'w@example.test')", [worker]);
+  await pool.query("insert into business_members (business_id, user_id, role) values ($1, $2, 'worker')", [mine.business, worker]);
+});
+afterAll(async () => { await clean(); await pool.end(); });
+
+const event = (over = {}) => ({
+  title: 'SYCHO', date: '2099-09-04', slug: 'sycho', producerName: 'Sycho', flyerDataUrl: PNG, coverDataUrl: PNG,
+  rounds: [{ name: 'First', priceCents: 18000, quantity: 2 }, { name: 'Closed', priceCents: 1, quantity: 5, salesEnd: '2020-01-01' }],
+  artists: [{ name: 'Shimshi', note: 'Sycho family' }], details: { endDate: '2099-09-05', minAge: 18, rules: 'Bring ID' }, ...over
+});
+const buyer = (slug, round, over = {}) => ({
+  slug, ticketCategoryId: round, buyerName: 'Dana Levi', buyerPhone: '052-1234567', buyerEmail: 'dana@example.com', buyerAge: '27',
+  buyerInstagram: '@dana', buyerGender: 'female', idNumber: '123456782', rulesAccepted: true, website: '', ...over
+});
+async function newEvent({ publish = true, ...over } = {}) {
+  const created = await call('event-pages', { method: 'POST', user: mine.user, body: event(over) });
+  expect(created.statusCode).toBe(200);
+  const { jobId } = created.body;
+  const saved = await call('event-pages', { method: 'PUT', user: mine.user, query: { jobId }, body: publish ? { published: true } : {} });
+  return { jobId, ...saved.body.page };
+}
+const orders = jobId => pool.query('select * from ticket_orders where job_id = $1 order by created_at', [jobId]).then(r => r.rows);
+
+describe('event pages with Postgres', () => {
+  it('creates the event, rounds, artists and page together, or nothing at all', async () => {
+    const page = await newEvent({ publish: false });
+    expect(page.slug).toMatch(/^sycho-\d{4}$/);
+    expect(page.published).toBe(false);
+    expect(page.event.endDate).toBe('2099-09-05');
+    expect(page.rounds.map(r => [r.name, r.state])).toEqual([['First', 'open'], ['Closed', 'ended']]);
+    expect(page.artists[0].note).toBe('Sycho family');
+    const count = () => pool.query('select count(*)::int as n from jobs where business_id = $1', [mine.business]).then(r => r.rows[0].n);
+    const before = await count();
+    expect((await call('event-pages', { method: 'POST', user: mine.user, body: event({ date: 'soon' }) })).statusCode).toBe(400);
+    expect((await call('event-pages', { method: 'POST', user: mine.user, body: event({ flyerDataUrl: 'data:image/svg+xml;base64,AAAA' }) })).statusCode).toBe(400);
+    expect((await call('event-pages', { method: 'POST', user: worker, body: event() })).statusCode).toBe(403);
+    expect(await count()).toBe(before);
+    expect((await call('event-pages', { user: mine.user })).body.rules).toBe('Bring ID');
+    expect((await call('event-pages', { user: other.user })).body.rules).toBe('');
+  });
+
+  it('shows a draft only to its own team, and anyone a published page', async () => {
+    const page = await newEvent({ publish: false });
+    const query = { slug: page.slug };
+    for (const user of [undefined, other.user]) {
+      expect((await call('event-site', { query, user })).statusCode).toBe(404);
+      expect((await call('event-image', { query: { ...query, kind: 'flyer' }, user })).statusCode).toBe(404);
+    }
+    expect((await call('event-site', { query, user: worker })).statusCode).toBe(200);
+    expect((await call('event-orders', { method: 'POST', body: buyer(page.slug, page.rounds[0].id) })).statusCode).toBe(404);
+    await call('event-pages', { method: 'PUT', user: mine.user, query: { jobId: page.jobId }, body: { published: true } });
+    const site = await call('event-site', { query });
+    expect(site.statusCode).toBe(200);
+    expect(site.body).toContain('SYCHO');
+    expect((await call('event-image', { query: { ...query, kind: 'flyer' } })).headers['Content-Type']).toBe('image/png');
+    expect((await call('event-image', { query: { ...query, kind: 'constructor' } })).statusCode).toBe(404);
+    expect((await call('event-site', { query: { slug: "x' or 1=1" } })).statusCode).toBe(404);
+  });
+
+  it("answers 404 for another business's event and changes nothing", async () => {
+    const page = await newEvent();
+    const query = { jobId: page.jobId };
+    expect((await call('event-pages', { user: other.user, query })).body.page).toBe(null);
+    expect((await call('event-pages', { method: 'PUT', user: other.user, query, body: { title: 'Taken', published: false } })).statusCode).toBe(404);
+    expect((await call('event-pages', { method: 'PUT', user: worker, query, body: { title: 'Taken' } })).statusCode).toBe(403);
+    const key = (await call('event-orders', { method: 'POST', body: buyer(page.slug, page.rounds[0].id) })).body.key;
+    const [order] = await orders(page.jobId);
+    expect((await call('orders', { user: other.user, query: { id: order.id } })).statusCode).toBe(404);
+    expect((await call('orders', { user: worker, query: { id: order.id } })).statusCode).toBe(403);
+    const mineAgain = (await call('event-pages', { user: mine.user, query })).body.page;
+    expect([mineAgain.event.title, mineAgain.published]).toEqual(['SYCHO', true]);
+    const seen = (await call('orders', { user: mine.user, query: { id: order.id } })).body.order;
+    expect(seen.buyerIdNumber).toBe('123456782');
+    expect(seen.ticketPath).toBe(`/e/${page.slug}#ticket=${key}`);
+  });
+
+  it('takes an order, keeps the ID encrypted, and shows the ticket only once approved', async () => {
+    const page = await newEvent();
+    const sent = await call('event-orders', { method: 'POST', body: buyer(page.slug, page.rounds[0].id) });
+    expect(sent.statusCode).toBe(200);
+    const [row] = await orders(page.jobId);
+    expect([row.status, row.gross_amount_cents, row.quantity]).toEqual(['pending', 18000, 1]);
+    expect(JSON.stringify(row)).not.toContain('123456782');
+    const headers = { 'x-ticket-key': sent.body.key };
+    const pending = (await call('event-orders', { headers })).body.order;
+    expect([pending.status, pending.tickets.length, pending.id]).toEqual(['pending', 0, undefined]);
+    expect((await call('event-orders', { headers: { 'x-ticket-key': 'x'.repeat(32) } })).statusCode).toBe(404);
+    expect((await call('event-orders')).statusCode).toBe(404);
+    await call('orders', { method: 'PATCH', user: mine.user, query: { id: row.id }, body: { status: 'confirmed' } });
+    const approved = (await call('event-orders', { headers })).body.order;
+    expect(approved.tickets).toHaveLength(1);
+    expect(approved.tickets[0].qrDataUrl).toMatch(/^data:image\/png/);
+    await call('orders', { method: 'PATCH', user: mine.user, query: { id: row.id }, body: { status: 'cancelled' } });
+    expect((await call('event-orders', { headers })).body.order.tickets).toHaveLength(0);
+  });
+
+  it('refuses bad details, closed rounds, a second order and more than there are', async () => {
+    const page = await newEvent();
+    const [open, closed] = page.rounds;
+    const send = (over, round = open.id) => call('event-orders', { method: 'POST', body: buyer(page.slug, round, over) });
+    for (const wrong of [{ idNumber: '123456789' }, { buyerAge: '17' }, { buyerAge: 'x' }, { buyerEmail: 'dana' }, { buyerPhone: '12' }, { buyerGender: 'x' }, { buyerInstagram: 'https://evil.test/x' }, { rulesAccepted: false }, { website: 'spam' }, { couponCode: 'NOPE' }, { buyerName: { a: 1 } }]) {
+      expect((await send(wrong)).statusCode).toBe(400);
+    }
+    expect((await send({}, closed.id)).statusCode).toBe(409);
+    expect((await send({}, other.business)).statusCode).toBe(404);
+    expect(await orders(page.jobId)).toHaveLength(0);
+    // The same person twice at the same moment: one order.
+    const twice = await Promise.all([send({}), send({})]);
+    expect(twice.map(r => r.statusCode).sort()).toEqual([200, 409]);
+    // One place left, two people.
+    const last = await Promise.all([send({ idNumber: 'AB12345', passport: true }), send({ idNumber: 'CD12345', passport: true })]);
+    expect(last.map(r => r.statusCode).sort()).toEqual([200, 409]);
+    expect(await orders(page.jobId)).toHaveLength(2);
+  });
+
+  it('keeps addresses unique, forgets old ID numbers, and goes away with its event', async () => {
+    const [one, two] = [await newEvent(), await newEvent()];
+    expect((await call('event-pages', { method: 'PUT', user: mine.user, query: { jobId: two.jobId }, body: { slug: one.slug } })).statusCode).toBe(409);
+    expect((await call('event-pages', { method: 'PUT', user: mine.user, query: { jobId: two.jobId }, body: { slug: '../x' } })).statusCode).toBe(400);
+    await call('event-orders', { method: 'POST', body: buyer(one.slug, one.rounds[0].id) });
+    await forgetOldBuyerIds();
+    expect((await orders(one.jobId))[0].buyer_id_encrypted).not.toBe(null);
+    await pool.query("update jobs set date = '2020-01-01' where id = $1", [one.jobId]);
+    await forgetOldBuyerIds();
+    const [kept] = await orders(one.jobId);
+    expect([kept.buyer_id_encrypted, kept.buyer_id_fingerprint, kept.buyer_name]).toEqual([null, null, 'Dana Levi']);
+    expect((await invoke(jobsHandler, { method: 'DELETE', user: mine.user, query: { id: one.jobId } })).statusCode).toBe(200);
+    expect((await call('event-site', { query: { slug: one.slug } })).statusCode).toBe(404);
+  });
+
+  it('gives an older event a page, and says when flyer reading is off', async () => {
+    const { rows: [job] } = await pool.query("insert into jobs (business_id, title, date) values ($1, 'ישן', '2099-01-01') returning id", [mine.business]);
+    expect((await call('event-pages', { user: mine.user, query: { jobId: job.id } })).body.page).toBe(null);
+    const made = await call('event-pages', { method: 'PUT', user: mine.user, query: { jobId: job.id }, body: {} });
+    expect(made.body.page.slug).toMatch(/^event-\d{4}$/);
+    const read = await call('flyer-reader', { method: 'POST', user: mine.user, body: { flyerDataUrl: PNG } });
+    expect(read.body).toEqual({ reading: null, reason: 'off' });
+    expect((await call('flyer-reader', { method: 'POST', user: worker, body: { flyerDataUrl: PNG } })).statusCode).toBe(403);
+    expect((await call('flyer-reader', { method: 'POST', body: { flyerDataUrl: PNG } })).statusCode).toBe(401);
+  });
+});

@@ -164,7 +164,12 @@ const REWRITTEN_ROUTES = {
     guests: '/api/ticket-guests',
     summary: '/api/ticket-summary',
     coupons: '/api/coupons',
-    artists: '/api/event-artists'
+    artists: '/api/event-artists',
+    'event-pages': '/api/event-pages',
+    'flyer-reader': '/api/flyer-reader',
+    'event-orders': '/api/event-orders',
+    'event-image': '/api/event-image',
+    'event-site': '/e/:slug'
   },
   business: {
     'admin-overview': '/api/admin-overview',

@@ -47,6 +47,14 @@ project is; this file covers the rules that aren't obvious from the code.
 - The inbox screen is `js/inbox.js`. Try it with the test channel ("הודעת בדיקה", owners and partners),
   which goes through the same signed-webhook path as a real platform.
 
+## Event pages
+- `js/event-render.js` runs on the server and in the browser: no DOM, no network. Everything a producer types goes through
+  `esc()`, and every design value through `cleanDesign()`, because those end up in CSS.
+- Colors on the page come from `colorsFor()`, which keeps text readable on any flyer's colors. Don't use a palette color directly.
+- Buyers' routes (`PUBLIC_RESOURCES` in `api/_lib/event-pages.js`) have no session. A draft answers 404 to everyone outside the business.
+- The buyer's ticket key travels only in the link's `#fragment` and the `X-Ticket-Key` header, never in a path or query.
+- ID numbers are stored only through `hideBuyerId()`, never listed, logged or put in a span; reading one is a logged event.
+
 ## Privacy and secrets
 - **Never commit secrets** (`.env*`, tokens). Configuration lives in Vercel env vars.
 - **URLs are sent to Grafana**, so don't put secrets or personal data (tokens, email, phone)

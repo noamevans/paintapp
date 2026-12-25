@@ -590,15 +590,6 @@
       <label>צוות משויך (לא חובה)
         <div class="staff-check-list" id="jobStaffChecks"></div>
       </label>
-
-      <div id="jobRoundsSection" hidden>
-        <div class="quote-lines-head">
-          <h4>סבבי כרטיסים (לא חובה)</h4>
-        </div>
-        <div class="round-lines" id="jobRoundLines"></div>
-        <button type="button" id="addJobRoundLine" class="quote-line-add">הוספת סבב</button>
-      </div>
-
       <button type="submit" class="btn btn-primary btn-full" id="jobSubmitBtn">שמירת פרויקט</button>
     </form>
   </div>
@@ -963,7 +954,9 @@
         <button type="button" class="icon-btn event-detail-edit-btn" data-action="edit-event" title="עריכת פרטי האירוע" aria-label="עריכת פרטי האירוע"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg></button>
       </div>
       <div class="event-detail-meta" id="eventDetailMeta"></div>
-      <p class="event-detail-desc" id="eventDetailDesc" hidden></p>
+      <p class="event-detail-desc" dir="auto" id="eventDetailDesc" hidden></p>
+
+      <div class="event-detail-section event-page-box" id="eventPageBox"></div>
 
       <div class="event-detail-section">
         <div class="quote-lines-head"><h4>אמנים</h4></div>
@@ -991,6 +984,83 @@
     <div class="event-detail-foot">
       <button type="button" class="btn btn-primary btn-full" id="saveArtistsBtn">שמירת שינויים</button>
     </div>
+  </div>
+
+  <div class="modal" id="eventWizardModal">
+    <div class="modal-head">
+      <h3>אירוע חדש</h3>
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+    </div>
+    <form class="contact-form" id="eventWizardForm">
+      <label>שם ההפקה <input type="text" name="producerName" maxlength="100" required></label>
+      <label class="upload-dropzone">
+          <span class="upload-dropzone-label-text">לוגו</span>
+          <input type="file" accept="image/*" id="wizardLogoInput" class="upload-dropzone-input">
+          <span class="upload-dropzone-placeholder" id="wizardLogoPlaceholder"><span>בחירת לוגו</span></span>
+          <span class="upload-dropzone-preview" id="wizardLogoPreview" hidden>
+            <img id="wizardLogoImg" alt="הלוגו שנבחר">
+            <button type="button" class="upload-dropzone-remove" id="wizardLogoRemove" aria-label="הסרת התמונה" title="הסרת התמונה">✕</button>
+          </span>
+        </label>
+        <label class="upload-dropzone">
+          <span class="upload-dropzone-label-text">פלייר האירוע (לא חובה)</span>
+          <input type="file" accept="image/*" id="wizardFlyerInput" class="upload-dropzone-input">
+          <span class="upload-dropzone-placeholder" id="wizardFlyerPlaceholder"><span>בחירת פלייר. נקרא ממנו את הפרטים ונעצב לפיו את הדף</span></span>
+          <span class="upload-dropzone-preview" id="wizardFlyerPreview" hidden>
+            <img id="wizardFlyerImg" alt="הפלייר שנבחר">
+            <button type="button" class="upload-dropzone-remove" id="wizardFlyerRemove" aria-label="הסרת התמונה" title="הסרת התמונה">✕</button>
+          </span>
+        </label>
+      <div id="wizardRoundsSection">
+        <div class="quote-lines-head"><h4>סבבי כרטיסים</h4></div>
+        <div class="round-lines" id="wizardRounds"></div>
+        <button type="button" id="wizardAddRound" class="quote-line-add">הוספת סבב</button>
+      </div>
+      <p class="form-note" id="wizardReading" role="status" hidden>קוראים את הפלייר. זה לוקח עד חצי דקה.</p>
+      <button type="submit" class="btn btn-primary btn-full" id="wizardNext">המשך</button>
+    </form>
+  </div>
+
+  <div class="modal" id="eventReviewModal">
+    <div class="modal-head">
+      <h3>בדיקת הפרטים</h3>
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+    </div>
+    <form class="contact-form" id="eventReviewForm">
+      <p class="form-note" id="reviewNote"></p>
+      <label>שם האירוע <input type="text" name="title" dir="auto" maxlength="120" required></label>
+      <div class="form-row">
+        <label>תאריך <span class="date-field-wrap"><input type="text" name="date" class="date-field" placeholder="בחרו תאריך" readonly inputmode="none"></span></label>
+        <label>יום אחרון (לא חובה) <span class="date-field-wrap"><input type="text" name="endDate" class="date-field" placeholder="אם נמשך יותר מיום" readonly inputmode="none"></span></label>
+      </div>
+      <div class="form-row">
+        <label>התחלה <input type="time" name="time"></label>
+        <label>סיום <input type="time" name="endTime"></label>
+      </div>
+      <label>מקום <input type="text" name="location" maxlength="200" placeholder="שם המקום, רחוב ועיר"></label>
+      <div>
+        <div class="quote-lines-head"><h4>אמנים</h4></div>
+        <div class="round-lines" id="reviewArtists"></div>
+        <button type="button" id="reviewAddArtist" class="quote-line-add">הוספת אמן</button>
+      </div>
+      <label>שורת משנה <input type="text" name="tagline" dir="auto" maxlength="160" placeholder="לדוגמה: מסיבת טכנו על הגג"></label>
+      <label>תיאור <textarea name="description" dir="auto" rows="6" maxlength="4000" placeholder="פסקה או שתיים על האירוע"></textarea></label>
+      <label>כותרת לחלק נוסף (לא חובה) <input type="text" name="extraTitle" dir="auto" maxlength="80" placeholder="לדוגמה: דוכנים"></label>
+      <label>טקסט לחלק הנוסף <textarea name="extraText" dir="auto" rows="3" maxlength="4000" placeholder="אוכל, שתייה, יד שנייה, אומנות"></textarea></label>
+      <label>גיל מינימלי <input type="number" name="minAge" min="0" max="99" inputmode="numeric" placeholder="ללא הגבלה"></label>
+      <label>תקנון האירוע <textarea name="rules" dir="auto" rows="5" maxlength="12000" placeholder="יופיע באותיות קטנות בתחתית הדף, והקונים יאשרו אותו בהזמנה"></textarea></label>
+      <label class="review-logo" id="reviewLogo" hidden><input type="checkbox" id="reviewLogoUse"> <span>להשתמש בלוגו שמצאנו בפלייר</span> <img id="reviewLogoImg" alt="הלוגו שנמצא בפלייר"></label>
+      <button type="submit" class="btn btn-primary btn-full" id="reviewSave">יצירת האירוע והדף</button>
+      <button type="button" class="btn btn-ghost btn-full" id="reviewBack">חזרה</button>
+    </form>
+  </div>
+
+  <div class="modal" id="orderDetailModal">
+    <div class="modal-head">
+      <h3>פרטי ההזמנה</h3>
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+    </div>
+    <div id="orderDetailBody"></div>
   </div>
 
   <div class="modal" id="ticketCategoryModal">
@@ -1140,6 +1210,8 @@
 <script src="js/motion.js" defer></script>
 <script src="js/dashboard.js" defer></script>
 <script src="js/inbox.js" defer></script>
+<script src="js/flyer.js" defer></script>
+<script src="js/event-wizard.js" defer></script>
 <script src="js/gestures.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>עיצוב דף האירוע | מאנג׳ר</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/dashboard-favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/event-editor.css">
+</head>
+<body class="editor">
+<header class="editor-top">
+  <a class="btn btn-ghost btn-sm" href="dashboard.html">חזרה לאפליקציה</a>
+  <h1 id="editorTitle">עיצוב הדף</h1>
+  <div class="segmented" id="editorView" role="group" aria-label="גודל התצוגה">
+    <button type="button" data-view="pc" aria-pressed="true">מחשב</button>
+    <button type="button" data-view="phone" aria-pressed="false">טלפון</button>
+  </div>
+  <span class="editor-status" id="editorStatus" role="status"></span>
+  <button type="button" class="btn btn-primary btn-sm" id="editorSave" disabled>שמירה</button>
+</header>
+<p class="editor-message" id="editorMessage">טוענים את הדף</p>
+<main class="editor-main" id="editorMain" hidden>
+  <form class="editor-panel contact-form" id="editorForm" novalidate>
+    <section>
+      <h2>עיצוב</h2>
+      <fieldset><legend>תבנית</legend><div class="segmented" data-choice="template"></div></fieldset>
+      <div class="art-cuts" id="editorArt">
+        <label>עד איפה הפתיחה מהפלייר <input type="range" name="heroBottom" min="0.08" max="1" step="0.005"></label>
+        <label>מאיפה הסיום מהפלייר (עד הסוף = בלי) <input type="range" name="footTop" min="0.3" max="1" step="0.005"></label>
+        <label class="art-check"><input type="checkbox" name="hasTitle"> שם האירוע כבר כתוב בפתיחה</label>
+      </div>
+      <fieldset><legend>צבעים</legend><div class="segmented" data-choice="theme"></div></fieldset>
+      <fieldset><legend>יישור</legend><div class="segmented" data-choice="align"></div></fieldset>
+      <div class="swatches" id="editorPalette">
+        <label><input type="color" name="bg"> רקע</label>
+        <label><input type="color" name="text"> טקסט</label>
+        <label><input type="color" name="accent"> כפתורים ושמות</label>
+        <label><input type="color" name="accent2"> הדגשות</label>
+      </div>
+      <p class="form-note">אם צבע קשה לקריאה על הרקע, הדף מתאים אותו לבד.</p>
+      <button type="button" class="link-btn" id="editorFromFlyer">לקחת שוב את הצבעים מהפלייר</button>
+      <label>גופן הכותרות <select name="font"></select></label>
+      <label>גופן שמות האמנים <select name="namesFont"></select></label>
+      <fieldset><legend>אפקט לכותרות ולשמות</legend><div class="segmented" data-choice="effect"></div></fieldset>
+      <fieldset><legend>פינות</legend><div class="segmented" data-choice="shape"></div></fieldset>
+      <fieldset><legend>רקע</legend><div class="segmented" data-choice="texture"></div></fieldset>
+    </section>
+    <section>
+      <h2>חלקי הדף</h2>
+      <ul class="part-list" id="editorSections"></ul>
+    </section>
+    <section>
+      <h2>תוכן</h2>
+      <label>שם האירוע <input type="text" name="title" dir="auto" maxlength="120"></label>
+      <label>שורת משנה <input type="text" name="tagline" dir="auto" maxlength="160"></label>
+      <label>תיאור <textarea name="description" dir="auto" rows="7" maxlength="4000"></textarea></label>
+      <label>כותרת החלק הנוסף <input type="text" name="extraTitle" dir="auto" maxlength="80" placeholder="דוכנים"></label>
+      <label>טקסט החלק הנוסף <textarea name="extraText" dir="auto" rows="4" maxlength="4000"></textarea></label>
+      <label>תקנון, באותיות קטנות בתחתית הדף <textarea name="rules" dir="auto" rows="8" maxlength="12000"></textarea></label>
+      <label>שם ההפקה <input type="text" name="producerName" dir="auto" maxlength="100"></label>
+      <label>טלפון לשאלות (לא חובה) <input type="tel" name="contactPhone" dir="ltr" maxlength="30"></label>
+      <label>גיל מינימלי <input type="number" name="minAge" min="0" max="99" placeholder="ללא הגבלה"></label>
+      <p class="form-note">תאריך, מקום, אמנים וסבבי כרטיסים משנים במסך ניהול האירוע.</p>
+    </section>
+    <section>
+      <h2>תמונות</h2>
+      <div class="image-row"><img id="editorLogo" alt="הלוגו" hidden><span>לוגו</span><label class="btn btn-ghost btn-sm">החלפה<input type="file" accept="image/*" id="editorLogoInput" class="upload-dropzone-input"></label><button type="button" class="link-btn" id="editorLogoRemove">הסרה</button></div>
+      <div class="image-row"><img id="editorFlyer" alt="הפלייר" hidden><span>פלייר</span><label class="btn btn-ghost btn-sm">החלפה<input type="file" accept="image/*" id="editorFlyerInput" class="upload-dropzone-input"></label><button type="button" class="link-btn" id="editorFlyerRemove">הסרה</button></div>
+    </section>
+    <section>
+      <h2>כתובת הדף</h2>
+      <label>השם שבקישור <input type="text" name="slug" dir="ltr" maxlength="60" autocapitalize="none" spellcheck="false"></label>
+      <p class="form-note">אותיות באנגלית קטנות, ספרות ומקפים. אחרי שינוי, קישורים ששלחתם קודם יפסיקו לעבוד, גם קישורים לכרטיסים.</p>
+    </section>
+  </form>
+  <div class="editor-stage"><iframe id="editorPreview" title="תצוגה מקדימה של הדף"></iframe></div>
+</main>
+<script src="js/event-render.js" defer></script>
+<script src="js/flyer.js" defer></script>
+<script src="js/event-editor.js" defer></script>
+</body>
+</html>

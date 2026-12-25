@@ -3,6 +3,7 @@ import { query } from '../_lib/db.js';
 import { traceJob } from '../_lib/telemetry.js';
 import { runPrivacyAudit } from '../_lib/privacy-audit.js';
 import { reportVercelUsage } from '../_lib/vercel-usage.js';
+import { forgetOldBuyerIds } from '../_lib/buyer-data.js';
 import { processDue } from '../_lib/messaging/engine.js';
 import { setVapidDetails, sendNotification } from 'web-push';
 
@@ -180,6 +181,7 @@ export const POST = handleSchedule(() => traceJob('send-reminders', async () => 
   // (Vercel Hobby's 12-function limit — see AGENTS.md).
   if (nowStr.slice(11, 13) === '03') {
     stats.privacyAudit = await runPrivacyAudit();
+    stats.buyerIdsRemoved = await forgetOldBuyerIds();
   }
 
   // Real Vercel usage and spend for Grafana, once an hour (the first run of each hour).
