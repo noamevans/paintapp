@@ -99,7 +99,7 @@
   // ---------- List ----------
   function renderList() {
     draw('inboxList', conversations.map(c => {
-      const waiting = c.status === 'open' && c.lastMessageDirection === 'in';
+      const waiting = c.waitingCount > 0; // customer messages since our last reply
       const preview = c.lastMessageType === 'unsupported' ? 'הודעה שלא ניתן להציג' : c.lastMessage || '';
       return `
         <button type="button" class="inbox-row${waiting ? ' is-waiting' : ''}" data-id="${escapeHtml(c.id)}" data-key="${escapeHtml(c.id)}"${c.id === openId ? ' aria-current="true"' : ''}>
@@ -107,9 +107,12 @@
             <strong dir="auto">${escapeHtml(customerName(c))}</strong>
             <time datetime="${escapeHtml(c.lastMessageAt)}">${shortTime(c.lastMessageAt)}</time>
           </span>
-          <span class="inbox-row-text">${c.lastMessageDirection === 'out' ? 'נענה: ' : ''}<bdi>${escapeHtml(preview.slice(0, 140))}</bdi></span>
+          <span class="inbox-row-middle">
+            <span class="inbox-row-text">${c.lastMessageDirection === 'out' ? 'נענה: ' : ''}<bdi>${escapeHtml(preview.slice(0, 140))}</bdi></span>
+            ${waiting ? `<span class="inbox-count" aria-hidden="true">${c.waitingCount > 99 ? '99+' : c.waitingCount}</span>` : ''}
+          </span>
           <span class="inbox-row-foot">
-            ${waiting ? '<span class="inbox-tag inbox-tag-waiting">ממתין למענה</span>' : ''}
+            ${waiting ? `<span class="inbox-tag inbox-tag-waiting">${c.waitingCount === 1 ? 'הודעה אחת ממתינה' : `${c.waitingCount} הודעות ממתינות`}</span>` : ''}
             <span class="inbox-tag">${c.assigneeName ? escapeHtml(c.assigneeName) : 'לא משויך'}</span>
           </span>
         </button>`;
@@ -331,7 +334,7 @@
   function growReply() {
     const input = $('replyInput');
     input.style.height = 'auto';
-    input.style.height = `${Math.min(input.scrollHeight + 3, 160)}px`;
+    input.style.height = `${Math.min(input.scrollHeight + 3, 160, window.innerHeight * 0.3)}px`;
   }
 
   // Runs one action at a time per button and always lets go of it.
@@ -518,11 +521,15 @@
   $('chatLog').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
+    if (document.activeElement?.matches('textarea')) document.activeElement.blur(); // both ask first, so put the phone's keyboard away
     if (btn.dataset.action === 'resend') resend(btn.closest('[data-message-id]').dataset.messageId);
     if (btn.dataset.action === 'delete-note') deleteNote(btn.closest('[data-note-id]').dataset.noteId);
   });
 
   $('replyInput').addEventListener('input', growReply);
+  // Pressing a button would take the focus from the text box, which brings the bottom menu back
+  // and moves the button away mid-press. Keeping the focus also keeps the phone's keyboard open.
+  $('chatBody').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
   // Enter sends where there's a real keyboard; on a phone it starts a new line.
   $('replyInput').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !window.matchMedia('(pointer: fine)').matches) return;

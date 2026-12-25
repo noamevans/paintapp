@@ -354,6 +354,22 @@ describe('access', () => {
   });
 });
 
+describe('waiting messages', () => {
+  it('counts what the customer wrote since the last reply', async () => {
+    const phone = '0500000040';
+    const id = await conversationFor(phone);
+    const waiting = async filter => (await invoke('conversations', { query: { q: phone, filter } })).body.conversations[0].waitingCount;
+    await deliver([incoming(phone, 'שתיים'), incoming(phone, 'שלוש')]);
+    expect(await waiting()).toBe(3);
+    await send(id, 'עונה');
+    expect(await waiting()).toBe(0);
+    await deliver([incoming(phone, 'ועוד אחת')]);
+    expect(await waiting()).toBe(1);
+    await pool.query("update conversations set status = 'closed' where id = $1", [id]);
+    expect(await waiting('closed')).toBe(0);
+  });
+});
+
 describe('working together', () => {
   const open = (id, userId) => invoke('conversations', { userId, query: { id } });
   const change = (id, body, userId) => invoke('conversations', { userId, method: 'PATCH', query: { id }, body });

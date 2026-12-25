@@ -96,7 +96,13 @@ async function handleConversations(req, res, business, userId) {
   const [{ rows }, { rows: totals }] = await Promise.all([
     query(
       `select ${CONVERSATION_SELECT}, last.body as "lastMessage", last.type as "lastMessageType",
-         last.direction as "lastMessageDirection"
+         last.direction as "lastMessageDirection",
+         case when c.status = 'open' then (
+           select count(*)::int from messages unanswered
+           where unanswered.conversation_id = c.id and unanswered.direction = 'in' and not exists (
+             select 1 from messages reply where reply.conversation_id = c.id and reply.direction = 'out'
+               and (reply.occurred_at, reply.seq) > (unanswered.occurred_at, unanswered.seq))
+         ) else 0 end as "waitingCount"
        from ${CONVERSATION_FROM}
        left join lateral (
          select body, type, direction from messages where conversation_id = c.id order by occurred_at desc, seq desc limit 1
