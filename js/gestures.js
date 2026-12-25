@@ -83,7 +83,7 @@
 
   let touch = null; // the swipe in progress
   function begin(e) {
-    if (touch) { cancel(); return; } // a second finger: a pinch, not a swipe
+    if (touch) cancel(); // a second finger: a pinch, not a swipe
     if (e.touches.length !== 1 || (window.visualViewport?.scale || 1) > 1.01) return;
     const target = e.target;
     if (!(target instanceof Element) || nav.hidden) return; // signed out: nowhere to go
@@ -189,7 +189,19 @@
     if (swipe.kind === 'menu') navGlide.settle(); else back(swipe);
   }
 
-  document.addEventListener('touchstart', begin, { passive: true });
+  // A touch belongs to the element it began on. When a list is redrawn under the finger that
+  // element is gone from the page, and the rest of the swipe is only heard on the element itself.
+  function heardOnlyHere(target) {
+    const gone = handler => e => { if (!target.isConnected) handler(e); };
+    const listeners = { touchmove: gone(move), touchend: gone(end), touchcancel: gone(cancel) };
+    const stop = () => { for (const type in listeners) target.removeEventListener(type, listeners[type]); };
+    for (const type in listeners) target.addEventListener(type, listeners[type], { passive: type !== 'touchmove' });
+    for (const type of ['touchend', 'touchcancel']) target.addEventListener(type, stop, { once: true });
+  }
+  document.addEventListener('touchstart', e => {
+    begin(e);
+    if (touch) heardOnlyHere(e.target);
+  }, { passive: true });
   document.addEventListener('touchmove', move, { passive: false });
   document.addEventListener('touchend', end, { passive: true });
   document.addEventListener('touchcancel', cancel, { passive: true });
