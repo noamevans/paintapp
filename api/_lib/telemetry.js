@@ -151,6 +151,8 @@ const REWRITTEN_ROUTES = {
     'vercel-drain': '/api/vercel-drain',
     conversations: '/api/conversations',
     messages: '/api/messages',
+    'conversation-notes': '/api/conversation-notes',
+    customers: '/api/customers',
     'test-channel': '/api/test-channel'
   },
   jobs: { updates: '/api/job-updates' },

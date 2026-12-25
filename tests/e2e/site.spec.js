@@ -488,3 +488,110 @@ test('the file icon opens a gallery with a photo preview and its details', async
   await page.keyboard.press('Escape');
   await expect(page.locator('#jobFilesModal')).toBeHidden();
 });
+
+test('the inbox answers a customer, keeps notes apart and warns before a doubtful resend', async ({ page, context, baseURL }, testInfo) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  const mobile = testInfo.project.name === 'mobile-chromium';
+  // Checked at several points: each shows text on a different background.
+  const checkA11y = async label => {
+    await prepareForA11yAudit(page);
+    const severe = [];
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      severe.push(...await severeA11yViolations(page, `${label}, ${theme} theme`));
+    }
+    expect(severe).toEqual([]);
+  };
+  const customer = `<b>דנה</b> ${testInfo.project.name}`;
+  const phone = mobile ? '050-1110002' : '050-1110001';
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await page.locator('#messagesNavBtn').click();
+
+  await page.locator('#testMessageBtn').click();
+  await page.locator('#testMessageForm [name="name"]').fill(customer);
+  await page.locator('#testMessageForm [name="phone"]').fill(phone);
+  await page.locator('#testMessageForm [name="text"]').fill('אפשר הצעת מחיר?');
+  await page.locator('#testMessageSend').click();
+  await expect(page.locator('#testMessageModal')).toBeHidden();
+
+  await page.locator('#inboxSearch').fill(phone);
+  const row = page.locator('.inbox-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(customer);
+  await expect(row).toContainText('ממתין למענה');
+  await expect(page.locator('#messagesNavBadge')).toBeVisible();
+  await row.click();
+  await expect(page.locator('.chat-msg-in')).toContainText('אפשר הצעת מחיר?');
+  if (mobile) await expect(page.locator('#inboxList')).toBeHidden();
+  await checkA11y('waiting conversation');
+
+  // Take it, reply and see it sent.
+  await page.locator('#chatTakeBtn').click();
+  await expect(page.locator('#chatTakeBtn')).toBeHidden();
+  await expect(page.locator('#chatAssignee')).toHaveValue('30000000-0000-4000-8000-000000000001');
+  await page.locator('#replyInput').fill('בטח, מתי נוח?');
+  await page.locator('#replySend').click();
+  await expect(page.locator('.chat-msg-out')).toContainText('נשלחה');
+  await expect(page.locator('#replyInput')).toHaveValue('');
+
+  // A note is its own form, and an unsent reply survives writing one.
+  await page.locator('#replyInput').fill('טיוטה');
+  await page.locator('#noteOpenBtn').click();
+  await expect(page.locator('#replyForm')).toBeHidden();
+  await page.locator('#noteInput').fill('לקוחה חוזרת');
+  await checkA11y('writing a note');
+  await page.locator('#noteSave').click();
+  await expect(page.locator('.chat-note')).toContainText('לקוחה חוזרת');
+  await expect(page.locator('.chat-msg-out')).toHaveCount(1);
+  await expect(page.locator('#replyInput')).toHaveValue('טיוטה');
+
+  // It may have arrived, so sending it again takes a yes.
+  await page.locator('#replyInput').fill('הודעה #timeout');
+  await page.locator('#replySend').click();
+  const doubtful = page.locator('.chat-msg-out').filter({ hasText: '#timeout' });
+  await expect(doubtful).toContainText('לא ברור אם נשלחה');
+  await doubtful.locator('[data-action="resend"]').click();
+  await expect(page.locator('#confirmMessage')).toContainText('ייתכן שההודעה כבר הגיעה');
+  await page.locator('#confirmCancelBtn').click();
+
+  // Something new arrived that this screen hasn't shown yet.
+  await page.route('**/api/messages', route => route.fulfill({ status: 409, json: { reason: 'new_messages' } }));
+  await page.locator('#replyInput').fill('תשובה שנייה');
+  await page.locator('#replySend').click();
+  await expect(page.locator('#chatNotice')).toContainText('הגיעה הודעה חדשה');
+  await expect(page.locator('#replyInput')).toHaveValue('תשובה שנייה');
+  await page.unroute('**/api/messages');
+
+  await page.locator('#chatNameBtn').click();
+  await checkA11y('notice, failed message and customer details');
+  await page.locator('#customerForm [name="email"]').fill('dana@example.test');
+  await page.locator('#customerSave').click();
+  await expect(page.locator('#customerForm')).toBeHidden();
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.locator('#chatStatusBtn').click();
+  await expect(page.locator('#replyInput')).toBeDisabled();
+  await expect(page.locator('#chatProblem')).toContainText('השיחה סגורה');
+  await checkA11y('closed conversation');
+  if (mobile) {
+    await page.locator('#chatBackBtn').click();
+    await checkA11y('conversation list');
+  }
+  await expect(page.locator('.inbox-row')).toHaveCount(0);
+  await page.locator('#inboxFilters [data-filter="closed"]').click();
+  await expect(page.locator('.inbox-row')).toHaveCount(1);
+  expect(pageErrors).toEqual([]);
+});
+
+test('businesses without messaging see no inbox, even if it was the last page open', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
+  const requests = [];
+  page.on('request', request => { if (request.url().includes('/api/conversations')) requests.push(request.url()); });
+  await page.addInitScript(() => localStorage.setItem('tzviaBenoamDashboard_page', 'messages'));
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#homePage')).toBeVisible();
+  await expect(page.locator('#messagesNavBtn')).toBeHidden();
+  expect(requests).toEqual([]);
+});

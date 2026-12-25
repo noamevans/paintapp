@@ -36,6 +36,9 @@ module.exports = async () => {
         ($1, 'E2E dated completed project', 'completed', '2026-01-01')`,
       [businessId]
     );
+    // The inbox, with its test channel. Everything in it goes away with the business.
+    await pool.query('update businesses set messaging_enabled = true where id = $1', [businessId]);
+    await pool.query('delete from webhook_events where account_external_id = $1', [`test-${businessId}`]);
     // An older quote whose stored job date isn't a real date: approving it must still create
     // the job (with the fallback date) instead of throwing on the API's 400.
     await pool.query(
