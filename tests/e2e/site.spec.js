@@ -617,8 +617,9 @@ test('the reply bar stays whole and in view on every screen size', async ({ page
   }));
   await page.locator('#messagesNavBtn').click();
   await page.locator('#inboxSearch').fill('0501110003');
-  await page.locator('.inbox-row').click();
-  await expect(page.locator('.chat-msg-in')).toBeVisible();
+  // By name: tests run side by side, and their conversations show until the search takes effect.
+  await page.locator('.inbox-row').filter({ hasText: 'מסכים' }).click();
+  await expect(page.locator('.chat-msg-in').last()).toBeVisible();
 
   // Small phones to desktops, a phone held sideways, and one with its keyboard open.
   const sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [390, 420], [667, 375], [844, 390], [768, 1024], [1024, 768], [1440, 900]];
@@ -648,6 +649,6 @@ test('the reply bar stays whole and in view on every screen size', async ({ page
   await page.setViewportSize({ width: 390, height: 420 });
   await page.locator('#replyInput').fill('נשלח מהטלפון');
   await page.locator('#replySend').click();
-  await expect(page.locator('.chat-msg-out')).toContainText('נשלח מהטלפון');
+  await expect(page.locator('.chat-msg-out').last()).toContainText('נשלח מהטלפון');
   await expect(page.locator('#replyInput')).toBeFocused();
 });
