@@ -84,6 +84,14 @@
   </div>
 </div>
 
+<div class="auth-gate-view" id="offlineView" hidden>
+  <div class="auth-gate-card">
+    <h2>אין חיבור לשרת</h2>
+    <p class="auth-gate-sub">לא הצלחנו לטעון את לוח הבקרה. בדקו את החיבור לאינטרנט ונסו שוב.</p>
+    <button type="button" class="btn btn-primary" id="offlineRetryBtn">ניסיון נוסף</button>
+  </div>
+</div>
+
 <div class="auth-gate-view" id="onboardingView" hidden>
   <div class="auth-gate-card">
     <h2>יצירת עסק חדש</h2>
@@ -235,6 +243,41 @@
   </section>
 
   <!-- ===== Page: Quotes ===== -->
+  <!-- ===== Page: one project (opened from its card) ===== -->
+  <section class="page project-view" data-page="project" id="projectPage">
+    <div class="page-head">
+      <h2 id="projectTitle"></h2>
+      <button type="button" class="link-btn" id="projectBackBtn">‹ כל הפרויקטים</button>
+    </div>
+    <div class="project-columns">
+      <div class="project-info">
+        <div class="dash-section">
+          <div id="projectSummary"></div>
+          <button type="button" class="job-card-manage-btn" id="projectFilesBtn"><span class="dropdown-item-icon" data-icon="file"></span><span>כל הקבצים (<span id="projectFilesCount">0</span>)</span></button>
+        </div>
+        <div class="dash-section" id="projectPlan"></div>
+      </div>
+      <div class="dash-section project-log">
+        <h3>הערות וקבצים</h3>
+        <form class="contact-form job-update-form" id="jobUpdateForm">
+          <textarea rows="3" maxlength="4000" aria-label="הערה חדשה" placeholder="מה התקדם? מה נשאר לעשות?"></textarea>
+          <ul class="job-update-chosen" hidden></ul>
+          <div class="job-update-form-actions">
+          <label class="btn btn-ghost job-update-attach"><span class="dropdown-item-icon" data-icon="camera"></span>תמונה
+            <input type="file" class="upload-dropzone-input" multiple accept="image/*">
+          </label>
+          <label class="btn btn-ghost job-update-attach"><span class="dropdown-item-icon" data-icon="attach"></span>קובץ
+            <input type="file" class="upload-dropzone-input" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*">
+          </label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">הוספה</button>
+        </form>
+        <p class="empty-hint" id="jobUpdatesStatus" role="status"></p>
+        <div class="job-updates-list" id="jobUpdatesList"></div>
+      </div>
+    </div>
+  </section>
+
   <section class="page" data-page="quotes" id="quotesPage">
     <div class="page-head">
       <div class="page-head-title">
@@ -658,6 +701,35 @@
     </div>
     <p class="empty-hint" id="receiptsEmpty">עדיין לא צורפו תמונות קבלה להוצאות.</p>
     <div class="receipts-gallery" id="receiptsGallery"></div>
+  </div>
+
+  <div class="modal" id="addFileModal">
+    <div class="modal-head">
+      <h3 id="addFileTitle">הוספת קובץ</h3>
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+    </div>
+    <form class="contact-form job-update-form" id="addFileForm">
+      <div class="job-update-form-actions">
+          <label class="btn btn-ghost job-update-attach"><span class="dropdown-item-icon" data-icon="camera"></span>תמונה
+            <input type="file" class="upload-dropzone-input" multiple accept="image/*">
+          </label>
+          <label class="btn btn-ghost job-update-attach"><span class="dropdown-item-icon" data-icon="attach"></span>קובץ
+            <input type="file" class="upload-dropzone-input" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*">
+          </label>
+      </div>
+      <ul class="job-update-chosen" hidden></ul>
+      <label>הערה (לא חובה) <textarea rows="2" maxlength="4000" placeholder="מה רואים בקובץ?"></textarea></label>
+      <button type="submit" class="btn btn-primary btn-full">שמירה</button>
+    </form>
+  </div>
+
+  <div class="modal modal-lg" id="jobFilesModal">
+    <div class="modal-head">
+      <h3>כל הקבצים</h3>
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+    </div>
+    <p class="empty-hint" id="jobFilesEmpty">אין עדיין קבצים.</p>
+    <div class="job-updates-list" id="jobFilesList"></div>
   </div>
 
   <div class="modal" id="receiptViewModal">
