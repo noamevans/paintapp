@@ -2209,6 +2209,7 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
   flex: 1 1 auto; min-width: 0; padding: 9px 12px; border: 1px solid var(--inbox-line); border-radius: 12px; resize: none;
   background: var(--cream); color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.45;
 }
+.reply-form textarea { min-height: 42px; }
 .reply-form textarea:disabled, .reply-form .btn:disabled { opacity: 0.55; }
 .reply-form textarea:focus-visible, .note-form textarea:focus-visible, .customer-form input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .reply-form .btn { min-height: 42px; }

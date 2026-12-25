@@ -245,6 +245,7 @@
       $('chatBody').hidden = false;
       if (first) {
         setChatStatus('');
+        growReply(); // only now that the box is on screen can it be measured
         $('chatLog').scrollTop = $('chatLog').scrollHeight;
       }
     } catch (e) {
@@ -305,7 +306,6 @@
       $('replyInput').value = draft.reply;
       $('noteInput').value = draft.note;
       toggleNoteForm(false);
-      growReply();
     }
     $('inbox').classList.add('chat-open');
     $('chatEmpty').hidden = true;
