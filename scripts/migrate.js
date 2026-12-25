@@ -326,6 +326,25 @@ create index if not exists event_artists_job_id_idx on event_artists(job_id);
 -- When during the event an artist performs, shown alongside their name/links.
 alter table event_artists add column if not exists start_time text;
 
+-- Dated log of comments and files on a project, so the team can follow its progress. Each row
+-- is a comment, a file, or both. Goes away with its project. RLS with no policies keeps it out
+-- of Supabase's public API; the app connects as the table owner and is unaffected.
+create table if not exists job_updates (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) not null,
+  job_id uuid references jobs(id) on delete cascade not null,
+  author_user_id uuid references users(id) on delete set null,
+  body text not null default '',
+  file_name text,
+  file_type text,
+  file_size integer,
+  file_data_url text,
+  created_at timestamptz not null default now()
+);
+create index if not exists job_updates_job_id_idx on job_updates(job_id, created_at desc);
+create index if not exists job_updates_business_id_idx on job_updates(business_id);
+alter table job_updates enable row level security;
+
 -- Super-admin dashboard (admin.html): a small, manually-granted flag independent of any
 -- business role, unlocking the platform-wide view for the founder + a few trusted people.
 alter table users add column if not exists is_super_admin boolean not null default false;

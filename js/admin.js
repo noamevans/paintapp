@@ -270,17 +270,21 @@ document.getElementById('grafanaLiveRefresh').addEventListener('click', loadGraf
 document.getElementById('accountsSearch').addEventListener('input', filterAccounts);
 document.getElementById('accountsTypeFilter').addEventListener('change', filterAccounts);
 
-async function fetchMe() {
-  const res = await fetch('/api/me');
-  return res.json();
-}
-
 async function bootstrapApp() {
   const signedOut = document.getElementById('adminSignedOut');
   const denied = document.getElementById('adminDenied');
   const content = document.getElementById('adminContent');
 
-  const me = await fetchMe();
+  const offline = document.getElementById('adminOffline');
+
+  const me = await fetchSession(); // js/auth.js
+  offline.hidden = !me.unavailable;
+  if (me.unavailable) {
+    signedOut.hidden = true;
+    denied.hidden = true;
+    content.hidden = true;
+    return;
+  }
   if (window.renderAuth) window.renderAuth(me.user);
 
   if (!me.user) {
@@ -304,5 +308,6 @@ async function bootstrapApp() {
   await loadGrafanaLive();
 }
 window.bootstrapApp = bootstrapApp;
+document.getElementById('adminOfflineRetry').addEventListener('click', bootstrapApp);
 
 bootstrapApp();

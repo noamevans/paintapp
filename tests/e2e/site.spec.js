@@ -225,3 +225,156 @@ test('a seeded owner session can create a job through the dashboard and API', as
   expect((await createdResponse).status()).toBe(200);
   await expect(page.locator('#jobsList .job-card-title').filter({ hasText: title })).toBeVisible();
 });
+
+const signIn = (context, baseURL, userId = '30000000-0000-4000-8000-000000000001') => context.addCookies([{
+  name: 'session', value: jwt.sign({ userId }, process.env.SESSION_SECRET), url: baseURL, httpOnly: true, sameSite: 'Lax'
+}]);
+// Stands in for Google's script, which the test decides when to load.
+const FAKE_GOOGLE = `window.google = { accounts: { id: {
+  initialize() { window.googleInitialized = true; }, disableAutoSelect() {},
+  renderButton(el) { el.innerHTML = '<div style="width:200px;height:40px">Google</div>'; }
+} } };`;
+
+test('Google loading after the session check never replaces the account menu', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  await page.route('https://accounts.google.com/**', route => route.abort());
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#accountMenuWrap')).toBeVisible();
+
+  await page.evaluate(FAKE_GOOGLE);
+  await page.waitForFunction(() => window.googleInitialized);
+  await expect(page.locator('#googleSignInBtn')).toBeHidden();
+  await page.locator('#accountMenuToggle').click();
+  await page.locator('#settingsBtn').click();
+  await expect(page.locator('#settingsModal')).toBeVisible();
+});
+
+test('signed-out visitors get the Google button, and signing out brings it back', async ({ page, context, baseURL }) => {
+  await page.route('https://accounts.google.com/**', route => route.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE }));
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#googleSignInBtn')).toContainText('Google');
+  await expect(page.locator('#accountMenuWrap')).toBeHidden();
+
+  await signIn(context, baseURL);
+  await page.reload();
+  await expect(page.locator('#accountMenuWrap')).toBeVisible();
+  await expect(page.locator('#googleSignInBtn')).toBeHidden();
+  await page.locator('#accountMenuToggle').click();
+  await page.locator('#signOutBtn').click();
+  await expect(page.locator('#googleSignInBtn')).toContainText('Google');
+});
+
+test('a failed session check offers a retry instead of a sign-in', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  await page.route('**/api/me', route => route.fulfill({ status: 500, body: '' }));
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#offlineView')).toBeVisible();
+  await expect(page.locator('#authGateView')).toBeHidden();
+  await expect(page.locator('#googleSignInBtn')).toBeHidden();
+  await page.unroute('**/api/me');
+  await page.locator('#offlineRetryBtn').click();
+  await expect(page.locator('.dash-main')).toBeVisible();
+  await expect(page.locator('#offlineView')).toBeHidden();
+});
+
+test('a pending ticket can be approved from the search results', async ({ page, context, baseURL }, testInfo) => {
+  await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
+  await page.route('**/api/ticket-orders/*', route => route.request().method() === 'PATCH'
+    ? route.fulfill({ json: { order: {}, tickets: [] } }) // keep the seeded order pending for the other project
+    : route.continue());
+  await page.goto('/dashboard.html');
+  await page.locator('#ticketsNavBtn').click();
+  await expect(page.locator('#ticketsOrdersList .ticket-swipe-pending')).toBeVisible();
+  await page.locator('#ticketsSearchOpen').click();
+  await page.locator('#ticketsOrdersSearch').fill('Pending Buyer');
+
+  const row = page.locator('#ticketsSearchResultsList .ticket-swipe-pending');
+  const box = await row.boundingBox();
+  const y = box.y + box.height / 2;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  if (testInfo.project.name === 'mobile-chromium') await page.mouse.move(x - 90, y);
+  await page.mouse.up();
+  await expect(row).toHaveClass(/is-open/);
+  const approved = page.waitForRequest(request => request.method() === 'PATCH');
+  await row.locator('[data-action="approve-order"]').click();
+  expect((await approved).postDataJSON()).toEqual({ status: 'confirmed' });
+});
+
+test('a project page keeps dated comments, photos and files, and lists every file', async ({ page, context, baseURL }, testInfo) => {
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  await page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' }).locator('[data-action="open-project"]').click();
+  await expect(page.locator('#projectPage')).toBeVisible();
+  await expect(page.locator('#projectTitle')).toHaveText('E2E dateless project');
+  await expect(page.locator('#projectPlan')).toContainText('תזכורות');
+
+  if (testInfo.project.name === 'chromium') {
+    // The desktop side menu must not cover the page.
+    const [content, menu] = await Promise.all([page.locator('.project-columns').boundingBox(), page.locator('#bottomNav').boundingBox()]);
+    expect(content.x + content.width).toBeLessThanOrEqual(menu.x);
+  }
+
+  const form = page.locator('#jobUpdateForm');
+  const comment = `<b>שכבה ראשונה</b> ${testInfo.project.name}`;
+  await form.locator('textarea').fill(comment);
+  // Photos and files are picked separately and add up; one can be taken off again.
+  await form.locator('input[type="file"]').nth(1).setInputFiles([
+    { name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') },
+    { name: 'mistake.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }
+  ]);
+  await form.locator('input[type="file"]').nth(0).setInputFiles({ name: 'site.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await form.locator('li').filter({ hasText: 'mistake.txt' }).locator('button').click();
+  await expect(form.locator('li')).toHaveCount(2);
+  await form.locator('[type="submit"]').click();
+
+  const log = page.locator('#jobUpdatesList .job-update');
+  const withComment = log.filter({ hasText: comment });
+  await expect(withComment).toContainText('plan.pdf');
+  await expect(withComment).toContainText('E2E Test User');
+  await expect(withComment.locator('time')).toHaveText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}/);
+  await expect(form.locator('textarea')).toHaveValue('');
+  await expect(log.filter({ hasText: 'mistake.txt' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.locator('#projectFilesBtn').click();
+  const image = page.locator('#jobFilesList .job-update').filter({ hasText: 'site.jpg' }).first();
+  await image.locator('.job-update-file').click();
+  await expect(image.locator('img')).toBeVisible();
+  await page.locator('#jobFilesModal [data-close]').click();
+
+  // An unsupported file is refused before anything is sent.
+  let message = '';
+  page.once('dialog', dialog => { message = dialog.message(); dialog.dismiss(); });
+  await form.locator('input[type="file"]').nth(1).setInputFiles({ name: 'page.html', mimeType: 'text/html', buffer: Buffer.from('<b>') });
+  await form.locator('[type="submit"]').click();
+  await expect.poll(() => message).toContain('page.html');
+
+  await withComment.locator('[data-action="delete-update"]').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect(withComment).toHaveCount(0);
+
+  await page.locator('#projectBackBtn').click();
+  await expect(page.locator('#jobsPage')).toBeVisible();
+});
+
+test('a file can be added straight from a project card, also on a completed project', async ({ page, context, baseURL }, testInfo) => {
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  await page.locator('#doneJobsToggle').click();
+  const row = page.locator('.done-job-row').filter({ hasText: 'E2E dated completed project' });
+  for (const [target, name] of [[page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' }), 'quick'], [row, 'done']]) {
+    await target.locator('[data-action="add-file"]').click();
+    const form = page.locator('#addFileForm');
+    await form.locator('input[type="file"]').nth(1).setInputFiles({ name: `${name}-${testInfo.project.name}.txt`, mimeType: 'text/plain', buffer: Buffer.from('ok') });
+    await form.locator('[type="submit"]').click(); // no comment: it's optional
+    await expect(page.locator('#addFileModal')).toBeHidden();
+  }
+  await row.locator('[data-action="open-project"]').click();
+  await expect(page.locator('#jobUpdatesList')).toContainText(`done-${testInfo.project.name}.txt`);
+  await expect(page.locator('#jobUpdatesList')).not.toContainText('quick-');
+  await expect(page.locator('#projectPage [data-action="undo"]')).toBeVisible();
+});
