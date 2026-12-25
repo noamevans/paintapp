@@ -30,10 +30,28 @@
     return date ? dateFmt.format(date) : NO_DATE;
   }
 
+  var weekdayFmt = new Intl.DateTimeFormat('he-IL', { weekday: 'short' });
+
+  // The same date the way people say it: "היום", "מחר", "אתמול", or the weekday with the date.
+  // The year only shows when it isn't this one.
+  function formatDay(iso, now) {
+    var date = parseIsoDate(iso);
+    if (!date) return NO_DATE;
+    now = now || new Date();
+    // Rounded, because a day with a clock change isn't 24 hours long.
+    var days = Math.round((date - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    if (days === 0) return 'היום';
+    if (days === 1) return 'מחר';
+    if (days === -1) return 'אתמול';
+    var short = date.getDate() + '.' + (date.getMonth() + 1);
+    return weekdayFmt.format(date) + ' ' + short + (date.getFullYear() === now.getFullYear() ? '' : '.' + date.getFullYear());
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { formatDate: formatDate, isIsoDate: isIsoDate, NO_DATE: NO_DATE };
+    module.exports = { formatDate: formatDate, formatDay: formatDay, isIsoDate: isIsoDate, NO_DATE: NO_DATE };
   } else {
     root.formatDate = formatDate;
+    root.formatDay = formatDay;
     root.isIsoDate = isIsoDate;
   }
 })(this);

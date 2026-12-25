@@ -103,17 +103,14 @@
       const preview = c.lastMessageType === 'unsupported' ? 'הודעה שלא ניתן להציג' : c.lastMessage || '';
       return `
         <button type="button" class="inbox-row${waiting ? ' is-waiting' : ''}" data-id="${escapeHtml(c.id)}" data-key="${escapeHtml(c.id)}"${c.id === openId ? ' aria-current="true"' : ''}>
-          <span class="inbox-row-top">
+          <span class="inbox-row-main">
             <strong dir="auto">${escapeHtml(customerName(c))}</strong>
-            <time datetime="${escapeHtml(c.lastMessageAt)}">${shortTime(c.lastMessageAt)}</time>
-          </span>
-          <span class="inbox-row-middle">
             <span class="inbox-row-text">${c.lastMessageDirection === 'out' ? 'נענה: ' : ''}<bdi>${escapeHtml(preview.slice(0, 140))}</bdi></span>
-            ${waiting ? `<span class="inbox-count" aria-hidden="true">${c.waitingCount > 99 ? '99+' : c.waitingCount}</span>` : ''}
+            <span class="inbox-row-who">${c.assigneeName ? escapeHtml(c.assigneeName) : 'לא משויך'}</span>
           </span>
-          <span class="inbox-row-foot">
-            ${waiting ? `<span class="inbox-tag inbox-tag-waiting">${c.waitingCount === 1 ? 'הודעה אחת ממתינה' : `${c.waitingCount} הודעות ממתינות`}</span>` : ''}
-            <span class="inbox-tag">${c.assigneeName ? escapeHtml(c.assigneeName) : 'לא משויך'}</span>
+          <span class="inbox-row-end">
+            <time datetime="${escapeHtml(c.lastMessageAt)}">${shortTime(c.lastMessageAt)}</time>
+            ${waiting ? `<span class="inbox-count" title="הודעות שמחכות למענה">${c.waitingCount > 99 ? '99+' : c.waitingCount}</span>` : ''}
           </span>
         </button>`;
     }).join(''));
@@ -128,6 +125,7 @@
     const badge = $('messagesNavBadge');
     badge.textContent = count > 99 ? '99+' : count;
     badge.hidden = !count;
+    document.dispatchEvent(new CustomEvent('inbox:waiting', { detail: count })); // the home page's board
     $('messagesNavBtn').setAttribute('aria-label', count ? `הודעות, ${count} ממתינות למענה` : 'הודעות');
   }
 

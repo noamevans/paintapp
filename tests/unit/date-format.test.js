@@ -1,4 +1,4 @@
-const { formatDate, isIsoDate, NO_DATE } = require('../../js/date-format');
+const { formatDate, formatDay, isIsoDate, NO_DATE } = require('../../js/date-format');
 
 describe('formatDate', () => {
   it('formats a YYYY-MM-DD date in Hebrew day/month/year order', () => {
@@ -34,5 +34,24 @@ describe('isIsoDate (browser copy, used by the legacy import)', () => {
 
   it.each(cases)('agrees with the API for %p', value => {
     expect(isIsoDate(value)).toBe(server.isIsoDate(value));
+  });
+});
+
+describe('formatDay', () => {
+  const now = new Date(2026, 11, 25, 23, 30);
+
+  it('names the days around today', () => {
+    expect(formatDay('2026-12-25', now)).toBe('היום');
+    expect(formatDay('2026-12-26T10:00', now)).toBe('מחר');
+    expect(formatDay('2026-12-24', now)).toBe('אתמול');
+  });
+
+  it('shows the weekday and date otherwise, with the year only when it differs', () => {
+    expect(formatDay('2026-12-29', now)).toMatch(/29\.12$/);
+    expect(formatDay('2027-01-03', now)).toMatch(/3\.1\.2027$/);
+  });
+
+  it('survives a missing date', () => {
+    expect(formatDay(null, now)).toBe(NO_DATE);
   });
 });

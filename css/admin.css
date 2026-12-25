@@ -1,6 +1,7 @@
 /* Super-admin dashboard: the dark palette itself lives in dashboard.css (loaded before this
    file, shared with dashboard.html) — this file only adds admin.html-specific components. */
-.account-dropdown, .admin-card, .admin-panel, .admin-gate { border: 1px solid rgba(255, 255, 255, 0.07); }
+.account-dropdown, .admin-card, .admin-panel, .admin-gate { border: 1px solid var(--line); }
+.admin-main :is(.admin-card, .admin-panel, .admin-gate) { background: var(--panel); border-color: var(--panel-edge); }
 
 .admin-main {
   padding: 24px 18px 80px;
@@ -51,7 +52,7 @@
   padding: 16px 18px;
   transition: border-color 0.15s ease;
 }
-.admin-card:hover { border-color: rgba(45, 212, 191, 0.35); }
+.admin-card:hover { border-color: var(--teal); }
 
 .admin-card-label {
   font-size: 0.78rem;
@@ -90,16 +91,16 @@
 .admin-performance-cards { margin-top:12px; }
 .admin-performance-card { grid-template-columns:1fr; align-content:start; min-height:112px; }
 .admin-performance-card small { color:var(--ink-soft); font-size:.72rem; line-height:1.4; }
-.admin-live-card { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; padding:16px; border:1px solid rgba(255,255,255,.08); border-radius:14px; background:rgba(255,255,255,.025); }
+.admin-live-card { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--sand); }
 .admin-live-card span { color:var(--ink-soft); font-size:.86rem; }
 .admin-live-card strong { grid-column:1; color:var(--ink); font-size:1.1rem; }
-.admin-live-card i { grid-column:2; grid-row:1 / span 2; font-style:normal; color:#ef6b6b; }
-.admin-live-card.is-healthy i { color:#39c98a; }
-.admin-live-chart-wrap { margin-top:22px; padding:16px; background:rgba(255,255,255,.025); border-radius:14px; }
+.admin-live-card i { grid-column:2; grid-row:1 / span 2; font-style:normal; color:var(--bad); }
+.admin-live-card.is-healthy i { color:var(--good); }
+.admin-live-chart-wrap { margin-top:22px; padding:16px; background:var(--sand); border-radius:14px; }
 .admin-live-chart-wrap h3 { margin:0 0 12px; font-size:.95rem; }
 .admin-live-chart svg { width:100%; height:auto; overflow:visible; }
-.admin-live-chart line { stroke:rgba(255,255,255,.16); stroke-width:1; }
-.admin-live-chart polyline { fill:none; stroke:#42d9c4; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.admin-live-chart line { stroke:var(--line); stroke-width:1; }
+.admin-live-chart polyline { fill:none; stroke:var(--teal); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 .admin-chart-scale { display:flex; justify-content:space-between; color:var(--ink-soft); font-size:.72rem; }
 
 .admin-link-grid {
@@ -113,7 +114,7 @@
   flex-direction: column;
   gap: 4px;
   background: var(--sand);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 12px 14px;
   transition: background 0.15s ease, border-color 0.15s ease;
@@ -127,7 +128,7 @@
 .admin-accounts-list { display: flex; flex-direction: column; gap: 8px; }
 .admin-accounts-toolbar { display:grid; grid-template-columns:minmax(220px,1fr) minmax(190px,.45fr) auto; align-items:end; gap:12px; margin-bottom:16px; }
 .admin-account-search, .admin-account-filter { display:grid; gap:6px; color:var(--ink-soft); font-size:.76rem; }
-.admin-account-search input, .admin-account-filter select { min-width:0; min-height:42px; border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:8px 12px; background:var(--sand); color:var(--ink); font:inherit; }
+.admin-account-search input, .admin-account-filter select { min-width:0; min-height:42px; border:1px solid var(--line); border-radius:10px; padding:8px 12px; background:var(--sand); color:var(--ink); font:inherit; }
 .admin-account-count { color:var(--ink-soft); font-size:.76rem; padding:0 4px 12px; white-space:nowrap; }
 
 .admin-account-row {
@@ -135,7 +136,7 @@
   align-items: center;
   gap: 12px;
   background: var(--sand);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
   flex-wrap: wrap;
@@ -147,7 +148,7 @@
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  background: var(--teal-dark);
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
 }
 .admin-account-avatar-fallback {
   display: flex;
@@ -185,7 +186,7 @@
   justify-content: space-between;
   gap: 12px;
   background: var(--sand);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
 }
@@ -222,7 +223,7 @@
 .admin-idea-form input, .admin-idea-form textarea, .admin-idea-form select {
   font-family: inherit;
   padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--sand);
   color: var(--ink);
@@ -249,7 +250,7 @@
 
 .admin-idea-card {
   background: var(--sand);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   margin-bottom: 8px;
@@ -270,8 +271,8 @@
   font-size: 0.72rem;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: var(--teal-dark);
+  border: 1px solid var(--line);
+  background: var(--sand);
   color: var(--ink);
 }
 
@@ -300,9 +301,6 @@
   .admin-panel { padding:22px; }
   .admin-live-cards { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
   .admin-performance-cards { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
-  #adminContent > .admin-accounts-section .admin-panel,
-  #adminContent > .admin-section:nth-of-type(5) .admin-panel,
-  #adminContent > .admin-section:nth-of-type(6) .admin-panel { height:100%; }
   .admin-accounts-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
   .admin-account-row { min-width:0; }
 }
