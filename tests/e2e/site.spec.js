@@ -525,6 +525,7 @@ test('the inbox answers a customer, keeps notes apart and warns before a doubtfu
   await row.click();
   await expect(page.locator('.chat-msg-in')).toContainText('אפשר הצעת מחיר?');
   if (mobile) await expect(page.locator('#inboxList')).toBeHidden();
+  expect((await page.locator('#replyInput').boundingBox()).height).toBeGreaterThanOrEqual(42);
   await checkA11y('waiting conversation');
 
   // Take it, reply and see it sent.
