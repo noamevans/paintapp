@@ -204,6 +204,7 @@ function applyTerminology() {
   document.getElementById('jobsNavLabel').textContent = t('פרויקטים');
   document.querySelector('.bottom-nav-btn[data-page="jobs"]').setAttribute('aria-label', t('פרויקטים'));
   document.getElementById('jobsPageTitle').textContent = t('פרויקטים');
+  document.getElementById('jobsSearch').placeholder = isEventBusiness() ? 'חיפוש לפי שם אירוע' : 'חיפוש לפי שם, לקוח או טלפון';
   document.getElementById('projectBackBtn').textContent = `‹ כל ${t('הפרויקטים')}`;
   document.getElementById('openAddJobBtn').textContent = `הוספת ${t('פרויקט')} ›`;
   document.getElementById('upcomingJobsTitle').textContent = `${t('פרויקטים')} קרובים`;
@@ -927,7 +928,11 @@ function closeModals() {
 }
 overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModals(); });
 document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', closeModals));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || confirmOverlay.classList.contains('open')) return; // the dialog on top closes first
+  if (modals.jobFiles.classList.contains('open') && galleryPhotoId) showGalleryPhoto(null);
+  else closeModals();
+});
 
 // ---------- Confirmation dialog ----------
 const confirmOverlay = document.getElementById('confirmOverlay');
@@ -1105,11 +1110,23 @@ let doneJobsExpanded = false;
 
 function byDateTime(a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); }
 
+// By project name, client name or phone number. Phones match however they were typed, with
+// dashes or spaces and as 05x or +972 5x.
+function jobMatchesSearch(job, search) {
+  const text = search.trim().toLowerCase();
+  if ([job.title, job.contactName].some(value => (value || '').toLowerCase().includes(text))) return true;
+  const digits = value => normalizePhone(value).replace(/^(\+|00)?972/, '0').replace(/\D/g, '');
+  return /^[\d\s+().-]+$/.test(text) && digits(text) !== '' && digits(job.contactPhone).includes(digits(text));
+}
+
 function renderJobs() {
-  const activeJobs = state.jobs.filter(j => j.status !== 'completed').sort(byDateTime);
+  const search = document.getElementById('jobsSearch').value;
+  const searching = search.trim() !== '';
+  const jobs = searching ? state.jobs.filter(j => jobMatchesSearch(j, search)) : state.jobs;
+  const activeJobs = jobs.filter(j => j.status !== 'completed').sort(byDateTime);
   const ongoing = activeJobs.filter(j => j.status === 'ongoing');
   const upcoming = activeJobs.filter(j => j.status === 'upcoming');
-  const done = state.jobs.filter(j => j.status === 'completed').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const done = jobs.filter(j => j.status === 'completed').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   renderJobGroup('ongoingJobsList', 'ongoingJobsEmpty', 'ongoingJobsCount', isEventBusiness() ? activeJobs : ongoing);
   // Treat legacy/unrecognized non-completed statuses as upcoming so existing service jobs
@@ -1119,8 +1136,15 @@ function renderJobs() {
   document.getElementById('doneJobsCount').textContent = done.length;
   document.getElementById('doneJobsList').innerHTML = done.map(renderDoneJobRow).join('');
   document.getElementById('doneJobsEmpty').classList.toggle('visible', doneJobsExpanded && done.length === 0);
+  // While searching, finished projects open by themselves and groups without a match step aside.
+  document.getElementById('doneJobsList').hidden = !doneJobsExpanded && !searching;
+  document.querySelectorAll('#jobsPage .job-group').forEach(group => {
+    group.classList.toggle('no-match', searching && !group.querySelector('.job-card, .done-job-row'));
+  });
+  document.getElementById('jobsSearchEmpty').classList.toggle('visible', searching && jobs.length === 0);
   renderProjectPage();
 }
+document.getElementById('jobsSearch').addEventListener('input', renderJobs);
 
 function renderJobGroup(listId, emptyId, countId, jobs) {
   document.getElementById(countId).textContent = jobs.length;
@@ -1128,7 +1152,7 @@ function renderJobGroup(listId, emptyId, countId, jobs) {
   document.getElementById(listId).innerHTML = jobs.map(renderJobCard).join('');
 }
 
-const ADD_FILE_BUTTON = `<button type="button" class="icon-btn" data-action="add-file" title="הוספת קובץ או תמונה" aria-label="הוספת קובץ או תמונה">${ICONS.attach}</button>`;
+const FILES_BUTTON = `<button type="button" class="icon-btn" data-action="open-files" title="תמונות וקבצים" aria-label="תמונות וקבצים">${ICONS.attach}</button>`;
 
 function renderJobCard(job) {
   if (isEventBusiness()) return renderEventCard(job);
@@ -1150,7 +1174,7 @@ function renderJobCard(job) {
       <div class="job-card-actions" data-stop>
         <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
         <a class="icon-btn" href="${escapeHtml(wazeUrl)}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
-        ${ADD_FILE_BUTTON}
+        ${FILES_BUTTON}
         <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
@@ -1187,7 +1211,7 @@ function renderEventCard(job) {
       <div class="job-card-actions" data-stop>
         <button type="button" class="icon-btn" data-action="open-tickets" title="כרטיסים" aria-label="כרטיסים">${ICONS.ticket}</button>
         <button type="button" class="icon-btn" data-action="open-sales-page" title="עמוד מכירה" aria-label="עמוד מכירה">${ICONS.linkOut}</button>
-        ${ADD_FILE_BUTTON}
+        ${FILES_BUTTON}
         <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
         <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
@@ -1225,7 +1249,7 @@ function renderDoneJobRow(job) {
         <span class="done-job-meta">${formatDate(job.date)}${job.price ? ' • ' + formatCurrency(job.price) : ''}</span>
       </div>
       <div class="done-job-actions">
-        <button type="button" class="icon-btn icon-btn-xs" data-action="add-file" title="הוספת קובץ או תמונה" aria-label="הוספת קובץ או תמונה">${ICONS.attach}</button>
+        <button type="button" class="icon-btn icon-btn-xs" data-action="open-files" title="תמונות וקבצים" aria-label="תמונות וקבצים">${ICONS.attach}</button>
         <button type="button" class="icon-btn icon-btn-xs" data-action="undo" title="החזרה ל${t('פרויקטים')} קרובים" aria-label="החזרה ל${t('פרויקטים')} קרובים">${ICONS.undo}</button>
         <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
@@ -1286,7 +1310,7 @@ function renderProjectPage() {
       ${phone ? `<a class="icon-btn" href="tel:${phone}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>` : ''}
       ${job.location ? `<a class="icon-btn" href="${escapeHtml(wazeUrl)}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>` : ''}
       ${event && !done ? `<button type="button" class="icon-btn" data-action="open-tickets" title="כרטיסים" aria-label="כרטיסים">${ICONS.ticket}</button>` : ''}
-      ${ADD_FILE_BUTTON}
+      ${FILES_BUTTON}
       <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
       ${done
         ? `<button type="button" class="icon-btn" data-action="undo" title="החזרה ל${t('פרויקטים')} קרובים" aria-label="החזרה ל${t('פרויקטים')} קרובים">${ICONS.undo}</button>`
@@ -1363,10 +1387,10 @@ async function deleteJob(id) {
 
 // Shared by the project list and the project page, which offer the same actions.
 function handleProjectClick(e) {
-  const openBtn = e.target.closest('[data-action="open-project"], [data-action="add-file"]');
+  const openBtn = e.target.closest('[data-action="open-project"], [data-action="open-files"]');
   if (openBtn) {
     const { id } = openBtn.closest('[data-id]').dataset;
-    if (openBtn.dataset.action === 'add-file') openAddFile(id);
+    if (openBtn.dataset.action === 'open-files') openGallery(id);
     else openProjectPage(id);
     return;
   }
@@ -1494,13 +1518,9 @@ function renderUpdate(u) {
     </article>`;
 }
 
-// The log on the project page, and the same entries narrowed to files in "all files".
 function renderJobUpdates() {
-  const withFiles = jobUpdates.filter(u => u.fileName);
   document.getElementById('jobUpdatesList').innerHTML = jobUpdates.map(renderUpdate).join('');
-  document.getElementById('jobFilesList').innerHTML = withFiles.map(renderUpdate).join('');
-  document.getElementById('jobFilesEmpty').hidden = withFiles.length > 0;
-  document.getElementById('projectFilesCount').textContent = withFiles.length;
+  document.getElementById('projectFilesCount').textContent = jobUpdates.filter(u => u.fileName).length;
 }
 
 function setJobUpdatesStatus(text) {
@@ -1509,38 +1529,45 @@ function setJobUpdatesStatus(text) {
   el.hidden = !text;
 }
 
-async function loadJobUpdates() {
-  const jobId = projectPageId;
+// Refreshes the project page and the gallery, whichever of them shows this project.
+async function loadJobUpdates(jobId = projectPageId) {
   if (!jobId) return;
   try {
     const res = await fetch(`/api/job-updates?jobId=${jobId}`);
     if (!res.ok) throw new Error(`Updates request failed (${res.status})`);
     const { updates } = await res.json();
+    if (jobId === galleryJobId) {
+      galleryUpdates = updates;
+      renderGallery('');
+    }
     if (jobId !== projectPageId) return; // another project was opened meanwhile
     jobUpdates = updates;
     renderJobUpdates();
     setJobUpdatesStatus(updates.length ? '' : 'אין עדיין עדכונים. כתבו הערה או צרפו קובץ כדי להתחיל לעקוב.');
   } catch (e) {
     console.error('Could not load project updates:', e);
+    if (jobId === galleryJobId) renderGallery('לא ניתן היה לטעון את הקבצים. נסו שוב.');
     if (jobId === projectPageId) setJobUpdatesStatus('לא ניתן היה לטעון את העדכונים. נסו שוב.');
   }
 }
 
-document.getElementById('projectFilesBtn').addEventListener('click', () => openModal('jobFiles'));
+document.getElementById('projectFilesBtn').addEventListener('click', () => openGallery(projectPageId));
 
-// Returns { name, dataUrl }, or throws an Error whose message can be shown as is.
+// Returns { name, dataUrl, thumb } (thumb for photos only), or throws an Error whose message can be shown as is.
 async function prepareUpdateFile(file) {
   const type = UPDATE_FILE_TYPES[file.name.split('.').pop().toLowerCase()];
   if (!type) throw new Error(`לא ניתן לצרף את "${file.name}". אפשר לצרף תמונות, PDF, Word, Excel, CSV וטקסט.`);
-  if (type.startsWith('image/') && type !== 'image/gif') {
+  let thumb;
+  if (type.startsWith('image/')) {
     try {
-      return { name: file.name.replace(/\.[^.]+$/, '.jpg'), dataUrl: await readImageAsCompressedDataUrl(file, 1800, 0.78) };
+      thumb = await readImageAsCompressedDataUrl(file, 320, 0.65);
+      if (type !== 'image/gif') return { name: file.name.replace(/\.[^.]+$/, '.jpg'), dataUrl: await readImageAsCompressedDataUrl(file, 1800, 0.78), thumb };
     } catch (e) { /* this browser can't decode it (HEIC outside Safari): send the original */ }
   }
   if (file.size === 0) throw new Error(`הקובץ "${file.name}" ריק.`);
   if (file.size > MAX_UPDATE_FILE_BYTES) throw new Error(`הקובץ "${file.name}" גדול מדי (עד 3MB).`);
   const raw = await readFileAsDataUrl(file);
-  return { name: file.name, dataUrl: `data:${type};base64,${raw.slice(raw.indexOf(',') + 1)}` };
+  return { name: file.name, dataUrl: `data:${type};base64,${raw.slice(raw.indexOf(',') + 1)}`, thumb };
 }
 
 async function postJobUpdate(jobId, payload) {
@@ -1609,7 +1636,7 @@ function setupUpdateComposer(formId, onSaved) {
       // One file per request keeps each under the request size limit. The comment goes with the first.
       if (!prepared.length) prepared.push(null);
       for (const file of prepared) {
-        await postJobUpdate(jobId, { body: saved === 0 ? body : '', ...(file && { fileName: file.name, fileDataUrl: file.dataUrl }) });
+        await postJobUpdate(jobId, { body: saved === 0 ? body : '', ...(file && { fileName: file.name, fileDataUrl: file.dataUrl, thumbDataUrl: file.thumb }) });
         saved++;
       }
       if (jobId === currentJobId) reset();
@@ -1632,8 +1659,8 @@ function setupUpdateComposer(formId, onSaved) {
 }
 
 const projectComposer = setupUpdateComposer('jobUpdateForm', () => {});
-const addFileComposer = setupUpdateComposer('addFileForm', () => {
-  if (modals.addFile.classList.contains('open')) closeModals();
+const addFileComposer = setupUpdateComposer('addFileForm', (jobId) => {
+  if (modals.addFile.classList.contains('open')) openGallery(jobId);
 });
 
 function openAddFile(jobId) {
@@ -1644,25 +1671,18 @@ function openAddFile(jobId) {
   openModal('addFile');
 }
 
-// Images open in place. Anything else goes to the share sheet on a phone (an installed iPhone
-// app has no downloads list) and downloads on a computer.
-async function openUpdateFile(row, id) {
-  const shown = row.querySelector('.job-update-image');
-  if (shown) { shown.remove(); return; }
-  const btn = row.querySelector('.job-update-file');
+async function fetchUpdateFile(id) {
+  const res = await fetch(`/api/job-updates/${id}`);
+  if (!res.ok) throw new Error(`File request failed (${res.status})`);
+  return (await res.json()).update;
+}
+
+// Hands a file over to the device: the share sheet on a phone (an installed iPhone app has no
+// downloads list, and it can save to Photos), a download on a computer.
+async function saveUpdateFile(btn, id) {
   btn.disabled = true;
   try {
-    const res = await fetch(`/api/job-updates/${id}`);
-    if (!res.ok) throw new Error(`File request failed (${res.status})`);
-    const { update } = await res.json();
-    if (update.fileType.startsWith('image/')) {
-      const img = document.createElement('img');
-      img.className = 'job-update-image';
-      img.alt = update.fileName;
-      img.src = update.fileDataUrl;
-      row.append(img);
-      return;
-    }
+    const update = await fetchUpdateFile(id);
     const bytes = Uint8Array.from(atob(update.fileDataUrl.split(',')[1]), c => c.charCodeAt(0));
     const file = new File([bytes], update.fileName, { type: update.fileType });
     if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
@@ -1687,24 +1707,165 @@ async function openUpdateFile(row, id) {
   }
 }
 
-async function handleUpdateClick(e) {
+async function deleteUpdate(jobId, id) {
+  const ok = await askConfirm('למחוק את העדכון? לא ניתן לשחזר לאחר המחיקה.', { title: 'מחיקת עדכון', okLabel: 'מחיקה', danger: true });
+  if (!ok) return;
+  const res = await fetch(`/api/job-updates/${id}`, { method: 'DELETE' }).catch(() => null);
+  if (!res || !res.ok) alert('מחיקת העדכון נכשלה, נסו שוב.');
+  loadJobUpdates(jobId);
+}
+
+// Clicks on the entries drawn by renderUpdate(), on the project page and in the gallery.
+function handleUpdateClick(e, jobId, updates) {
   const row = e.target.closest('.job-update');
   if (!row) return;
   const id = row.dataset.updateId;
-  if (e.target.closest('[data-action="open-update-file"]')) {
-    openUpdateFile(row, id);
-    return;
-  }
-  if (e.target.closest('[data-action="delete-update"]')) {
-    const ok = await askConfirm('למחוק את העדכון? לא ניתן לשחזר לאחר המחיקה.', { title: 'מחיקת עדכון', okLabel: 'מחיקה', danger: true });
-    if (!ok) return;
-    const res = await fetch(`/api/job-updates/${id}`, { method: 'DELETE' }).catch(() => null);
-    if (!res || !res.ok) alert('מחיקת העדכון נכשלה, נסו שוב.');
-    loadJobUpdates();
+  const fileBtn = e.target.closest('[data-action="open-update-file"]');
+  if (fileBtn) {
+    if (updates.some(u => u.id === id && isPhoto(u))) openGallery(jobId, id);
+    else saveUpdateFile(fileBtn, id);
+  } else if (e.target.closest('[data-action="delete-update"]')) {
+    deleteUpdate(jobId, id);
   }
 }
-document.getElementById('jobUpdatesList').addEventListener('click', handleUpdateClick);
-document.getElementById('jobFilesList').addEventListener('click', handleUpdateClick);
+document.getElementById('jobUpdatesList').addEventListener('click', (e) => handleUpdateClick(e, projectPageId, jobUpdates));
+document.getElementById('jobFilesList').addEventListener('click', (e) => handleUpdateClick(e, galleryJobId, galleryUpdates));
+
+// ---------- Project gallery: photo thumbnails, other files below them, and a photo preview ----------
+let galleryJobId = null;
+let galleryUpdates = [];
+let galleryPhotoId = null; // the photo being previewed, or null while the thumbnails show
+const galleryFullPhotos = new Map(); // update id -> data URL, for the open project only
+
+function isPhoto(u) {
+  return Boolean(u.fileName) && u.fileType.startsWith('image/');
+}
+
+function openGallery(jobId, photoId = null) {
+  const job = state.jobs.find(j => j.id === jobId);
+  if (!job) return;
+  if (jobId !== galleryJobId) {
+    galleryFullPhotos.clear();
+    galleryUpdates = [];
+  }
+  galleryJobId = jobId;
+  if (jobId === projectPageId && jobUpdates.length) galleryUpdates = jobUpdates;
+  galleryPhotoId = photoId;
+  document.getElementById('jobFilesTitle').textContent = job.title;
+  renderGallery(galleryUpdates.length ? '' : 'טוען...');
+  openModal('jobFiles');
+  loadJobUpdates(jobId);
+}
+
+function renderGallery(status) {
+  const photos = galleryUpdates.filter(isPhoto);
+  const files = galleryUpdates.filter(u => u.fileName && !isPhoto(u));
+  document.getElementById('galleryPhotos').innerHTML = photos.map(u => {
+    const label = escapeHtml(`תמונה של ${u.authorName || 'משתמש שהוסר'}, ${updateDateTimeFmt.format(new Date(u.createdAt))}`);
+    return `<button type="button" class="gallery-tile" data-photo-id="${escapeHtml(u.id)}" aria-label="${label}">${u.thumbDataUrl
+      ? `<img src="${escapeHtml(u.thumbDataUrl)}" alt="">`
+      : `${ICONS.camera}<span dir="auto">${escapeHtml(u.fileName)}</span>`}</button>`;
+  }).join('');
+  document.getElementById('galleryFiles').hidden = files.length === 0;
+  document.getElementById('jobFilesList').innerHTML = files.map(renderUpdate).join('');
+  const statusEl = document.getElementById('jobFilesStatus');
+  statusEl.textContent = status || (photos.length || files.length ? '' : 'אין עדיין תמונות או קבצים.');
+  statusEl.hidden = !statusEl.textContent;
+  showGalleryPhoto(photos.some(u => u.id === galleryPhotoId) ? galleryPhotoId : null);
+}
+
+// Opens the preview of one photo, or goes back to the thumbnails with null.
+async function showGalleryPhoto(id) {
+  galleryPhotoId = id;
+  document.getElementById('galleryGrid').hidden = Boolean(id);
+  document.getElementById('galleryPreview').hidden = !id;
+  document.getElementById('galleryBackBtn').hidden = !id;
+  if (!id) return;
+
+  const photos = galleryUpdates.filter(isPhoto);
+  const index = photos.findIndex(u => u.id === id);
+  const u = photos[index];
+  document.getElementById('galleryPrevBtn').disabled = index === 0;
+  document.getElementById('galleryNextBtn').disabled = index === photos.length - 1;
+  document.getElementById('galleryInfo').innerHTML = `
+    <div class="gallery-info-head"><strong>${escapeHtml(u.authorName || 'משתמש שהוסר')}</strong><span dir="ltr">${index + 1} / ${photos.length}</span></div>
+    <time datetime="${escapeHtml(u.createdAt)}">${updateDateTimeFmt.format(new Date(u.createdAt))}</time>
+    ${u.body ? `<p class="job-update-body" dir="auto">${escapeHtml(u.body)}</p>` : ''}
+    <div class="gallery-info-file"><span dir="auto">${escapeHtml(u.fileName)}</span><span dir="ltr">${formatFileSize(u.fileSize)}</span></div>
+    <div class="gallery-info-actions">
+      <button type="button" class="btn btn-ghost btn-sm" data-action="save-photo">שמירה / שיתוף</button>
+      ${u.canDelete ? `<button type="button" class="icon-btn icon-btn-danger" data-action="delete-photo" title="מחיקת תמונה" aria-label="מחיקת תמונה">${ICONS.trash}</button>` : ''}
+    </div>`;
+
+  // The small copy shows at once, and the full photo replaces it when it arrives.
+  const img = document.getElementById('galleryImage');
+  const note = document.getElementById('galleryImageNote');
+  const showImage = (src) => {
+    img.hidden = !src;
+    if (src) img.src = src;
+    else img.removeAttribute('src');
+  };
+  img.alt = u.body || u.fileName;
+  img.onerror = () => {
+    showImage(null);
+    note.textContent = 'הדפדפן הזה לא יכול להציג את התמונה. אפשר לשמור אותה למכשיר.';
+  };
+  showImage(galleryFullPhotos.get(id) || u.thumbDataUrl);
+  note.textContent = img.hidden ? 'טוען...' : '';
+  if (galleryFullPhotos.has(id)) return;
+  try {
+    const { fileDataUrl } = await fetchUpdateFile(id);
+    galleryFullPhotos.set(id, fileDataUrl);
+    if (id !== galleryPhotoId) return; // moved on to another photo meanwhile
+    note.textContent = '';
+    showImage(fileDataUrl);
+  } catch (e) {
+    console.error('Could not load the photo:', e);
+    if (id === galleryPhotoId) note.textContent = 'לא ניתן היה לטעון את התמונה המלאה.';
+  }
+}
+
+function stepGalleryPhoto(step) {
+  const photos = galleryUpdates.filter(isPhoto);
+  const next = photos[photos.findIndex(u => u.id === galleryPhotoId) + step];
+  if (next) showGalleryPhoto(next.id);
+}
+
+document.getElementById('galleryPhotos').addEventListener('click', (e) => {
+  const tile = e.target.closest('[data-photo-id]');
+  if (tile) showGalleryPhoto(tile.dataset.photoId);
+});
+document.getElementById('galleryAddBtn').addEventListener('click', () => openAddFile(galleryJobId));
+document.getElementById('galleryBackBtn').addEventListener('click', () => showGalleryPhoto(null));
+document.getElementById('galleryPrevBtn').addEventListener('click', () => stepGalleryPhoto(-1));
+document.getElementById('galleryNextBtn').addEventListener('click', () => stepGalleryPhoto(1));
+document.getElementById('galleryInfo').addEventListener('click', (e) => {
+  const saveBtn = e.target.closest('[data-action="save-photo"]');
+  if (saveBtn) saveUpdateFile(saveBtn, galleryPhotoId);
+  else if (e.target.closest('[data-action="delete-photo"]')) deleteUpdate(galleryJobId, galleryPhotoId);
+});
+// Right-to-left: the next photo is on the left, so the left arrow and a swipe to the right go forward.
+document.addEventListener('keydown', (e) => {
+  if (!galleryPhotoId || !modals.jobFiles.classList.contains('open') || confirmOverlay.classList.contains('open')) return;
+  if (e.key === 'ArrowLeft') stepGalleryPhoto(1);
+  if (e.key === 'ArrowRight') stepGalleryPhoto(-1);
+});
+(function setupGallerySwipe() {
+  const stage = document.getElementById('galleryStage');
+  let start = null;
+  stage.addEventListener('touchstart', (e) => {
+    // Not while pinching or moving around a zoomed photo.
+    const zoomed = (window.visualViewport?.scale || 1) > 1.01;
+    start = e.touches.length === 1 && !zoomed ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    start = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) stepGalleryPhoto(dx > 0 ? 1 : -1);
+  }, { passive: true });
+})();
 
 // ---------- Reminders & notifications (optionally linked to a job/quote and/or a staff member) ----------
 const reminderDateTimeFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -2639,6 +2800,17 @@ document.getElementById('quoteForm').addEventListener('submit', async (e) => {
   }
 });
 
+// The first entry in the new project's log: that the quote was approved, with the quote itself.
+async function saveQuoteToProject(q, jobId) {
+  const pdf = await renderQuoteToPdfBlob(q);
+  await postJobUpdate(jobId, {
+    body: `הצעת המחיר אושרה: ${q.title}${q.description ? `\n\n${q.description}` : ''}`.slice(0, 4000),
+    fileName: `הצעת מחיר - ${q.contactName || q.title}.pdf`,
+    fileDataUrl: await readFileAsDataUrl(pdf),
+    hasPrices: true // hidden from members who can't see money
+  });
+}
+
 function approveQuote(id) {
   const q = state.quotes.find(x => x.id === id);
   if (!q) return;
@@ -2668,7 +2840,13 @@ function approveQuote(id) {
     }
     const newJob = data.job;
     await patchRemindersMatching(r => r.quoteId === id, { quoteId: null, jobId: newJob.id });
-    await fetch(`/api/quotes/${id}`, { method: 'DELETE' });
+    try {
+      await saveQuoteToProject(q, newJob.id);
+      await fetch(`/api/quotes/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      console.error('Could not save the quote to its project:', err);
+      alert('הפרויקט נוצר, אבל לא ניתן היה לשמור בו את הצעת המחיר. ההצעה נשארה ברשימת הצעות המחיר.');
+    }
     await Promise.all([fetchJobs(), fetchQuotes()]);
     renderAll();
   });

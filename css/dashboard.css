@@ -999,6 +999,9 @@ body {
   font: inherit;
   color: var(--ink);
 }
+.list-search-input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+#jobsSearch { margin-bottom: 16px; border-color: rgba(128, 140, 165, 0.35); font-size: 1rem; /* smaller text makes iPhones zoom in */ }
+.job-group.no-match { display: none; }
 .scroll-capped { max-height: 420px; overflow-y: auto; }
 .scroll-capped.expanded { max-height: none; overflow-y: visible; }
 .list-expand-toggle {
@@ -1107,7 +1110,54 @@ body {
 .job-update-file:disabled { opacity: 0.6; }
 .job-update-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job-update-file-size { margin-right: auto; /* physical: the span itself is LTR */ color: var(--ink-soft); font-weight: 400; white-space: nowrap; }
-.job-update-image { display: block; width: 100%; margin-top: 8px; border-radius: 10px; }
+
+/* ---------- Project gallery ---------- */
+#jobFilesModal { max-width: 880px; }
+#jobFilesModal [hidden] { display: none; }
+#jobFilesModal .modal-head { gap: 12px; }
+#jobFilesModal .modal-close, #galleryBackBtn { flex-shrink: 0; }
+#jobFilesTitle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; margin-top: 14px; }
+.gallery-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 1; min-width: 0;
+  padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--sand); color: var(--ink-soft);
+  font-family: inherit; font-size: 0.72rem; cursor: pointer;
+}
+.gallery-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s ease; }
+.gallery-tile svg { width: 22px; height: 22px; }
+.gallery-tile span { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-tile:focus-visible, .gallery-arrow:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+#galleryFiles h4 { margin: 20px 0 8px; font-size: 0.9rem; font-weight: 700; color: var(--ink-soft); }
+.gallery-stage {
+  position: relative; display: flex; align-items: center; justify-content: center; height: 54vh; overflow: hidden;
+  border-radius: 12px; background: #0b0d13; touch-action: pan-y pinch-zoom;
+}
+.gallery-stage img { width: 100%; height: 100%; object-fit: contain; }
+.gallery-stage p { position: absolute; bottom: 12px; inset-inline: 20px; margin: 0; text-align: center; font-size: 0.85rem; color: #fff; text-shadow: 0 1px 3px #000; }
+.gallery-stage p:empty { display: none; }
+.gallery-arrow {
+  direction: ltr; /* right-to-left text would mirror the arrow characters */
+  position: absolute; top: calc(50% - 21px); width: 42px; height: 42px; border: 0; border-radius: 50%;
+  background: rgba(11, 13, 19, 0.6); color: #fff; font-size: 1.5rem; line-height: 1; cursor: pointer;
+}
+.gallery-arrow:disabled { display: none; }
+.gallery-arrow-prev { right: 10px; }
+.gallery-arrow-next { left: 10px; }
+#jobFilesStatus { margin-top: 14px; }
+.gallery-info { padding-top: 14px; color: var(--ink); }
+.gallery-info-head { display: flex; justify-content: space-between; gap: 10px; }
+.gallery-info-head span, .gallery-info time, .gallery-info-file { font-size: 0.82rem; color: var(--ink-soft); }
+.gallery-info-file { display: flex; gap: 10px; margin-top: 8px; }
+.gallery-info-file span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-info-file span:last-child { flex-shrink: 0; }
+.gallery-info-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+@media (hover: hover) { .gallery-tile:hover img { transform: scale(1.04); } }
+@media (min-width: 760px) {
+  .gallery-photos { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .gallery-preview { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 20px; }
+  .gallery-stage { height: 64vh; }
+  .gallery-info { padding-top: 0; }
+}
 
 /* ---------- Event detail modal ---------- */
 .event-detail-body { display: flex; flex-direction: column; gap: 20px; }

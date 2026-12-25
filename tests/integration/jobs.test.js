@@ -334,6 +334,24 @@ describe('jobs API with Postgres', () => {
       expect((await updates({ method: 'POST', body: { jobId: privateJobId, ...body } })).statusCode).toBe(400);
     }
 
+    // A photo's small copy comes with the list; one that isn't a small image is refused.
+    const photo = 'data:image/png;base64,iVBORw0KGgo=';
+    const withThumb = thumbDataUrl => updates({ method: 'POST', body: { jobId: privateJobId, fileName: 'a.png', fileDataUrl: photo, thumbDataUrl } });
+    expect((await withThumb('data:image/svg+xml;base64,PGI+')).statusCode).toBe(400);
+    expect((await withThumb(`data:image/png;base64,${'A'.repeat(64 * 1024)}`)).statusCode).toBe(400);
+    const { id: photoId } = (await withThumb(photo)).body.update;
+    expect((await updates({ query: { jobId: privateJobId } })).body.updates[0]).toMatchObject({ id: photoId, thumbDataUrl: photo });
+    expect((await updates({ method: 'DELETE', query: { id: photoId } })).statusCode).toBe(200);
+
+    // An approved quote shows prices: a worker sees the comment, but can't tell there's a file or open it.
+    const quote = await updates({ method: 'POST', body: { jobId: privateJobId, body: 'Quote approved', fileName: 'quote.pdf', fileDataUrl, hasPrices: true } });
+    const quoteId = quote.body.update.id;
+    expect((await updates({ query: { jobId: privateJobId } })).body.updates[0]).toMatchObject({ id: quoteId, fileName: 'quote.pdf' });
+    expect((await updates({ query: { id: quoteId } })).body.update.fileDataUrl).toBe(fileDataUrl);
+    expect((await updates({ userId: workerId, query: { jobId: privateJobId } })).body.updates[0]).toMatchObject({ body: 'Quote approved', fileName: null, fileType: null, fileSize: null });
+    expect((await updates({ userId: workerId, query: { id: quoteId } })).statusCode).toBe(404);
+    expect((await updates({ method: 'DELETE', query: { id: quoteId } })).statusCode).toBe(200);
+
     // Another business can't list, add, open or delete, and neither can a stranger.
     const foreign = await Promise.all([
       updates({ userId: otherOwnerId, query: { jobId: privateJobId } }),
