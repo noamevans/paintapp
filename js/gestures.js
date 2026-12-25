@@ -10,6 +10,7 @@
   const quickAdd = document.getElementById('quickAddMenu');
   const isPhoneMenu = () => getComputedStyle(nav).flexDirection === 'row';
   const tabs = () => [...nav.querySelectorAll('.bottom-nav-btn')].filter(btn => btn.offsetWidth > 0);
+  const pageOf = name => document.querySelector(`.page[data-page="${name}"]`);
 
   // ---------- What's open on top, and how it closes ----------
   // Only a full-screen chat has its back arrow showing; on wide screens the list is beside it.
@@ -40,8 +41,8 @@
   function openScreen() {
     if (chatBack()) return { el: document.querySelector('.inbox-chat'), close: () => chatBack().click() };
     const page = document.querySelector('.page.active');
-    if (activePage === 'project') return { el: page, close: () => showPage('jobs') };
-    if (activePage === 'staff') return { el: page, close: () => showPage('home') };
+    if (activePage === 'project') return { el: page, to: pageOf('jobs'), close: () => showPage('jobs') };
+    if (activePage === 'staff') return { el: page, to: pageOf('home'), close: () => showPage('home') };
     return null;
   }
 
@@ -59,18 +60,54 @@
   });
 
   // ---------- Following a finger ----------
-  const slide = (el, x, y) => { el.style.transform = `translate(${x}px, ${y}px)`; };
-  function moveTo(el, x, y, opacity, done) {
-    const from = { transform: el.style.transform || 'none', opacity: 1 };
-    el.style.transform = '';
-    if (calm.matches) { done?.(); return; }
-    const anim = el.animate([from, { transform: `translate(${x}px, ${y}px)`, opacity }], { duration: 190, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)', fill: done ? 'forwards' : 'none' });
-    if (done) anim.onfinish = () => { done(); anim.cancel(); };
+  // While a finger moves, only transforms change: no measuring and no repainting, so it stays
+  // smooth on a phone. What has to be measured is measured once, when the swipe starts.
+  const slide = (el, x, y) => { el.style.transform = `translate3d(${x}px, ${y}px, 0)`; };
+  const setMoving = on => document.body.classList.toggle('is-swiping', on); // pauses the costly effects
+
+  // The page that comes next, put beside this one and moving with it.
+  function placeBeside(page, side) {
+    if (touch.beside === page && touch.side === side) return;
+    putAway(touch.beside);
+    touch.beside = page;
+    touch.side = side;
+    if (!page) return;
+    page.classList.add('is-beside');
+    page.style.top = `${touch.top}px`;
   }
+  function putAway(page) {
+    if (!page) return;
+    page.classList.remove('is-beside');
+    page.style.top = page.style.transform = '';
+  }
+
+  // Lets go: everything glides to where it belongs, at about the speed the finger had.
+  function glideTo(swipe, x, y, done) {
+    const { el, beside, side, dx, dy, axis, speed = 0 } = swipe;
+    const width = innerWidth;
+    const left = axis === 'x' ? Math.abs(x - dx) : Math.abs(y - dy);
+    const duration = calm.matches ? 0 : Math.max(120, Math.min(260, left / Math.max(1.2, speed)));
+    const easing = 'cubic-bezier(0.25, 0.8, 0.35, 1)';
+    const run = (node, from, to) => node.animate([{ transform: from }, { transform: to }], { duration, easing, fill: 'forwards' });
+    const at = (a, b) => `translate3d(${a}px, ${b}px, 0)`;
+    const moves = [run(el, el.style.transform || 'none', at(x, y))];
+    if (beside) moves.push(run(beside, beside.style.transform, at(x - side * width, 0)));
+    settling = () => {
+      settling = null;
+      done?.();
+      moves.forEach(move => move.cancel());
+      el.style.transform = '';
+      putAway(beside);
+      setMoving(false);
+      navGlide.settle();
+    };
+    const finish = settling;
+    moves[0].onfinish = () => { if (settling === finish) finish(); };
+  }
+  let settling = null; // finishes the last swipe at once, if the next one starts before it's done
   function comeIn(el, x) {
     if (!el || calm.matches) return;
-    el.classList.remove('entering'); // it comes from the side instead
-    el.animate([{ transform: `translateX(${x}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+    el.animate([{ transform: `translate3d(${x}px, 0, 0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
   }
 
   // Something that scrolls sideways, or up from where it is now, needs the finger for itself.
@@ -83,6 +120,7 @@
 
   let touch = null; // the swipe in progress
   function begin(e) {
+    settling?.();
     if (touch) cancel(); // a second finger: a pinch, not a swipe
     if (e.touches.length !== 1 || (window.visualViewport?.scale || 1) > 1.01) return;
     const target = e.target;
@@ -98,7 +136,7 @@
       if (layer.el.contains(target)) touch = { ...base, kind: 'layer', ...layer };
     } else if (nav.contains(target)) {
       if (isPhoneMenu()) touch = { ...base, kind: 'menu' };
-    } else if (target.closest('.dash-main')) {
+    } else { // anywhere else, also the empty space under a short list
       const screen = openScreen();
       if (screen) touch = { ...base, kind: 'screen', ...screen };
       else if (isPhoneMenu()) touch = { ...base, kind: 'tabs', el: document.querySelector('.page.active') };
@@ -129,64 +167,85 @@
       if (!axis) return;
       if (axis === 'none') { touch = null; return; }
       touch.axis = axis;
+      startMoving();
     }
     if (e.cancelable) e.preventDefault(); // no scrolling, and no click when the finger lifts
     follow(clientX);
   }
 
+  function startMoving() {
+    setMoving(true);
+    const { kind, el } = touch;
+    if (kind === 'tabs' || kind === 'menu') {
+      navGlide.measure();
+      touch.tabs = tabs();
+      touch.now = touch.tabs.findIndex(btn => btn.classList.contains('active'));
+      if (kind === 'menu') touch.centers = touch.tabs.map(btn => { const box = btn.getBoundingClientRect(); return box.left + box.width / 2; });
+    }
+    // Pages open at their top, so the next one waits level with the top of the screen.
+    if (kind === 'tabs' || touch.to) touch.top = el.offsetTop + window.scrollY;
+  }
+
+  let frame = 0;
   function follow(fingerX) {
+    if (frame) cancelAnimationFrame(frame);
+    const swipe = touch;
+    frame = requestAnimationFrame(() => { frame = 0; if (touch === swipe) draw(fingerX); });
+  }
+  function draw(fingerX) {
     const { kind, dx, dy, el, axis } = touch;
     if (kind === 'menu') {
-      const buttons = tabs();
-      touch.pick = buttons.reduce((best, btn) => distance(btn, fingerX) < distance(best, fingerX) ? btn : best);
+      const nearest = touch.centers.reduce((best, x, i) => Math.abs(x - fingerX) < Math.abs(touch.centers[best] - fingerX) ? i : best, 0);
+      touch.pick = touch.tabs[nearest];
       navGlide.follow(fingerX, touch.pick);
       return;
     }
     if (axis === 'y') { slide(el, 0, Math.max(0, dy)); return; }
-    if (kind !== 'tabs') { slide(el, dx, 0); return; }
-    const buttons = tabs();
-    const now = buttons.findIndex(btn => btn.classList.contains('active'));
-    touch.pick = now < 0 ? undefined : buttons[now + (dx > 0 ? 1 : -1)];
-    slide(el, touch.pick ? dx : dx * 0.2, 0); // past the last tab it only gives a little
-    if (touch.pick) navGlide.between(buttons[now], touch.pick, Math.min(1, Math.abs(dx) / (innerWidth * 0.56)));
-    else navGlide.settle();
-  }
-  function distance(btn, x) {
-    const { left, width } = btn.getBoundingClientRect();
-    return Math.abs(left + width / 2 - x);
+    const side = dx > 0 ? 1 : -1;
+    if (kind === 'tabs') {
+      touch.pick = touch.now < 0 ? undefined : touch.tabs[touch.now + side];
+      placeBeside(touch.pick && pageOf(touch.pick.dataset.page), side);
+      if (touch.pick) navGlide.between(touch.tabs[touch.now], touch.pick, Math.min(1, Math.abs(dx) / innerWidth));
+      else { slide(el, dx * 0.2, 0); navGlide.between(touch.tabs[touch.now], touch.tabs[touch.now], 0); return; } // past the last tab it only gives a little
+    } else if (touch.to) placeBeside(touch.to, side);
+    slide(el, dx, 0);
+    if (touch.beside) slide(touch.beside, dx - side * innerWidth, 0);
   }
 
   function end(e) {
     const swipe = touch;
+    if (swipe?.axis && frame) { cancelAnimationFrame(frame); frame = 0; draw(swipe.x + swipe.dx); } // the last bit of the way
     touch = null;
     if (!swipe?.axis) return;
     const { kind, axis, dx, dy, el, pick } = swipe;
     if (kind === 'menu') {
-      if (pick && !pick.classList.contains('active')) pick.click();
+      setMoving(false);
       navGlide.settle();
+      if (pick && !pick.classList.contains('active')) pick.click();
       return;
     }
     const went = axis === 'x' ? Math.abs(dx) : dy;
-    const speed = went / Math.max(1, e.timeStamp - swipe.time);
-    const enough = went > (axis === 'x' ? innerWidth * 0.28 : 130) || (went > 36 && speed > 0.45);
+    swipe.speed = went / Math.max(1, e.timeStamp - swipe.time);
+    const enough = went > (axis === 'x' ? innerWidth * 0.28 : 130) || (went > 36 && swipe.speed > 0.45);
     if (!enough || (kind === 'tabs' && !pick)) { back(swipe); return; }
     if (swipe.asks) { back(swipe); swipe.close(); return; } // it may stay open, so it doesn't fly off first
     const side = Math.sign(dx);
-    const away = axis === 'x' ? [side * innerWidth, 0] : [0, el.offsetHeight];
-    moveTo(el, ...away, axis === 'x' ? 0 : 1, () => {
-      if (kind === 'tabs') { pick.click(); navGlide.settle(); } else swipe.close();
-      if (kind !== 'layer') comeIn(kind === 'screen' && el.matches('.inbox-chat') ? document.querySelector('.inbox-side') : document.querySelector('.page.active'), -side * 70);
+    if (kind === 'tabs') navGlide.land(pick);
+    glideTo(swipe, axis === 'x' ? side * innerWidth : 0, axis === 'y' ? el.offsetHeight : 0, () => {
+      if (kind === 'tabs') pick.click(); else swipe.close();
+      document.querySelector('.page.active')?.classList.remove('entering'); // it's already here
+      if (kind === 'screen' && !swipe.to) comeIn(document.querySelector('.inbox-side'), -side * 60);
     });
   }
-  function back({ el }) {
-    moveTo(el, 0, 0, 1);
-    navGlide.settle();
+  function back(swipe) {
+    if (swipe.tabs?.[swipe.now]) navGlide.land(swipe.tabs[swipe.now]);
+    glideTo(swipe, 0, 0);
   }
   function cancel() {
     const swipe = touch;
     touch = null;
     if (!swipe?.axis) return;
-    if (swipe.kind === 'menu') navGlide.settle(); else back(swipe);
+    if (swipe.kind === 'menu') { setMoving(false); navGlide.settle(); } else back(swipe);
   }
 
   // A touch belongs to the element it began on. When a list is redrawn under the finger that

@@ -70,27 +70,41 @@
     return place;
   }
   // The menu's highlight while a finger moves it: along the bar, or part of the way to the next tab.
+  // The places are measured once, when a swipe starts: measuring on every move is what stutters.
+  let places = new Map();
   const navGlide = {
-    put(left, width, under) {
+    measure() {
+      places = new Map([...nav.querySelectorAll('.bottom-nav-btn')].map(btn => [btn, { left: btn.offsetLeft, top: btn.offsetTop, width: btn.offsetWidth }]));
+      places.bar = nav.getBoundingClientRect().left + nav.clientLeft;
+      const lefts = [...places.values()].filter(place => place.width).map(place => place.left);
+      places.first = Math.min(...lefts);
+      places.last = Math.max(...lefts);
       nav.classList.add('is-dragging');
-      nav.querySelectorAll('.is-under').forEach(btn => { if (btn !== under) btn.classList.remove('is-under'); });
-      under.classList.add('is-under');
-      const thumb = nav.querySelector('.glide');
-      thumb.style.width = `${width}px`;
-      thumb.style.transform = `translate(${left}px, ${under.offsetTop}px)`;
+    },
+    put(left, under) {
+      if (places.under !== under) {
+        places.under?.classList.remove('is-under');
+        under.classList.add('is-under');
+        places.under = under;
+      }
+      nav.querySelector('.glide').style.transform = `translate3d(${left}px, ${places.get(under).top}px, 0)`;
     },
     follow(fingerX, under) {
-      const width = under.offsetWidth, edge = nav.clientLeft + parseFloat(getComputedStyle(nav).paddingLeft);
-      const left = fingerX - nav.getBoundingClientRect().left - width / 2;
-      this.put(Math.min(nav.clientWidth - edge - width, Math.max(edge, left)), width, under);
+      this.put(Math.min(places.last, Math.max(places.first, fingerX - places.bar - places.get(under).width / 2)), under);
     },
     between(from, to, t) {
-      this.put(from.offsetLeft + (to.offsetLeft - from.offsetLeft) * t, from.offsetWidth + (to.offsetWidth - from.offsetWidth) * t, t > 0.5 ? to : from);
+      const a = places.get(from).left, b = places.get(to).left;
+      this.put(a + (b - a) * t, t > 0.5 ? to : from);
+    },
+    land(on) { // lets go of the highlight; it glides the rest of the way together with the page
+      nav.classList.add('is-landing');
+      this.put(places.get(on).left, on);
     },
     settle() {
       if (!nav.classList.contains('is-dragging')) return;
-      nav.classList.remove('is-dragging');
+      nav.classList.remove('is-dragging', 'is-landing');
       nav.querySelectorAll('.is-under').forEach(btn => btn.classList.remove('is-under'));
+      places.under = null;
       placeNav();
     }
   };
@@ -99,7 +113,7 @@
   const placeNav = nav ? glide(nav, '.bottom-nav-btn.active') : null; // the admin page has no menu
 
   // A soft light under the pointer (or the finger) on the surfaces that respond to it.
-  document.addEventListener('pointermove', lightUp, { passive: true });
+  document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') lightUp(e); }, { passive: true });
   document.addEventListener('pointerdown', lightUp, { passive: true });
   function lightUp(e) {
     const surface = e.target.closest?.('.job-card, .today');
