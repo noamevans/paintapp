@@ -40,9 +40,27 @@ const ICONS = {
   attach: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
   linkOut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
   instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37Z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
   camera2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>',
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
 };
+
+// Server errors are English sentences for developers, so people see `fallback` unless the
+// server wrote its message for them.
+function errorText(body, fallback) {
+  return body && /[\u0590-\u05FF]/.test(body.error || '') ? body.error : fallback;
+}
+
+// One button of the bar at the bottom of a card: an icon with its name under it.
+function cardAction(icon, label, { action, href, external, tone, title } = {}) {
+  const inner = `${ICONS[icon]}<span>${label}</span>`;
+  const attrs = `class="card-action${tone ? ` is-${tone}` : ''}"${title ? ` title="${title}"` : ''}`;
+  return href
+    ? `<a ${attrs} href="${escapeHtml(href)}"${external ? ' target="_blank" rel="noopener"' : ''}>${inner}</a>`
+    : `<button type="button" ${attrs} data-action="${action}">${inner}</button>`;
+}
+const wazeUrl = location => `https://waze.com/ul?q=${encodeURIComponent(location || '')}&navigate=yes`;
+const jobWhen = job => `${formatDay(job.date)}${job.time ? `, ${escapeHtml(job.time)}` : ''}`;
 
 function instagramUrl(handle) {
   const h = (handle || '').trim();
@@ -53,7 +71,8 @@ function instagramUrl(handle) {
 function todayISO(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  // The local day: toISOString() alone is still on yesterday's date just after midnight here.
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
 function emptyState() {
@@ -112,13 +131,16 @@ function formatCurrency(n) { return currencyFmt.format(n || 0); }
 let activePage = localStorage.getItem('tzviaBenoamDashboard_page') || 'home';
 
 function showPage(name) {
+  const changed = activePage !== name;
   activePage = name;
+  document.body.dataset.page = name; // each page tints the background its own way
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === name));
   // A project's page belongs to the projects tab, and a reload returns to the list.
   const tab = name === 'project' ? 'jobs' : name;
   document.querySelectorAll('.bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === tab));
   localStorage.setItem('tzviaBenoamDashboard_page', tab);
   window.scrollTo({ top: 0 });
+  if (changed) enterPage(document.querySelector('.page.active'));
   document.dispatchEvent(new CustomEvent('page:shown')); // js/inbox.js
 }
 
@@ -194,7 +216,7 @@ function applyTheme() {
   if (toggle) {
     toggle.dataset.theme = theme;
     toggle.setAttribute('aria-pressed', String(theme === 'dark'));
-    toggle.innerHTML = theme === 'dark' ? '☾ <span>כהה</span>' : '☀ <span>בהירה</span>';
+    toggle.innerHTML = theme === 'dark' ? '<span>כהה</span>' : '<span>בהירה</span>';
   }
 }
 function t(word) {
@@ -208,20 +230,18 @@ function applyTerminology() {
   document.getElementById('jobsPageTitle').textContent = t('פרויקטים');
   document.getElementById('jobsSearch').placeholder = isEventBusiness() ? 'חיפוש לפי שם אירוע' : 'חיפוש לפי שם, לקוח או טלפון';
   document.getElementById('projectBackBtn').textContent = `‹ כל ${t('הפרויקטים')}`;
-  document.getElementById('openAddJobBtn').textContent = `הוספת ${t('פרויקט')} ›`;
+  document.getElementById('openAddJobBtn').textContent = `הוספת ${t('פרויקט')}`;
   document.getElementById('upcomingJobsTitle').textContent = `${t('פרויקטים')} קרובים`;
   document.getElementById('doneJobsLabel').textContent = `${t('פרויקטים')} שהושלמו`;
-  document.getElementById('ongoingJobsEmpty').textContent = `אין ${t('פרויקטים')} בעבודה כרגע.`;
-  document.getElementById('jobsEmpty').textContent = `אין ${t('פרויקטים')} מתוכננים כרגע. ניתן להוסיף ${t('פרויקט')} חדש מתפריט הפעולות.`;
+  document.getElementById('ongoingJobsEmpty').textContent = `אין ${t('פרויקטים')} בעבודה.`;
+  document.getElementById('jobsEmpty').innerHTML = `אין ${t('פרויקטים')} מתוכננים. <span class="needs-edit">לחצו על "הוספת ${t('פרויקט')}" כדי להתחיל.</span>`;
   document.getElementById('doneJobsEmpty').textContent = `אין ${t('פרויקטים')} שהושלמו עדיין.`;
-  document.getElementById('quickAddJobLabel').textContent = `יצירת ${t('פרויקט')}`;
+  document.getElementById('quickAddJobLabel').textContent = `הוספת ${t('פרויקט')}`;
   document.getElementById('jobNameLabel').textContent = `שם ${t('הפרויקט')}`;
   document.querySelector('#jobForm [name="description"]').placeholder = `פרטים על היקף ${t('הפרויקט')}`;
   document.getElementById('reminderHostLabel').textContent = eventMode ? 'שיוך לאירוע (לא חובה)' : 'שיוך לפרויקט / הצעת מחיר (לא חובה)';
-  document.getElementById('staffAccessRoleWorkerOption').textContent = `עובד — גישה מוגבלת (משימות, תזכורות, ${t('פרויקטים')} ללא מחיר, שעות)`;
-  document.getElementById('canEditLabelText').textContent = `אפשרות להוסיף ולערוך ${t('פרויקטים')}, משימות ותזכורות`;
-  const dpHint = document.getElementById('datePickerHint');
-  if (dpHint) dpHint.textContent = `נקודה מתחת ליום = כבר יש בו ${t('פרויקט')} מתוכנן`;
+  document.getElementById('staffAccessRoleWorkerOption').textContent = `עובד: משימות, תזכורות ושעות שלו, ו${t('פרויקטים')} בלי מחירים`;
+  document.getElementById('canEditLabelText').textContent = `להוסיף ולערוך ${t('פרויקטים')}, משימות ותזכורות`;
   document.querySelector('#ongoingJobsGroup .job-group-head h3').textContent = eventMode ? 'אירועים' : 'בעבודה כעת';
   document.getElementById('ongoingJobsGroup').hidden = false;
   document.getElementById('upcomingJobsGroup').hidden = eventMode;
@@ -231,6 +251,7 @@ function applyTerminology() {
 function applyRoleGating() {
   document.body.classList.toggle('no-money', !perms.fullAccess);
   document.body.classList.toggle('no-edit', !perms.canEdit);
+  document.body.classList.toggle('no-admin', !perms.isAdmin);
   document.body.classList.toggle('no-task-toggle', perms.fullAccess && !perms.canEdit);
 
   const restrictedLevel = perms.role === 'worker' || (perms.role === 'manager' && !perms.fullAccess);
@@ -242,6 +263,7 @@ function applyRoleGating() {
   document.getElementById('settingsBtn').hidden = !perms.isAdmin;
   document.getElementById('staffPageBtn').hidden = !perms.role;
   document.getElementById('openShiftsManageBtn').hidden = !perms.canManageShifts;
+  document.getElementById('openAddStaffBtn').hidden = !perms.isAdmin;
 
   document.getElementById('quickAddJob').hidden = !perms.canEdit;
   document.getElementById('quickAddTask').hidden = !perms.canEdit;
@@ -257,6 +279,7 @@ function applyRoleGating() {
   document.getElementById('openAddTask').hidden = !perms.canEdit;
   document.getElementById('openAddReminderBtn').hidden = !perms.canEdit;
   document.getElementById('openAddQuoteBtn').hidden = !(perms.fullAccess && perms.canEdit) || isEventBusiness();
+  document.getElementById('openAddExpense').hidden = !(perms.fullAccess && perms.canEdit);
   document.getElementById('openAddTicketOrderBtn').hidden = !perms.fullAccess;
 
   const menuItemsVisible = [...document.querySelectorAll('#quickAddMenu .dropdown-item')].some(btn => !btn.hidden);
@@ -288,7 +311,7 @@ async function redeemPendingInvite() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(err.error || 'קישור ההזמנה אינו תקין או שכבר נוצל.');
+      alert(errorText(err, 'קישור ההזמנה אינו תקין או שכבר נוצל.'));
       return false;
     }
     return true;
@@ -608,7 +631,7 @@ document.getElementById('onboardingForm').addEventListener('submit', async (e) =
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(err.error || 'משהו השתבש, נסו שוב.');
+      alert(errorText(err, 'השמירה לא הצליחה. נסו שוב.'));
       return;
     }
     await bootstrapApp();
@@ -713,7 +736,7 @@ document.getElementById('addBusinessForm').addEventListener('submit', async (e) 
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(err.error || 'משהו השתבש, נסו שוב.');
+      alert(errorText(err, 'השמירה לא הצליחה. נסו שוב.'));
       return;
     }
     window.location.reload();
@@ -813,7 +836,7 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(err.error || 'משהו השתבש, נסו שוב.');
+      alert(errorText(err, 'השמירה לא הצליחה. נסו שוב.'));
       return;
     }
     const { business } = await res.json();
@@ -832,7 +855,7 @@ document.getElementById('enablePushBtn').addEventListener('click', async (e) => 
   if (ok) {
     btn.textContent = 'התראות מופעלות ✓';
   } else {
-    alert('לא ניתן להפעיל התראות בדפדפן/מכשיר זה, או שההרשאה נדחתה.');
+    alert('ההתראות לא הופעלו. אשרו התראות לאפליקציה בהגדרות הדפדפן. באייפון צריך קודם להוסיף אותה למסך הבית ולפתוח משם.');
   }
 });
 
@@ -868,6 +891,7 @@ document.getElementById('quickAddQuote').addEventListener('click', () => {
   closeQuickAddMenu();
   openAddQuoteModal();
 });
+document.getElementById('openAddStaffBtn').addEventListener('click', () => openAddStaffModal());
 document.getElementById('quickAddStaff').addEventListener('click', () => {
   closeQuickAddMenu();
   openAddStaffModal();
@@ -981,9 +1005,12 @@ function addJobRoundLine(name = '', qty = 100, price = '', salesEnd = '') {
     <div class="round-line-bottom">
       <label>כמות <input type="number" class="round-line-qty" placeholder="100" min="1" step="1" value="${qty || ''}"></label>
       <label>מחיר (₪) <input type="number" class="round-line-price" placeholder="0" min="0" step="1" value="${price}"></label>
-      <label>תאריך אחרון <input type="date" class="round-line-date" value="${salesEnd || ''}"></label>
+      <label>תאריך אחרון <span class="date-field-wrap"><input type="text" class="round-line-date date-field" placeholder="בחרו תאריך" readonly inputmode="none"></span></label>
     </div>`;
   wrap.appendChild(row);
+  const dateInput = row.querySelector('.round-line-date');
+  setupDateField(dateInput);
+  dateInput.value = salesEnd || '';
 }
 document.getElementById('addJobRoundLine').addEventListener('click', () => addJobRoundLine());
 document.getElementById('jobRoundLines').addEventListener('click', (e) => {
@@ -1017,10 +1044,10 @@ function openAddJobModal() {
 
 const ACCESS_ROLE_NOTES = {
   get worker() {
-    return `יתקבל קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מוגבלת: המשימות והתזכורות שלו, ${t('פרויקטים')} ללא מחיר, רשימת הצוות, ושעות עבודה עם אפשרות לדיווח שעון נוכחות.`;
+    return `אחרי השמירה תקבלו קישור הזמנה לשליחה לעובד. הוא יתחבר עם חשבון Google שלו ויראה רק את המשימות והתזכורות שלו, ${t('פרויקטים')} בלי מחירים ואת רשימת הצוות, ויוכל לדווח שעות.`;
   },
-  manager: 'יתקבל קישור הזמנה לשליחה למנהל. לאחר שיתחבר עם חשבון Google משלו, הגישה שלו תיקבע לפי הסימונים למטה.',
-  partner: 'בחירה ב"שותף" תיצור קישור הזמנה לשליחה לעובד. לאחר שיתחבר עם חשבון Google משלו, תהיה לו גישה מלאה לכל פרטי העסק, בדיוק כמוך.'
+  manager: 'אחרי השמירה תקבלו קישור הזמנה לשליחה למנהל. הוא יתחבר עם חשבון Google שלו ויראה את מה שסימנתם למעלה.',
+  partner: 'אחרי השמירה תקבלו קישור הזמנה לשליחה לשותף. הוא יתחבר עם חשבון Google שלו ותהיה לו גישה מלאה לעסק, בדיוק כמו שלכם.'
 };
 
 function updateStaffAccessOptions() {
@@ -1161,72 +1188,61 @@ function renderJobGroup(listId, emptyId, countId, jobs) {
   document.getElementById(listId).innerHTML = jobs.map(renderJobCard).join('');
 }
 
-const FILES_BUTTON = `<button type="button" class="icon-btn" data-action="open-files" title="תמונות וקבצים" aria-label="תמונות וקבצים">${ICONS.attach}</button>`;
-
+// The whole card opens the project. Editing and deleting live on the project's own page.
 function renderJobCard(job) {
   if (isEventBusiness()) return renderEventCard(job);
   const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
-  const wazeUrl = 'https://waze.com/ul?q=' + encodeURIComponent(job.location) + '&navigate=yes';
+  const phone = normalizePhone(job.contactPhone);
   return `
-    <div class="job-card" data-id="${job.id}">
+    <article class="job-card" data-id="${job.id}">
       <div class="job-card-top">
-        <span class="job-card-title">${escapeHtml(job.title)}</span>
-        <span class="job-card-date">${job.status === 'ongoing' ? '<span class="job-status-tag">בעבודה</span>' : ''}${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}</span>
-      </div>
-      ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
-      <div class="job-card-meta">
-        <span class="meta-item"><span class="meta-label">כתובת</span>${escapeHtml(job.location)}</span>
-        <span class="meta-item"><span class="meta-label">לקוח</span>${escapeHtml(job.contactName)}</span>
-        ${assigned.length ? `<span class="meta-item"><span class="meta-label">צוות</span>${assigned.map(s => escapeHtml(s.name)).join(', ')}</span>` : ''}
+        <button type="button" class="job-card-title" data-action="open-project">${escapeHtml(job.title)}</button>
         ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
       </div>
-      <div class="job-card-actions" data-stop>
-        <a class="icon-btn" href="tel:${normalizePhone(job.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
-        <a class="icon-btn" href="${escapeHtml(wazeUrl)}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>
-        ${FILES_BUTTON}
-        <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
-        <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
-        <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
+      <p class="job-card-date">${jobWhen(job)}${job.status === 'ongoing' ? ' <span class="job-status-tag">בעבודה</span>' : ''}</p>
+      ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
+      <div class="job-card-meta">
+        ${metaItem('כתובת', job.location)}${metaItem('לקוח', job.contactName)}${metaItem('צוות', assigned.map(s => s.name).join(', '))}
       </div>
-      <button type="button" class="job-card-expand-toggle" data-action="open-project">לעמוד ${t('הפרויקט')} ›</button>
-    </div>`;
+      <div class="job-card-actions" data-stop>
+        ${phone ? cardAction('phone', 'חיוג', { href: `tel:${phone}` }) : ''}
+        ${job.location ? cardAction('navigation', 'ניווט', { href: wazeUrl(job.location), external: true, title: 'ניווט בוויז' }) : ''}
+        ${cardAction('attach', 'קבצים', { action: 'open-files' })}
+        ${cardAction('check', 'סיום', { action: 'complete', tone: 'good' })}
+      </div>
+    </article>`;
+}
+
+function metaItem(label, value) {
+  return value ? `<span class="meta-item"><span class="meta-label">${label}</span>${escapeHtml(value)}</span>` : '';
 }
 
 // Event cards skip the service-business layout entirely: no call/navigate (there's no single
-// client to reach), a compact mini-dashboard of sales stats sits right on the card (visible
-// before expanding), and the actions row favors ticketing shortcuts over phone/navigation.
+// client to reach), and the event's ticket sales sit right on the card.
 function renderEventCard(job) {
-  const assigned = (job.staffIds || []).map(id => state.staff.find(s => s.id === id)).filter(Boolean);
-  const dateLine = `${job.status === 'ongoing' ? '<span class="job-status-tag">בעבודה</span>' : ''}${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}`;
+  const dateLine = `${jobWhen(job)}${job.status === 'ongoing' ? ' <span class="job-status-tag">פעיל</span>' : ''}`;
   const head = job.coverImageDataUrl
     ? `<div class="job-card-cover-wrap">
         <img class="job-card-cover" src="${escapeHtml(job.coverImageDataUrl)}" alt="">
         <div class="job-card-cover-overlay">
+          <button type="button" class="job-card-cover-title" data-action="open-project">${escapeHtml(job.title)}</button>
           <span class="job-card-cover-date">${dateLine}</span>
-          <span class="job-card-cover-title">${escapeHtml(job.title)}</span>
         </div>
       </div>`
-    : `<div class="job-card-top">
-        <span class="job-card-title">${escapeHtml(job.title)}</span>
-        <span class="job-card-date">${dateLine}</span>
-      </div>`;
+    : `<div class="job-card-top"><button type="button" class="job-card-title" data-action="open-project">${escapeHtml(job.title)}</button></div>
+      <p class="job-card-date">${dateLine}</p>`;
   return `
-    <div class="job-card job-card-event" data-id="${job.id}">
+    <article class="job-card job-card-event" data-id="${job.id}">
       ${head}
       ${renderEventMiniDashboard(job.id)}
-      <div class="job-card-meta job-card-meta-compact">
-      </div>
       ${renderRoundProgressBars(job.id)}
       <div class="job-card-actions" data-stop>
-        <button type="button" class="icon-btn" data-action="open-tickets" title="כרטיסים" aria-label="כרטיסים">${ICONS.ticket}</button>
-        <button type="button" class="icon-btn" data-action="open-sales-page" title="עמוד מכירה" aria-label="עמוד מכירה">${ICONS.linkOut}</button>
-        ${FILES_BUTTON}
-        <button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>
-        <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
+        ${cardAction('ticket', 'כרטיסים', { action: 'open-tickets' })}
+        ${cardAction('users', 'ניהול', { action: 'open-event-detail', title: 'אמנים, סבבים, צוות ותזכורות' })}
+        ${cardAction('attach', 'קבצים', { action: 'open-files' })}
+        ${cardAction('check', 'סיום', { action: 'complete', tone: 'good' })}
       </div>
-      <button type="button" class="job-card-manage-btn" data-action="open-event-detail">${ICONS.users} ניהול אירוע</button>
-      <button type="button" class="job-card-expand-toggle" data-action="open-project">לעמוד ${t('הפרויקט')} ›</button>
-    </div>`;
+    </article>`;
 }
 
 function renderEventMiniDashboard(jobId) {
@@ -1255,11 +1271,11 @@ function renderDoneJobRow(job) {
     <div class="done-job-row" data-id="${job.id}">
       <div class="done-job-info">
         <button type="button" class="done-job-title done-job-open" data-action="open-project">${escapeHtml(job.title)}</button>
-        <span class="done-job-meta">${formatDate(job.date)}${job.price ? ' • ' + formatCurrency(job.price) : ''}</span>
+        <span class="done-job-meta">${formatDay(job.date)}${job.price ? `, ${formatCurrency(job.price)}` : ''}</span>
       </div>
       <div class="done-job-actions">
         <button type="button" class="icon-btn icon-btn-xs" data-action="open-files" title="תמונות וקבצים" aria-label="תמונות וקבצים">${ICONS.attach}</button>
-        <button type="button" class="icon-btn icon-btn-xs" data-action="undo" title="החזרה ל${t('פרויקטים')} קרובים" aria-label="החזרה ל${t('פרויקטים')} קרובים">${ICONS.undo}</button>
+        <button type="button" class="icon-btn icon-btn-xs" data-action="undo" title="פתיחה מחדש" aria-label="פתיחה מחדש">${ICONS.undo}</button>
         <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
       </div>
     </div>`;
@@ -1273,7 +1289,7 @@ function reminderStaffName(r) {
 
 function renderReminderRows(reminders) {
   const sorted = reminders && reminders.length ? [...reminders].sort((a, b) => a.datetime.localeCompare(b.datetime)) : [];
-  if (!sorted.length) return '<p class="empty-hint">אין תזכורות מתוכננות.</p>';
+  if (!sorted.length) return '<p class="empty-hint">אין תזכורות.</p>';
   return sorted.map(r => {
     const staffName = reminderStaffName(r);
     return `
@@ -1281,7 +1297,7 @@ function renderReminderRows(reminders) {
       <span class="reminder-icon">${ICONS.bell}</span>
       <span class="reminder-text">
         <span class="reminder-title">${escapeHtml(r.text)}</span>
-        <span class="reminder-time">${formatReminderDateTime(r.datetime)}${staffName ? ' • ' + escapeHtml(staffName) : ''}</span>
+        <span class="reminder-time">${formatReminderDateTime(r.datetime)}${staffName ? `, ${escapeHtml(staffName)}` : ''}</span>
       </span>
       <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="remove-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
     </div>
@@ -1302,31 +1318,27 @@ function renderProjectPage() {
   const event = isEventBusiness();
   const done = job.status === 'completed';
   const tag = done ? 'הושלם' : job.status === 'ongoing' ? 'בעבודה' : '';
-  const meta = [['כתובת', job.location], ['לקוח', job.contactName], ['טלפון', job.contactPhone]].filter(([, value]) => value);
   const phone = normalizePhone(job.contactPhone);
-  const wazeUrl = 'https://waze.com/ul?q=' + encodeURIComponent(job.location || '') + '&navigate=yes';
 
   document.getElementById('projectPage').dataset.id = job.id;
   document.getElementById('projectTitle').textContent = job.title;
   document.getElementById('projectSummary').innerHTML = `
-    <span class="job-card-date">${tag ? `<span class="job-status-tag">${tag}</span>` : ''}${formatDate(job.date)}${job.time ? ' • ' + escapeHtml(job.time) : ''}</span>
-    ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
-    <div class="job-card-meta">
-      ${meta.map(([label, value]) => `<span class="meta-item"><span class="meta-label">${label}</span>${escapeHtml(value)}</span>`).join('')}
+    <div class="job-card-top">
+      <p class="job-card-date">${jobWhen(job)}${tag ? ` <span class="job-status-tag${done ? ' is-done' : ''}">${tag}</span>` : ''}</p>
       ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
     </div>
-    <div class="job-card-actions">
-      ${phone ? `<a class="icon-btn" href="tel:${phone}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>` : ''}
-      ${job.location ? `<a class="icon-btn" href="${escapeHtml(wazeUrl)}" target="_blank" rel="noopener" title="ניווט בוויז" aria-label="ניווט בוויז">${ICONS.navigation}</a>` : ''}
-      ${event && !done ? `<button type="button" class="icon-btn" data-action="open-tickets" title="כרטיסים" aria-label="כרטיסים">${ICONS.ticket}</button>` : ''}
-      ${FILES_BUTTON}
-      <button type="button" class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
-      ${done
-        ? `<button type="button" class="icon-btn" data-action="undo" title="החזרה ל${t('פרויקטים')} קרובים" aria-label="החזרה ל${t('פרויקטים')} קרובים">${ICONS.undo}</button>`
-        : `<button type="button" class="icon-btn icon-btn-success" data-action="complete" title="סימון כבוצע" aria-label="סימון כבוצע">${ICONS.check}</button>`}
-      <button type="button" class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
+    ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
+    <div class="job-card-meta">
+      ${metaItem('כתובת', job.location)}${metaItem('לקוח', job.contactName)}${metaItem('טלפון', job.contactPhone)}
     </div>
-    ${event ? `<button type="button" class="job-card-manage-btn" data-action="open-event-detail">${ICONS.users} ניהול אירוע</button>` : ''}`;
+    <div class="job-card-actions">
+      ${phone ? cardAction('phone', 'חיוג', { href: `tel:${phone}` }) : ''}
+      ${job.location ? cardAction('navigation', 'ניווט', { href: wazeUrl(job.location), external: true, title: 'ניווט בוויז' }) : ''}
+      ${event && !done ? cardAction('ticket', 'כרטיסים', { action: 'open-tickets' }) + cardAction('users', 'ניהול', { action: 'open-event-detail', title: 'אמנים, סבבים, צוות ותזכורות' }) : ''}
+      ${cardAction('edit', 'עריכה', { action: 'edit' })}
+      ${done ? cardAction('undo', 'פתיחה מחדש', { action: 'undo' }) : cardAction('check', 'סיום', { action: 'complete', tone: 'good' })}
+      ${cardAction('trash', 'מחיקה', { action: 'delete', tone: 'bad' })}
+    </div>`;
   document.getElementById('projectPlan').innerHTML = renderJobExpandedPanel(job);
 }
 
@@ -1359,7 +1371,7 @@ function renderJobExpandedPanel(job) {
         <div class="reminder-list">
           ${renderReminderRows(state.reminders.filter(r => r.jobId === job.id))}
         </div>
-        <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
+        <button type="button" class="reminder-add-btn" data-action="open-add-reminder">הוספת תזכורת</button>
       </div>
     </div>`;
 }
@@ -1386,7 +1398,7 @@ async function deleteJob(id) {
   const res = await fetch(`/api/jobs/${id}`, { method: 'DELETE' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    alert(err.error || `לא ניתן היה למחוק את ${t('הפרויקט')}, נסו שוב.`);
+    alert(errorText(err, `לא ניתן היה למחוק את ${t('הפרויקט')}, נסו שוב.`));
     return false;
   }
   await fetchJobs();
@@ -1455,24 +1467,23 @@ function handleProjectClick(e) {
     return;
   }
 
-  const actionBtn = e.target.closest('[data-action="complete"], [data-action="undo"], [data-action="delete"], [data-action="edit"], [data-action="open-tickets"], [data-action="open-sales-page"], [data-action="open-event-detail"]');
+  const actionBtn = e.target.closest('[data-action="complete"], [data-action="undo"], [data-action="delete"], [data-action="edit"], [data-action="open-tickets"], [data-action="open-event-detail"]');
   if (actionBtn) {
     const action = actionBtn.dataset.action;
     if (action === 'open-tickets') {
       ticketsJobId = id;
       showPage('tickets');
       loadTicketsPage();
-    } else if (action === 'open-sales-page') {
-      alert('עמוד המכירה הציבורי לאירוע זה יהיה זמין בקרוב.');
     } else if (action === 'open-event-detail') {
       openEventDetailModal(id);
     } else if (action === 'undo') {
       patchJob(id, { status: 'upcoming' }).then(renderAll);
     } else if (action === 'complete') {
-      askConfirm(`לסמן את ${t('הפרויקט')} "${job.title}" כבוצע?`, { title: `אישור סיום ${t('פרויקט')}`, okLabel: 'סימון כבוצע' }).then(async ok => {
+      askConfirm(`"${job.title}" יעבור ל${t('פרויקטים')} שהושלמו. אפשר לפתוח אותו מחדש בכל שלב.`, { title: `סיום ${t('פרויקט')}`, okLabel: 'סיום' }).then(async ok => {
         if (!ok) return;
         await patchJob(id, { status: 'completed' });
         renderAll();
+        paintBurst();
       });
     } else if (action === 'delete') {
       askConfirm(`למחוק את ${t('הפרויקט')} "${job.title}"? לא ניתן לשחזר לאחר המחיקה.`, { title: `מחיקת ${t('פרויקט')}`, okLabel: 'מחיקה', danger: true }).then(async ok => {
@@ -1485,6 +1496,8 @@ function handleProjectClick(e) {
     }
     return;
   }
+
+  if (card.matches('.job-card') && !e.target.closest('[data-stop]')) openProjectPage(id);
 
   if (e.target.closest('[data-stop]') || card.classList.contains('project-view')) return;
   openProjectPage(id);
@@ -1877,9 +1890,9 @@ document.addEventListener('keydown', (e) => {
 })();
 
 // ---------- Reminders & notifications (optionally linked to a job/quote and/or a staff member) ----------
-const reminderDateTimeFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const reminderTimeFmt = new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' });
 function formatReminderDateTime(iso) {
-  return reminderDateTimeFmt.format(new Date(iso));
+  return `${formatDay(iso)}, ${reminderTimeFmt.format(new Date(iso))}`;
 }
 
 const reminderHostSelect = document.getElementById('reminderHostSelect');
@@ -2121,11 +2134,100 @@ function renderHomeStats() {
     .filter(x => { const d = new Date(x.date + 'T00:00:00'); return d >= start && d <= end; })
     .reduce((sum, x) => sum + (x.amount || 0), 0);
   const profit = income - expense;
-  document.getElementById('homeStatIncome').textContent = formatCurrency(income);
-  document.getElementById('homeStatExpense').textContent = formatCurrency(expense);
-  document.getElementById('homeStatProfit').textContent = formatCurrency(profit);
+  countTo(document.getElementById('homeStatIncome'), income, formatCurrency);
+  countTo(document.getElementById('homeStatExpense'), expense, formatCurrency);
+  countTo(document.getElementById('homeStatProfit'), profit, formatCurrency);
   document.getElementById('homeStatProfitCard').classList.toggle('negative', profit < 0);
 }
+
+// The top of the home page: the date, what's on today and what is waiting, each a link.
+const todayWeekdayFmt = new Intl.DateTimeFormat('he-IL', { weekday: 'long' });
+const todayMonthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
+let waitingCustomers = null; // from js/inbox.js; null while messaging is off
+
+// The working day as a line: where the day is now, and today's projects at their hours.
+const DAY_LINE = { from: 6, to: 22 };
+function dayLineSpot(hours) {
+  return Math.min(100, Math.max(0, (hours - DAY_LINE.from) / (DAY_LINE.to - DAY_LINE.from) * 100));
+}
+function renderDayLine(jobs) {
+  const now = new Date();
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const hours = [];
+  for (let h = DAY_LINE.from; h <= DAY_LINE.to; h += 4) hours.push(`<span class="day-hour" style="--at:${dayLineSpot(h)}%">${String(h).padStart(2, '0')}</span>`);
+  const stops = jobs.filter(j => /^\d{2}:\d{2}/.test(j.time || '')).map(j => {
+    const [h, m] = j.time.split(':').map(Number);
+    return `<button type="button" tabindex="-1" class="day-stop ${h + m / 60 <= hour ? 'is-past' : ''}" style="--at:${dayLineSpot(h + m / 60)}%" data-open-job="${escapeHtml(j.id)}"></button>`;
+  });
+  document.getElementById('dayLine').innerHTML = `
+    <span class="day-track"><span class="day-done" style="--at:${dayLineSpot(hour)}%"></span></span>
+    ${hour >= DAY_LINE.from && hour <= DAY_LINE.to ? `<span class="day-now" style="--at:${dayLineSpot(hour)}%"></span>` : ''}
+    ${stops.join('')}${hours.join('')}`;
+}
+// Keeps the date, the greeting and the line right on a screen that stays open.
+setInterval(() => { if (!document.hidden && currentBusiness) renderToday(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && currentBusiness) renderToday(); });
+
+function greeting(hour) {
+  if (hour < 5) return 'לילה טוב';
+  if (hour < 12) return 'בוקר טוב';
+  if (hour < 17) return 'צהריים טובים';
+  return hour < 21 ? 'ערב טוב' : 'לילה טוב';
+}
+
+function renderToday() {
+  const now = new Date();
+  const firstName = document.getElementById('accountDropdownName').textContent.trim().split(/\s+/)[0];
+  document.getElementById('todayGreeting').textContent = greeting(now.getHours()) + (firstName ? `, ${firstName}` : '');
+  document.getElementById('todayDay').textContent = now.getDate();
+  document.getElementById('todayWeekday').textContent = todayWeekdayFmt.format(now);
+  document.getElementById('todayMonth').textContent = todayMonthFmt.format(now);
+
+  const today = todayISO();
+  const active = state.jobs.filter(j => j.status !== 'completed').sort(byDateTime);
+  const now_ = active.filter(j => j.date === today || j.status === 'ongoing');
+  const next = active.find(j => j.date > today && j.status !== 'ongoing');
+  renderDayLine(active.filter(j => j.date === today));
+  const shown = now_.slice(0, 3).map(job => `
+    <button type="button" class="today-job" data-open-job="${job.id}">
+      <span class="today-time">${job.date === today ? escapeHtml(job.time || 'היום') : 'נמשך'}</span>
+      <span class="today-what"><strong>${escapeHtml(job.title)}</strong>${job.location ? `<span>${escapeHtml(job.location)}</span>` : ''}</span>
+    </button>`).join('');
+  document.getElementById('todayJobs').innerHTML = (shown || `<p>אין ${t('פרויקטים')} להיום.</p>`)
+    + (now_.length > 3 ? `<button type="button" class="today-more" data-goto-page="jobs">ועוד ${now_.length - 3}</button>` : '')
+    + (!shown && next ? `
+    <button type="button" class="today-job" data-open-job="${next.id}">
+      <span class="today-time">הבא</span>
+      <span class="today-what"><strong>${escapeHtml(next.title)}</strong><span>${jobWhen(next)}</span></span>
+    </button>` : '');
+
+  const late = state.tasks.filter(isTaskOverdue).length;
+  const links = [
+    waitingCustomers ? ['messages', waitingCustomers, waitingCustomers === 1 ? 'לקוח מחכה למענה' : 'לקוחות מחכים למענה', true] : null,
+    late ? ['tasks', late, late === 1 ? 'משימה שהגיע זמנה' : 'משימות שהגיע זמנן', true] : null,
+    perms.fullAccess && !isEventBusiness() && state.quotes.length
+      ? ['quotes', state.quotes.length, state.quotes.length === 1 ? 'הצעת מחיר פתוחה' : 'הצעות מחיר פתוחות', false] : null
+  ].filter(Boolean);
+  const wrap = document.getElementById('todayLinks');
+  // Numbers roll only when they change, so the tiles are kept and updated.
+  const shownKeys = links.map(([page]) => page).join();
+  if (wrap.dataset.keys !== shownKeys) {
+    wrap.dataset.keys = shownKeys;
+    wrap.innerHTML = links.map(([page, , , urgent]) =>
+      `<button type="button" class="${urgent ? 'is-urgent' : ''}" ${page === 'tasks' ? 'data-scroll-to="homeTasksList"' : `data-goto-page="${page}"`}><b></b><span></span></button>`).join('');
+  }
+  links.forEach(([, count, label], i) => {
+    countTo(wrap.children[i].querySelector('b'), count);
+    wrap.children[i].querySelector('span').textContent = label;
+  });
+}
+document.addEventListener('inbox:waiting', (e) => { waitingCustomers = e.detail; renderToday(); });
+document.getElementById('homePage').addEventListener('click', (e) => {
+  const job = e.target.closest('[data-open-job]');
+  if (job) openProjectPage(job.dataset.openJob);
+  const target = e.target.closest('[data-scroll-to]');
+  if (target) document.getElementById(target.dataset.scrollTo).scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 
 function allRemindersFlat() {
   return [...state.reminders].sort((a, b) => a.datetime.localeCompare(b.datetime));
@@ -2140,7 +2242,7 @@ function renderHomeReminders() {
     const hostId = r.jobId || r.quoteId;
     const hostTitle = reminderHostTitle(r);
     const staffName = reminderStaffName(r);
-    const tags = [type ? `${type === 'job' ? t('פרויקט') : 'הצעת מחיר'}: ${escapeHtml(hostTitle)}` : null, staffName ? `עובד: ${escapeHtml(staffName)}` : null].filter(Boolean).join(' • ');
+    const tags = [type ? `${type === 'job' ? t('פרויקט') : 'הצעת מחיר'}: ${escapeHtml(hostTitle)}` : null, staffName ? escapeHtml(staffName) : null].filter(Boolean).join(', ');
     return `
     <div class="home-reminder-row ${new Date(r.datetime) <= new Date() ? 'past' : ''} ${isMine(r.staffId ? [r.staffId] : []) ? 'mine' : ''}">
       <span class="reminder-icon">${ICONS.bell}</span>
@@ -2150,8 +2252,8 @@ function renderHomeReminders() {
         <span class="reminder-time">${formatReminderDateTime(r.datetime)}</span>
       </div>
       <div class="home-reminder-actions">
-        ${type ? `<button type="button" class="icon-btn" data-goto-type="${type}" data-goto-id="${hostId}" title="מעבר ל${type === 'job' ? t('פרויקט') : 'הצעת המחיר'}" aria-label="מעבר">${ICONS.arrowLink}</button>` : ''}
-        <button type="button" class="icon-btn icon-btn-danger" data-action="delete-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
+        ${type ? `<button type="button" class="icon-btn icon-btn-xs" data-goto-type="${type}" data-goto-id="${hostId}" title="${type === 'job' ? `ל${t('פרויקט')}` : 'להצעת המחיר'}" aria-label="${type === 'job' ? `ל${t('פרויקט')}` : 'להצעת המחיר'}">${ICONS.arrowLink}</button>` : ''}
+        <button type="button" class="icon-btn icon-btn-danger icon-btn-xs" data-action="delete-reminder" data-reminder-id="${r.id}" title="מחיקת תזכורת" aria-label="מחיקת תזכורת">${ICONS.trash}</button>
       </div>
     </div>`;
   }).join('');
@@ -2210,7 +2312,7 @@ function renderHomeTasks() {
   document.getElementById('homeTasksEmpty').classList.toggle('visible', sorted.length === 0);
   document.getElementById('homeTasksList').innerHTML = sorted.map(t => {
     const staffNames = taskStaffNames(t);
-    const tags = [t.dueDate ? `יעד: ${formatDate(t.dueDate)}` : null, staffNames ? `שיוך: ${escapeHtml(staffNames)}` : null].filter(Boolean).join(' • ');
+    const tags = [t.dueDate ? `עד ${formatDay(t.dueDate)}` : null, staffNames ? escapeHtml(staffNames) : null].filter(Boolean).join(', ');
     return `
     <div class="home-task-row ${t.done ? 'done' : ''} ${isTaskOverdue(t) ? 'overdue' : ''} ${isMine(t.staffIds) ? 'mine' : ''}">
       <input type="checkbox" class="home-task-checkbox" data-task-id="${t.id}" ${t.done ? 'checked' : ''} aria-label="סימון כהושלם">
@@ -2284,6 +2386,10 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
 document.getElementById('homeTasksList').addEventListener('change', async (e) => {
   const checkbox = e.target.closest('.home-task-checkbox');
   if (!checkbox) return;
+  if (checkbox.checked) {
+    const box = checkbox.getBoundingClientRect();
+    paintBurst(box.left + box.width / 2, box.top + box.height / 2, 12);
+  }
   await fetch(`/api/tasks/${checkbox.dataset.taskId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -2291,6 +2397,7 @@ document.getElementById('homeTasksList').addEventListener('change', async (e) =>
   });
   await fetchTasks();
   renderHomeTasks();
+  renderToday();
 });
 
 document.getElementById('homeTasksList').addEventListener('click', async (e) => {
@@ -2343,7 +2450,7 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || 'לא ניתן היה לשמור את הפרויקט. נסו שוב.');
+        alert(errorText(err, 'לא ניתן היה לשמור את הפרויקט. נסו שוב.'));
         return;
       }
     } else {
@@ -2354,7 +2461,7 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
       });
       const created = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(created.error || 'לא ניתן היה ליצור את הפרויקט. נסו שוב.');
+        alert(errorText(created, 'לא ניתן היה ליצור את הפרויקט. נסו שוב.'));
         return;
       }
       newJobId = created.job?.id || null;
@@ -2393,18 +2500,15 @@ function renderStaff() {
 
   list.innerHTML = state.staff.map(s => `
     <div class="staff-chip" data-id="${s.id}">
-      ${perms.isAdmin ? `<button class="staff-remove" data-action="delete" title="הסרת עובד" aria-label="הסרת עובד">✕</button>` : ''}
-      <span class="staff-avatar">${escapeHtml(s.name.trim().charAt(0))}</span>
+      <span class="staff-avatar" aria-hidden="true">${escapeHtml(s.name.trim().charAt(0))}</span>
       <span class="staff-info">
         <span class="staff-name">${escapeHtml(s.name)}</span>
-        <span class="staff-role">${escapeHtml(s.role || '')}</span>
+        <span class="staff-role">${escapeHtml([s.role, s.phone ? '' : 'אין מספר טלפון'].filter(Boolean).join(', '))}</span>
       </span>
       ${s.phone ? `
-        <div class="staff-contact-row">
-          <a class="icon-btn" href="tel:${normalizePhone(s.phone)}" title="התקשרות" aria-label="התקשרות">${ICONS.phone}</a>
-          <a class="icon-btn icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(s.phone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>
-        </div>
-      ` : `<p class="empty-hint">לא הוגדר מספר טלפון.</p>`}
+        <a class="icon-btn icon-btn-xs" href="tel:${normalizePhone(s.phone)}" title="חיוג" aria-label="חיוג אל ${escapeHtml(s.name)}">${ICONS.phone}</a>
+        <a class="icon-btn icon-btn-xs icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(s.phone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ אל ${escapeHtml(s.name)}">${ICONS.chat}</a>` : ''}
+      ${perms.isAdmin ? `<button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="delete" title="הסרת עובד" aria-label="הסרת ${escapeHtml(s.name)}">${ICONS.trash}</button>` : ''}
     </div>`).join('');
 }
 
@@ -2416,7 +2520,11 @@ document.getElementById('staffList').addEventListener('click', (e) => {
   const s = state.staff.find(x => x.id === id);
   askConfirm(`להסיר את ${s ? s.name : 'העובד'} מרשימת הצוות?`, { title: 'הסרת עובד', okLabel: 'הסרה', danger: true }).then(async ok => {
     if (!ok) return;
-    await fetch(`/api/staff/${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/staff/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res || !res.ok) {
+      alert('לא ניתן היה להסיר את העובד. עובד שנשלחה לו הזמנה, שהתחבר או שיש לו משמרות לא ניתן להסרה כרגע.');
+      return;
+    }
     await Promise.all([fetchStaff(), fetchJobs(), fetchReminders()]);
     renderAll();
   });
@@ -2425,6 +2533,7 @@ document.getElementById('staffList').addEventListener('click', (e) => {
 function openInviteModal(url, name, email) {
   document.getElementById('inviteStaffName').textContent = name;
   document.getElementById('inviteLinkInput').value = url;
+  document.getElementById('inviteCopyBtn').textContent = 'העתקת קישור';
   document.getElementById('inviteWhatsappBtn').href =
     `https://wa.me/?text=${encodeURIComponent(`היי ${name}, הצטרף/י אליי בניהול העסק דרך הקישור הבא: ${url}`)}`;
   const emailBtn = document.getElementById('inviteEmailBtn');
@@ -2445,6 +2554,7 @@ document.getElementById('inviteCopyBtn').addEventListener('click', async () => {
     input.select();
     document.execCommand('copy');
   }
+  document.getElementById('inviteCopyBtn').textContent = 'הקישור הועתק';
 });
 
 document.getElementById('staffForm').addEventListener('submit', async (e) => {
@@ -2498,19 +2608,19 @@ function renderExpenses() {
     return d >= start && d <= end;
   });
   const sorted = [...inRange].sort((a, b) => b.date.localeCompare(a.date));
-  empty.textContent = state.expenses.length === 0 ? 'עדיין לא נוספו הוצאות. לחצו על "+" כדי להוסיף.' : 'אין הוצאות בטווח התאריכים שנבחר.';
+  empty.innerHTML = state.expenses.length === 0 ? 'עדיין אין הוצאות. <span class="needs-edit">לחצו על "הוספת הוצאה" כדי לרשום אחת.</span>' : 'אין הוצאות בתקופה שנבחרה.';
   empty.classList.toggle('visible', sorted.length === 0);
 
   list.innerHTML = sorted.map(exp => `
     <div class="expense-row" data-id="${exp.id}">
       <div class="expense-info">
         <span class="expense-desc">${escapeHtml(exp.description)}</span>
-        <span class="expense-meta">${formatDate(exp.date)} • ${escapeHtml(exp.category || 'אחר')}</span>
+        <span class="expense-meta">${formatDay(exp.date)}, ${escapeHtml(exp.category || 'אחר')}</span>
       </div>
       <div class="expense-row-actions">
-        ${exp.receiptDataUrl ? `<button type="button" class="expense-receipt-btn" data-action="view-receipt" title="הצגת קבלה" aria-label="הצגת קבלה">${ICONS.camera}</button>` : ''}
+        ${exp.receiptDataUrl ? `<button type="button" class="icon-btn icon-btn-xs" data-action="view-receipt" title="הצגת קבלה" aria-label="הצגת קבלה">${ICONS.camera}</button>` : ''}
         <span class="expense-amount">${formatCurrency(exp.amount)}</span>
-        <button class="expense-remove" data-action="delete" title="מחיקת הוצאה">✕</button>
+        <button type="button" class="icon-btn icon-btn-xs icon-btn-danger expense-remove" data-action="delete" title="מחיקת הוצאה" aria-label="מחיקת הוצאה">${ICONS.trash}</button>
       </div>
     </div>`).join('');
 }
@@ -2597,7 +2707,7 @@ document.getElementById('periodTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.period-tab');
   if (!btn) return;
   statsPeriod = btn.dataset.period;
-  document.querySelectorAll('.period-tab').forEach(t => t.classList.toggle('active', t === btn));
+  document.querySelectorAll('.period-tab').forEach(t => t.setAttribute('aria-pressed', String(t === btn)));
   customRangeToggle.classList.remove('active');
   customRangeActive.hidden = true;
   renderStats();
@@ -2619,7 +2729,7 @@ document.getElementById('applyRangeBtn').addEventListener('click', () => {
   if (!startVal || !endVal) return;
   customRange = startVal <= endVal ? { start: startVal, end: endVal } : { start: endVal, end: startVal };
   statsPeriod = 'custom';
-  document.querySelectorAll('.period-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.period-tab').forEach(t => t.setAttribute('aria-pressed', 'false'));
   customRangeToggle.classList.add('active');
   customRangeBadge.textContent = `${formatDate(customRange.start)} - ${formatDate(customRange.end)}`;
   customRangeActive.hidden = false;
@@ -2632,7 +2742,7 @@ document.getElementById('clearRangeBtn').addEventListener('click', () => {
   customRange = { start: '', end: '' };
   customRangeToggle.classList.remove('active');
   customRangeActive.hidden = true;
-  document.querySelectorAll('.period-tab').forEach(t => t.classList.toggle('active', t.dataset.period === 'month'));
+  document.querySelectorAll('.period-tab').forEach(t => t.setAttribute('aria-pressed', String(t.dataset.period === 'month')));
   renderStats();
   renderExpenses();
 });
@@ -2652,9 +2762,9 @@ function renderStats() {
 
   const profit = income - expense;
 
-  document.getElementById('statIncome').textContent = formatCurrency(income);
-  document.getElementById('statExpense').textContent = formatCurrency(expense);
-  document.getElementById('statProfit').textContent = formatCurrency(profit);
+  countTo(document.getElementById('statIncome'), income, formatCurrency);
+  countTo(document.getElementById('statExpense'), expense, formatCurrency);
+  countTo(document.getElementById('statProfit'), profit, formatCurrency);
   document.getElementById('statProfitCard').classList.toggle('negative', profit < 0);
 }
 
@@ -2786,7 +2896,7 @@ document.getElementById('quoteForm').addEventListener('submit', async (e) => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || 'לא ניתן היה לשמור את הצעת המחיר. נסו שוב.');
+        alert(errorText(err, 'לא ניתן היה לשמור את הצעת המחיר. נסו שוב.'));
         return;
       }
     } else {
@@ -2797,7 +2907,7 @@ document.getElementById('quoteForm').addEventListener('submit', async (e) => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || 'לא ניתן היה ליצור את הצעת המחיר. נסו שוב.');
+        alert(errorText(err, 'לא ניתן היה ליצור את הצעת המחיר. נסו שוב.'));
         return;
       }
     }
@@ -2823,7 +2933,7 @@ async function saveQuoteToProject(q, jobId) {
 function approveQuote(id) {
   const q = state.quotes.find(x => x.id === id);
   if (!q) return;
-  askConfirm(`לאשר את הצעת המחיר "${q.title}" וליצור ממנה פרויקט חדש?`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת פרויקט' }).then(async ok => {
+  askConfirm(`ייווצר פרויקט חדש מההצעה "${q.title}", וההצעה תישמר בקבצים שלו.`, { title: 'אישור הצעת מחיר', okLabel: 'אישור ויצירת פרויקט' }).then(async ok => {
     if (!ok) return;
     const jobRes = await fetch('/api/jobs', {
       method: 'POST',
@@ -2844,7 +2954,7 @@ function approveQuote(id) {
     const data = await jobRes.json().catch(() => ({}));
     if (!jobRes.ok || !data.job) {
       // Keep the quote: it's only deleted once its job exists.
-      alert(data.error || `לא ניתן היה ליצור ${t('פרויקט')} מהצעת המחיר. נסו שוב.`);
+      alert(errorText(data, `לא ניתן היה ליצור ${t('פרויקט')} מהצעת המחיר. נסו שוב.`));
       return;
     }
     const newJob = data.job;
@@ -2858,6 +2968,7 @@ function approveQuote(id) {
     }
     await Promise.all([fetchJobs(), fetchQuotes()]);
     renderAll();
+    paintBurst();
   });
 }
 
@@ -2876,36 +2987,34 @@ function renderQuotes() {
 
 function renderQuoteCard(q) {
   const expanded = expandedQuoteId === q.id;
+  const reminders = state.reminders.filter(r => r.quoteId === q.id);
+  const phone = normalizePhone(q.contactPhone);
   return `
-    <div class="job-card quote-card ${expanded ? 'expanded' : ''}" data-id="${q.id}">
+    <article class="job-card quote-card ${expanded ? 'expanded' : ''}" data-id="${q.id}">
       <div class="job-card-top">
         <span class="job-card-title">${escapeHtml(q.title)}</span>
-        <span class="job-card-date">נשלחה ${formatDate(q.createdAt)}</span>
-      </div>
-      ${q.description ? `<p class="job-card-desc">${escapeHtml(q.description)}</p>` : ''}
-      <div class="job-card-meta">
-        <span class="meta-item"><span class="meta-label">לקוח</span>${escapeHtml(q.contactName)}</span>
-        <span class="meta-item"><span class="meta-label">כתובת</span>${escapeHtml(q.location)}</span>
         <span class="job-card-price">${formatCurrency(quoteTotal(q))}</span>
       </div>
-      <div class="job-card-actions" data-stop>
-        <a class="icon-btn" href="tel:${normalizePhone(q.contactPhone)}" title="התקשרות ללקוח" aria-label="התקשרות ללקוח">${ICONS.phone}</a>
-        <button class="icon-btn" data-action="pdf" title="הורדת PDF" aria-label="הורדת PDF">${ICONS.pdf}</button>
-        <button class="icon-btn" data-action="share" title="שיתוף" aria-label="שיתוף">${ICONS.share}</button>
-        <button class="icon-btn" data-action="edit" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
-        <button class="icon-btn icon-btn-success" data-action="approve" title="אישור ויצירת פרויקט" aria-label="אישור ויצירת פרויקט">${ICONS.check}</button>
-        <button class="icon-btn icon-btn-danger" data-action="delete" title="מחיקה" aria-label="מחיקה">${ICONS.trash}</button>
+      <p class="job-card-date">נוצרה ${formatDay(q.createdAt)}${isIsoDate(q.validUntil) ? `, בתוקף עד ${formatDay(q.validUntil)}` : ''}</p>
+      ${q.description ? `<p class="job-card-desc">${escapeHtml(q.description)}</p>` : ''}
+      <div class="job-card-meta">${metaItem('לקוח', q.contactName)}${metaItem('כתובת', q.location)}</div>
+      <div class="quote-card-main" data-stop>
+        <button type="button" class="btn btn-primary btn-sm" data-action="approve" title="ההצעה תהפוך לפרויקט ותישמר בקבצים שלו">אישור ויצירת פרויקט</button>
+        <button type="button" class="link-btn" data-action="toggle-expand" aria-expanded="${expanded}">תזכורות (${reminders.length})</button>
       </div>
-      <button type="button" class="job-card-expand-toggle" data-action="toggle-expand">${expanded ? 'הסתרת תזכורות ▲' : 'הצגת תזכורות ▼'}</button>
       ${expanded ? `
-      <div class="job-expand-panel quote-expand-panel" data-stop>
-        <div class="job-expand-col">
-          <h4>תזכורות</h4>
-          <div class="reminder-list">${renderReminderRows(state.reminders.filter(r => r.quoteId === q.id))}</div>
-          <button type="button" class="reminder-add-btn" data-action="open-add-reminder">${ICONS.plus} הוספת תזכורת</button>
-        </div>
+      <div class="quote-reminders" data-stop>
+        <div class="reminder-list">${renderReminderRows(reminders)}</div>
+        <button type="button" class="reminder-add-btn" data-action="open-add-reminder">הוספת תזכורת</button>
       </div>` : ''}
-    </div>`;
+      <div class="job-card-actions" data-stop>
+        ${phone ? cardAction('phone', 'חיוג', { href: `tel:${phone}` }) : ''}
+        ${cardAction('pdf', 'PDF', { action: 'pdf', title: 'הורדת PDF' })}
+        ${cardAction('share', 'שיתוף', { action: 'share' })}
+        ${cardAction('edit', 'עריכה', { action: 'edit' })}
+        ${cardAction('trash', 'מחיקה', { action: 'delete', tone: 'bad' })}
+      </div>
+    </article>`;
 }
 
 document.getElementById('quotesPage').addEventListener('click', (e) => {
@@ -2954,8 +3063,7 @@ document.getElementById('quotesPage').addEventListener('click', (e) => {
     return;
   }
 
-  if (e.target.closest('[data-stop]')) return;
-
+  if (!e.target.closest('[data-action="toggle-expand"]')) return;
   expandedQuoteId = expandedQuoteId === id ? null : id;
   renderQuotes();
 });
@@ -3104,13 +3212,14 @@ datePickerPop.className = 'date-picker-pop';
 datePickerPop.hidden = true;
 datePickerPop.innerHTML = `
   <div class="calendar-nav">
-    <button type="button" class="btn btn-ghost btn-sm" data-dp-prev>‹ קודם</button>
+    <button type="button" class="icon-btn" data-dp-prev aria-label="החודש הקודם">‹</button>
     <span class="calendar-label" data-dp-label></span>
-    <button type="button" class="btn btn-ghost btn-sm" data-dp-next>הבא ›</button>
+    <button type="button" class="icon-btn" data-dp-next aria-label="החודש הבא">›</button>
   </div>
   <div class="calendar-weekdays"><span>א</span><span>ב</span><span>ג</span><span>ד</span><span>ה</span><span>ו</span><span>ש</span></div>
   <div class="calendar-grid" data-dp-grid></div>
-  <p class="date-picker-hint" id="datePickerHint">נקודה מתחת ליום = כבר יש בו פרויקט מתוכנן</p>`;
+  <p class="date-picker-hint" id="datePickerHint"></p>
+  <button type="button" class="link-btn" data-dp-clear>ניקוי התאריך</button>`;
 document.body.appendChild(datePickerPop);
 
 let dpCursor = new Date();
@@ -3151,8 +3260,8 @@ function dpRender() {
 
 function positionDatePicker(input) {
   const r = input.getBoundingClientRect();
-  const popWidth = 280;
-  const popHeight = 360;
+  const popWidth = datePickerPop.offsetWidth;
+  const popHeight = datePickerPop.offsetHeight;
   let left = r.left;
   if (left + popWidth > window.innerWidth - 10) left = window.innerWidth - popWidth - 10;
   if (left < 10) left = 10;
@@ -3163,16 +3272,16 @@ function positionDatePicker(input) {
 }
 
 const datePickerHintEl = datePickerPop.querySelector('.date-picker-hint');
-const defaultDatePickerHint = datePickerHintEl.textContent;
 
 function openDatePicker(input, { hint, cursorDate } = {}) {
   dpInput = input;
   dpCursor = input.value ? new Date(input.value + 'T00:00:00') : new Date(cursorDate || new Date());
   dpCursor.setDate(1);
   dpRender();
+  datePickerHintEl.textContent = hint || `סימון כתום: כבר יש ${t('פרויקט')} בתאריך הזה`;
+  datePickerPop.querySelector('[data-dp-clear]').hidden = input.required || !input.value;
+  datePickerPop.hidden = false; // before positioning: a hidden element has no size
   positionDatePicker(input);
-  datePickerPop.hidden = false;
-  datePickerHintEl.textContent = hint || defaultDatePickerHint;
 }
 function closeDatePicker() {
   datePickerPop.hidden = true;
@@ -3180,6 +3289,12 @@ function closeDatePicker() {
 }
 
 datePickerPop.addEventListener('click', (e) => {
+  if (e.target.closest('[data-dp-clear]')) {
+    dpInput.value = '';
+    dpInput.dispatchEvent(new Event('change', { bubbles: true }));
+    closeDatePicker();
+    return;
+  }
   if (e.target.closest('[data-dp-prev]')) { dpCursor.setMonth(dpCursor.getMonth() - 1); dpRender(); return; }
   if (e.target.closest('[data-dp-next]')) { dpCursor.setMonth(dpCursor.getMonth() + 1); dpRender(); return; }
   const dayBtn = e.target.closest('.cal-day[data-date]');
@@ -3215,7 +3330,29 @@ datePickerPop.addEventListener('click', (e) => {
     commitPick();
   }
 });
-document.querySelectorAll('.date-field').forEach(input => {
+const inputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+
+// Every date in the app is picked here. The input keeps the ISO date, which is what forms send;
+// people see it written the usual way in a label over it.
+function setupDateField(input) {
+  const shown = document.createElement('span');
+  shown.className = 'date-field-text';
+  shown.setAttribute('aria-hidden', 'true');
+  input.after(shown);
+  const show = () => {
+    const iso = inputValue.get.call(input);
+    shown.textContent = iso ? formatDate(iso) : '';
+    input.classList.toggle('has-date', !!iso);
+  };
+  Object.defineProperty(input, 'value', {
+    configurable: true,
+    get: () => inputValue.get.call(input),
+    set: (iso) => { inputValue.set.call(input, isIsoDate(iso) ? iso : ''); show(); }
+  });
+  if (input.form) input.form.addEventListener('reset', () => setTimeout(show, 0));
+  // Without this, a tap would open it twice (focus, then click), and the first time could put
+  // the popup under the finger.
+  input.addEventListener('mousedown', (e) => e.preventDefault());
   input.addEventListener('click', (e) => {
     e.stopPropagation();
     openDatePicker(input);
@@ -3223,14 +3360,18 @@ document.querySelectorAll('.date-field').forEach(input => {
   input.addEventListener('focus', () => { openDatePicker(input); setTimeout(() => input.blur(), 0); });
   input.addEventListener('keydown', (e) => e.preventDefault());
   input.addEventListener('paste', (e) => e.preventDefault());
-});
+}
+document.querySelectorAll('.date-field').forEach(setupDateField);
 document.addEventListener('click', (e) => {
   if (!datePickerPop.hidden && !eventPathHasClass(e, 'date-picker-pop') && !e.target.classList.contains('date-field')) {
     closeDatePicker();
   }
 });
 document.addEventListener('scroll', (e) => {
-  if (!datePickerPop.hidden && !datePickerPop.contains(e.target)) closeDatePicker();
+  if (datePickerPop.hidden || !dpInput || datePickerPop.contains(e.target)) return;
+  // Follow the field, and close only once it's scrolled away.
+  const { top, bottom } = dpInput.getBoundingClientRect();
+  if (bottom < 0 || top > window.innerHeight) closeDatePicker(); else positionDatePicker(dpInput);
 }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDatePicker(); });
 window.addEventListener('resize', () => { if (!datePickerPop.hidden && dpInput) positionDatePicker(dpInput); });
@@ -3274,17 +3415,17 @@ function renderAgenda() {
     .filter(j => j.date === calSelectedDate)
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 
-  title.textContent = `${t('פרויקטים')} ב-${formatDate(calSelectedDate)}`;
+  title.textContent = `${t('פרויקטים')}: ${formatDay(calSelectedDate)}`;
 
   if (jobsOnDay.length === 0) {
-    list.innerHTML = `<p class="empty-state visible">אין ${t('פרויקטים')} מתוכננים ביום זה.</p>`;
+    list.innerHTML = `<p class="empty-hint">אין ${t('פרויקטים')} ביום הזה.</p>`;
     return;
   }
   list.innerHTML = jobsOnDay.map(job => `
-    <div class="agenda-item">
-      <strong>${job.time ? job.time + ' • ' : ''}${escapeHtml(job.title)}</strong>
-      ${escapeHtml(job.location)} — ${escapeHtml(job.contactName)}
-    </div>`).join('');
+    <button type="button" class="agenda-item" data-open-job="${job.id}">
+      <strong>${escapeHtml(job.title)}</strong>
+      <span>${[job.time, job.location, job.contactName].filter(Boolean).map(escapeHtml).join(', ')}</span>
+    </button>`).join('');
 }
 
 document.getElementById('calendarGrid').addEventListener('click', (e) => {
@@ -3355,7 +3496,7 @@ document.getElementById('clockToggleBtn').addEventListener('click', async () => 
       const res = await fetch('/api/shifts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || 'לא ניתן היה להתחיל משמרת.');
+        alert(errorText(err, 'לא ניתן היה להתחיל משמרת.'));
         return;
       }
     }
@@ -3443,7 +3584,7 @@ function eventJobsForTickets() {
 function updateTicketsEventPickerMeta() {
   const job = state.jobs.find(j => j.id === ticketsJobId);
   const meta = document.getElementById('ticketsEventPickerMeta');
-  meta.textContent = job ? `${formatDate(job.date)}${job.location ? ' • ' + job.location : ''}` : '';
+  meta.textContent = job ? `${formatDay(job.date)}${job.location ? `, ${job.location}` : ''}` : '';
 }
 
 function populateTicketsEventSelect() {
@@ -3540,65 +3681,32 @@ function ticketOrderRow(o) {
   if (o.categoryName) subParts.push(escapeHtml(o.categoryName));
   if (o.couponCode) subParts.push(`קוד: ${escapeHtml(o.couponCode)}`);
   const genderClass = GENDER_ROW_CLASS[o.buyerGender] || '';
-  const actions = o.status === 'pending'
-    ? ''
-    : o.status === 'confirmed'
-      ? `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת קוד" aria-label="הצגת קוד">${ICONS.ticket}</button>`
-      : '<span class="job-status-tag">נדחה</span>';
-  return `
-    <div class="ticket-swipe-shell ${o.status === 'pending' ? 'ticket-swipe-pending' : ''}" data-id="${o.id}">
-      ${o.status === 'pending' ? `<div class="ticket-swipe-actions"><button type="button" class="icon-btn icon-btn-xs icon-btn-success" data-action="approve-order" title="אישור" aria-label="אישור">${ICONS.check}</button><button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="deny-order" title="דחייה" aria-label="דחייה">${ICONS.trash}</button></div>` : ''}
-      <div class="done-job-row ticket-order-row ${genderClass}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0">
-        ${avatar}
-        <div class="done-job-info">
-          <span class="done-job-title">${nameLine}</span>
-          <span class="done-job-meta">${subParts.join(' • ')}</span>
-        </div>
-      </div>
-      <div class="done-job-actions">
+  const contact = `
         ${o.buyerInstagram ? `<a class="icon-btn icon-btn-xs" href="${escapeHtml(instagramUrl(o.buyerInstagram))}" target="_blank" rel="noopener" title="אינסטגרם" aria-label="אינסטגרם">${ICONS.instagram}</a>` : ''}
         ${o.buyerPhone ? `
-          <a class="icon-btn icon-btn-xs" href="tel:${normalizePhone(o.buyerPhone)}" title="התקשרות" aria-label="התקשרות">${ICONS.phone}</a>
-          <a class="icon-btn icon-btn-xs icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(o.buyerPhone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>
-        ` : ''}
-        ${actions}
+          <a class="icon-btn icon-btn-xs" href="tel:${normalizePhone(o.buyerPhone)}" title="חיוג" aria-label="חיוג">${ICONS.phone}</a>
+          <a class="icon-btn icon-btn-xs icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(o.buyerPhone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>` : ''}`;
+  const status = o.status === 'confirmed'
+    ? `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת הקוד" aria-label="הצגת הקוד">${ICONS.ticket}</button>`
+    : o.status === 'denied' ? '<span class="job-status-tag is-bad">נדחה</span>' : '';
+  return `
+    <div class="done-job-row ticket-order-row ${genderClass}" data-id="${o.id}" data-status="${o.status}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
+      ${avatar}
+      <div class="done-job-info">
+        <span class="done-job-title">${nameLine}</span>
+        <span class="done-job-meta">${subParts.join(', ')}</span>
       </div>
-      </div>
+      <div class="done-job-actions">${contact}${status}</div>
+      ${o.status === 'pending' ? `
+      <div class="ticket-decide">
+        <button type="button" class="btn btn-primary btn-sm" data-action="approve-order">אישור</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="deny-order">דחייה</button>
+      </div>` : ''}
     </div>`;
 }
 
 let ticketsOrdersQuery = '';
-
-// Pending rows keep approve/deny behind the row. Every list that renders ticketOrderRow()
-// needs these handlers, or those buttons can't be reached there.
-let ticketSwipeStart = null;
-function setupTicketSwipe(listId) {
-  const list = document.getElementById(listId);
-  list.addEventListener('pointerdown', (e) => {
-    const shell = e.target.closest('.ticket-swipe-pending');
-    if (!shell || e.target.closest('a, button')) return;
-    ticketSwipeStart = { shell, x: e.clientX, y: e.clientY };
-  });
-  list.addEventListener('pointerup', (e) => {
-    if (!ticketSwipeStart) return;
-    const { shell, x, y } = ticketSwipeStart;
-    ticketSwipeStart = null;
-    const dx = e.clientX - x;
-    const dy = e.clientY - y;
-    if (Math.abs(dx) < Math.abs(dy)) return;
-    document.querySelectorAll('.ticket-swipe-shell.is-open').forEach(row => row.classList.remove('is-open'));
-    if (Math.abs(dx) < 10 && window.matchMedia('(min-width: 1000px)').matches) {
-      shell.classList.toggle('is-open');
-    } else if (Math.abs(dx) >= 40) {
-      if (dx < 0) shell.classList.add('is-open');
-      else shell.classList.remove('is-open');
-    }
-  });
-  list.addEventListener('pointercancel', () => { ticketSwipeStart = null; });
-}
-setupTicketSwipe('ticketsOrdersList');
-setupTicketSwipe('ticketsSearchResultsList');
+let ticketsStatus = 'pending'; // which list the tickets page shows
 
 function matchesOrderQuery(o, query) {
   if (!query) return true;
@@ -3606,15 +3714,6 @@ function matchesOrderQuery(o, query) {
   if (digitsQuery && (o.buyerPhone || '').replace(/\D/g, '').includes(digitsQuery)) return true;
   const haystack = `${o.buyerName || ''} ${o.buyerPhone || ''} ${o.categoryName || ''} ${o.buyerInstagram || ''}`.toLowerCase();
   return haystack.includes(query);
-}
-
-function setupScrollCapExpand(scrollId, btnId, listId) {
-  const scrollEl = document.getElementById(scrollId);
-  const btn = document.getElementById(btnId);
-  const overflowing = scrollEl.scrollHeight > scrollEl.clientHeight + 4;
-  btn.hidden = !overflowing && !scrollEl.classList.contains('expanded');
-  btn.textContent = scrollEl.classList.contains('expanded') ? 'הצגה מקוצרת ‹' : 'הצגת הכל ›';
-  if (!overflowing && !scrollEl.classList.contains('expanded')) scrollEl.classList.remove('expanded');
 }
 
 document.getElementById('ticketsOrdersSearch').addEventListener('input', (e) => {
@@ -3633,26 +3732,22 @@ function renderTicketSearchResults() {
   document.getElementById('ticketsSearchResultsList').innerHTML = matches.map(ticketOrderRow).join('');
   document.getElementById('ticketsSearchEmpty').classList.toggle('visible', matches.length === 0);
 }
-function switchTicketStatus(direction) {
-  const select = document.getElementById('ticketsStatusSelect');
-  const statuses = ['pending', 'confirmed'];
-  const index = Math.max(0, statuses.indexOf(select.value));
-  select.value = statuses[(index + direction + statuses.length) % statuses.length];
-  document.getElementById('ticketsOrdersSearch').value = '';
-  ticketsOrdersQuery = '';
+document.getElementById('ticketsStatusTabs').addEventListener('click', (e) => {
+  const tab = e.target.closest('[data-status]');
+  if (!tab) return;
+  ticketsStatus = tab.dataset.status;
   renderTicketsLists();
-}
-document.getElementById('ticketsStatusPrev').addEventListener('click', () => switchTicketStatus(-1));
-document.getElementById('ticketsStatusNext').addEventListener('click', () => switchTicketStatus(1));
+});
 
 function renderTicketsLists() {
-  const status = document.getElementById('ticketsStatusSelect').value;
-  document.getElementById('ticketsStatusTitle').textContent = status === 'pending' ? 'כרטיסים ממתינים' : 'כרטיסים מאושרים';
-  const orders = ticketsData.orders.filter(o => o.status === status);
-  const visible = orders.filter(o => matchesOrderQuery(o, ticketsOrdersQuery));
-  document.getElementById('ticketsStatusCount').textContent = orders.length;
-  document.getElementById('ticketsOrdersEmpty').classList.toggle('visible', visible.length === 0);
-  document.getElementById('ticketsOrdersList').innerHTML = visible.map(ticketOrderRow).join('');
+  const byStatus = status => ticketsData.orders.filter(o => o.status === status);
+  document.getElementById('ticketsPendingCount').textContent = byStatus('pending').length;
+  document.getElementById('ticketsConfirmedCount').textContent = byStatus('confirmed').length;
+  document.querySelectorAll('#ticketsStatusTabs [data-status]').forEach(tab =>
+    tab.setAttribute('aria-pressed', String(tab.dataset.status === ticketsStatus)));
+  const orders = byStatus(ticketsStatus);
+  document.getElementById('ticketsOrdersEmpty').classList.toggle('visible', orders.length === 0);
+  document.getElementById('ticketsOrdersList').innerHTML = orders.map(ticketOrderRow).join('');
   renderTicketSearchResults();
 }
 
@@ -3677,7 +3772,7 @@ const handleTicketOrderClick = async (e) => {
       body: JSON.stringify({ status: 'confirmed' })
     });
     const data = await res.json();
-    if (!res.ok) { alert(data.error || 'לא ניתן היה לאשר את הכרטיס.'); return; }
+    if (!res.ok) { alert(errorText(data, 'לא ניתן היה לאשר את הכרטיס.')); return; }
     await refreshTicketsPage();
     if (data.tickets && data.tickets.length) openTicketQrModal(data.tickets);
     return;
@@ -3757,7 +3852,7 @@ document.getElementById('ticketOrderForm').addEventListener('submit', async (e) 
       body: JSON.stringify(body)
     });
     const data = await res.json();
-    if (!res.ok) { alert(data.error || 'לא ניתן היה להוסיף את הכרטיס.'); return; }
+    if (!res.ok) { alert(errorText(data, 'לא ניתן היה להוסיף את הכרטיס.')); return; }
     closeModals();
     await refreshTicketsPage();
   } finally {
@@ -3810,7 +3905,7 @@ document.getElementById('couponForm').addEventListener('submit', async (e) => {
     })
   });
   const data = await res.json();
-  if (!res.ok) { alert(data.error || 'לא ניתן היה ליצור את קוד ההנחה.'); return; }
+  if (!res.ok) { alert(errorText(data, 'לא ניתן היה ליצור את קוד ההנחה.')); return; }
   form.reset();
   await loadCoupons();
 });
@@ -3897,7 +3992,7 @@ function renderJobRounds(job) {
     <div class="done-job-row" data-id="${c.id}" data-job-id="${job.id}">
       <div class="done-job-info">
         <span class="done-job-title">${escapeHtml(c.name)}</span>
-        <span class="done-job-meta">${formatCurrency(c.priceCents / 100)} • ${c.soldCount} / ${c.quantity} נמכרו${c.salesEnd ? ' • עד ' + formatDate(c.salesEnd) : ''}</span>
+        <span class="done-job-meta">${formatCurrency(c.priceCents / 100)}, ${c.soldCount} / ${c.quantity} נמכרו${c.salesEnd ? ' • עד ' + formatDate(c.salesEnd) : ''}</span>
       </div>
       <div class="done-job-actions">
         <button type="button" class="icon-btn icon-btn-xs" data-action="edit-round" title="עריכה" aria-label="עריכה">${ICONS.edit}</button>
@@ -3938,7 +4033,7 @@ document.getElementById('ticketCategoryForm').addEventListener('submit', async (
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    alert(err.error || 'משהו השתבש, נסו שוב.');
+    alert(errorText(err, 'השמירה לא הצליחה. נסו שוב.'));
     return;
   }
   closeModals();
@@ -3983,7 +4078,7 @@ function renderEventDetailHead(job) {
     coverImg.hidden = true;
   }
   document.getElementById('eventDetailTitle').textContent = job.title;
-  const metaParts = [`${formatDate(job.date)}${job.time ? ' • ' + job.time : ''}`];
+  const metaParts = [`${formatDay(job.date)}${job.time ? `, ${job.time}` : ''}`];
   if (job.location) metaParts.push(escapeHtml(job.location));
   document.getElementById('eventDetailMeta').innerHTML = metaParts.map(p => `<span>${p}</span>`).join('');
   const descEl = document.getElementById('eventDetailDesc');
@@ -4081,7 +4176,7 @@ document.getElementById('eventDetailModal').addEventListener('click', async (e) 
       const res = await fetch(`/api/ticket-categories/${round.id}`, { method: 'DELETE' });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || 'לא ניתן למחוק את הסבב.');
+        alert(errorText(err, 'לא ניתן למחוק את הסבב.'));
         return;
       }
       await fetchJobRounds(job.id);
@@ -4210,7 +4305,7 @@ document.getElementById('saveArtistsBtn').addEventListener('click', async () => 
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      alert(err.error || 'לא ניתן היה לשמור את האמנים.');
+      alert(errorText(err, 'לא ניתן היה לשמור את האמנים.'));
       return;
     }
     const data = await res.json();
@@ -4221,30 +4316,6 @@ document.getElementById('saveArtistsBtn').addEventListener('click', async () => 
   }
 });
 
-async function submitCheckinCode(code) {
-  const resultEl = document.getElementById('ticketCheckinResult');
-  resultEl.textContent = 'בודק...';
-  try {
-    const res = await fetch('/api/tickets?action=checkin', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code })
-    });
-    const data = await res.json();
-    if (res.ok) {
-      resultEl.textContent = `✓ כניסה אושרה — ${data.ticket.categoryName}${data.ticket.buyerName ? ' • ' + data.ticket.buyerName : ''}`;
-    } else if (res.status === 409) {
-      resultEl.textContent = 'הכרטיס הזה כבר נוצל בעבר.';
-    } else {
-      resultEl.textContent = data.error || 'קוד לא תקין.';
-    }
-  } catch (err) {
-    resultEl.textContent = 'שגיאה באימות הכרטיס.';
-  }
-}
-
-
-// ---------- Live QR scanner (stays open, approves/denies each scan in turn) ----------
 let scanStream = null;
 let scanLoopActive = false;
 let lastScannedCode = null;
@@ -4262,7 +4333,7 @@ function stopScanStream() {
 async function openScanModal() {
   openModal('scan');
   const banner = document.getElementById('scanResultBanner');
-  banner.textContent = 'מכוונים את המצלמה לקוד ה-QR שבכרטיס';
+  banner.textContent = 'כוונו את המצלמה לקוד ה-QR שבכרטיס';
   banner.className = 'scan-result-banner';
   lastScannedCode = null;
   try {
@@ -4272,7 +4343,7 @@ async function openScanModal() {
     scanLoopActive = true;
     requestAnimationFrame(scanLoop);
   } catch (err) {
-    banner.textContent = 'לא ניתן לגשת למצלמה. ניתן להזין את הקוד ידנית למטה.';
+    banner.textContent = 'אין גישה למצלמה. אשרו לאפליקציה להשתמש במצלמה בהגדרות הדפדפן, ופתחו את הסורק שוב.';
     banner.className = 'scan-result-banner scan-result-error';
   }
 }
@@ -4308,7 +4379,7 @@ async function handleScannedCode(code) {
     });
     const data = await res.json();
     if (res.ok) {
-      banner.textContent = `✓ אושר — ${data.ticket.categoryName}${data.ticket.buyerName ? ' • ' + data.ticket.buyerName : ''}`;
+      banner.textContent = `✓ כניסה אושרה: ${data.ticket.categoryName}${data.ticket.buyerName ? ', ' + data.ticket.buyerName : ''}`;
       banner.className = 'scan-result-banner scan-result-success';
       refreshTicketsPage();
     } else if (res.status === 409) {
@@ -4329,7 +4400,7 @@ async function handleScannedCode(code) {
 // Each view renders on its own (renderEach() in js/render-each.js): one that throws must
 // not stop the views after it, and the error is still reported to Faro.
 function renderAll() {
-  renderEach([renderJobs, renderStaff, renderQuotes, renderExpenses, renderStats, renderHomeStats,
+  renderEach([renderToday, renderJobs, renderStaff, renderQuotes, renderExpenses, renderStats, renderHomeStats,
     renderCalendar, renderHomeReminders, renderHomeTasks, renderReceiptsGallery, renderHoursPage]);
 }
 

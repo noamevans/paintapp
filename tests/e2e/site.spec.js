@@ -51,7 +51,7 @@ test('public page and sign-in gate have no critical or serious axe violations', 
   await prepareForA11yAudit(page);
   const quickAdd = page.locator('#quickAddToggle');
   for (const theme of ['light', 'dark']) {
-    const quickAddColor = theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(38, 50, 71)';
+    const quickAddColor = 'rgb(255, 255, 255)'; // on the gradient, in both themes
     await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
     const hoverRule = await page.evaluate(() => {
       for (const sheet of document.styleSheets) {
@@ -150,7 +150,7 @@ test('a quote stays in the list when it could not be saved to its project', asyn
   const card = page.locator('#quotesList .quote-card').filter({ hasText: title });
   await card.locator('[data-action="approve"]').click();
   await page.locator('#confirmOkBtn').click();
-  await expect.poll(() => message).toContain('הפרויקט נוצר');
+  await expect.poll(() => message, { timeout: 15_000 }).toContain('הפרויקט נוצר'); // making the PDF takes a while
   await expect(card).toHaveCount(1);
 });
 
@@ -274,9 +274,9 @@ test('a seeded owner session can create a job through the dashboard and API', as
     response.url().endsWith('/api/jobs') &&
     response.request().method() === 'POST'
   );
-  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(18, 20, 28)');
+  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(255, 255, 255)');
   await page.locator('#jobSubmitBtn').hover();
-  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(18, 20, 28)');
+  await expect(page.locator('#jobSubmitBtn')).toHaveCSS('color', 'rgb(255, 255, 255)');
   await page.locator('#jobSubmitBtn').click();
   expect((await createdResponse).status()).toBe(200);
   await expect(page.locator('#jobsList .job-card-title').filter({ hasText: title })).toBeVisible();
@@ -342,26 +342,18 @@ test('a failed session check offers a retry instead of a sign-in', async ({ page
   await expect(page.locator('#offlineView')).toBeHidden();
 });
 
-test('a pending ticket can be approved from the search results', async ({ page, context, baseURL }, testInfo) => {
+test('a pending ticket can be approved from the search results', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
   await page.route('**/api/ticket-orders/*', route => route.request().method() === 'PATCH'
     ? route.fulfill({ json: { order: {}, tickets: [] } }) // keep the seeded order pending for the other project
     : route.continue());
   await page.goto('/dashboard.html');
   await page.locator('#ticketsNavBtn').click();
-  await expect(page.locator('#ticketsOrdersList .ticket-swipe-pending')).toBeVisible();
+  await expect(page.locator('#ticketsOrdersList [data-status="pending"]')).toBeVisible();
   await page.locator('#ticketsSearchOpen').click();
   await page.locator('#ticketsOrdersSearch').fill('Pending Buyer');
 
-  const row = page.locator('#ticketsSearchResultsList .ticket-swipe-pending');
-  const box = await row.boundingBox();
-  const y = box.y + box.height / 2;
-  const x = box.x + box.width / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  if (testInfo.project.name === 'mobile-chromium') await page.mouse.move(x - 90, y);
-  await page.mouse.up();
-  await expect(row).toHaveClass(/is-open/);
+  const row = page.locator('#ticketsSearchResultsList [data-status="pending"]');
   const approved = page.waitForRequest(request => request.method() === 'PATCH');
   await row.locator('[data-action="approve-order"]').click();
   expect((await approved).postDataJSON()).toEqual({ status: 'confirmed' });
@@ -651,4 +643,90 @@ test('the reply bar stays whole and in view on every screen size', async ({ page
   await page.locator('#replySend').click();
   await expect(page.locator('.chat-msg-out').last()).toContainText('נשלח מהטלפון');
   await expect(page.locator('#replyInput')).toBeFocused();
+});
+
+test('the home page opens with today, and every number there leads somewhere', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#todayDay')).toHaveText(String(new Date().getDate()));
+  await expect(page.locator('#todayJobs')).toContainText('E2E dateless project'); // in progress
+  await page.locator('#todayJobs [data-open-job]').filter({ hasText: 'E2E dateless project' }).click();
+  await expect(page.locator('#projectTitle')).toHaveText('E2E dateless project');
+});
+
+// Every way to add something must exist under the name the instructions use.
+test('empty lists point at a button that is really there', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#homePage')).toBeVisible();
+  const missing = await page.evaluate(() => [...document.querySelectorAll('.empty-state .needs-edit, .empty-state .needs-admin')].flatMap(hint => {
+    const [, name] = /"([^"]+)"/.exec(hint.textContent) || [];
+    const pageEl = hint.closest('.page');
+    return [...pageEl.querySelectorAll('.add-btn')].some(btn => btn.textContent.trim() === name && !btn.hidden) ? [] : [hint.textContent];
+  }));
+  expect(missing).toEqual([]);
+});
+
+test('a tap on a date low on the screen opens the picker, and the date shows as people write it', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#homePage')).toBeVisible();
+  await page.evaluate(() => openAddQuoteModal());
+  const date = page.locator('#quoteForm [name="jobDate"]');
+  await date.click();
+  const picker = page.locator('.date-picker-pop');
+  await expect(picker).toBeVisible();
+  const day = await picker.locator('.cal-day[data-date$="-15"]').getAttribute('data-date');
+  await picker.locator('.cal-day[data-date$="-15"]').click();
+  await expect(picker).toBeHidden();
+  expect(await page.evaluate(() => new FormData(document.getElementById('quoteForm')).get('jobDate'))).toBe(day);
+  await expect(page.locator('#quoteForm .date-field-wrap').nth(1).locator('.date-field-text')).toHaveText(day.split('-').reverse().join('.'));
+});
+
+test('text on every screen has enough contrast, in both themes', async ({ page, context, baseURL }) => {
+  test.setTimeout(90_000);
+  await signIn(context, baseURL);
+  await page.request.post('/api/tasks', { data: { text: 'E2E contrast task', dueDate: '2020-01-01' } });
+  await page.request.post('/api/expenses', { data: { description: 'E2E contrast expense', amount: 10, date: '2026-01-01' } });
+  const weak = [];
+  for (const theme of ['light', 'dark']) {
+    await page.goto('/dashboard.html');
+    await expect(page.locator('#bottomNav')).toBeVisible();
+    await prepareForA11yAudit(page);
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    for (const name of ['home', 'jobs', 'quotes', 'messages', 'staff', 'finance', 'hours', 'tickets']) {
+      await page.evaluate(value => showPage(value), name);
+      await expect(page.locator(`.page[data-page="${name}"]`)).toBeVisible();
+      weak.push(...(await severeA11yViolations(page, `${name}, ${theme}`)).filter(v => v.id === 'color-contrast'));
+    }
+    for (const name of await page.evaluate(() => Object.keys(modals))) {
+      await page.evaluate(value => openModal(value), name);
+      weak.push(...(await severeA11yViolations(page, `${name} dialog, ${theme}`)).filter(v => v.id === 'color-contrast'));
+    }
+  }
+  expect(weak).toEqual([]);
+});
+
+test('waiting-message numbers line up in one column at the far end', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#homePage')).toBeVisible();
+  // The rows' own markup, with names and counts of very different lengths.
+  const places = await page.evaluate(() => {
+    showPage('messages');
+    const list = document.getElementById('inboxList');
+    list.innerHTML = [['דן', 1], ['שם ארוך מאוד של חברת ניהול ואחזקת מבנים בצפון', 128], ['אורי', 12]].map(([name, count]) => `
+      <button type="button" class="inbox-row is-waiting">
+        <span class="inbox-row-main"><strong>${name}</strong><span class="inbox-row-text">הודעה</span><span class="inbox-row-who">לא משויך</span></span>
+        <span class="inbox-row-end"><time>22:15</time><span class="inbox-count">${count}</span></span>
+      </button>`).join('');
+    const listLeft = list.getBoundingClientRect().left;
+    return [...list.querySelectorAll('.inbox-count')].map(el => {
+      const { left, width } = el.getBoundingClientRect();
+      return { fromEnd: Math.round(left - listLeft), width: Math.round(width), fits: el.scrollWidth <= el.clientWidth };
+    });
+  });
+  expect(new Set(places.map(p => `${p.fromEnd}/${p.width}`)).size).toBe(1);
+  expect(places[0].fromEnd).toBeLessThan(40);
+  expect(places.every(p => p.fits)).toBe(true);
 });

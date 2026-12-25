@@ -50,8 +50,6 @@ form.addEventListener('submit', (e) => {
   window.faro?.api?.pushEvent('contact_form_submitted', {
     submission: (window.crypto?.randomUUID?.() || String(Date.now()))
   });
-  const name = form.name.value.trim();
-  formNote.textContent = `תודה ${name || ''}! קיבלנו את הפנייה ונחזור אליך בהקדם.`;
-  formNote.classList.add('success');
-  form.reset();
+  // Say so: people who think they were heard wait for a call that never comes.
+  formNote.textContent = 'הטופס עדיין לא פעיל והפנייה לא נשלחה. אפשר להתקשר אלינו או לשלוח הודעה בוואטסאפ.';
 });
