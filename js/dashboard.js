@@ -259,6 +259,10 @@ function applyRoleGating() {
   document.getElementById('ticketsNavBtn').hidden = !perms.fullAccess || !isEventBusiness();
   document.querySelector('.bottom-nav-btn[data-page="finance"]').hidden = !perms.fullAccess;
   document.getElementById('hoursNavBtn').hidden = !restrictedLevel;
+  // The page is remembered between visits, but another business (or role) may not have it: quotes
+  // are only for service businesses, tickets only for events. js/inbox.js does this for messages.
+  const activeTab = document.querySelector('.bottom-nav-btn.active');
+  if (activeTab?.hidden && activeTab.dataset.page !== 'messages') showPage('home');
 
   document.getElementById('settingsBtn').hidden = !perms.isAdmin;
   document.getElementById('staffPageBtn').hidden = !perms.role;
@@ -3743,8 +3747,7 @@ function setupTicketSwipe(listId) {
     if (Math.abs(dx) < 8 && !start.shell.classList.contains('is-sliding')) return;
     start.shell.classList.add('is-sliding');
     const slide = start.from - dx;
-    // Past fully open it only gives a little.
-    start.shell.style.setProperty('--slide', `${Math.max(0, slide > TICKET_SLIDE ? TICKET_SLIDE + (slide - TICKET_SLIDE) * 0.2 : slide)}px`);
+    start.shell.style.setProperty('--slide', `${Math.min(TICKET_SLIDE, Math.max(0, slide))}px`);
   });
   list.addEventListener('pointerup', (e) => {
     if (!start) return;

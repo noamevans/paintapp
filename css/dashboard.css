@@ -44,22 +44,34 @@ html { height: 100%; }
 h4 { margin: 0; }
 body { background: var(--cream); min-height: 100vh; min-height: 100dvh; overflow-x: clip; }
 /* Sideways movement belongs to the app (js/gestures.js); scrolling up and down to the browser. */
-.dash-main, .bottom-nav { touch-action: pan-y pinch-zoom; }
+body { touch-action: pan-y pinch-zoom; }
+.dash-main { position: relative; }
+.is-swiping .dash-main { overflow-x: clip; } /* or the page waiting beside would widen the screen */
+/* The page a swipe is bringing in, beside the one that's leaving. */
+.page.is-beside { display: block; position: absolute; left: var(--page-x); right: var(--page-x); }
+.is-swiping :is(.page.active, .page.is-beside, .inbox-chat, .modal.open) { will-change: transform; }
+/* What would be drawn again on every frame rests until the finger lifts. */
+.is-swiping :is(.today::before, .day-now::after) { animation-play-state: paused; }
+.is-swiping :is(.today, .job-card)::after { display: none; }
+.is-swiping .job-card { transform: none !important; }
+.is-swiping :is(.dash-header::before, .bottom-nav) { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--white) 94%, transparent); }
 /* The wash of color behind everything. Each page has its own arrangement, and changing page
-   glides between them. It rests in between: endless movement here would drain phones. */
+   glides between them. It rests in between: endless movement here would drain phones. It's drawn
+   small and enlarged five times: there's no detail to lose, and moving it costs next to nothing. */
 body::before {
-  content: ''; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+  content: ''; position: fixed; top: 50%; left: 50%; width: 32vmax; height: 32vmax; margin: -16vmax; z-index: -1; pointer-events: none; will-change: transform;
   background:
-    radial-gradient(42vmax 42vmax at 78% 22%, var(--wash-1), transparent 70%),
-    radial-gradient(38vmax 38vmax at 18% 48%, var(--wash-3), transparent 70%),
-    radial-gradient(44vmax 44vmax at 70% 88%, var(--wash-2), transparent 70%);
+    radial-gradient(9.4vmax 9.4vmax at 76% 26%, var(--wash-1), transparent 70%),
+    radial-gradient(8.6vmax 8.6vmax at 30% 50%, var(--wash-3), transparent 70%),
+    radial-gradient(9.8vmax 9.8vmax at 66% 76%, var(--wash-2), transparent 70%);
+  transform: scale(5);
   transition: transform 1.1s cubic-bezier(0.25, 0.9, 0.3, 1);
 }
-body:is([data-page="jobs"], [data-page="project"])::before { transform: rotate(35deg) scale(1.05); }
-body[data-page="messages"]::before { transform: rotate(80deg); }
-body:is([data-page="quotes"], [data-page="tickets"])::before { transform: rotate(125deg) scale(1.05); }
-body:is([data-page="finance"], [data-page="hours"])::before { transform: rotate(180deg); }
-body[data-page="staff"]::before { transform: rotate(-40deg); }
+body:is([data-page="jobs"], [data-page="project"])::before { transform: rotate(35deg) scale(5); }
+body[data-page="messages"]::before { transform: rotate(80deg) scale(5); }
+body:is([data-page="quotes"], [data-page="tickets"])::before { transform: rotate(125deg) scale(5); }
+body:is([data-page="finance"], [data-page="hours"])::before { transform: rotate(180deg) scale(5); }
+body[data-page="staff"]::before { transform: rotate(-40deg) scale(5); }
 @keyframes drift { to { transform: translate(-7vmax, 5vmax) rotate(8deg) scale(1.08); } }
 :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid color-mix(in srgb, var(--teal) 55%, transparent); outline-offset: 2px; }
 :where(button, a) { touch-action: manipulation; }
@@ -199,7 +211,8 @@ body[data-page="staff"]::before { transform: rotate(-40deg); }
 .bottom-nav-btn.active { background: var(--paint); color: #fff; font-weight: 700; animation: land 0.3s step-end; }
 @keyframes land { from { background: none; } } /* until the sliding highlight has arrived */
 /* While a finger moves the highlight (js/gestures.js), whatever is under it is the white one. */
-.bottom-nav.is-dragging .glide { transition: none; }
+.bottom-nav.is-dragging .glide { transition: none; will-change: transform; }
+.bottom-nav.is-dragging.is-landing .glide { transition: transform 0.22s cubic-bezier(0.25, 0.8, 0.35, 1); }
 .bottom-nav.is-dragging .bottom-nav-btn.active { background: none; animation: none; }
 .bottom-nav.is-dragging .bottom-nav-btn { color: var(--ink-soft); }
 .bottom-nav.is-dragging .bottom-nav-btn.is-under { color: #fff; }
@@ -532,15 +545,15 @@ button.job-card-title { cursor: pointer; }
 .ticket-row-male .ticket-default-avatar { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
 .slide-hint { padding-bottom: 6px; }
 .slide-hint .on-desktop { display: none; }
-/* A pending row slides to the left; the buttons grow in the space it leaves, so nothing shows
-   through the row while it's closed. */
-.ticket-swipe-shell { --slide: 0px; position: relative; margin: 0 -16px; padding: 0 16px; overflow: hidden; border-bottom: 1px solid var(--line); }
+/* A pending row slides to the left and pulls the buttons in after it from outside the edge, so
+   nothing shows through the row while it's closed. */
+.ticket-swipe-shell { --slide: 0px; position: relative; margin: 0 -16px; padding: 0 16px; overflow: hidden; overflow: clip; border-bottom: 1px solid var(--line); }
 .ticket-swipe-shell:last-child { border-bottom: 0; }
 .ticket-swipe-pending { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .ticket-swipe-shell.is-open { --slide: 148px; }
-.ticket-swipe-shell .ticket-order-row { border-bottom: 0; transform: translateX(calc(-1 * var(--slide))); transition: transform 0.4s var(--spring); }
-.ticket-swipe-actions { position: absolute; inset-block: 0; inset-inline-start: 0; display: flex; width: var(--slide); overflow: hidden; transition: width 0.4s cubic-bezier(0.2, 0.9, 0.3, 1); }
-.ticket-swipe-shell.is-sliding :is(.ticket-order-row, .ticket-swipe-actions) { transition: none; }
+.ticket-swipe-shell .ticket-order-row { border-bottom: 0; transform: translate3d(calc(-1 * var(--slide)), 0, 0); transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.35, 1); }
+.ticket-swipe-actions { position: absolute; inset-block: 0; inset-inline-start: 0; display: flex; width: 148px; transform: translate3d(calc(148px - var(--slide)), 0, 0); transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.35, 1); }
+.ticket-swipe-shell.is-sliding :is(.ticket-order-row, .ticket-swipe-actions) { transition: none; will-change: transform; }
 .ticket-swipe-actions button { flex: 1 0 50%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; border: 0; color: #fff; font: inherit; font-size: 0.84rem; font-weight: 700; overflow: hidden; cursor: pointer; }
 .ticket-swipe-actions button:focus-visible { outline-color: #fff; outline-offset: -4px; }
 .ticket-swipe-actions .is-good { background: #0b7a53; }
@@ -1208,13 +1221,10 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 
 .dash-section:has(> #clockToggleBtn) { padding: 16px; }
 
-/* On the narrowest phones a quote line's description gets its own line. */
-@media (max-width: 430px) {
-  .quote-lines-table-head { display: none; }
-  .quote-line-row { grid-template-columns: 20px 1fr 1.4fr 36px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  .quote-line-text { grid-column: 2 / 4; }
-  .quote-line-remove { grid-column: 4; grid-row: 1; }
-  .quote-line-qty { grid-column: 2; }
+/* Phones: description, quantity and price stay on one line, with tighter columns. */
+@media (max-width: 560px) {
+  .quote-lines-table-head, .quote-line-row { grid-template-columns: 14px minmax(0, 1fr) 46px 72px 30px; gap: 5px; }
+  .quote-line-remove { width: 30px; }
 }
 
 /* ---------- Motion ---------- */

@@ -801,6 +801,22 @@ test('swiping moves between tabs, along the menu, and out of projects, chats and
   await swipe(page, await at('finance'), await at('jobs'));
   await expect(active).toHaveAttribute('data-page', 'jobs');
 
+  // From an almost empty page all the way to the last tab, starting below everything on it.
+  const low = height * 0.8;
+  await page.locator('#bottomNav [data-page="quotes"]').click();
+  await page.evaluate(() => { document.getElementById('quotesList').innerHTML = ''; });
+  await swipe(page, [width * 0.2, low], [width * 0.75, low], {
+    midway: async () => { // the next page is already coming in, and the screen hasn't grown to fit it
+      await page.waitForTimeout(100);
+      await expect(page.locator('.page[data-page="finance"]')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  });
+  await expect(active).toHaveAttribute('data-page', 'finance');
+  await expect(page.locator('#quotesPage')).toBeHidden();
+  await expect(page.locator('.is-beside, .is-swiping, .is-dragging')).toHaveCount(0);
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+
   // A project closes by a swipe either way, and by the phone's back button.
   const open = () => page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' }).locator('[data-action="open-project"]').click();
   for (const leave of [right, left, () => page.goBack()]) {
@@ -845,4 +861,55 @@ test('swiping moves between tabs, along the menu, and out of projects, chats and
   await page.goBack();
   await page.locator('#confirmOkBtn').click();
   await expect(form).toBeHidden();
+});
+
+test('a quote line keeps its description, quantity and price on one row on every phone', async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chromium', 'sets its own screen sizes');
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await expect(page.locator('#bottomNav')).toBeVisible();
+  await page.evaluate(() => openAddQuoteModal());
+  for (const width of [320, 360, 390, 430, 440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const row = await page.locator('.quote-line-row').first().evaluate(el => {
+      const boxes = ['text', 'qty', 'price', 'remove'].map(name => el.querySelector(`.quote-line-${name}`).getBoundingClientRect());
+      const middles = boxes.map(box => Math.round(box.top + box.height / 2));
+      return { oneLine: Math.max(...middles) - Math.min(...middles) <= 2, text: boxes[0].width, fits: el.scrollWidth <= el.clientWidth };
+    });
+    expect(row, `${width}px`).toMatchObject({ oneLine: true, fits: true });
+    expect(row.text, `${width}px`).toBeGreaterThan(75);
+  }
+});
+
+test('every tab can be reached by swiping in both kinds of business, also right after switching', async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chromium', 'needs a touch screen');
+  test.setTimeout(90_000);
+  const kinds = [
+    // The remembered page is one the other kind of business has and this one doesn't.
+    { user: '30000000-0000-4000-8000-000000000001', remembered: 'tickets', tabs: ['home', 'jobs', 'messages', 'quotes', 'finance'] },
+    { user: '30000000-0000-4000-8000-000000000002', remembered: 'quotes', tabs: ['home', 'jobs', 'tickets', 'finance'] }
+  ];
+  for (const { user, remembered, tabs } of kinds) {
+    await signIn(context, baseURL, user);
+    await page.goto('/dashboard.html');
+    await expect(page.locator('#bottomNav')).toBeVisible();
+    await page.evaluate(name => localStorage.setItem('tzviaBenoamDashboard_page', name), remembered);
+    await page.reload();
+    await expect(page.locator('#homePage')).toBeVisible();
+    await expect.poll(() => page.locator('.bottom-nav-btn').evaluateAll(all => all.filter(b => b.offsetWidth).map(b => b.dataset.page))).toEqual(tabs);
+
+    const { width, height } = page.viewportSize();
+    const y = height * 0.6;
+    const arrived = async name => {
+      await expect(page.locator('#bottomNav .active')).toHaveAttribute('data-page', name);
+      await expect(page.locator('.is-swiping')).toHaveCount(0);
+      // The highlight ends exactly on the tab.
+      await expect.poll(() => page.evaluate(() => {
+        const [thumb, tab] = ['.glide', '.active'].map(sel => document.querySelector(`#bottomNav ${sel}`).getBoundingClientRect());
+        return Math.abs(thumb.left - tab.left) + Math.abs(thumb.width - tab.width) < 2;
+      })).toBe(true);
+    };
+    for (const name of tabs.slice(1)) { await swipe(page, [width * 0.2, y], [width * 0.75, y]); await arrived(name); }
+    for (const name of tabs.slice(0, -1).reverse()) { await swipe(page, [width * 0.8, y], [width * 0.25, y]); await arrived(name); }
+  }
 });
