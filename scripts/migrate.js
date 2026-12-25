@@ -415,6 +415,38 @@ create unique index if not exists conversations_one_open_idx
   on conversations(customer_id, channel_account_id) where status = 'open';
 create index if not exists conversations_inbox_idx on conversations(business_id, last_message_at desc, id desc);
 
+-- Who is looking after it. The version changes with the assignee and the status only, so two
+-- people changing them together can't silently overwrite each other.
+alter table conversations add column if not exists assignee_user_id uuid references users(id) on delete set null;
+alter table conversations add column if not exists version integer not null default 1;
+
+-- Internal notes live apart from messages, so nothing that sends messages can reach one.
+create table if not exists conversation_notes (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  conversation_id uuid not null,
+  author_user_id uuid references users(id) on delete set null,
+  client_id uuid not null,
+  body text not null,
+  created_at timestamptz not null default now(),
+  unique (business_id, client_id),
+  foreign key (business_id, conversation_id) references conversations(business_id, id) on delete cascade
+);
+create index if not exists conversation_notes_idx on conversation_notes(conversation_id, created_at);
+
+-- What happened to a conversation: assigned (assignee null means released), closed, reopened.
+create table if not exists conversation_events (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  conversation_id uuid not null,
+  actor_user_id uuid references users(id) on delete set null,
+  kind text not null check (kind in ('assigned', 'closed', 'reopened')),
+  assignee_user_id uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  foreign key (business_id, conversation_id) references conversations(business_id, id) on delete cascade
+);
+create index if not exists conversation_events_idx on conversation_events(conversation_id, created_at);
+
 -- Outgoing rows are also the send queue. 'unconfirmed' means it may have reached the customer,
 -- so only a person can send it again.
 create table if not exists messages (
@@ -481,6 +513,8 @@ alter table customers enable row level security;
 alter table customer_identities enable row level security;
 alter table conversations enable row level security;
 alter table messages enable row level security;
+alter table conversation_notes enable row level security;
+alter table conversation_events enable row level security;
 alter table message_status_events enable row level security;
 alter table webhook_events enable row level security;
 

@@ -44,6 +44,8 @@ project is; this file covers the rules that aren't obvious from the code.
 - It's off for a business until `businesses.messaging_enabled` is true. Query that column only
   inside `api/_lib/messaging/`, so the rest of the app works before the migration has run.
 - Never log message text, names or phone numbers.
+- The inbox screen is `js/inbox.js`. Try it with the test channel ("הודעת בדיקה", owners and partners),
+  which goes through the same signed-webhook path as a real platform.
 
 ## Privacy and secrets
 - **Never commit secrets** (`.env*`, tokens). Configuration lives in Vercel env vars.

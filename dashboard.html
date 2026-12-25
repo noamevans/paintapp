@@ -451,11 +451,82 @@
     </div>
   </section>
 
+  <!-- ===== Page: Messages (js/inbox.js) ===== -->
+  <section class="page" data-page="messages" id="messagesPage">
+    <div class="inbox" id="inbox">
+      <div class="inbox-side dash-section">
+        <div class="page-head">
+          <h2>הודעות</h2>
+          <button type="button" class="link-btn" id="testMessageBtn" hidden>הודעת בדיקה ›</button>
+        </div>
+        <input type="search" class="list-search-input" id="inboxSearch" placeholder="חיפוש לפי שם או טלפון" aria-label="חיפוש שיחות" autocomplete="off">
+        <div class="inbox-filters" id="inboxFilters" role="group" aria-label="סינון שיחות">
+          <button type="button" data-filter="open" aria-pressed="true">פתוחות</button>
+          <button type="button" data-filter="mine" aria-pressed="false">שלי</button>
+          <button type="button" data-filter="unassigned" aria-pressed="false">לא משויכות</button>
+          <button type="button" data-filter="closed" aria-pressed="false">סגורות</button>
+        </div>
+        <p class="inbox-status" id="inboxStatus" role="status">טוען…</p>
+        <div class="inbox-list" id="inboxList"></div>
+        <button type="button" class="link-btn" id="inboxMore" hidden>שיחות נוספות</button>
+      </div>
+
+      <div class="inbox-chat dash-section">
+        <p class="inbox-status inbox-chat-empty" id="chatEmpty">בחרו שיחה כדי לקרוא ולענות.</p>
+        <p class="inbox-status" id="chatStatus" role="status" hidden></p>
+        <div class="chat-body" id="chatBody" hidden>
+          <header class="chat-head">
+            <button type="button" class="icon-btn chat-back" id="chatBackBtn" title="חזרה לשיחות" aria-label="חזרה לשיחות">‹</button>
+            <div class="chat-who">
+              <button type="button" id="chatNameBtn" aria-expanded="false" aria-controls="customerForm" title="פרטי הלקוח"><span id="chatName" dir="auto"></span> <span aria-hidden="true">▾</span></button>
+              <span class="chat-meta" id="chatMeta"></span>
+            </div>
+            <div class="chat-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="chatTakeBtn">לטיפולי</button>
+              <select id="chatAssignee" aria-label="מי מטפל בשיחה"></select>
+              <button type="button" class="btn btn-ghost btn-sm" id="chatStatusBtn">סגירה</button>
+            </div>
+          </header>
+
+          <form class="customer-form" id="customerForm" hidden>
+            <p class="chat-meta" id="customerInfo"></p>
+            <label>שם <input type="text" name="name" maxlength="200" autocomplete="off"></label>
+            <label>טלפון <input type="tel" name="phone" maxlength="200" autocomplete="off" dir="ltr"></label>
+            <label>אימייל <input type="email" name="email" maxlength="200" autocomplete="off" dir="ltr"></label>
+            <div class="chat-form-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="customerCancel">ביטול</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="customerSave">שמירה</button>
+            </div>
+          </form>
+
+          <div class="chat-log" id="chatLog" role="log" aria-label="השיחה" tabindex="0"></div>
+
+          <p class="chat-notice" id="chatNotice" role="alert" hidden></p>
+          <p class="chat-notice" id="chatProblem" hidden></p>
+          <form class="reply-form" id="replyForm">
+            <button type="button" class="icon-btn note-open" id="noteOpenBtn" title="הערה פנימית" aria-label="הערה פנימית"></button>
+            <textarea id="replyInput" rows="1" maxlength="4096" placeholder="תשובה ללקוח" aria-label="תשובה ללקוח" dir="auto"></textarea>
+            <button type="submit" class="btn btn-primary btn-sm" id="replySend">שליחה</button>
+          </form>
+          <form class="note-form" id="noteForm" hidden>
+            <label for="noteInput"><strong>הערה פנימית</strong> רק הצוות רואה אותה, היא לא נשלחת ללקוח.</label>
+            <textarea id="noteInput" rows="3" maxlength="4000" dir="auto"></textarea>
+            <div class="chat-form-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="noteCancel">חזרה לתשובה</button>
+              <button type="submit" class="btn btn-sm note-save" id="noteSave">שמירת הערה</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <nav class="bottom-nav" id="bottomNav">
   <button type="button" class="bottom-nav-btn active" data-page="home" aria-label="בית"><span class="bottom-nav-icon" data-icon="home"></span><span>בית</span></button>
   <button type="button" class="bottom-nav-btn" data-page="jobs" aria-label="פרויקטים"><span class="bottom-nav-icon" data-icon="list"></span><span id="jobsNavLabel">פרויקטים</span></button>
+  <button type="button" class="bottom-nav-btn" data-page="messages" aria-label="הודעות" id="messagesNavBtn" hidden><span class="bottom-nav-icon" data-icon="chat"></span><span>הודעות</span><span class="bottom-nav-badge" id="messagesNavBadge" hidden></span></button>
   <button type="button" class="bottom-nav-btn" data-page="quotes" aria-label="הצעות מחיר"><span class="bottom-nav-icon" data-icon="file"></span><span>הצעות</span></button>
   <button type="button" class="bottom-nav-btn" data-page="tickets" aria-label="כרטיסים" id="ticketsNavBtn" hidden><span class="bottom-nav-icon" data-icon="ticket"></span><span>כרטיסים</span></button>
   <button type="button" class="bottom-nav-btn" data-page="staff" aria-label="צוות"><span class="bottom-nav-icon" data-icon="users"></span><span>צוות</span></button>
@@ -514,6 +585,21 @@
       </div>
 
       <button type="submit" class="btn btn-primary btn-full" id="jobSubmitBtn">שמירת פרויקט</button>
+    </form>
+  </div>
+
+  <div class="modal" id="testMessageModal">
+    <div class="modal-head">
+      <h3>הודעת בדיקה</h3>
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+    </div>
+    <form class="contact-form" id="testMessageForm">
+      <p class="empty-hint">כותבים כאן כאילו אתם הלקוח, וההודעה תופיע בתיבה. שום דבר לא נשלח מחוץ לאפליקציה. כדי לראות תקלות, כתבו בתשובה ללקוח <bdi>#reject</bdi> (נדחתה) או <bdi>#timeout</bdi> (לא ברור אם נשלחה).</p>
+      <label>שם הלקוח <input type="text" name="name" maxlength="200" value="דנה לדוגמה"></label>
+      <label>טלפון <input type="tel" name="phone" value="050-0000001" required dir="ltr"></label>
+      <label>הודעה <textarea name="text" rows="3" maxlength="4096" required placeholder="היי, אשמח להצעת מחיר לצביעת דירה"></textarea></label>
+      <p class="form-note" id="testMessageNote" role="alert"></p>
+      <button type="submit" class="btn btn-primary btn-full" id="testMessageSend">שליחה כלקוח</button>
     </form>
   </div>
 
@@ -1037,5 +1123,6 @@
 <script src="js/date-format.js" defer></script>
 <script src="js/render-each.js" defer></script>
 <script src="js/dashboard.js" defer></script>
+<script src="js/inbox.js" defer></script>
 </body>
 </html>

@@ -119,6 +119,7 @@ function showPage(name) {
   document.querySelectorAll('.bottom-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === tab));
   localStorage.setItem('tzviaBenoamDashboard_page', tab);
   window.scrollTo({ top: 0 });
+  document.dispatchEvent(new CustomEvent('page:shown')); // js/inbox.js
 }
 
 document.querySelectorAll('.bottom-nav-icon, .dropdown-item-icon').forEach(span => {
@@ -153,6 +154,7 @@ document.getElementById('a2hsDismiss').addEventListener('click', () => {
 
 // ---------- Auth gating & business onboarding ----------
 let currentBusiness = null;
+let currentUserId = null;
 
 // Mirrors api/_lib/permissions.js: owner/partner always have full access; a manager's
 // breadth/edit rights depend on the two flags set at invite time; a worker never does.
@@ -422,7 +424,9 @@ async function bootstrapApp() {
   onboarding.hidden = true;
   main.hidden = false;
   nav.hidden = false;
+  currentUserId = me.user.id;
   applyBusinessBranding(me.business);
+  document.dispatchEvent(new CustomEvent('business:ready')); // js/inbox.js
 
   try {
     await migrateLocalDataToServer();

@@ -311,7 +311,7 @@ describe('access', () => {
     const before = await stored(id);
     const userId = ids.otherOwner;
     const list = await invoke('conversations', { userId });
-    expect(list.body).toEqual({ conversations: [], nextCursor: null });
+    expect(list.body).toEqual({ conversations: [], hasMore: false, waiting: 0 });
     const attempts = [
       invoke('conversations', { userId, query: { id: conversationId } }),
       invoke('messages', { userId, method: 'POST', body: { conversationId, clientId: crypto.randomUUID(), body: 'פריצה' } }),
@@ -336,15 +336,147 @@ describe('access', () => {
     expect(error.code).toBe('23503');
   });
 
-  it('lists conversations in pages, newest first', async () => {
-    const customers = Array.from({ length: 55 }, (_, i) => incoming(`05100000${String(i).padStart(2, '0')}`, `לקוח ${i}`));
+  it('lists conversations newest first, and finds them by name or phone', async () => {
+    const customers = Array.from({ length: 55 }, (_, i) => incoming(`+972510000${String(i).padStart(3, '0')}`, `הודעה ${i}`, { name: `לקוח ${i}%` }));
     await deliver(customers, `test-${ids.otherBusiness}`);
-    const first = await invoke('conversations', { userId: ids.otherOwner });
-    const second = await invoke('conversations', { userId: ids.otherOwner, query: { before: first.body.nextCursor } });
-    expect([first.body.conversations.length, second.body.conversations.length]).toEqual([50, 5]);
-    const all = [...first.body.conversations, ...second.body.conversations];
-    expect(new Set(all.map(c => c.id)).size).toBe(55);
-    expect(all[0]).toMatchObject({ canReply: true, lastMessageDirection: 'in', provider: 'test' });
-    expect(second.body.nextCursor).toBe(null);
+    const list = query => invoke('conversations', { userId: ids.otherOwner, query });
+    const first = (await list({})).body;
+    expect([first.conversations.length, first.hasMore, first.waiting]).toEqual([50, true, 55]);
+    expect(first.conversations[0]).toMatchObject({ canReply: true, lastMessageDirection: 'in', provider: 'test', assigneeId: null });
+    const all = (await list({ limit: '100' })).body;
+    expect([new Set(all.conversations.map(c => c.id)).size, all.hasMore]).toEqual([55, false]);
+    const names = async q => (await list({ q })).body.conversations.map(c => c.customerName);
+    expect(await names('051-0000 007')).toEqual(['לקוח 7%']);
+    expect(await names('+972 51-0000007')).toEqual(['לקוח 7%']);
+    expect(await names('לקוח 7%')).toEqual(['לקוח 7%']);
+    expect(await names('_קוח')).toEqual([]);
+    expect((await list({ filter: 'everything' })).statusCode).toBe(400);
+  });
+});
+
+describe('working together', () => {
+  const open = (id, userId) => invoke('conversations', { userId, query: { id } });
+  const change = (id, body, userId) => invoke('conversations', { userId, method: 'PATCH', query: { id }, body });
+
+  it('lets one of two people take a conversation, and tells the other', async () => {
+    const id = await conversationFor('0500000030');
+    const { version } = (await open(id)).body.conversation;
+    const results = await Promise.all([
+      change(id, { version, assigneeId: ids.owner }),
+      change(id, { version, assigneeId: ids.manager }, ids.manager)
+    ]);
+    expect(results.map(r => r.statusCode).sort()).toEqual([200, 409]);
+    const winner = results.find(r => r.statusCode === 200).body.conversation;
+    const loser = results.find(r => r.statusCode === 409).body;
+    expect(loser.reason).toBe('changed');
+    expect(loser.conversation.assigneeId).toBe(winner.assigneeId);
+    const { events, conversation } = (await open(id)).body;
+    expect(events.map(e => [e.kind, e.assigneeName])).toEqual([['assigned', conversation.assigneeName]]);
+
+    // A new message doesn't count as a change by someone else.
+    await deliver([incoming('0500000030', 'עוד משהו')]);
+    const released = await change(id, { version: conversation.version, assigneeId: null });
+    expect(released.body.conversation.assigneeId).toBe(null);
+  });
+
+  it('assigns only to people who can use messages, and forgets those who left', async () => {
+    const id = await conversationFor('0500000031');
+    const { version } = (await open(id)).body.conversation;
+    for (const assigneeId of [ids.worker, ids.otherOwner, 'nobody', 5]) {
+      expect((await change(id, { version, assigneeId })).statusCode).toBe(400);
+    }
+    expect((await change(id, { version, assigneeId: ids.manager })).statusCode).toBe(200);
+    const mine = async userId => (await invoke('conversations', { userId, query: { filter: 'mine' } })).body.conversations.map(c => c.id);
+    expect(await mine(ids.manager)).toContain(id);
+    await pool.query("update business_members set role = 'worker' where user_id = $1", [ids.manager]);
+    const { conversation, team } = (await open(id)).body;
+    await pool.query("update business_members set role = 'manager' where user_id = $1", [ids.manager]);
+    expect(conversation.assigneeId).toBe(null);
+    expect(team.map(member => member.id)).toEqual([ids.owner]);
+  });
+
+  it('closes and reopens, and a customer who writes again gets a new conversation', async () => {
+    const id = await conversationFor('0500000032');
+    const { version } = (await open(id)).body.conversation;
+    const closed = await change(id, { version, status: 'closed' });
+    expect(closed.body.conversation).toMatchObject({ status: 'closed', canReply: false, replyProblem: 'conversation_closed' });
+    const reopened = await change(id, { version: version + 1, status: 'open' });
+    expect(reopened.body.conversation.canReply).toBe(true);
+    await change(id, { version: version + 2, status: 'closed' });
+    await deliver([incoming('0500000032', 'שוב אני')]);
+    const again = await change(id, { version: version + 3, status: 'open' });
+    expect([again.statusCode, again.body.reason]).toEqual([409, 'already_open']);
+    const { customer, events } = (await open(id)).body;
+    expect(customer.conversationCount).toBe(2);
+    expect(events.map(e => e.kind)).toEqual(['closed', 'reopened', 'closed']);
+  });
+
+  it('asks whoever replies second to look first', async () => {
+    const id = await conversationFor('0500000033');
+    const seenMessageId = (await open(id)).body.messages[0].id;
+    const reply = (body, userId) => invoke('messages', {
+      userId, method: 'POST', body: { conversationId: id, clientId: crypto.randomUUID(), body, seenMessageId }
+    });
+    expect((await reply('ראשון')).statusCode).toBe(201);
+    // Your own earlier message is no surprise to you.
+    expect((await reply('ועוד משהו ממני')).statusCode).toBe(201);
+    const second = await reply('שני', ids.manager);
+    expect([second.statusCode, second.body.reason]).toEqual([409, 'new_messages']);
+    await settle();
+  });
+
+  it('keeps notes inside the team', async () => {
+    const id = await conversationFor('0500000034');
+    const clientId = crypto.randomUUID();
+    const note = body => invoke('conversation-notes', { userId: ids.manager, method: 'POST', body: { conversationId: id, clientId, body } });
+    await Promise.all([note('לקוח ותיק'), note('לקוח ותיק')]);
+    expect((await note('  ')).statusCode).toBe(400);
+    await settle();
+    const { notes, messages } = (await open(id)).body;
+    expect(notes.map(n => [n.body, n.canDelete])).toEqual([['לקוח ותיק', true]]);
+    expect(messages.length).toBe(1);
+
+    await pool.query('update conversation_notes set author_user_id = $2 where conversation_id = $1', [id, ids.owner]);
+    const remove = userId => invoke('conversation-notes', { userId, method: 'DELETE', query: { id: notes[0].id } });
+    expect((await remove(ids.manager)).statusCode).toBe(404);
+    expect((await remove(ids.owner)).statusCode).toBe(200);
+  });
+
+  it('edits customer details without changing where replies go', async () => {
+    const id = await conversationFor('0500000035');
+    const { customer } = (await open(id)).body;
+    const save = body => invoke('customers', { method: 'PATCH', query: { id: customer.id }, body });
+    expect((await save({ name: 'רות', phone: '0599999999', email: '' })).body.customer).toMatchObject({ name: 'רות', phone: '0599999999', email: null });
+    expect((await save({ name: 'רות' })).statusCode).toBe(400);
+    const { rows } = await pool.query('select value from customer_identities where customer_id = $1', [customer.id]);
+    expect(rows).toEqual([{ value: '0500000035' }]);
+  });
+
+  it("answers 404 for another business's conversations, notes and customers, and leaves them alone", async () => {
+    const id = await conversationFor('0500000036');
+    await invoke('conversation-notes', { method: 'POST', body: { conversationId: id, clientId: crypto.randomUUID(), body: 'פנימי' } });
+    const before = (await open(id)).body;
+    const userId = ids.otherOwner;
+    const attempts = await Promise.all([
+      change(id, { version: before.conversation.version, assigneeId: userId }, userId),
+      change(id, { version: before.conversation.version, status: 'closed' }, userId),
+      invoke('conversation-notes', { userId, method: 'POST', body: { conversationId: id, clientId: crypto.randomUUID(), body: 'פריצה' } }),
+      invoke('conversation-notes', { userId, method: 'DELETE', query: { id: before.notes[0].id } }),
+      invoke('customers', { userId, method: 'PATCH', query: { id: before.customer.id }, body: { name: 'פריצה', phone: '', email: '' } })
+    ]);
+    expect(attempts.map(res => res.statusCode)).toEqual([404, 404, 404, 404, 404]);
+    expect((await open(id)).body).toEqual(before);
+    // The message guard can't be used to learn about another business's messages either.
+    const foreign = await conversationFor('0500000037');
+    const reply = await invoke('messages', {
+      method: 'POST', body: { conversationId: foreign, clientId: crypto.randomUUID(), body: 'שלום', seenMessageId: before.messages[0].id }
+    });
+    expect(reply.statusCode).toBe(201);
+    await settle();
+  });
+
+  it('tells the dashboard whether to show the inbox', async () => {
+    const shown = async userId => (await invoke(undefined, { userId })).body.business.messagingEnabled;
+    expect([await shown(ids.owner), await shown(ids.manager), await shown(ids.worker)]).toEqual([true, true, false]);
   });
 });

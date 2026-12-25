@@ -1,9 +1,10 @@
 const { query, healthQuery } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
 const { getBusinessForUser } = require('./_lib/business');
+const { canUseMessages } = require('./_lib/permissions');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 const { handleVercelDrain } = require('./_lib/vercel-drain');
-const { handleMessaging, RESOURCES: MESSAGING_RESOURCES } = require('./_lib/messaging/api');
+const { handleMessaging, messagingEnabled, RESOURCES: MESSAGING_RESOURCES } = require('./_lib/messaging/api');
 
 // Public uptime probe target (/api/health is rewritten here). Lives inside this
 // function instead of its own file to stay within Vercel Hobby's 12-function limit.
@@ -62,6 +63,9 @@ module.exports = withTracing('me', async (req, res) => {
 
   const business = await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req));
   setRequestIdentity(req, { userId, business });
+
+  // Whether to show the inbox. The messaging API checks this again on every request.
+  if (business) business.messagingEnabled = canUseMessages(business) && await messagingEnabled(business.id);
 
   res.status(200).json({ user, business });
 });
