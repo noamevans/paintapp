@@ -309,7 +309,7 @@ body {
 .bottom-nav-btn.active { color: var(--teal); }
 
 /* ---------- Layout ---------- */
-.dash-main { padding: 24px 20px calc(96px + env(safe-area-inset-bottom, 0px)); max-width: 980px; }
+.dash-main { --page-y: 24px; --page-x: 20px; padding: var(--page-y) var(--page-x) calc(96px + env(safe-area-inset-bottom, 0px)); max-width: 980px; }
 
 .dash-section {
   background: var(--white);
@@ -1702,7 +1702,7 @@ body {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 720px) {
-  .dash-main { padding: 18px 14px calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .dash-main { --page-y: 18px; --page-x: 14px; }
   .dash-section { padding: 16px; }
   .dash-title { display: none; }
 }
@@ -2156,7 +2156,9 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .inbox-row-top strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-row.is-waiting .inbox-row-top strong { font-weight: 800; }
 .inbox-row time { flex-shrink: 0; font-size: 0.78rem; color: var(--ink-soft); }
-.inbox-row-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; color: var(--ink-soft); }
+.inbox-row-middle { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.inbox-count { flex-shrink: 0; min-width: 22px; padding: 0 6px; border-radius: 999px; background: #c2401f; color: #fff; font-size: 0.76rem; font-weight: 700; line-height: 22px; text-align: center; }
+.inbox-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; color: var(--ink-soft); }
 .inbox-row-foot { display: flex; gap: 6px; flex-wrap: wrap; }
 .inbox-tag { font-size: 0.74rem; font-weight: 600; color: var(--ink-soft); }
 .inbox-tag-waiting { color: var(--inbox-accent); }
@@ -2217,13 +2219,26 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .note-form label { font-size: 0.84rem; color: var(--ink); }
 .note-save { background: var(--ink); color: var(--white); }
 
-/* Phones: the list or the conversation. Wider screens: both. */
-@media (max-width: 759px) {
+/* Phones (also held sideways): the list, or a conversation that fills the screen between the
+   header and the bottom menu. Wider screens: both, next to each other. */
+@media (max-width: 759px), (max-width: 999px) and (max-height: 520px) {
+  .inbox { --nav-space: 55px; }
   .inbox.chat-open .inbox-side, .inbox:not(.chat-open) .inbox-chat { display: none; }
-  .chat-actions { flex: 1 1 100%; }
-  .chat-actions select { flex: 1 1 auto; max-width: none; font-size: 1rem; }
+  /* Cancels the page's own padding, including the 96px it leaves below for the menu. */
+  .inbox.chat-open { margin: calc(-1 * var(--page-y)) calc(-1 * var(--page-x)) calc(var(--nav-space) - 96px); }
+  .inbox.chat-open .inbox-chat { border: 0; border-radius: 0; box-shadow: none; }
+  .inbox.chat-open .chat-body {
+    height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--nav-space));
+    min-height: 230px;
+  }
+  .chat-actions select { flex: 1 1 0; min-width: 0; font-size: 1rem; }
+  .reply-form { padding: 10px; }
+  /* The keyboard takes half the screen, so the menu makes room while typing. */
+  body:has(.reply-form textarea:focus, .note-form textarea:focus) .bottom-nav { display: none; }
+  body:has(.reply-form textarea:focus, .note-form textarea:focus) .inbox { --nav-space: 0px; }
 }
-@media (min-width: 760px) {
+@media (max-width: 560px) { .chat-actions { flex: 1 1 100%; min-width: 0; } }
+@media (min-width: 1000px), (min-width: 760px) and (min-height: 521px) {
   .inbox { display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); gap: 16px; }
   .inbox-side { height: var(--inbox-height); min-height: 360px; display: flex; flex-direction: column; }
   .inbox-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }

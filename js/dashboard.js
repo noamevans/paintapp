@@ -240,6 +240,7 @@ function applyRoleGating() {
   document.getElementById('hoursNavBtn').hidden = !restrictedLevel;
 
   document.getElementById('settingsBtn').hidden = !perms.isAdmin;
+  document.getElementById('staffPageBtn').hidden = !perms.role;
   document.getElementById('openShiftsManageBtn').hidden = !perms.canManageShifts;
 
   document.getElementById('quickAddJob').hidden = !perms.canEdit;
@@ -775,6 +776,10 @@ document.getElementById('receiptsGallery').addEventListener('click', (e) => {
   if (!btn) return;
   const exp = state.expenses.find(x => x.id === btn.dataset.receiptId);
   if (exp?.receiptDataUrl) openReceiptView(exp.receiptDataUrl);
+});
+document.getElementById('staffPageBtn').addEventListener('click', () => {
+  closeAccountMenu(); // js/auth.js
+  showPage('staff');
 });
 document.getElementById('settingsBtn').addEventListener('click', () => {
   closeAccountMenu();

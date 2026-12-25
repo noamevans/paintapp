@@ -303,6 +303,15 @@ test('Google loading after the session check never replaces the account menu', a
   await page.locator('#accountMenuToggle').click();
   await page.locator('#settingsBtn').click();
   await expect(page.locator('#settingsModal')).toBeVisible();
+
+  // The staff page opens from this menu, right under settings.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#bottomNav [data-page="staff"]')).toHaveCount(0);
+  await page.locator('#accountMenuToggle').click();
+  expect(await page.locator('#settingsBtn + button').getAttribute('id')).toBe('staffPageBtn');
+  await page.locator('#staffPageBtn').click();
+  await expect(page.locator('.page[data-page="staff"]')).toBeVisible();
+  await expect(page.locator('#accountDropdown')).toBeHidden();
 });
 
 test('signed-out visitors get the Google button, and signing out brings it back', async ({ page, context, baseURL }) => {
@@ -520,7 +529,7 @@ test('the inbox answers a customer, keeps notes apart and warns before a doubtfu
   const row = page.locator('.inbox-row');
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(customer);
-  await expect(row).toContainText('ממתין למענה');
+  await expect(row.locator('.inbox-count')).toHaveText('1');
   await expect(page.locator('#messagesNavBadge')).toBeVisible();
   await row.click();
   await expect(page.locator('.chat-msg-in')).toContainText('אפשר הצעת מחיר?');
@@ -595,4 +604,51 @@ test('businesses without messaging see no inbox, even if it was the last page op
   await expect(page.locator('#homePage')).toBeVisible();
   await expect(page.locator('#messagesNavBtn')).toBeHidden();
   expect(requests).toEqual([]);
+});
+
+test('the reply bar stays whole and in view on every screen size', async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'sets its own screen sizes');
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  await page.evaluate(() => fetch('/api/test-channel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'message', name: 'מסכים', phone: '0501110003', text: 'שלום' })
+  }));
+  await page.locator('#messagesNavBtn').click();
+  await page.locator('#inboxSearch').fill('0501110003');
+  // By name: tests run side by side, and their conversations show until the search takes effect.
+  await page.locator('.inbox-row').filter({ hasText: 'מסכים' }).click();
+  await expect(page.locator('.chat-msg-in').last()).toBeVisible();
+
+  // Small phones to desktops, a phone held sideways, and one with its keyboard open.
+  const sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [390, 420], [667, 375], [844, 390], [768, 1024], [1024, 768], [1440, 900]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const typing of [false, true]) {
+      if (typing) await page.locator('#replyInput').focus();
+      else await page.locator('#replyInput').blur();
+      const seen = await page.evaluate(() => {
+        const box = id => document.getElementById(id).getBoundingClientRect();
+        const clear = id => { // nothing covers it and it isn't cut off
+          const { left, right, top, bottom } = box(id);
+          return [[left + 3, top + 12], [right - 3, bottom - 12]].every(([x, y]) => document.elementFromPoint(x, y)?.closest(`#${id}`));
+        };
+        return {
+          input: clear('replyInput') && box('replyInput').height >= 42 && box('replyInput').width >= 130,
+          send: clear('replySend'), close: clear('chatStatusBtn'), take: clear('chatTakeBtn'),
+          messages: box('chatLog').height >= 60,
+          noSideScroll: document.documentElement.scrollWidth <= window.innerWidth
+        };
+      });
+      expect(seen, `${width}x${height}${typing ? ' while typing' : ''}`)
+        .toEqual({ input: true, send: true, close: true, take: true, messages: true, noSideScroll: true });
+    }
+  }
+
+  await page.setViewportSize({ width: 390, height: 420 });
+  await page.locator('#replyInput').fill('נשלח מהטלפון');
+  await page.locator('#replySend').click();
+  await expect(page.locator('.chat-msg-out').last()).toContainText('נשלח מהטלפון');
+  await expect(page.locator('#replyInput')).toBeFocused();
 });
