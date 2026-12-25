@@ -42,7 +42,9 @@
 html { height: 100%; }
 [hidden] { display: none !important; } /* whatever a class says about display */
 h4 { margin: 0; }
-body { background: var(--cream); min-height: 100vh; min-height: 100dvh; }
+body { background: var(--cream); min-height: 100vh; min-height: 100dvh; overflow-x: clip; }
+/* Sideways movement belongs to the app (js/gestures.js); scrolling up and down to the browser. */
+.dash-main, .bottom-nav { touch-action: pan-y pinch-zoom; }
 /* The wash of color behind everything. Each page has its own arrangement, and changing page
    glides between them. It rests in between: endless movement here would drain phones. */
 body::before {
@@ -196,6 +198,11 @@ body[data-page="staff"]::before { transform: rotate(-40deg); }
 .bottom-nav-icon svg { width: 22px; height: 22px; }
 .bottom-nav-btn.active { background: var(--paint); color: #fff; font-weight: 700; animation: land 0.3s step-end; }
 @keyframes land { from { background: none; } } /* until the sliding highlight has arrived */
+/* While a finger moves the highlight (js/gestures.js), whatever is under it is the white one. */
+.bottom-nav.is-dragging .glide { transition: none; }
+.bottom-nav.is-dragging .bottom-nav-btn.active { background: none; animation: none; }
+.bottom-nav.is-dragging .bottom-nav-btn { color: var(--ink-soft); }
+.bottom-nav.is-dragging .bottom-nav-btn.is-under { color: #fff; }
 .bottom-nav-btn.active .bottom-nav-icon { transform: scale(1.08); }
 .bottom-nav .glide { border-radius: 999px; background: var(--paint); }
 .bottom-nav-badge { position: absolute; top: 2px; inset-inline-start: calc(50% + 4px); }
@@ -472,6 +479,11 @@ button.job-card-title { cursor: pointer; }
   .modal:not(.modal-scan), .quick-add-panel { max-width: none; max-height: 92dvh; border-radius: 28px 28px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); animation: sheet-in 0.42s cubic-bezier(0.2, 1, 0.3, 1); }
   .modal-event-detail { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
 }
+/* A grip: the sheet can be pulled down to close. */
+@media (max-width: 720px) {
+  .modal:not(.modal-scan) > .modal-head::before, .quick-add-panel > .modal-head::before { content: ''; position: absolute; top: 6px; left: calc(50% - 19px); width: 38px; height: 5px; border-radius: 99px; background: var(--line); }
+  .quick-add-panel { position: relative; }
+}
 @keyframes sheet-in { from { transform: translateY(60%); } }
 
 .date-field-wrap { position: relative; }
@@ -518,14 +530,31 @@ button.job-card-title { cursor: pointer; }
 .ticket-default-avatar { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
 .ticket-row-female .ticket-default-avatar { background: color-mix(in srgb, var(--pink) 14%, transparent); color: var(--pink); }
 .ticket-row-male .ticket-default-avatar { background: color-mix(in srgb, var(--teal) 14%, transparent); color: var(--teal); }
-.ticket-decide { display: flex; gap: 8px; flex: 1 1 100%; }
-.ticket-decide .btn { flex: 1 1 0; }
+.slide-hint { padding-bottom: 6px; }
+.slide-hint .on-desktop { display: none; }
+/* A pending row slides to the left; the buttons grow in the space it leaves, so nothing shows
+   through the row while it's closed. */
+.ticket-swipe-shell { --slide: 0px; position: relative; margin: 0 -16px; padding: 0 16px; overflow: hidden; border-bottom: 1px solid var(--line); }
+.ticket-swipe-shell:last-child { border-bottom: 0; }
+.ticket-swipe-pending { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.ticket-swipe-shell.is-open { --slide: 148px; }
+.ticket-swipe-shell .ticket-order-row { border-bottom: 0; transform: translateX(calc(-1 * var(--slide))); transition: transform 0.4s var(--spring); }
+.ticket-swipe-actions { position: absolute; inset-block: 0; inset-inline-start: 0; display: flex; width: var(--slide); overflow: hidden; transition: width 0.4s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ticket-swipe-shell.is-sliding :is(.ticket-order-row, .ticket-swipe-actions) { transition: none; }
+.ticket-swipe-actions button { flex: 1 0 50%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; border: 0; color: #fff; font: inherit; font-size: 0.84rem; font-weight: 700; overflow: hidden; cursor: pointer; }
+.ticket-swipe-actions button:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.ticket-swipe-actions .is-good { background: #0b7a53; }
+.ticket-swipe-actions .is-bad { background: #c4253c; }
+.ticket-swipe-actions svg { width: 20px; height: 20px; flex-shrink: 0; }
 .ticket-extended-stats { margin: 0 -16px; padding: 0 16px 12px; border-top: 1px solid var(--line); }
 .ticket-extended-stats[hidden] { display: none; }
 .ticket-extended-stats .stats-grid { border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 
 /* ---------- Wide screens: labelled side menu, and content in columns ---------- */
 @media (min-width: 1000px) {
+  .slide-hint .on-phone { display: none; }
+  .slide-hint .on-desktop { display: inline; }
+  .ticket-swipe-pending { cursor: pointer; }
   :root { --side: 224px; }
   .dash-header-inner { max-width: none; padding-inline: 24px; }
   .dash-main { --page-y: 28px; --page-x: 32px; width: auto; max-width: 1360px; margin: 0; margin-inline: max(var(--side), calc((100% - 1360px) / 2)) auto; padding-bottom: 40px; }

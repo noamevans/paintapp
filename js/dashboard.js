@@ -953,6 +953,8 @@ function openModal(name) {
   Object.values(modals).forEach(m => m.classList.remove('open'));
   modals[name].classList.add('open');
   overlay.classList.add('open');
+  delete overlay.dataset.typed;
+  document.dispatchEvent(new CustomEvent('layer:open')); // js/gestures.js
 }
 function closeModals() {
   overlay.classList.remove('open');
@@ -1351,6 +1353,7 @@ function openProjectPage(id) {
   renderJobUpdates();
   setJobUpdatesStatus('טוען...');
   showPage('project');
+  document.dispatchEvent(new CustomEvent('layer:open')); // js/gestures.js
   loadJobUpdates();
 }
 
@@ -3689,24 +3692,80 @@ function ticketOrderRow(o) {
   const status = o.status === 'confirmed'
     ? `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת הקוד" aria-label="הצגת הקוד">${ICONS.ticket}</button>`
     : o.status === 'denied' ? '<span class="job-status-tag is-bad">נדחה</span>' : '';
+  const pending = o.status === 'pending';
   return `
-    <div class="done-job-row ticket-order-row ${genderClass}" data-id="${o.id}" data-status="${o.status}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
+    <div class="ticket-swipe-shell ${pending ? 'ticket-swipe-pending' : ''}" data-id="${o.id}" data-status="${o.status}">
+    ${pending ? `
+    <div class="ticket-swipe-actions">
+      <button type="button" class="is-good" data-action="approve-order">${ICONS.check}<span>אישור</span></button>
+      <button type="button" class="is-bad" data-action="deny-order">${ICONS.trash}<span>דחייה</span></button>
+    </div>` : ''}
+    <div class="done-job-row ticket-order-row ${genderClass}" title="${o.buyerGender ? (GENDER_LABELS[o.buyerGender] || '') : ''}">
       ${avatar}
       <div class="done-job-info">
         <span class="done-job-title">${nameLine}</span>
         <span class="done-job-meta">${subParts.join(', ')}</span>
       </div>
       <div class="done-job-actions">${contact}${status}</div>
-      ${o.status === 'pending' ? `
-      <div class="ticket-decide">
-        <button type="button" class="btn btn-primary btn-sm" data-action="approve-order">אישור</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-action="deny-order">דחייה</button>
-      </div>` : ''}
+    </div>
     </div>`;
 }
 
 let ticketsOrdersQuery = '';
 let ticketsStatus = 'pending'; // which list the tickets page shows
+
+// Pending rows slide to the left and uncover approve and reject. Every list that renders
+// ticketOrderRow() needs this, or those buttons can't be reached there.
+const TICKET_SLIDE = 148;
+function openTicketRow(shell) {
+  document.querySelectorAll('.ticket-swipe-shell.is-open').forEach(row => { if (row !== shell) row.classList.remove('is-open'); });
+  shell?.classList.add('is-open');
+}
+function setupTicketSwipe(listId) {
+  const list = document.getElementById(listId);
+  let start = null;
+  const finish = () => {
+    if (!start) return null;
+    const { shell } = start;
+    start = null;
+    shell.classList.remove('is-sliding');
+    shell.style.removeProperty('--slide');
+    return shell;
+  };
+  list.addEventListener('pointerdown', (e) => {
+    const shell = e.target.closest('.ticket-swipe-pending');
+    if (!shell || e.target.closest('a, button')) return;
+    start = { shell, x: e.clientX, y: e.clientY, from: shell.classList.contains('is-open') ? TICKET_SLIDE : 0 };
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    if (Math.abs(dx) < 8 && !start.shell.classList.contains('is-sliding')) return;
+    start.shell.classList.add('is-sliding');
+    const slide = start.from - dx;
+    // Past fully open it only gives a little.
+    start.shell.style.setProperty('--slide', `${Math.max(0, slide > TICKET_SLIDE ? TICKET_SLIDE + (slide - TICKET_SLIDE) * 0.2 : slide)}px`);
+  });
+  list.addEventListener('pointerup', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const shell = finish();
+    if (Math.abs(dx) < Math.abs(dy)) return;
+    if (Math.abs(dx) < 10 && window.matchMedia('(min-width: 1000px)').matches) {
+      if (shell.classList.contains('is-open')) shell.classList.remove('is-open'); else openTicketRow(shell);
+    } else if (Math.abs(dx) >= 40) {
+      if (dx < 0) openTicketRow(shell); else shell.classList.remove('is-open');
+    }
+  });
+  list.addEventListener('pointercancel', finish);
+  // From the keyboard, reaching a row's buttons opens it.
+  list.addEventListener('focusin', (e) => {
+    if (e.target.closest('.ticket-swipe-actions')) openTicketRow(e.target.closest('.ticket-swipe-shell'));
+  });
+}
+setupTicketSwipe('ticketsOrdersList');
+setupTicketSwipe('ticketsSearchResultsList');
 
 function matchesOrderQuery(o, query) {
   if (!query) return true;
@@ -3747,6 +3806,7 @@ function renderTicketsLists() {
     tab.setAttribute('aria-pressed', String(tab.dataset.status === ticketsStatus)));
   const orders = byStatus(ticketsStatus);
   document.getElementById('ticketsOrdersEmpty').classList.toggle('visible', orders.length === 0);
+  document.getElementById('ticketsSlideHint').hidden = ticketsStatus !== 'pending' || orders.length === 0;
   document.getElementById('ticketsOrdersList').innerHTML = orders.map(ticketOrderRow).join('');
   renderTicketSearchResults();
 }

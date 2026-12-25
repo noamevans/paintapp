@@ -309,6 +309,7 @@
       toggleNoteForm(false);
     }
     $('inbox').classList.add('chat-open');
+    if ($('chatBackBtn').offsetWidth || matchMedia('(max-width: 759px)').matches) document.dispatchEvent(new CustomEvent('layer:open')); // js/gestures.js
     $('chatEmpty').hidden = true;
     renderList();
     restartChatPolling();

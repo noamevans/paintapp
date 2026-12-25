@@ -23,6 +23,19 @@ test('dashboard presents the sign-in gate without a session', async ({ page }) =
   expect(pageErrors).toEqual([]);
 });
 
+// A real finger: the page gets touch and pointer events, and the browser may scroll with it.
+async function swipe(page, [x1, y1], [x2, y2], { lift = true } = {}) {
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  await touch('touchStart', [{ x: x1, y: y1 }]);
+  for (let step = 1; step <= 10; step++) {
+    await touch('touchMove', [{ x: x1 + (x2 - x1) * step / 10, y: y1 + (y2 - y1) * step / 10 }]);
+    await page.waitForTimeout(16);
+  }
+  if (lift) await touch('touchEnd', []);
+  return () => touch('touchEnd', []);
+}
+
 // Animations and scroll-reveal would otherwise make axe measure half-faded text.
 async function prepareForA11yAudit(page) {
   await page.addStyleTag({
@@ -342,7 +355,7 @@ test('a failed session check offers a retry instead of a sign-in', async ({ page
   await expect(page.locator('#offlineView')).toBeHidden();
 });
 
-test('a pending ticket can be approved from the search results', async ({ page, context, baseURL }) => {
+test('a pending ticket can be approved from the search results', async ({ page, context, baseURL }, testInfo) => {
   await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
   await page.route('**/api/ticket-orders/*', route => route.request().method() === 'PATCH'
     ? route.fulfill({ json: { order: {}, tickets: [] } }) // keep the seeded order pending for the other project
@@ -353,7 +366,17 @@ test('a pending ticket can be approved from the search results', async ({ page, 
   await page.locator('#ticketsSearchOpen').click();
   await page.locator('#ticketsOrdersSearch').fill('Pending Buyer');
 
-  const row = page.locator('#ticketsSearchResultsList [data-status="pending"]');
+  // It slides: on a phone with a finger to the left, on a computer with a click.
+  const row = page.locator('#ticketsSearchResultsList .ticket-swipe-pending');
+  const box = await row.boundingBox();
+  const x = box.x + box.width * 0.6;
+  const y = box.y + 14;
+  if (testInfo.project.name === 'mobile-chromium') {
+    await swipe(page, [x, y], [x - 90, y]);
+  } else {
+    await page.mouse.click(x, y);
+  }
+  await expect(row).toHaveClass(/is-open/);
   const approved = page.waitForRequest(request => request.method() === 'PATCH');
   await row.locator('[data-action="approve-order"]').click();
   expect((await approved).postDataJSON()).toEqual({ status: 'confirmed' });
@@ -729,4 +752,80 @@ test('waiting-message numbers line up in one column at the far end', async ({ pa
   expect(new Set(places.map(p => `${p.fromEnd}/${p.width}`)).size).toBe(1);
   expect(places[0].fromEnd).toBeLessThan(40);
   expect(places.every(p => p.fits)).toBe(true);
+});
+
+test('swiping moves between tabs, along the menu, and out of projects, chats and forms', async ({ page, context, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-chromium', 'needs a touch screen');
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  const active = page.locator('#bottomNav .active');
+  const { width, height } = page.viewportSize();
+  const mid = height * 0.55;
+  const right = () => swipe(page, [width * 0.2, mid], [width * 0.75, mid]);
+  const left = () => swipe(page, [width * 0.8, mid], [width * 0.25, mid]);
+  await expect(active).toHaveAttribute('data-page', 'home');
+
+  // Right-to-left: the next tab is on the left, so it's pulled in by moving right.
+  await right();
+  await expect(active).toHaveAttribute('data-page', 'jobs');
+  await left();
+  await expect(active).toHaveAttribute('data-page', 'home');
+  await left(); // nothing before the first tab
+  await swipe(page, [width * 0.3, mid], [width * 0.36, mid]); // too short
+  await swipe(page, [width / 2, height * 0.7], [width / 2 + 20, height * 0.3]); // scrolling
+  await expect(active).toHaveAttribute('data-page', 'home');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
+  await expect(page.locator('#homePage')).toHaveCSS('transform', 'none');
+
+  // Along the menu itself.
+  const at = async name => { const b = await page.locator(`#bottomNav [data-page="${name}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await swipe(page, await at('home'), await at('finance'));
+  await expect(active).toHaveAttribute('data-page', 'finance');
+  await swipe(page, await at('finance'), await at('jobs'));
+  await expect(active).toHaveAttribute('data-page', 'jobs');
+
+  // A project closes by a swipe either way, and by the phone's back button.
+  const open = () => page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' }).locator('[data-action="open-project"]').click();
+  for (const leave of [right, left, () => page.goBack()]) {
+    await open();
+    await expect(page.locator('#projectTitle')).toHaveText('E2E dateless project');
+    await leave();
+    await expect(page.locator('#jobsPage')).toBeVisible();
+    await expect(page.locator('#projectPage')).toBeHidden();
+  }
+
+  // A chat goes back to the list.
+  await page.evaluate(() => fetch('/api/test-channel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'message', name: 'החלקה', phone: '0501110077', text: 'שלום' })
+  }));
+  await page.locator('#messagesNavBtn').click();
+  await page.locator('#inboxSearch').fill('0501110077');
+  for (const leave of [left, () => page.goBack()]) {
+    await page.locator('.inbox-row').filter({ hasText: 'החלקה' }).click();
+    await expect(page.locator('.chat-msg-in').last()).toBeVisible();
+    await leave();
+    await expect(page.locator('.inbox-row').filter({ hasText: 'החלקה' })).toBeVisible();
+    await expect(page.locator('#chatBody')).toBeHidden();
+  }
+
+  // An empty form can be pulled down; one with something typed in asks first.
+  await page.locator('#bottomNav [data-page="quotes"]').click();
+  const form = page.locator('#quoteModal');
+  const head = async () => { await page.waitForTimeout(500); const b = await form.locator('.modal-head').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await page.locator('#openAddQuoteBtn').click();
+  let [x, y] = await head();
+  await swipe(page, [x, y], [x, y + 260]);
+  await expect(form).toBeHidden();
+  await page.locator('#openAddQuoteBtn').click();
+  await form.locator('[name="title"]').fill('לא לאבד');
+  [x, y] = await head();
+  await swipe(page, [x, y], [x, y + 260]);
+  await expect(page.locator('#confirmTitle')).toHaveText('לצאת בלי לשמור?');
+  await page.locator('#confirmCancelBtn').click();
+  await expect(form.locator('[name="title"]')).toHaveValue('לא לאבד');
+  await page.goBack();
+  await page.locator('#confirmOkBtn').click();
+  await expect(form).toBeHidden();
 });
