@@ -493,6 +493,16 @@ test('the inbox answers a customer, keeps notes apart and warns before a doubtfu
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   const mobile = testInfo.project.name === 'mobile-chromium';
+  // Checked at several points: each shows text on a different background.
+  const checkA11y = async label => {
+    await prepareForA11yAudit(page);
+    const severe = [];
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      severe.push(...await severeA11yViolations(page, `${label}, ${theme} theme`));
+    }
+    expect(severe).toEqual([]);
+  };
   const customer = `<b>דנה</b> ${testInfo.project.name}`;
   const phone = mobile ? '050-1110002' : '050-1110001';
   await signIn(context, baseURL);
@@ -515,6 +525,7 @@ test('the inbox answers a customer, keeps notes apart and warns before a doubtfu
   await row.click();
   await expect(page.locator('.chat-msg-in')).toContainText('אפשר הצעת מחיר?');
   if (mobile) await expect(page.locator('#inboxList')).toBeHidden();
+  await checkA11y('waiting conversation');
 
   // Take it, reply and see it sent.
   await page.locator('#chatTakeBtn').click();
@@ -530,6 +541,7 @@ test('the inbox answers a customer, keeps notes apart and warns before a doubtfu
   await page.locator('#noteOpenBtn').click();
   await expect(page.locator('#replyForm')).toBeHidden();
   await page.locator('#noteInput').fill('לקוחה חוזרת');
+  await checkA11y('writing a note');
   await page.locator('#noteSave').click();
   await expect(page.locator('.chat-note')).toContainText('לקוחה חוזרת');
   await expect(page.locator('.chat-msg-out')).toHaveCount(1);
@@ -553,21 +565,20 @@ test('the inbox answers a customer, keeps notes apart and warns before a doubtfu
   await page.unroute('**/api/messages');
 
   await page.locator('#chatNameBtn').click();
+  await checkA11y('notice, failed message and customer details');
   await page.locator('#customerForm [name="email"]').fill('dana@example.test');
   await page.locator('#customerSave').click();
   await expect(page.locator('#customerForm')).toBeHidden();
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await prepareForA11yAudit(page);
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-    expect(await severeA11yViolations(page, `inbox ${theme}`)).toEqual([]);
-  }
-
   await page.locator('#chatStatusBtn').click();
   await expect(page.locator('#replyInput')).toBeDisabled();
   await expect(page.locator('#chatProblem')).toContainText('השיחה סגורה');
-  if (mobile) await page.locator('#chatBackBtn').click();
+  await checkA11y('closed conversation');
+  if (mobile) {
+    await page.locator('#chatBackBtn').click();
+    await checkA11y('conversation list');
+  }
   await expect(page.locator('.inbox-row')).toHaveCount(0);
   await page.locator('#inboxFilters [data-filter="closed"]').click();
   await expect(page.locator('.inbox-row')).toHaveCount(1);

@@ -1720,6 +1720,7 @@ body {
   #bottomNav { top: 72px; right: 0; bottom: 0; left: auto; width: 88px; padding: 10px 6px calc(12px + env(safe-area-inset-bottom, 0px)); flex-direction: column; gap: 6px; border-top: 0; border-inline-start: 1px solid rgba(255,255,255,.08); box-shadow: -5px 0 20px rgba(0,0,0,.12); }
   #bottomNav .bottom-nav-btn { flex: 0 0 auto; width: 100%; min-height: 62px; padding: 9px 5px; gap: 5px; border-radius: 12px; font-size: .72rem; }
   #bottomNav .bottom-nav-btn.active { background: var(--sand); }
+  :root:not([data-theme="dark"]) #bottomNav .bottom-nav-btn.active { color: #1a5fbb; } /* readable on --sand */
   .dash-header-menu-zone { position: fixed; top: 12px; right: 22px; z-index: 130; }
   /* Leaves room for the 88px side menu, which sits at the inline start (right, in RTL). */
   .dash-main { width: calc(100% - 88px); margin-inline: max(88px, calc((100% - 1440px) / 2)) auto; padding-bottom: 28px; }
@@ -2123,6 +2124,10 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 }
 .bottom-nav-badge[hidden] { display: none; }
 
+/* Small text needs a 4.5:1 contrast with what's behind it (the e2e tests check). These sit on
+   tinted backgrounds, where the usual soft and accent colors fall just short. */
+.inbox { --inbox-soft: var(--ink-soft); --inbox-accent: #964c00; }
+[data-theme="dark"] .inbox { --inbox-soft: #a9b1c6; --inbox-accent: var(--coral-dark); }
 .inbox { --inbox-line: rgba(128, 140, 165, 0.28); --inbox-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - 24px - 80px - env(safe-area-inset-bottom, 0px)); }
 .inbox-side, .inbox-chat { margin: 0; }
 .inbox-side .page-head { margin-top: 0; }
@@ -2154,7 +2159,7 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .inbox-row-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; color: var(--ink-soft); }
 .inbox-row-foot { display: flex; gap: 6px; flex-wrap: wrap; }
 .inbox-tag { font-size: 0.74rem; font-weight: 600; color: var(--ink-soft); }
-.inbox-tag-waiting { color: var(--coral-dark); }
+.inbox-tag-waiting { color: var(--inbox-accent); }
 .inbox-tag-waiting::after { content: ' ·'; }
 
 .inbox-chat { padding: 0; overflow: hidden; }
@@ -2189,7 +2194,7 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .chat-msg-out { align-self: flex-end; background: rgba(30, 111, 217, 0.13); border-start-end-radius: 4px; }
 [data-theme="dark"] .chat-msg-out { background: rgba(45, 212, 191, 0.14); }
 .chat-msg.has-problem { box-shadow: inset 0 0 0 1.5px #c2401f; }
-.chat-msg footer, .chat-note footer { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-top: 4px; font-size: 0.74rem; color: var(--ink-soft); }
+.chat-msg footer, .chat-note footer { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-top: 4px; font-size: 0.74rem; color: var(--inbox-soft); }
 .chat-msg footer .link-btn, .chat-note footer .link-btn { font-size: 0.78rem; }
 .has-problem .chat-msg-status { color: var(--ink); font-weight: 700; }
 .chat-note { align-self: center; width: 100%; background: rgba(247, 176, 29, 0.16); border: 1px dashed rgba(200, 135, 0, 0.6); }
