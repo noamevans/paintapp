@@ -23,17 +23,25 @@ test('dashboard presents the sign-in gate without a session', async ({ page }) =
   expect(pageErrors).toEqual([]);
 });
 
+// Sheets spring into place. Measuring one on its way gives a spot it has left by the time a finger lands.
+async function settledBox(sheet, target) {
+  await expect(sheet).toBeVisible();
+  await sheet.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+  return target.boundingBox();
+}
+
 // A real finger: the page gets touch and pointer events, and the browser may scroll with it.
-async function swipe(page, [x1, y1], [x2, y2], { lift = true } = {}) {
+async function swipe(page, [x1, y1], [x2, y2], { midway } = {}) {
   const client = await page.context().newCDPSession(page);
   const touch = (type, points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   await touch('touchStart', [{ x: x1, y: y1 }]);
   for (let step = 1; step <= 10; step++) {
     await touch('touchMove', [{ x: x1 + (x2 - x1) * step / 10, y: y1 + (y2 - y1) * step / 10 }]);
     await page.waitForTimeout(16);
+    if (step === 4) await midway?.();
   }
-  if (lift) await touch('touchEnd', []);
-  return () => touch('touchEnd', []);
+  await touch('touchEnd', []);
+  await client.detach();
 }
 
 // Animations and scroll-reveal would otherwise make axe measure half-faded text.
@@ -368,7 +376,7 @@ test('a pending ticket can be approved from the search results', async ({ page, 
 
   // It slides: on a phone with a finger to the left, on a computer with a click.
   const row = page.locator('#ticketsSearchResultsList .ticket-swipe-pending');
-  const box = await row.boundingBox();
+  const box = await settledBox(page.locator('#ticketSearchModal'), row);
   const x = box.x + box.width * 0.6;
   const y = box.y + 14;
   if (testInfo.project.name === 'mobile-chromium') {
@@ -756,6 +764,7 @@ test('waiting-message numbers line up in one column at the far end', async ({ pa
 
 test('swiping moves between tabs, along the menu, and out of projects, chats and forms', async ({ page, context, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile-chromium', 'needs a touch screen');
+  test.setTimeout(90_000);
   await signIn(context, baseURL);
   await page.goto('/dashboard.html');
   const active = page.locator('#bottomNav .active');
@@ -776,6 +785,14 @@ test('swiping moves between tabs, along the menu, and out of projects, chats and
   await expect(active).toHaveAttribute('data-page', 'home');
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
   await expect(page.locator('#homePage')).toHaveCSS('transform', 'none');
+
+  // Also when what's under the finger is redrawn on the way, as a refreshing list does.
+  await page.evaluate(() => { scrollTo(0, 0); document.getElementById('homePage').insertAdjacentHTML('beforeend', '<div id="redrawn" style="position:fixed;inset:0"></div>'); });
+  await swipe(page, [width * 0.2, mid], [width * 0.75, mid], { midway: () => page.evaluate(() => document.getElementById('redrawn').remove()) });
+  await expect(active).toHaveAttribute('data-page', 'jobs');
+  await expect(page.locator('#jobsPage')).toHaveCSS('transform', 'none');
+  await left();
+  await expect(active).toHaveAttribute('data-page', 'home');
 
   // Along the menu itself.
   const at = async name => { const b = await page.locator(`#bottomNav [data-page="${name}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
@@ -813,7 +830,7 @@ test('swiping moves between tabs, along the menu, and out of projects, chats and
   // An empty form can be pulled down; one with something typed in asks first.
   await page.locator('#bottomNav [data-page="quotes"]').click();
   const form = page.locator('#quoteModal');
-  const head = async () => { await page.waitForTimeout(500); const b = await form.locator('.modal-head').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const head = async () => { const b = await settledBox(form, form.locator('.modal-head')); return [b.x + b.width / 2, b.y + b.height / 2]; };
   await page.locator('#openAddQuoteBtn').click();
   let [x, y] = await head();
   await swipe(page, [x, y], [x, y + 260]);
