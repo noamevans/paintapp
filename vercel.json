@@ -18,6 +18,8 @@
     { "source": "/api/health", "destination": "/api/me?resource=health" },
     { "source": "/api/vercel-drain", "destination": "/api/me?resource=vercel-drain" },
     { "source": "/api/jobs/:id", "destination": "/api/jobs?id=:id" },
+    { "source": "/api/job-updates", "destination": "/api/jobs?resource=updates" },
+    { "source": "/api/job-updates/:id", "destination": "/api/jobs?resource=updates&id=:id" },
     { "source": "/api/expenses/:id", "destination": "/api/expenses?id=:id" },
     { "source": "/api/quotes/:id", "destination": "/api/quotes?id=:id" },
     { "source": "/api/staff/:id", "destination": "/api/staff?id=:id" },

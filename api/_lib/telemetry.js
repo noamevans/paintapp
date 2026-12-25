@@ -147,6 +147,7 @@ function takeColdStart() {
 // function name and the `resource` query value the rewrite adds.
 const REWRITTEN_ROUTES = {
   me: { health: '/api/health', 'vercel-drain': '/api/vercel-drain' },
+  jobs: { updates: '/api/job-updates' },
   staff: {
     shifts: '/api/shifts',
     categories: '/api/ticket-categories',

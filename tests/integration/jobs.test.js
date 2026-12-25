@@ -308,6 +308,57 @@ describe('jobs API with Postgres', () => {
       pendingCount: 0
     });
   });
+
+  it('keeps a dated log of comments and files on a project, scoped to its business', async () => {
+    const updates = options => invokeJobs({ ...options, query: { resource: 'updates', ...options.query } });
+    const fileDataUrl = `data:application/pdf;base64,${Buffer.from('%PDF-1.4 test').toString('base64')}`;
+
+    const comment = await updates({ method: 'POST', body: { jobId: privateJobId, body: ' First coat done ' } });
+    expect(comment.statusCode).toBe(200);
+    // Workers report progress from the site, so they can add too.
+    const file = await updates({ userId: workerId, method: 'POST', body: { jobId: privateJobId, fileName: '../plan\u0000.pdf', fileDataUrl } });
+    expect(file.statusCode).toBe(200);
+
+    const listed = await updates({ userId: workerId, query: { jobId: privateJobId } });
+    expect(listed.body.updates).toHaveLength(2);
+    const [newest, oldest] = listed.body.updates;
+    expect(newest).toMatchObject({ authorName: 'Test Worker', fileName: '..plan.pdf', fileType: 'application/pdf', fileSize: 13, canDelete: true });
+    expect(newest.fileDataUrl).toBeUndefined();
+    expect(oldest).toMatchObject({ authorName: 'Test Owner', body: 'First coat done', fileName: null, canDelete: false });
+    expect(Math.abs(Date.now() - new Date(newest.createdAt).getTime())).toBeLessThan(60000);
+
+    const opened = await updates({ query: { id: newest.id } });
+    expect(opened.body.update.fileDataUrl).toBe(fileDataUrl);
+
+    for (const body of [{}, { body: '  ' }, { body: 'x'.repeat(4001) }, { fileName: 'a.html', fileDataUrl: 'data:text/html;base64,PGI+' }]) {
+      expect((await updates({ method: 'POST', body: { jobId: privateJobId, ...body } })).statusCode).toBe(400);
+    }
+
+    // Another business can't list, add, open or delete, and neither can a stranger.
+    const foreign = await Promise.all([
+      updates({ userId: otherOwnerId, query: { jobId: privateJobId } }),
+      updates({ userId: otherOwnerId, method: 'POST', body: { jobId: privateJobId, body: 'Intruder' } }),
+      updates({ userId: otherOwnerId, query: { id: newest.id } }),
+      updates({ userId: otherOwnerId, method: 'DELETE', query: { id: newest.id } }),
+      updates({ query: { jobId: 'mxqgk2dkao9e6' } }),
+      updates({ method: 'DELETE', query: { id: 'mxqgk2dkao9e6' } })
+    ]);
+    expect(foreign.map(result => result.statusCode)).toEqual([404, 404, 404, 404, 404, 404]);
+    expect((await updates({ anonymous: true, query: { jobId: privateJobId } })).statusCode).toBe(401);
+    expect((await updates({ userId: workerId, method: 'DELETE', query: { id: oldest.id } })).statusCode).toBe(403);
+    expect((await updates({ query: { jobId: privateJobId } })).body.updates).toHaveLength(2);
+
+    expect((await updates({ userId: workerId, method: 'DELETE', query: { id: newest.id } })).statusCode).toBe(200);
+    expect((await updates({ query: { jobId: privateJobId } })).body.updates).toHaveLength(1);
+
+    // Deleting a project takes its log with it.
+    const job = (await invokeJobs({ method: 'POST', body: { title: 'Short-lived project', date: '2026-12-20' } })).body.job;
+    await updates({ method: 'POST', body: { jobId: job.id, body: 'Note' } });
+    expect((await invokeJobs({ method: 'DELETE', query: { id: job.id } })).statusCode).toBe(200);
+    const left = await pool.query('select count(*)::int as n from job_updates where job_id = $1', [job.id]);
+    expect(left.rows[0].n).toBe(0);
+  });
+
   it('answers 404 for non-uuid ids before any SQL runs, and changes no rows', async () => {
     // A legacy localStorage id, as sent by every failing PATCH /api/jobs/:id in production.
     // Postgres rejects it against a uuid column (22P02), which used to surface as a 500.

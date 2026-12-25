@@ -13,6 +13,13 @@ module.exports = async () => {
     await pool.query('delete from business_members where business_id = $1', [businessId]);
     await pool.query('delete from businesses where id = $1', [businessId]);
     await pool.query('delete from users where id = $1', [userId]);
+    const eventUserId = '30000000-0000-4000-8000-000000000002';
+    const eventBusinessId = '40000000-0000-4000-8000-000000000002';
+    for (const table of ['ticket_orders', 'ticket_categories', 'jobs', 'business_members']) {
+      await pool.query(`delete from ${table} where business_id = $1`, [eventBusinessId]);
+    }
+    await pool.query('delete from businesses where id = $1', [eventBusinessId]);
+    await pool.query('delete from users where id = $1', [eventUserId]);
   } finally {
     await pool.end();
   }

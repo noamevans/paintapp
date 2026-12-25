@@ -21,6 +21,30 @@ function checkImage(value, maxBytes, label = 'Image') {
   return null;
 }
 
+// Files attached to project updates. They're only ever handed back as JSON and opened as a
+// download, never served from our origin, but the list still leaves out anything that could
+// run as a page (HTML, SVG, XML). Keep in step with UPDATE_FILE_TYPES in js/dashboard.js.
+const ATTACHMENT_TYPES = new Set([
+  ...RASTER_IMAGE_TYPES.map(type => `image/${type}`),
+  'application/pdf', 'text/plain', 'text/csv',
+  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+]);
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+// Validates a base64 data URL and returns { type, size } or { error }. `maxLength` counts the
+// data URL string itself.
+function parseAttachment(value, maxLength) {
+  if (typeof value !== 'string') return { error: 'File is not valid' };
+  if (value.length > maxLength) return { error: 'File is too large' };
+  const comma = value.indexOf(',');
+  const header = /^data:([a-z0-9.+/-]+);base64$/.exec(value.slice(0, Math.max(comma, 0)));
+  const data = value.slice(comma + 1);
+  if (!header || data.length % 4 !== 0 || !BASE64.test(data)) return { error: 'File is not valid' };
+  if (!ATTACHMENT_TYPES.has(header[1])) return { error: 'File type is not supported' };
+  return { type: header[1], size: data.length / 4 * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0) };
+}
+
 // Every primary key is a Postgres uuid. Passing anything else to `where id = $1` makes
 // Postgres throw 22P02 (invalid_text_representation), which used to surface as a 500,
 // e.g. legacy localStorage ids like 'mxqgk2dkao9e6'. Handlers check ids with this first and
@@ -39,4 +63,4 @@ function isIsoDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-module.exports = { isImageDataUrl, checkImage, isUuid, isIsoDate, RASTER_IMAGE_TYPES };
+module.exports = { isImageDataUrl, checkImage, parseAttachment, isUuid, isIsoDate, RASTER_IMAGE_TYPES };
