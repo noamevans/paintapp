@@ -349,6 +349,141 @@ alter table job_updates add column if not exists thumb_data_url text;
 -- Files that show prices (approved quotes) are only for members who may see money.
 alter table job_updates add column if not exists has_prices boolean not null default false;
 
+-- Customer messaging (api/_lib/messaging). Off for every business until switched on by hand:
+--   update businesses set messaging_enabled = true where id = '...';
+-- No table names a platform: provider ids are generic, and only api/_lib/messaging/adapters
+-- knows what they mean. Foreign keys pair business_id with the id, so the database itself
+-- refuses a row that points at another business. RLS with no policies keeps the tables out of
+-- Supabase's public API, as with job_updates.
+alter table businesses add column if not exists messaging_enabled boolean not null default false;
+
+-- A connected number or page. It belongs to one business only.
+create table if not exists channel_accounts (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) on delete cascade not null,
+  provider text not null,
+  external_id text not null,
+  display_name text not null default '',
+  status text not null default 'active' check (status in ('active', 'paused')),
+  created_at timestamptz not null default now(),
+  unique (provider, external_id),
+  unique (business_id, id)
+);
+
+create table if not exists customers (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id) on delete cascade not null,
+  name text not null default '',
+  phone text,
+  email text,
+  created_at timestamptz not null default now(),
+  unique (business_id, id)
+);
+
+-- Every id a customer is known by on an account. One person can have several (a phone number
+-- and a WhatsApp user id), and either can go missing from a webhook.
+create table if not exists customer_identities (
+  id uuid primary key default gen_random_uuid(),
+  seq bigint generated always as identity,
+  business_id uuid not null,
+  channel_account_id uuid not null,
+  customer_id uuid not null,
+  kind text not null,
+  value text not null,
+  created_at timestamptz not null default now(),
+  unique (channel_account_id, kind, value),
+  foreign key (business_id, channel_account_id) references channel_accounts(business_id, id) on delete cascade,
+  foreign key (business_id, customer_id) references customers(business_id, id) on delete cascade
+);
+create index if not exists customer_identities_customer_idx on customer_identities(customer_id);
+
+create table if not exists conversations (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  customer_id uuid not null,
+  channel_account_id uuid not null,
+  status text not null default 'open' check (status in ('open', 'closed')),
+  last_message_at timestamptz not null default now(),
+  -- Until when the platform allows a free-form reply; null when it sets no limit.
+  reply_window_ends_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (business_id, id),
+  foreign key (business_id, customer_id) references customers(business_id, id) on delete cascade,
+  foreign key (business_id, channel_account_id) references channel_accounts(business_id, id) on delete cascade
+);
+create unique index if not exists conversations_one_open_idx
+  on conversations(customer_id, channel_account_id) where status = 'open';
+create index if not exists conversations_inbox_idx on conversations(business_id, last_message_at desc, id desc);
+
+-- Outgoing rows are also the send queue. 'unconfirmed' means it may have reached the customer,
+-- so only a person can send it again.
+create table if not exists messages (
+  id uuid primary key default gen_random_uuid(),
+  seq bigint generated always as identity,
+  business_id uuid not null,
+  conversation_id uuid not null,
+  channel_account_id uuid not null,
+  direction text not null check (direction in ('in', 'out')),
+  author_user_id uuid references users(id) on delete set null,
+  client_id uuid,
+  type text not null default 'text',
+  body text not null default '',
+  status text not null check (status in ('received', 'queued', 'sending', 'unconfirmed', 'sent', 'delivered', 'read', 'failed')),
+  provider_message_id text,
+  error_code text,
+  attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  locked_at timestamptz,
+  occurred_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (channel_account_id, provider_message_id),
+  unique (business_id, client_id),
+  foreign key (business_id, conversation_id) references conversations(business_id, id) on delete cascade,
+  foreign key (business_id, channel_account_id) references channel_accounts(business_id, id) on delete cascade
+);
+create index if not exists messages_conversation_idx on messages(conversation_id, occurred_at desc, seq desc);
+create index if not exists messages_due_idx on messages(seq) where status in ('queued', 'sending');
+
+-- Delivery updates, kept even when they arrive before we know the message's provider id.
+create table if not exists message_status_events (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  channel_account_id uuid not null,
+  provider_message_id text not null,
+  status text not null,
+  error_code text,
+  occurred_at timestamptz not null default now(),
+  unique (channel_account_id, provider_message_id, status),
+  foreign key (business_id, channel_account_id) references channel_accounts(business_id, id) on delete cascade
+);
+
+-- Every update exactly as the platform sent it, saved before anything is done with it. The
+-- payload is text because jsonb refuses some characters that customers can send.
+create table if not exists webhook_events (
+  id uuid primary key default gen_random_uuid(),
+  seq bigint generated always as identity,
+  provider text not null,
+  account_external_id text not null,
+  event_key text not null,
+  payload text not null,
+  status text not null default 'pending' check (status in ('pending', 'done', 'ignored', 'failed')),
+  attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  error_code text,
+  received_at timestamptz not null default now(),
+  processed_at timestamptz,
+  unique (provider, account_external_id, event_key)
+);
+create index if not exists webhook_events_due_idx on webhook_events(seq) where status = 'pending';
+
+alter table channel_accounts enable row level security;
+alter table customers enable row level security;
+alter table customer_identities enable row level security;
+alter table conversations enable row level security;
+alter table messages enable row level security;
+alter table message_status_events enable row level security;
+alter table webhook_events enable row level security;
+
 -- Super-admin dashboard (admin.html): a small, manually-granted flag independent of any
 -- business role, unlocking the platform-wide view for the founder + a few trusted people.
 alter table users add column if not exists is_super_admin boolean not null default false;

@@ -146,7 +146,13 @@ function takeColdStart() {
 // Public routes that vercel.json rewrites onto another function, keyed by
 // function name and the `resource` query value the rewrite adds.
 const REWRITTEN_ROUTES = {
-  me: { health: '/api/health', 'vercel-drain': '/api/vercel-drain' },
+  me: {
+    health: '/api/health',
+    'vercel-drain': '/api/vercel-drain',
+    conversations: '/api/conversations',
+    messages: '/api/messages',
+    'test-channel': '/api/test-channel'
+  },
   jobs: { updates: '/api/job-updates' },
   staff: {
     shifts: '/api/shifts',

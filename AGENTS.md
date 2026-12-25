@@ -34,6 +34,17 @@ project is; this file covers the rules that aren't obvious from the code.
   (`create ... if not exists`, `alter table ... add column if not exists`). Run it with
   `node scripts/migrate.js`.
 
+## Customer messaging
+- `api/_lib/messaging/` receives and sends customer messages. The engine and API never mention a
+  platform by name: everything platform-specific belongs in one file in `adapters/`, whose
+  interface is described in `adapters/index.js`. Don't add provider names to tables or `if`s.
+- A message that may already have reached the customer (`unconfirmed`) is never resent
+  automatically. An adapter answers `rejected` only when it knows nothing was sent, otherwise `unknown`.
+- `business_id` comes from the stored `channel_accounts` row, never from a webhook.
+- It's off for a business until `businesses.messaging_enabled` is true. Query that column only
+  inside `api/_lib/messaging/`, so the rest of the app works before the migration has run.
+- Never log message text, names or phone numbers.
+
 ## Privacy and secrets
 - **Never commit secrets** (`.env*`, tokens). Configuration lives in Vercel env vars.
 - **URLs are sent to Grafana**, so don't put secrets or personal data (tokens, email, phone)
