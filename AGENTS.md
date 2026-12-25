@@ -95,5 +95,7 @@ project is; this file covers the rules that aren't obvious from the code.
   `src`, `href`, `value`) in `escapeHtml()` in the browser.
 - To run the app locally, use `npx vercel dev` (port 5173, see `.claude/launch.json`).
   Anything that touches `/api` needs the Vercel env vars (`vercel env pull`).
+- Movement lives in `js/motion.js`, swipes and the phone's back gesture in `js/gestures.js`. Anything new that opens
+  over a page dispatches `layer:open` and gets a way to close in `topLayer()` or `openScreen()` there.
 - For UI changes, open the page and check it in RTL and at phone width. The team uses it on
   their phones.

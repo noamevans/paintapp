@@ -49,6 +49,7 @@
     container.prepend(thumb);
     let placed = false;
     const place = () => {
+      if (container.classList.contains('is-dragging')) return; // a finger is moving it (js/gestures.js)
       const target = container.querySelector(chosen);
       const visible = target && target.offsetWidth > 0;
       thumb.style.opacity = visible ? 1 : 0;
@@ -66,10 +67,36 @@
       sizes.observe(button);
       new MutationObserver(place).observe(button, { attributes: true, attributeFilter: ['class', 'aria-pressed', 'hidden'] });
     }
+    return place;
   }
+  // The menu's highlight while a finger moves it: along the bar, or part of the way to the next tab.
+  const navGlide = {
+    put(left, width, under) {
+      nav.classList.add('is-dragging');
+      nav.querySelectorAll('.is-under').forEach(btn => { if (btn !== under) btn.classList.remove('is-under'); });
+      under.classList.add('is-under');
+      const thumb = nav.querySelector('.glide');
+      thumb.style.width = `${width}px`;
+      thumb.style.transform = `translate(${left}px, ${under.offsetTop}px)`;
+    },
+    follow(fingerX, under) {
+      const width = under.offsetWidth, edge = nav.clientLeft + parseFloat(getComputedStyle(nav).paddingLeft);
+      const left = fingerX - nav.getBoundingClientRect().left - width / 2;
+      this.put(Math.min(nav.clientWidth - edge - width, Math.max(edge, left)), width, under);
+    },
+    between(from, to, t) {
+      this.put(from.offsetLeft + (to.offsetLeft - from.offsetLeft) * t, from.offsetWidth + (to.offsetWidth - from.offsetWidth) * t, t > 0.5 ? to : from);
+    },
+    settle() {
+      if (!nav.classList.contains('is-dragging')) return;
+      nav.classList.remove('is-dragging');
+      nav.querySelectorAll('.is-under').forEach(btn => btn.classList.remove('is-under'));
+      placeNav();
+    }
+  };
   document.querySelectorAll('.segmented').forEach(el => glide(el, '[aria-pressed="true"]'));
   const nav = document.getElementById('bottomNav');
-  if (nav) glide(nav, '.bottom-nav-btn.active');
+  const placeNav = nav ? glide(nav, '.bottom-nav-btn.active') : null; // the admin page has no menu
 
   // A soft light under the pointer (or the finger) on the surfaces that respond to it.
   document.addEventListener('pointermove', lightUp, { passive: true });
@@ -93,5 +120,5 @@
     entering = setTimeout(() => page.classList.remove('entering'), 700);
   }
 
-  Object.assign(root, { countTo, paintBurst, enterPage });
+  Object.assign(root, { countTo, paintBurst, enterPage, navGlide });
 })(window);
