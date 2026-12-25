@@ -122,6 +122,62 @@ test('approving a quote with an invalid job date still creates the job', async (
   expect(response.request().postDataJSON().date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(response.request().postDataJSON().date).not.toBe('2026-02-30');
   await expect(card).toHaveCount(0);
+
+  // The project keeps the approved quote: a comment with its description, and the PDF.
+  const { job } = await response.json();
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  await page.locator(`.job-card[data-id="${job.id}"] [data-action="open-project"]`).click();
+  const entry = page.locator('#jobUpdatesList .job-update');
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toContainText('הצעת המחיר אושרה: E2E quote with bad job date');
+  await expect(entry).toContainText('Two coats in the living room');
+  await expect(entry.locator('.job-update-file')).toContainText('.pdf');
+  const { updates } = await (await page.request.get(`/api/job-updates?jobId=${job.id}`)).json();
+  const { update } = await (await page.request.get(`/api/job-updates/${updates[0].id}`)).json();
+  expect(Buffer.from(update.fileDataUrl.split(',')[1], 'base64').subarray(0, 5).toString()).toBe('%PDF-');
+  expect(update.fileSize).toBeGreaterThan(5000);
+});
+
+test('a quote stays in the list when it could not be saved to its project', async ({ page, context, baseURL }, testInfo) => {
+  await signIn(context, baseURL);
+  const title = `E2E unsaved quote ${testInfo.project.name}`;
+  await page.request.post('/api/quotes', { data: { title, lines: [{ text: 'Paint', qty: 1, price: 100 }] } });
+  await page.route('**/api/job-updates', route => route.fulfill({ status: 500, json: {} }));
+  let message = '';
+  page.on('dialog', dialog => { message = dialog.message(); dialog.dismiss(); });
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="quotes"]').click();
+  const card = page.locator('#quotesList .quote-card').filter({ hasText: title });
+  await card.locator('[data-action="approve"]').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect.poll(() => message).toContain('הפרויקט נוצר');
+  await expect(card).toHaveCount(1);
+});
+
+test('projects can be searched by name, client and phone number', async ({ page, context, baseURL }, testInfo) => {
+  await signIn(context, baseURL);
+  const tag = testInfo.project.name;
+  const phone = tag === 'chromium' ? ['052-111 2233', '+972521112233'] : ['+972 54-999-8877', '0549998877'];
+  const title = `E2E Search ${tag}`;
+  await page.request.post('/api/jobs', { data: { title, contactName: `Client of ${tag}`, contactPhone: phone[0], date: '2099-01-01' } });
+  await page.goto('/dashboard.html');
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  const search = page.locator('#jobsSearch');
+  const cards = page.locator('#jobsPage .job-card');
+  for (const text of [`search ${tag}`, `client OF ${tag}`, phone[1], phone[1].slice(-7)]) {
+    await search.fill(text);
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText(title);
+  }
+  // Finished projects show up without opening their list first.
+  await search.fill('dated completed');
+  await expect(page.locator('.done-job-row').filter({ hasText: 'E2E dated completed project' })).toBeVisible();
+  await expect(page.locator('#ongoingJobsGroup')).toBeHidden();
+  await search.fill('nothing like this');
+  await expect(page.locator('#jobsSearchEmpty')).toBeVisible();
+  await search.fill('');
+  await expect(page.locator('#ongoingJobsGroup')).toBeVisible();
+  await expect(page.locator('#doneJobsList')).toBeHidden();
 });
 
 test('the legacy local-data import gets past invalid job and quote dates', async ({ page, context, baseURL }, testInfo) => {
@@ -340,9 +396,12 @@ test('a project page keeps dated comments, photos and files, and lists every fil
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.locator('#projectFilesBtn').click();
-  const image = page.locator('#jobFilesList .job-update').filter({ hasText: 'site.jpg' }).first();
-  await image.locator('.job-update-file').click();
-  await expect(image.locator('img')).toBeVisible();
+  await expect(page.locator('#jobFilesList')).toContainText('plan.pdf');
+  await expect(page.locator('#galleryPhotos img').first()).toBeVisible();
+  await page.locator('#jobFilesModal [data-close]').click();
+  // A photo in the log opens straight in the preview.
+  await log.filter({ hasText: 'site.jpg' }).first().locator('.job-update-file').click();
+  await expect(page.locator('#galleryInfo')).toContainText('site.jpg');
   await page.locator('#jobFilesModal [data-close]').click();
 
   // An unsupported file is refused before anything is sent.
@@ -367,14 +426,65 @@ test('a file can be added straight from a project card, also on a completed proj
   await page.locator('#doneJobsToggle').click();
   const row = page.locator('.done-job-row').filter({ hasText: 'E2E dated completed project' });
   for (const [target, name] of [[page.locator('#ongoingJobsList .job-card').filter({ hasText: 'E2E dateless project' }), 'quick'], [row, 'done']]) {
-    await target.locator('[data-action="add-file"]').click();
+    await target.locator('[data-action="open-files"]').click();
+    await page.locator('#galleryAddBtn').click();
     const form = page.locator('#addFileForm');
     await form.locator('input[type="file"]').nth(1).setInputFiles({ name: `${name}-${testInfo.project.name}.txt`, mimeType: 'text/plain', buffer: Buffer.from('ok') });
     await form.locator('[type="submit"]').click(); // no comment: it's optional
-    await expect(page.locator('#addFileModal')).toBeHidden();
+    await expect(page.locator('#jobFilesList')).toContainText(`${name}-${testInfo.project.name}.txt`); // back in the gallery
+    await page.locator('#jobFilesModal [data-close]').click();
   }
   await row.locator('[data-action="open-project"]').click();
   await expect(page.locator('#jobUpdatesList')).toContainText(`done-${testInfo.project.name}.txt`);
   await expect(page.locator('#jobUpdatesList')).not.toContainText('quick-');
   await expect(page.locator('#projectPage [data-action="undo"]')).toBeVisible();
+});
+
+test('the file icon opens a gallery with a photo preview and its details', async ({ page, context, baseURL }, testInfo) => {
+  await signIn(context, baseURL);
+  await page.goto('/dashboard.html');
+  // A project of its own, since both browsers share the seeded business.
+  const title = `E2E gallery ${testInfo.project.name} ${Date.now()}`;
+  const created = await page.request.post('/api/jobs', { data: { title, date: '2099-01-01' } });
+  const { job } = await created.json();
+  await page.reload();
+  await page.locator('#bottomNav [data-page="jobs"]').click();
+  await page.locator(`.job-card[data-id="${job.id}"] [data-action="open-files"]`).click();
+  await expect(page.locator('#jobFilesStatus')).toHaveText('אין עדיין תמונות או קבצים.');
+
+  const photo = await page.screenshot();
+  for (const [name, note] of [['before.png', '<i>לפני</i>'], ['after.png', 'אחרי']]) {
+    await page.locator('#galleryAddBtn').click();
+    await page.locator('#addFileForm input[type="file"]').first().setInputFiles({ name, mimeType: 'image/png', buffer: photo });
+    await page.locator('#addFileForm textarea').fill(note);
+    await page.locator('#addFileForm [type="submit"]').click();
+    await expect(page.locator('#jobFilesModal')).toBeVisible();
+  }
+  const tiles = page.locator('#galleryPhotos .gallery-tile');
+  await expect(tiles).toHaveCount(2);
+  const image = page.locator('#galleryImage');
+  const info = page.locator('#galleryInfo');
+  const imageWidth = () => image.evaluate(img => img.naturalWidth);
+
+  await tiles.first().click(); // newest first
+  await expect(info).toContainText('אחרי');
+  await expect(info).toContainText('E2E Test User');
+  await expect(info.locator('time')).toHaveText(/\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}/);
+  await expect.poll(imageWidth).toBeGreaterThan(320); // the full photo replaced the small copy
+  await expect(page.locator('#galleryPrevBtn')).toBeHidden();
+  await page.locator('#galleryNextBtn').click();
+  await expect(info).toContainText('<i>לפני</i>');
+  await page.keyboard.press('ArrowRight');
+  await expect(info).toContainText('after.jpg');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // Deleting returns to the thumbnails, and Escape leaves the preview before the gallery.
+  await info.locator('[data-action="delete-photo"]').click();
+  await page.locator('#confirmOkBtn').click();
+  await expect(tiles).toHaveCount(1);
+  await tiles.first().click();
+  await page.keyboard.press('Escape');
+  await expect(tiles).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#jobFilesModal')).toBeHidden();
 });

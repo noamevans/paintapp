@@ -213,6 +213,8 @@
       <button type="button" class="link-btn" id="openAddJobBtn">הוספת פרויקט ›</button>
     </div>
     <div class="dash-section">
+      <input type="search" class="list-search-input" id="jobsSearch" aria-label="חיפוש פרויקטים" autocomplete="off">
+      <p class="empty-state" id="jobsSearchEmpty" role="status">לא נמצאו תוצאות.</p>
 
       <div class="job-group" id="ongoingJobsGroup">
         <div class="job-group-head">
@@ -253,7 +255,7 @@
       <div class="project-info">
         <div class="dash-section">
           <div id="projectSummary"></div>
-          <button type="button" class="job-card-manage-btn" id="projectFilesBtn"><span class="dropdown-item-icon" data-icon="file"></span><span>כל הקבצים (<span id="projectFilesCount">0</span>)</span></button>
+          <button type="button" class="job-card-manage-btn" id="projectFilesBtn"><span class="dropdown-item-icon" data-icon="file"></span><span>תמונות וקבצים (<span id="projectFilesCount">0</span>)</span></button>
         </div>
         <div class="dash-section" id="projectPlan"></div>
       </div>
@@ -723,13 +725,30 @@
     </form>
   </div>
 
-  <div class="modal modal-lg" id="jobFilesModal">
+  <div class="modal" id="jobFilesModal">
     <div class="modal-head">
-      <h3>כל הקבצים</h3>
+      <button type="button" class="link-btn" id="galleryBackBtn" hidden>‹ לגלריה</button>
+      <h3 id="jobFilesTitle"></h3>
       <button class="modal-close" data-close aria-label="סגירה">✕</button>
     </div>
-    <p class="empty-hint" id="jobFilesEmpty">אין עדיין קבצים.</p>
-    <div class="job-updates-list" id="jobFilesList"></div>
+    <div id="galleryGrid">
+      <button type="button" class="reminder-add-btn" id="galleryAddBtn"><span class="dropdown-item-icon" data-icon="plus"></span> הוספת תמונה או קובץ</button>
+      <p class="empty-hint" id="jobFilesStatus" role="status"></p>
+      <div class="gallery-photos" id="galleryPhotos"></div>
+      <div id="galleryFiles" hidden>
+        <h4>קבצים</h4>
+        <div class="job-updates-list" id="jobFilesList"></div>
+      </div>
+    </div>
+    <div class="gallery-preview" id="galleryPreview" hidden>
+      <div class="gallery-stage" id="galleryStage">
+        <img id="galleryImage" alt="">
+        <p id="galleryImageNote" role="status"></p>
+        <button type="button" class="gallery-arrow gallery-arrow-prev" id="galleryPrevBtn" aria-label="התמונה הקודמת">›</button>
+        <button type="button" class="gallery-arrow gallery-arrow-next" id="galleryNextBtn" aria-label="התמונה הבאה">‹</button>
+      </div>
+      <div class="gallery-info" id="galleryInfo"></div>
+    </div>
   </div>
 
   <div class="modal" id="receiptViewModal">

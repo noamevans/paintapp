@@ -39,8 +39,8 @@ module.exports = async () => {
     // An older quote whose stored job date isn't a real date: approving it must still create
     // the job (with the fallback date) instead of throwing on the API's 400.
     await pool.query(
-      `insert into quotes (business_id, title, lines, job_date, created_date)
-       values ($1, 'E2E quote with bad job date', $2, '2026-02-30', to_char(current_date, 'YYYY-MM-DD'))`,
+      `insert into quotes (business_id, title, description, lines, job_date, created_date)
+       values ($1, 'E2E quote with bad job date', 'Two coats in the living room', $2, '2026-02-30', to_char(current_date, 'YYYY-MM-DD'))`,
       [businessId, JSON.stringify([{ description: 'Paint', price: 100 }])]
     );
     await pool.query(

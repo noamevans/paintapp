@@ -197,8 +197,9 @@ async function handleItem(req, res, business, id) {
 // can be deleted by its author or by anyone who can edit projects.
 const MAX_UPDATE_BODY = 4000;
 const MAX_UPDATE_FILE_LENGTH = 4 * 1024 * 1024 + 200; // 3MB file as base64; Vercel's body limit is 4.5MB
+const MAX_UPDATE_THUMB_LENGTH = 60 * 1024;
 const UPDATE_SELECT = `u.id, u.job_id as "jobId", u.body, u.file_name as "fileName", u.file_type as "fileType",
-  u.file_size as "fileSize", u.created_at as "createdAt", users.name as "authorName"`;
+  u.file_size as "fileSize", u.created_at as "createdAt", u.has_prices as "hasPrices", users.name as "authorName"`;
 
 async function handleUpdateCollection(req, res, business, userId) {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -217,18 +218,25 @@ async function handleUpdateCollection(req, res, business, userId) {
   }
 
   if (req.method === 'GET') {
-    // Without the files themselves, which are fetched one at a time when opened.
+    // Without the files themselves, which are fetched one at a time when opened. Photos come
+    // with a small copy for the gallery.
     const { rows } = await query(
-      `select ${UPDATE_SELECT}, ($3 or u.author_user_id = $4) is true as "canDelete"
+      `select ${UPDATE_SELECT}, u.thumb_data_url as "thumbDataUrl", ($3 or u.author_user_id = $4) is true as "canDelete"
        from job_updates u left join users on users.id = u.author_user_id
        where u.job_id = $1 and u.business_id = $2 order by u.created_at desc, u.id`,
       [jobId, business.id, canEditBusiness(business), userId]
     );
+    if (!hasFullAccess(business)) {
+      // They see the comment, but not that there's a file with prices behind it.
+      for (const row of rows.filter(r => r.hasPrices)) {
+        Object.assign(row, { fileName: null, fileType: null, fileSize: null, thumbDataUrl: null, hasPrices: false });
+      }
+    }
     res.status(200).json({ updates: rows });
     return;
   }
 
-  const { body, fileName, fileDataUrl } = req.body;
+  const { body, fileName, fileDataUrl, thumbDataUrl, hasPrices } = req.body;
   const text = typeof body === 'string' ? body.replace(/\u0000/g, '').trim() : ''; // Postgres text can't hold NUL
   if (!text && !fileDataUrl) {
     res.status(400).json({ error: 'A comment or a file is required' });
@@ -247,11 +255,19 @@ async function handleUpdateCollection(req, res, business, userId) {
     }
     // Control characters and path separators have no place in a download name.
     file.name = (typeof fileName === 'string' ? fileName : '').replace(/[\u0000-\u001f\u007f/\\]/g, '').trim().slice(-200) || 'file';
+    if (file.type.startsWith('image/')) {
+      const thumbError = checkImage(thumbDataUrl, MAX_UPDATE_THUMB_LENGTH, 'Thumbnail');
+      if (thumbError) {
+        res.status(400).json({ error: thumbError });
+        return;
+      }
+      file.thumb = thumbDataUrl || null;
+    }
   }
   const { rows } = await query(
-    `insert into job_updates (business_id, job_id, author_user_id, body, file_name, file_type, file_size, file_data_url)
-     values ($1, $2, $3, $4, $5, $6, $7, $8) returning id, created_at as "createdAt"`,
-    [business.id, jobId, userId, text, file && file.name, file && file.type, file && file.size, file && fileDataUrl]
+    `insert into job_updates (business_id, job_id, author_user_id, body, file_name, file_type, file_size, file_data_url, thumb_data_url, has_prices)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id, created_at as "createdAt"`,
+    [business.id, jobId, userId, text, file && file.name, file && file.type, file && file.size, file && fileDataUrl, file && file.thumb, Boolean(file) && hasPrices === true]
   );
   res.status(200).json({ update: rows[0] });
 }
@@ -264,7 +280,7 @@ async function handleUpdateItem(req, res, business, userId, id) {
        where u.id = $1 and u.business_id = $2`,
       [id, business.id]
     );
-    if (rows.length === 0) {
+    if (rows.length === 0 || (rows[0].hasPrices && !hasFullAccess(business))) {
       res.status(404).json({ error: 'Not found' });
       return;
     }

@@ -344,6 +344,10 @@ create table if not exists job_updates (
 create index if not exists job_updates_job_id_idx on job_updates(job_id, created_at desc);
 create index if not exists job_updates_business_id_idx on job_updates(business_id);
 alter table job_updates enable row level security;
+-- A small copy of each photo (about 10KB), so the gallery doesn't have to load the full ones.
+alter table job_updates add column if not exists thumb_data_url text;
+-- Files that show prices (approved quotes) are only for members who may see money.
+alter table job_updates add column if not exists has_prices boolean not null default false;
 
 -- Super-admin dashboard (admin.html): a small, manually-granted flag independent of any
 -- business role, unlocking the platform-wide view for the founder + a few trusted people.
