@@ -41,6 +41,8 @@
     if (kind === 'design') return [page.design, rest[0], 'design'];
     if (kind === 'flyer') return [page.design.flyer, rest[0], 'design'];
     if (kind === 'header') return [page.design.header, rest[0], 'design'];
+    if (kind === 'tickets') return [page.design.tickets, rest[0], 'design'];
+    if (kind === 'cost') return [page.design.cost, rest[0], 'design'];
     if (kind === 'palette') return [page.design.palette, rest[0], 'design'];
     if (kind === 'section') return [sectionOf(rest[0]), rest[1], 'design'];
     if (kind === 'event') return [page.event, rest[0], rest[0] === 'title' || rest[0] === 'description' ? rest[0] : 'details'];
@@ -193,7 +195,7 @@
   function typeTools(target, onBar = false) {
     const style = styleOf(target), base = ownFont(target), c = P.colorsFor(page.design), only = isMarked(target);
     const bold = style.bold ?? P.startsBold(target), depth = style.depth || 0;
-    const behind = page.design.blocks[target]?.bg, on = target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
+    const behind = page.design.blocks[target]?.bg, on = target === 'ticket.text' ? P.stripColors(page.design, 'ticket', c).on : target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
     const shown = style.color || (target === 'brand' ? P.headerOf(page.design, c).color : P.startColor(page.design, target));
     const weak = style.color && P.worst(style.color, on) < 3;
     return `${only && !onBar ? '<p class="hint is-on">העיצוב כאן חל רק על המילים שסימנתם בדף.</p>' : ''}<div class="type-tools">
@@ -247,7 +249,7 @@
     const s = page.design.strips[id] || {}, v = P.stripColors(page.design, id), base = v.bg === 'transparent' ? v.on[0] : v.bg;
     const weak = [s.color, s.price].some(c => c && P.worst(c, v.on) < 3), price = s.price || v.ink, line = s.line || (s.plain ? v.quiet : v.line);
     if (onBar) return `<div class="type-tools">${pickColor(`strip.${id}:bg`, base, 'צבע הרקע')}${pickColor(`strip.${id}:color`, v.ink, 'צבע הטקסט')}${pickColor(`strip.${id}:price`, price, id === 'buyBar' ? 'צבע המשפט' : 'צבע המחיר')}${stepper('ssize', id, s.size || 1, 0.8, 1.5)}</div>`;
-    return `${id === 'buyBar' ? `<label class="field">מה כתוב בפס<input data-set="strip.buyBar:text" value="${esc(s.text || '')}" dir="auto" maxlength="60" placeholder="המחיר, למשל: כרטיסים מ־180 ₪"></label>` : ''}
+    return `${id === 'buyBar' ? `<label class="field">מה כתוב בפס<input data-set="strip.buyBar:text" value="${esc(s.text || '')}" dir="auto" maxlength="60" placeholder="המחיר, למשל: כרטיסים מ־189 ₪"></label>` : ''}
       <div class="colors"><label>${pickColor(`strip.${id}:bg`, base, 'צבע הרקע')} רקע</label>${id === 'ticket' ? `<label>${pickColor('strip.ticket:color', v.ink, 'צבע הטקסט')} טקסט</label>` : ''}<label>${pickColor(`strip.${id}:price`, price, id === 'buyBar' ? 'צבע המשפט' : 'צבע המחיר')} ${id === 'buyBar' ? 'טקסט' : 'מחיר'}</label><label>${pickColor(`strip.${id}:line`, line, 'צבע הקו')} קו</label></div>
       ${id === 'ticket' ? toggle('strip.ticket:clear', 'בלי רקע') : toggle('strip.buyBar:float', 'צף מעל הדף')}${toggle(`strip.${id}:plain`, 'בלי קו')}
       ${id === 'ticket' || s.float ? segments(`strip.${id}:shape`, { '': 'כמו בדף', ...P.SHAPES }, 'פינות') : ''}
@@ -363,7 +365,7 @@
     if (key === 'extra') html += group('טקסט', area('event.extraText', 'דוכנים, אוכל, חניה או כל דבר אחר', 6, 4000) + typeTools('extra.text') + (s.layout === 'words' ? '<p class="hint">במילים גדולות מפרידים בין הפריטים בפסיק.</p>' : '')) + (s.layout === 'words' ? '' : blockTools('extra.text'));
     if (key === 'rules') html += group('טקסט', area('event.rules', 'תקנון', 12, 12000) + typeTools('rules.text')) + blockTools('rules.text');
     if (key === 'location') html += group('כתובת', `${toggle('show.maps', 'קישורי ניווט')}${typeTools('location.text')}<p class="hint">את הכתובת משנים בעמוד האירוע באפליקציה.</p>`);
-    if (key === 'tickets') html += group('השורה של כל כרטיס', stripTools('ticket')) + buttonGroup('order') + buyBarGroup() + group('', toggle('show.prices', 'מחירים') + '<p class="hint">ליד כל מחיר כתוב בקטן כמה משלמים בסך הכול, עם דמי הרכישה אונליין. סבבים ומחירים משנים בעמוד האירוע באפליקציה.</p>');
+    if (key === 'tickets') html += group('השורה של כל כרטיס', stripTools('ticket')) + group('הטקסט הקטן בכרטיס', toggle('show.cost', 'להציג ממה מורכב המחיר') + (get('show.cost') ? `${field('cost.ticket', 'ליד מחיר הכרטיס', `dir="auto" maxlength="40" placeholder="${P.COST.ticket}"`)}${field('cost.fee', 'ליד העמלה', `dir="auto" maxlength="40" placeholder="${P.COST.fee}"`)}` : '') + toggle('tickets.date', 'להציג את תאריך האירוע') + toggle('show.saleEnd', 'להציג עד מתי מוכרים') + segments('tickets.left', P.LEFT, 'כמה כרטיסים נשארו') + `<p class="hint">${page.design.tickets.left === 'low' ? `יופיע כשיישארו ${P.FEW} כרטיסים או פחות. ` : ''}את תאריך סיום המכירה קובעים בסבב, בעמוד האירוע באפליקציה.</p>` + typeTools('ticket.text')) + buttonGroup('order') + buyBarGroup() + group('', toggle('show.prices', 'מחירים') + '<p class="hint">המחיר בדף הוא מה שמשלמים בסך הכול, כולל דמי הרכישה אונליין. סבבים ומחירים משנים בעמוד האירוע באפליקציה.</p>');
     html += group('מיקום ורווח', segments(`section.${key}.align`, { '': 'כמו בדף', ...P.ALIGNS }, 'יישור') + slider(`section.${key}.space`, 'רווח מעל החלק', 0, 240, 4, '', s.space ?? page.design.gap));
     html += group('', `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${key}">${s.on ? 'הסתרת החלק מהדף' : 'הצגת החלק בדף'}</button>${isAdded(key) ? `<button type="button" class="link-btn is-bad" data-delete="${key}">מחיקת החלק</button>` : ''}${key === 'rules' && s.on ? '<p class="hint">גם כשהתקנון מוסתר, הקונים קוראים ומאשרים אותו בטופס ההזמנה.</p>' : ''}`);
     return [name(key), html];
@@ -434,7 +436,8 @@
       const value = d.value === 'true' ? true : d.value === 'false' ? false : d.set.endsWith(':depth') ? Number(d.value) || (isMarked(d.set.slice(6, -6)) ? 0 : undefined) : d.value;
       set(d.set, d.set.endsWith('.align') && d.set.startsWith('section.') ? value || null : value);
       showPanel();
-    } else if (d.open) { if (isSection(d.open) || d.open === 'intro' || d.open === 'brand') pick({ section: d.open }, { scroll: true }); else { if (Object.hasOwn(TABS, d.open)) picked = {}; paintPicked(); if (narrow.matches && el.closest('.editor-rail') && tab === d.open && $('editorMain').classList.contains('has-panel')) closePanel(); else open(d.open); } }
+    } else if (d.more !== undefined) pick(picked, { more: true }); // all the tools for what's chosen now
+    else if (d.open) { if (isSection(d.open) || d.open === 'intro' || d.open === 'brand') pick({ section: d.open }, { scroll: true }); else { if (Object.hasOwn(TABS, d.open)) picked = {}; paintPicked(); if (narrow.matches && el.closest('.editor-rail') && tab === d.open && $('editorMain').classList.contains('has-panel')) closePanel(); else open(d.open); } }
     else if (d.close !== undefined) closePanel();
     else if (d.size) {
       const size = Math.round(Math.min(2, Math.max(0.5, (styleOf(d.size).size || 1) + Number(d.by))) * 10) / 10;
@@ -730,21 +733,22 @@
     showBar();
   }
   // Choosing something, on the page or in the list: its own panel opens beside it.
-  function pick(next, { scroll = false } = {}) {
+  function pick(next, { scroll = false, more = false } = {}) {
     picked = next;
     if (!next.style || !isMarked(next.style)) marked = null;
     paintPicked();
     if (next.section) {
       const to = next.section === 'flyer' ? 'layout' : next.section;
-      if (narrow.matches && !scroll) { tab = to; showPanel(); } else open(to);
-      if (next.style) panel.querySelector(`[data-set^="style.${CSS.escape(next.style)}:"]`)?.closest('.group').scrollIntoView({ block: 'nearest' });
+      if (narrow.matches && !scroll && !more) { tab = to; showPanel(); } else open(to);
+      if (next.style) panel.querySelector(`[data-set^="style.${CSS.escape(next.style)}:"]`)?.closest('.group').scrollIntoView({ block: more ? 'start' : 'nearest' });
       if (next.strip) panel.querySelector(`[data-set^="strip.${next.strip}:"]`)?.closest('.group').scrollIntoView({ block: 'start' });
       if (next.button) panel.querySelector(`[data-set^="button.${next.button}:"]`)?.closest('.group').scrollIntoView({ block: 'start' });
     }
     if (scroll) reveal(next.section);
+    if (more) later(() => find(next)?.scrollIntoView({ behavior: 'smooth', block: 'center' })); // the panel took half of the screen
   }
 
-  const STYLE_NAMES = { title: 'שם האירוע', tagline: 'שורת משנה', when: 'תאריך', place: 'מקום', brand: 'השם למעלה', 'lineup.text': 'שמות האמנים' };
+  const STYLE_NAMES = { title: 'שם האירוע', tagline: 'שורת משנה', when: 'תאריך', place: 'מקום', brand: 'השם למעלה', 'lineup.text': 'שמות האמנים', 'ticket.text': 'טקסט קטן' };
   function showBar() {
     const el = page && find(picked);
     bar.hidden = !el || (narrow.matches && $('editorMain').classList.contains('has-panel'));
@@ -757,7 +761,7 @@
       const show = { topBuy: 'show.topBuy', heroBuy: 'show.heroBuy', buyBar: 'show.buyBar' }[button];
       html = `<strong>כפתור</strong>${buttonTools(button, true)}${show ? `<button type="button" class="tool" data-set="${show}" data-value="false" aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
     } else if (style) {
-      const hide = style === 'title' || style === 'tagline' || style === 'when' || style === 'place' || style === 'brand' ? `data-set="show.${style}" data-value="false"` : style.endsWith('.title') ? `data-set="section.${section}.title" data-value="false"` : '';
+      const hide = style === 'ticket.text' ? 'data-set="show.cost" data-value="false"' : style === 'title' || style === 'tagline' || style === 'when' || style === 'place' || style === 'brand' ? `data-set="show.${style}" data-value="false"` : style.endsWith('.title') ? `data-set="section.${section}.title" data-value="false"` : '';
       html = `<strong${isMarked(style) ? ' class="is-on"' : ''}>${isMarked(style) ? 'המילים שסימנתם' : STYLE_NAMES[style] || (style.endsWith('.title') ? 'כותרת' : 'טקסט')}</strong>${typeTools(style, true)}${P.BLOCKS.includes(style) && s?.layout !== 'words' ? listTools(style, ['•', '1']) : ''}${isMarked(style) ? `<button type="button" class="tool" data-plain="${style}">איפוס</button>` : hide ? `<button type="button" class="tool" ${hide} aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
     } else if (section === 'flyer') {
       const f = page.design.flyer;
@@ -768,7 +772,7 @@
         ${s.title ? '' : `<button type="button" class="tool" data-set="section.${section}.title" data-value="true">הצגת הכותרת</button>`}<button type="button" class="tool" data-toggle="${section}" aria-label="הסתרת החלק" title="הסתרת החלק">${ICONS.eyeOff}</button><button type="button" class="tool" data-add="${section}">הוספת חלק מתחת</button>`;
     } else html = section === 'brand'
       ? `<strong>למעלה בדף</strong><button type="button" class="tool" data-set="design.stickyTop" data-value="${!page.design.stickyTop}" ${pressed(page.design.stickyTop)}>נשאר למעלה</button><button type="button" class="tool" data-set="show.menu" data-value="${!get('show.menu')}" ${pressed(get('show.menu'))}>תפריט</button>` : '<strong>פתיחה</strong>';
-    if (narrow.matches) html += `<button type="button" class="tool" data-open="${section === 'flyer' ? 'layout' : section}">עוד</button>`;
+    if (narrow.matches) html += `<button type="button" class="tool" data-more data-open="${section === 'flyer' ? 'layout' : section}">עוד</button>`;
     // An open color picker belongs to the control under it, so that control mustn't be replaced.
     if (bar.dataset.html !== html && !(document.activeElement?.type === 'color' && bar.contains(document.activeElement))) { bar.innerHTML = html; bar.dataset.html = html; }
     placeBar(el);
@@ -820,7 +824,7 @@
       const button = e.target.closest('[data-button]')?.dataset.button;
       if (button) { pick({ section: button === 'topBuy' ? 'brand' : button === 'heroBuy' ? 'intro' : button === 'order' || button === 'buyBar' ? 'tickets' : button, button }); return; }
       const strip = e.target.closest('[data-strip]')?.dataset.strip;
-      if (strip) { pick({ section: 'tickets', strip }); return; }
+      if (strip && !e.target.closest('[data-strip] [data-style]')) { pick({ section: 'tickets', strip }); return; }
       const style = e.target.closest('[data-style]'), section = e.target.closest('[data-section]');
       pick(section ? { section: section.dataset.section, style: style?.dataset.style } : {});
       const artist = e.target.closest('[data-artist]');

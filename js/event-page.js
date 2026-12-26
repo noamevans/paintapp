@@ -30,8 +30,8 @@
     return [...digits].reduce((sum, d, i) => { const n = d * (i % 2 + 1); return sum + (n > 9 ? n - 9 : n); }, 0) % 10 === 0;
   }
 
-  // What an order costs in all. Kept word for word the same as on the tickets (costLine in event-render.js).
-  const cost = (ticket, fee) => (fee ? `מחיר כרטיס ${price(ticket)} + דמי רכישה אונליין ${price(fee)} = ${price(ticket + fee)}` : '');
+  // What an order's price is made of, in the same words as on the tickets (costLine in event-render.js).
+  const cost = (ticket, fee) => (fee ? esc(`${price(ticket)} ${page.cost.ticket} + ${price(fee)} ${page.cost.fee}`) : '');
 
   // The phone's own share sheet, or the link copied where there isn't one. Never the part after #, which may
   // be the key to someone's ticket.
