@@ -114,7 +114,7 @@
     // page (on a dark one it only darkens). See .texture and .backdrop in css/event.css.
     const on = [bg, panel, ...(design.texture === 'glow' ? [mix(bg, p.accent, 0.14), mix(bg, p.accent2, 0.14)] : []), ...(overFlyer && !dark ? [mix(bg, '#000000', 0.14)] : [])];
     text = readable(text, on, 4.6);
-    const accent = readable(p.accent, [bg, panel], 3); // buttons and big names only
+    const accent = readable(p.accent, [bg, panel], 3.4); // buttons and big names only
     const ui = dark ? UI.dark : UI.light;
     const action = readable(p.accent, [ui.surface, ui.field], 3);
     return {

@@ -104,7 +104,8 @@ h2 { margin-bottom: 18px; font-size: calc(clamp(1.7rem, 4.4vw, 2.3rem) * var(--t
 .buy-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px var(--edge) calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ui-line); font-weight: 600; }
 
 /* The lettering's effect, on headings and names, never on what people press. */
-.e-glow :is(h1, h2:not(.rules h2), .lineup h3) { text-shadow: 0 0 0.45em color-mix(in srgb, var(--accent2) 55%, transparent); }
+/* A halo is close in color to the accent and would blur it, so only headings in the text color get one. */
+.e-glow:not(.t-classic) h1, .e-glow h2:not(.rules h2) { text-shadow: 0 0 0.45em color-mix(in srgb, var(--accent2) 55%, transparent); }
 .e-shadow :is(h1, h2:not(.rules h2), .lineup h3) { text-shadow: 0.05em 0.06em 0 var(--shade); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
