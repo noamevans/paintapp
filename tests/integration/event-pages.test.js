@@ -107,6 +107,28 @@ describe('event pages with Postgres', () => {
     expect((await call('event-site', { query: { slug: "x' or 1=1" } })).statusCode).toBe(404);
   });
 
+  it('keeps the drawings of the flyer apart from the design, and serves them only with their page', async () => {
+    const drawing = { w: 20, h: 10, layers: [['#17a3a8', 'M0 0l200 0 0 100-200 0Z']] };
+    const art = { prints: { hero: 2, main: 2 } };
+    const page = await newEvent({ publish: false, design: { hero: 'print', art }, prints: { hero: drawing, main: drawing, evil: drawing } });
+    expect(Object.keys(page.prints).sort()).toEqual(['hero', 'main']);
+    expect(JSON.stringify(page.design)).not.toContain('M0 0');
+    const query = { jobId: page.jobId }, image = { slug: page.slug, kind: 'print-hero' };
+    const save = body => call('event-pages', { method: 'PUT', user: mine.user, query, body });
+    for (const user of [undefined, other.user]) expect((await call('event-image', { query: image, user })).statusCode).toBe(404);
+    // Saving only the design keeps the drawings, and only the drawings keeps the design.
+    expect(Object.keys((await save({ design: { hero: 'split', art }, published: true })).body.page.prints)).toHaveLength(2);
+    const after = (await save({ prints: { hero: drawing } })).body.page;
+    expect([after.design.hero, Object.keys(after.prints)]).toEqual(['split', ['hero']]);
+    const sent = await call('event-image', { query: image });
+    expect(sent.headers['Content-Type']).toBe('image/svg+xml');
+    expect(sent.headers['Content-Security-Policy']).toContain('sandbox');
+    expect(sent.body).toContain('<path fill="#17a3a8"');
+    for (const kind of ['print-main', 'print-evil', 'print-constructor']) expect((await call('event-image', { query: { ...image, kind } })).statusCode).toBe(404);
+    expect((await call('event-pages', { method: 'PUT', user: other.user, query, body: { prints: {} } })).statusCode).toBe(404);
+    expect(Object.keys((await save({ design: {} })).body.page.prints)).toEqual(['hero']);
+  });
+
   it("answers 404 for another business's event and changes nothing", async () => {
     const page = await newEvent();
     const query = { jobId: page.jobId };

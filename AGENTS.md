@@ -50,6 +50,8 @@ project is; this file covers the rules that aren't obvious from the code.
 ## Event pages
 - `js/event-render.js` runs on the server and in the browser: no DOM, no network. Everything a producer types goes through
   `esc()`, and every design value through `cleanDesign()`, because those end up in CSS.
+- The flyer's artwork is redrawn as flat vector shapes in the browser (`js/flyer.js`) and stored in `design.print`. It goes in only through
+  `cleanPrints()` and comes out only through `printSvg()`. Saving a design without `prints` keeps the drawings. Look and layout rules: `DESIGN.md`.
 - Colors on the page come from `colorsFor()`, which keeps text readable on any flyer's colors. Don't use a palette color directly.
 - Buyers' routes (`PUBLIC_RESOURCES` in `api/_lib/event-pages.js`) have no session. A draft answers 404 to everyone outside the business.
 - The buyer's ticket key travels only in the link's `#fragment` and the `X-Ticket-Key` header, never in a path or query.

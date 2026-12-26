@@ -10,7 +10,7 @@ const { HttpError, findActiveCoupon, reserveOrder } = require('./ticket-orders')
 const { isIsraeliId, hideBuyerId, fingerprint } = require('./buyer-data');
 const { qrDataUrl } = require('./qr');
 const { readFlyer, isConfigured } = require('./flyer-reader');
-const { cleanDesign, documentHtml } = require('../../js/event-render.js');
+const { cleanDesign, cleanPrints, documentHtml, printSvg, PRINTS } = require('../../js/event-render.js');
 
 const PUBLIC_RESOURCES = ['event-site', 'event-image', 'event-orders'];
 const TEAM_RESOURCES = ['event-pages', 'flyer-reader'];
@@ -51,7 +51,8 @@ function roundState(round, over, now) {
   return round.salesStart && round.salesStart > now.day ? 'soon' : 'open';
 }
 
-const PAGE_SELECT = `p.slug, p.published, p.producer_name as "producerName", p.design, p.details,
+const PAGE_SELECT = `p.slug, p.published, p.producer_name as "producerName", p.design - 'print' as design, p.details,
+  array(select jsonb_object_keys(coalesce(p.design->'print', '{}'))) as "printKeys",
   p.logo_data_url is not null as "hasLogo", p.flyer_data_url is not null as "hasFlyer",
   (extract(epoch from p.updated_at) * 1000)::bigint::text as version`;
 const JOB_SELECT = `j.id as "jobId", j.business_id as "businessId", j.title, j.description, j.date, j.time, j.location, j.status`;
@@ -78,6 +79,7 @@ async function pageData(row) {
     slug: row.slug, published: row.published, producerName: row.producerName, design: cleanDesign(row.design),
     logoUrl: row.hasLogo ? image('logo') : null,
     flyerUrl: row.hasFlyer ? image('flyer') : null,
+    prints: Object.fromEntries(row.printKeys.map(key => [key, image(`print-${key}`)])),
     shareImageUrl: row.hasFlyer ? image('share') : null,
     event: { title: row.title, description: row.description || '', date: row.date, time: row.time || '', location: row.location || '', ...details, over },
     // How many are left stays with the producer: buyers get only whether they can order.
@@ -119,8 +121,24 @@ async function handleSite(req, res) {
   res.status(200).send(documentHtml(await pageData(page), { origin, notice: page.published ? '' : 'טיוטה: רק הצוות שלכם רואה את הדף. פרסמו אותו ממסך ניהול האירוע.' }));
 }
 
+// The flyer's artwork, redrawn as shapes. Only colors and paths are stored; the SVG around them is made here.
+async function sendDrawing(req, res, key) {
+  const page = PRINTS.includes(key) ? await findPage(req.query.slug) : null;
+  if (!page || !(await canSee(req, page))) { res.status(404).end(); return; }
+  const { rows } = await query("select design->'print'->$2::text as drawing from event_pages where slug = $1", [page.slug, key]);
+  const drawing = cleanPrints({ [key]: rows[0]?.drawing })[key];
+  if (!drawing) { res.status(404).end(); return; }
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', page.published ? 'public, max-age=31536000, immutable' : 'private, max-age=300');
+  res.status(200).send(printSvg(drawing));
+}
+
 const IMAGE_COLUMNS = { logo: 'p.logo_data_url', flyer: 'p.flyer_data_url', share: 'coalesce(j.cover_image_data_url, p.flyer_data_url)' };
 async function handleImage(req, res) {
+  const drawing = /^print-(\w+)$/.exec(String(req.query.kind))?.[1];
+  if (drawing) { await sendDrawing(req, res, drawing); return; }
   const page = Object.hasOwn(IMAGE_COLUMNS, String(req.query.kind)) ? await findPage(req.query.slug) : null;
   if (!page || !(await canSee(req, page))) { res.status(404).end(); return; }
   const { rows } = await query(`select ${IMAGE_COLUMNS[req.query.kind]} as image from event_pages p join jobs j on j.id = p.job_id where p.slug = $1`, [page.slug]);
@@ -250,7 +268,7 @@ async function insertPage(client, business, jobId, body, title) {
     `insert into event_pages (job_id, business_id, slug, producer_name, logo_data_url, flyer_data_url, design, details)
      values ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [jobId, business.id, slugFrom(body.slug, title), text(body.producerName, 100) || business.name,
-      body.logoDataUrl || null, body.flyerDataUrl || null, JSON.stringify(cleanDesign(body.design)), JSON.stringify(cleanDetails(body.details))]
+      body.logoDataUrl || null, body.flyerDataUrl || null, JSON.stringify({ ...cleanDesign(body.design), print: cleanPrints(body.prints) }), JSON.stringify(cleanDetails(body.details))]
   );
 }
 
@@ -323,7 +341,11 @@ async function savePage(req, res, business, jobId) {
       if (body.producerName !== undefined) set('producer_name', text(body.producerName, 100) || business.name);
       if (body.logoDataUrl !== undefined) set('logo_data_url', body.logoDataUrl || null);
       if (body.flyerDataUrl !== undefined) set('flyer_data_url', body.flyerDataUrl || null);
-      if (body.design !== undefined) set('design', JSON.stringify(cleanDesign(body.design)));
+      // The drawings are large and change only with the flyer, so they're sent only then and otherwise kept.
+      if (body.design !== undefined || body.prints !== undefined) {
+        params.push(body.design === undefined ? null : JSON.stringify(cleanDesign(body.design)), body.prints === undefined ? null : JSON.stringify(cleanPrints(body.prints)));
+        sets.push(`design = coalesce($${params.length - 1}::jsonb, design - 'print') || jsonb_build_object('print', coalesce($${params.length}::jsonb, design->'print', '{}'))`);
+      }
       if (body.details !== undefined) set('details', JSON.stringify(cleanDetails(body.details)));
       await client.query(`update event_pages set ${sets.join(', ')} where job_id = $1 and business_id = $2`, params);
       return old || { published: false };
