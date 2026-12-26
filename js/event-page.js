@@ -159,7 +159,7 @@
   // Tickets ordered from this browser, right on the page.
   function showMine() {
     document.querySelectorAll('.my-ticket').forEach(el => el.remove());
-    document.querySelector('.hero').insertAdjacentHTML('beforeend', saved().map(t =>
+    document.querySelector('.intro').insertAdjacentHTML('beforeend', saved().map(t =>
       `<div class="my-ticket ui"><span>${esc(t.name)}, ${esc(t.round)}</span><button type="button" class="buy" data-ticket="${esc(t.key)}">להזמנה שלי</button></div>`).join(''));
   }
 

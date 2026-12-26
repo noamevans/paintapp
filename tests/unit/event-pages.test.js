@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { arrange, cleanDesign, cleanPrints, colorsFor, contrast, documentHtml, eventDates, printSvg, seedOf, FONTS, HEROES, LAYOUTS, SECTIONS, TONES } = require('../../js/event-render.js');
+const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, fontHref, worst, BACKGROUNDS, FONTS, LAYOUTS, TEMPLATES } = require('../../js/event-render.js');
 const { cleanReading } = require('../../api/_lib/flyer-reader');
 const { isIsraeliId, hideBuyerId, revealBuyerId, fingerprint } = require('../../api/_lib/buyer-data');
 const { isOver, roundState } = require('../../api/_lib/event-pages');
@@ -11,9 +11,10 @@ const page = (over = {}) => ({
 
 describe('event page', () => {
   it('lets only known choices and real colors into the page', () => {
-    const design = cleanDesign({ font: 'x;}body{', theme: '__proto__', align: 'constructor', palette: { bg: 'red;background:url(x)', accent: '#ABCDEF' }, sections: [{ key: 'lineup', on: false }, { key: 'evil' }, { key: 'lineup' }] });
+    const design = cleanDesign({ font: 'x;}body{', theme: '__proto__', align: 'constructor', flyer: { place: 'x', size: 900, side: 'end;}' }, width: '1px;', background: 'toString', palette: { bg: 'red;background:url(x)', accent: '#ABCDEF' }, styles: { title: { font: '__proto__', color: 'red;}', size: 99, bold: 'x' }, constructor: { size: 2 }, 'about.text': { color: '#ABCDEF', bold: true } }, sections: [{ key: 'lineup', on: false }, { key: 'evil' }, { key: 'lineup' }] });
     expect(design.font).toBe('modern');
-    expect(design.theme).toBe('match');
+    expect([design.flyer.place, design.flyer.size, design.flyer.side, design.width, design.background]).toEqual(['side', 100, 'start', 1200, 'solid']);
+    expect(design.styles).toEqual({ title: { size: 2 }, 'about.text': { color: '#abcdef', bold: true } });
     expect(design.align).toBe('start');
     expect(design.palette.bg).toBe('#1b1230');
     expect(design.palette.accent).toBe('#abcdef');
@@ -23,20 +24,16 @@ describe('event page', () => {
 
   it('keeps text readable whatever the flyer colors are', () => {
     const palettes = [['#17a3a8', '#ffffff', '#ff8088', '#8ff5ee'], ['#808080', '#808080', '#808080', '#808080'], ['#ffffff', '#ffff00', '#ffffee', '#eeeeee'], ['#ffea00', '#111111', '#ff0000', '#00ff00'], ['#000000', '#000000', '#000033', '#110000']];
-    for (const [bg, text, accent, accent2] of palettes) {
-      for (const theme of ['match', 'dark', 'light']) {
-        for (const tone of Object.keys(TONES)) {
-          const c = colorsFor(cleanDesign({ theme, palette: { bg, text, accent, accent2 } }), tone);
-          expect(contrast(c.onGo, c.go)).toBeGreaterThanOrEqual(4.5);
-          for (const under of [c.bg, c.panel]) {
-            for (const color of [c.text, c.soft, c.accent2]) expect(contrast(color, under)).toBeGreaterThanOrEqual(4.5);
-            expect(contrast(c.accent, under)).toBeGreaterThanOrEqual(3);
-          }
-          expect(contrast(c.ui.onAccent, c.ui.accent)).toBeGreaterThanOrEqual(4.5);
-          for (const under of [c.ui.surface, c.ui.field]) {
-            for (const color of [c.ui.ink, c.ui.quiet, c.ui.error]) expect(contrast(color, under)).toBeGreaterThanOrEqual(4.5);
-            expect(contrast(c.ui.accent, under)).toBeGreaterThanOrEqual(3);
-          }
+    for (const [bg, text, accent, bg2] of palettes) {
+      for (const background of Object.keys(BACKGROUNDS)) {
+        const c = colorsFor(cleanDesign({ flyer: {}, background, palette: { bg, bg2: background === 'solid' ? bg2 : bg, text, accent } }));
+        expect(c.bg).toBe(bg); // exactly the background that was chosen
+        for (const color of [c.text, c.soft]) expect(worst(color, c.on)).toBeGreaterThanOrEqual(4.5);
+        expect(worst(c.accent, c.on)).toBeGreaterThanOrEqual(3);
+        for (const [ink, under] of [[c.onGo, c.go], [c.ui.onAccent, c.ui.accent]]) expect(contrast(ink, under)).toBeGreaterThanOrEqual(4.5);
+        for (const under of [c.ui.surface, c.ui.field]) {
+          for (const color of [c.ui.ink, c.ui.quiet, c.ui.error]) expect(contrast(color, under)).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(c.ui.accent, under)).toBeGreaterThanOrEqual(3);
         }
       }
     }
@@ -53,64 +50,57 @@ describe('event page', () => {
     expect(html.match(/<\/script>/g)).toHaveLength(2);
   });
 
-  it('takes only flat colors and paths as drawings', () => {
-    const good = { w: 100, h: 50, layers: [['#17a3a8', 'M0 0l10 0 0 10Z']] };
-    expect(Object.keys(cleanPrints({ hero: good, evil: good, piece0: good }))).toEqual(['hero', 'piece0']);
-    for (const layer of [['red"/><script>', 'M0 0Z'], ['#17a3a8', 'M0 0Z"/><script>'], ['#17a3a8', { a: 1 }], ['#17a3a8', `M${'1'.repeat(900001)}`], null]) {
-      expect(cleanPrints({ hero: { ...good, layers: [layer] } })).toEqual({});
+  const full = over => page({ artists: [{ name: 'A', links: [] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, description: 'Text', extraText: 'Food, bar', location: 'Haifa', rules: 'Rules' }, ...over });
+
+  it('shows the whole flyer in every template, whenever there is one', () => {
+    for (const template of Object.values(TEMPLATES)) {
+      const html = documentHtml(full({ design: template }));
+      expect(html.match(/<div class="flyer">/g)).toHaveLength(1);
+      expect(html).toContain(`f-${template.flyer.place} on-${template.flyer.side}${template.flyer.sticky ? ' is-sticky' : ''} `);
+      expect(documentHtml(full({ design: template, flyerUrl: null }))).toContain('<body class="f-none');
     }
-    for (const size of [{ w: null }, { h: 'x' }, { w: '1" onload="x' }]) expect(cleanPrints({ hero: { ...good, ...size } })).toEqual({});
-    expect(cleanPrints(null)).toEqual({});
-    expect(printSvg(good)).toContain('<path fill="#17a3a8"');
+    // A design from before the templates keeps its colors, and its page shows the flyer like any other.
+    const old = cleanDesign({ hero: 'print', palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088' }, sections: [{ key: 'lineup', layout: 'cards', tone: 'accent', space: 40, title: false }] });
+    expect([old.flyer.place, old.flyer.sticky, old.sections[0].layout, old.sections[0].title, old.sections[0].space]).toEqual(['side', true, 'photos', false, null]);
+    expect(contrast(old.palette.text, old.palette.bg)).toBeGreaterThan(6);
   });
 
-  const art = { hasTitle: false, prints: { hero: 2, main: 1.5, scene: 2, piece0: 1 } };
-  const prints = { hero: '/p/hero', main: '/p/main', scene: '/p/scene', piece0: '/p/piece0' };
-  const full = over => page({ artists: [{ name: 'A', links: [] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, description: 'Text', extraText: 'Food, bar', location: 'Haifa', rules: 'Rules' }, prints, ...over });
-
-  it('opens in the chosen way, or in the nearest one that can be drawn', () => {
-    const opening = data => /<body class="h-(\w+)/.exec(documentHtml(data))[1];
-    for (const hero of Object.keys(HEROES)) expect(opening(full({ design: { hero, art } }))).toBe(hero);
-    expect(opening(full({ design: { hero: 'print', art }, prints: { main: '/p/main' } }))).toBe('frame');
-    expect(opening(full({ design: { hero: 'split' }, prints: {} }))).toBe('poster');
-    expect(opening(full({ design: { hero: 'split' }, prints: {}, flyerUrl: null }))).toBe('type');
-  });
-
-  it('draws every layout of every section, with its own background and spacing', () => {
+  it('draws every layout of every section, with its own spacing and alignment', () => {
     for (const [key, layouts] of Object.entries(LAYOUTS)) {
       for (const layout of Object.keys(layouts)) {
-        const html = documentHtml(full({ design: { art, edge: 'wave', sections: [{ key, layout, tone: 'accent', space: 40 }] } }));
-        expect(html).toMatch(new RegExp(`class="part part-${key} l-${layout}[^>]*--space:40px[^>]*><svg class="edge"`));
+        expect(documentHtml(full({ design: { flyer: {}, sections: [{ key, layout, align: 'center', space: 40 }] } }))).toMatch(new RegExp(`class="part part-${key} l-${layout} a-center[^>]*--space:40px`));
       }
     }
     // The rules can't be hidden: buyers agree to them.
     expect(cleanDesign({ sections: [{ key: 'rules', on: false }] }).sections[0].on).toBe(true);
+    const photos = documentHtml(full({ artists: [{ name: 'Dana', photoDataUrl: '/p"x', links: [] }, { name: 'שירי', links: [] }], design: { flyer: {}, sections: [{ key: 'lineup', layout: 'photos', columns: 4, photo: 'square' }] } }));
+    for (const part of ['photo-square" style="--columns:4"', 'src="/p&quot;x"', 'class="no-photo" aria-hidden="true">ש<']) expect(photos).toContain(part);
   });
 
-  it('arranges many different designs, always the same one for the same event', () => {
-    const base = cleanDesign({ art, font: 'groovy', palette: { bg: '#17a3a8' } });
-    const all = Array.from({ length: 60 }, (_, i) => arrange(base, seedOf(`Event ${i}`)));
-    expect(new Set(all.map(d => JSON.stringify(d))).size).toBeGreaterThan(50);
-    expect(new Set(all.map(d => d.hero)).size).toBe(5);
-    expect(arrange(base, seedOf('Event 1'))).toEqual(all[1]);
-    for (const d of all) expect([d.font, d.palette.bg, d.sections.length]).toEqual(['groovy', '#17a3a8', Object.keys(SECTIONS).length]);
-    // Without drawings, only the openings that need none.
-    for (let i = 0; i < 20; i++) expect(['type', 'poster']).toContain(arrange(cleanDesign({}), i).hero);
+  it('gives a piece of text its own font, color, weight and size, and leaves the rest alone', () => {
+    const design = { font: 'modern', styles: { 'about.title': { font: 'book', color: '#ff0000', bold: false, size: 1.5 }, 'about.text': { bold: true } } };
+    const html = documentHtml(full({ design }));
+    expect(html).toContain(`<h2 style="font-family:&#39;Frank Ruhl Libre&#39;,system-ui,sans-serif;font-weight:400;color:#ff0000;--k:1.5">על האירוע`);
+    expect(html).toContain('<p dir="auto" style="font-weight:700">Text');
+    expect(html).toContain('<h2 style="font-family:&#39;Rubik&#39;,system-ui,sans-serif;font-weight:800">ליינאפ');
+    expect(fontHref(cleanDesign(design))).toContain('Frank+Ruhl+Libre:wght@400;700');
+    expect(html).not.toContain('data-style');
+    expect(documentHtml(full({ design }), { live: false, edit: true })).toContain('data-style="about.title" data-text="heading:about"');
   });
 
   it('hides a section title from the eye only, and not the section', () => {
     const html = documentHtml(page({ design: { sections: [{ key: 'about', title: false }] }, event: { ...page().event, description: 'Text', extraText: 'Stands' } }));
-    expect(html).toContain('<h2 class="heading he unseen"><bdi>על האירוע</bdi></h2>');
-    expect(html).toContain('<h2 class="heading he"><bdi>דוכנים');
+    expect(html).toMatch(/<h2 class="unseen"[^>]*>על האירוע<\/h2>/);
+    expect(html).toMatch(/<h2 style=[^>]*>דוכנים/);
   });
 
   it('leaves out hidden elements, and can name the event instead of the producer', () => {
     const data = page({ artists: [{ name: 'A', note: 'Label', startTime: '23:00', links: ['https://instagram.com/a'] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, tagline: 'Line', location: 'Haifa', rules: 'Rules' } });
     const all = documentHtml(data);
-    for (const text of ['class="top"', 'buy-bar', '>Line<', '<dt>מתי', '<dt>איפה', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(all).toContain(text);
-    const hidden = ['brand', 'topBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
+    for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>מתי', '<dt>איפה', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(all).toContain(text);
+    const hidden = ['brand', 'topBuy', 'heroBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
     const bare = documentHtml({ ...data, design: { hidden } }).split('</head>')[1];
-    for (const text of ['class="top"', 'buy-bar', '>Line<', '<dt>', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(bare).not.toContain(text);
+    for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(bare).not.toContain(text);
     expect(bare).toContain('class="rules-body"');
     expect(bare).toContain('data-round="1"');
     expect(documentHtml({ ...data, design: { hidden } }, { notice: 'Draft' })).toContain('draft-note');
@@ -139,7 +129,7 @@ describe('event page', () => {
   });
 
   it('takes from a flyer reading only values of the expected kind', () => {
-    const r = cleanReading({ title: 'SYCHO', date: '2026-02-30', endDate: '2026-09-05', time: '25:00', minAge: 500, slug: 'Sycho Party!', artists: [{ name: 'A', note: 'Label', time: '23:30' }, { name: '' }, null], logoBox: { found: true, x: 0, y: 0, width: 9, height: 1 }, art: { heroBottom: 99, sceneTop: 'x', main: { found: false, x: 0, y: 0, width: 1, height: 1 } }, design: { font: 'groovy', hero: 'frame', edge: '};x', palette: { bg: 'teal' } } });
+    const r = cleanReading({ title: 'SYCHO', date: '2026-02-30', endDate: '2026-09-05', time: '25:00', minAge: 500, slug: 'Sycho Party!', artists: [{ name: 'A', note: 'Label', time: '23:30' }, { name: '' }, null], logoBox: { found: true, x: 0, y: 0, width: 9, height: 1 }, design: { font: 'groovy', namesFont: '};x', palette: { bg: 'teal' } } });
     expect(r.title).toBe('SYCHO');
     expect(r.date).toBe('');
     expect(r.time).toBe('');
@@ -148,7 +138,7 @@ describe('event page', () => {
     expect(r.artists).toEqual([{ name: 'A', note: 'Label', startTime: '23:30' }]);
     expect(r.logoBox).toBe(null);
     expect(r.design.font).toBe('groovy');
-    expect([r.design.hero, r.design.edge, r.design.art.heroBottom, r.design.art.sceneTop, r.design.art.main]).toEqual(['frame', 'straight', 1, 1, null]);
+    expect([r.design.namesFont, r.design.flyer.place, r.design.flyer.sticky]).toEqual(['groovy', 'side', true]);
     expect(cleanReading(null).artists).toEqual([]);
     expect(Object.keys(FONTS)).toContain('poster');
   });

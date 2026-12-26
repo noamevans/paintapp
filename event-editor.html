@@ -15,92 +15,32 @@
 </head>
 <body class="editor">
 <header class="editor-top">
-  <a class="btn btn-ghost btn-sm" href="dashboard.html">חזרה לאפליקציה</a>
-  <h1 id="editorTitle">עיצוב הדף</h1>
+  <a class="editor-back" href="dashboard.html" aria-label="חזרה לאפליקציה" title="חזרה לאפליקציה"></a>
+  <div class="editor-name"><h1 id="editorTitle">עיצוב הדף</h1><span id="editorStatus" role="status"></span></div>
   <div class="segmented" id="editorView" role="group" aria-label="גודל התצוגה">
     <button type="button" data-view="pc" aria-pressed="true">מחשב</button>
     <button type="button" data-view="phone" aria-pressed="false">טלפון</button>
   </div>
-  <span class="editor-status" id="editorStatus" role="status"></span>
+  <div class="editor-history" role="group" aria-label="ביטול וחזרה">
+    <button type="button" class="icon-btn" id="editorUndo" aria-label="ביטול" title="ביטול (Ctrl+Z)" disabled></button>
+    <button type="button" class="icon-btn" id="editorRedo" aria-label="ביצוע מחדש" title="ביצוע מחדש (Ctrl+Shift+Z)" disabled></button>
+  </div>
+  <a class="btn btn-ghost btn-sm" id="editorOpen" target="_blank" rel="noopener">צפייה</a>
   <button type="button" class="btn btn-primary btn-sm" id="editorSave" disabled>שמירה</button>
+  <button type="button" class="btn btn-ghost btn-sm" id="editorPublish" hidden>פרסום</button>
 </header>
 <p class="editor-message" id="editorMessage">טוענים את הדף</p>
 <main class="editor-main" id="editorMain" hidden>
-  <form class="editor-panel contact-form" id="editorForm" novalidate>
-    <section>
-      <h2>עיצוב מוכן</h2>
-      <p class="form-note">כל לחיצה מרכיבה עיצוב אחר לאותו אירוע: פתיחה, חלקים, רקעים וקווי מעבר. הטקסטים, הצבעים והגופנים נשארים.</p>
-      <div class="button-pair"><button type="button" class="btn btn-primary btn-sm" id="editorShuffle">עיצוב אחר</button>
-      <button type="button" class="btn btn-ghost btn-sm" id="editorUndo" disabled>חזרה לקודם</button></div>
-      <button type="button" class="link-btn" id="editorFromFlyer">בנייה מחדש מהפלייר</button>
-    </section>
-    <section>
-      <h2>פתיחת הדף</h2>
-      <div class="choice-grid" data-choice="hero"></div>
-      <fieldset><legend>רקע הפתיחה</legend><div class="tones" data-choice="heroTone"></div></fieldset>
-      <fieldset id="editorFrame"><legend>צורת המסגרת</legend><div class="segmented" data-choice="frame"></div></fieldset>
-      <details class="fold"><summary>מה נלקח מהפלייר</summary><div class="art-cuts" id="editorArt">
-        <label>עד איפה הפתיחה <input type="range" name="heroBottom" min="0.08" max="1" step="0.005"></label>
-        <label>מאיפה הנוף בתחתית (עד הסוף = בלי) <input type="range" name="sceneTop" min="0.3" max="1" step="0.005"></label>
-        <label class="art-check"><input type="checkbox" name="hasTitle"> שם האירוע כבר כתוב בפתיחה</label>
-      </div></details>
-    </section>
-    <section>
-      <h2>חלקי הדף</h2>
-      <label>רווח בין החלקים <input type="range" name="gap" min="24" max="200" step="4"></label>
-      <fieldset><legend>קו המעבר בין רקעים</legend><div class="choice-grid is-small" data-choice="edge"></div></fieldset>
-      <ul class="part-list" id="editorSections"></ul>
-      <button type="button" class="link-btn" id="editorAllTitles"></button>
-    </section>
-    <section>
-      <h2>צבעים וגופנים</h2>
-      <fieldset><legend>צבעים</legend><div class="segmented" data-choice="theme"></div></fieldset>
-      <div class="swatches" id="editorPalette">
-        <label><input type="color" name="bg"> רקע</label>
-        <label><input type="color" name="text"> טקסט</label>
-        <label><input type="color" name="accent"> צבע ראשי</label>
-        <label><input type="color" name="accent2"> צבע שני</label>
-      </div>
-      <p class="form-note">אם צבע קשה לקריאה על הרקע, הדף מתאים אותו לבד.</p>
-      <label>גופן הכותרות <select name="font"></select></label>
-      <label>גופן שמות האמנים <select name="namesFont"></select></label>
-      <fieldset><legend>יישור</legend><div class="segmented" data-choice="align"></div></fieldset>
-      <fieldset><legend>אפקט לכותרות ולשמות</legend><div class="segmented" data-choice="effect"></div></fieldset>
-      <fieldset><legend>פינות</legend><div class="segmented" data-choice="shape"></div></fieldset>
-      <fieldset><legend>מרקם</legend><div class="segmented" data-choice="texture"></div></fieldset>
-    </section>
-    <section>
-      <h2>מה רואים בדף</h2>
-      <fieldset id="editorBrand"><legend>אין לוגו. מה יופיע למעלה?</legend><div class="segmented" data-choice="brandName"></div></fieldset>
-      <div class="element-list" id="editorElements"></div>
-      <p class="form-note">מחיר, גיל מינימלי ותקנון תמיד מוצגים, כי הקונים צריכים לראות אותם.</p>
-    </section>
-    <section>
-      <h2>תוכן</h2>
-      <label>שם האירוע <input type="text" name="title" dir="auto" maxlength="120"></label>
-      <label>שורת משנה <input type="text" name="tagline" dir="auto" maxlength="160"></label>
-      <label>תיאור <textarea name="description" dir="auto" rows="7" maxlength="4000"></textarea></label>
-      <label>כותרת החלק הנוסף <input type="text" name="extraTitle" dir="auto" maxlength="80" placeholder="דוכנים"></label>
-      <label>טקסט החלק הנוסף <textarea name="extraText" dir="auto" rows="4" maxlength="4000"></textarea></label>
-      <label>תקנון, באותיות קטנות בתחתית הדף <textarea name="rules" dir="auto" rows="8" maxlength="12000"></textarea></label>
-      <label>שם ההפקה <input type="text" name="producerName" dir="auto" maxlength="100"></label>
-      <label>טלפון לשאלות (לא חובה) <input type="tel" name="contactPhone" dir="ltr" maxlength="30"></label>
-      <label>גיל מינימלי <input type="number" name="minAge" min="0" max="99" placeholder="ללא הגבלה"></label>
-      <p class="form-note">תאריך, מקום, אמנים וסבבי כרטיסים משנים במסך ניהול האירוע.</p>
-    </section>
-    <section>
-      <h2>תמונות</h2>
-      <div class="image-row"><img id="editorLogo" alt="הלוגו" hidden><span>לוגו</span><label class="btn btn-ghost btn-sm">החלפה<input type="file" accept="image/*" id="editorLogoInput" class="upload-dropzone-input"></label><button type="button" class="link-btn" id="editorLogoRemove">הסרה</button></div>
-      <div class="image-row"><img id="editorFlyer" alt="הפלייר" hidden><span>פלייר</span><label class="btn btn-ghost btn-sm">החלפה<input type="file" accept="image/*" id="editorFlyerInput" class="upload-dropzone-input"></label><button type="button" class="link-btn" id="editorFlyerRemove">הסרה</button></div>
-    </section>
-    <section>
-      <h2>כתובת הדף</h2>
-      <label>השם שבקישור <input type="text" name="slug" dir="ltr" maxlength="60" autocapitalize="none" spellcheck="false"></label>
-      <p class="form-note">אותיות באנגלית קטנות, ספרות ומקפים. אחרי שינוי, קישורים ששלחתם קודם יפסיקו לעבוד, גם קישורים לכרטיסים.</p>
-    </section>
-  </form>
-  <div class="editor-stage"><iframe id="editorPreview" title="תצוגה מקדימה של הדף"></iframe></div>
+  <nav class="editor-rail" id="editorRail" aria-label="כלי העיצוב"></nav>
+  <form class="editor-panel" id="editorPanel" aria-labelledby="panelTitle" novalidate></form>
+  <div class="editor-stage" id="editorStage">
+    <iframe id="editorPreview" title="הדף עצמו. לחצו על טקסט או על חלק כדי לערוך אותו"></iframe>
+    <div class="editor-bar" id="editorBar" role="toolbar" aria-label="עריכת מה שנבחר" hidden></div>
+  </div>
 </main>
+<input type="file" accept="image/*" id="editorFile" hidden>
+<dialog class="editor-dialog" id="editorDialog"><form method="dialog"><h2>לפרסם את הדף?</h2><p id="editorDialogText"></p>
+  <div class="button-pair"><button class="btn btn-ghost btn-sm" value="">עוד לא</button><button class="btn btn-primary btn-sm" value="yes">פרסום</button></div></form></dialog>
 <script src="js/event-render.js" defer></script>
 <script src="js/flyer.js" defer></script>
 <script src="js/event-editor.js" defer></script>
