@@ -260,7 +260,7 @@
       : rounds.length ? `<ul class="tickets">${rounds.map(ticketRow).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'],
     lineup: ({ artists, shows }) => (artists.length ? ['ליינאפ', `<ul class="lineup">${artists.map(a => {
       const links = (shows('links') && a.links || []).map(webLink).filter(Boolean);
-      return `<li>${a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : ''}<h3 class="name${he(a.name)}"><bdi>${esc(a.name)}</bdi></h3>${a.note && shows('notes') ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
+      return `<li>${a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : ''}<h3 class="name${he(a.name)}"><bdi>${esc(a.name).replace(/\//g, '/<wbr>')}</bdi></h3>${a.note && shows('notes') ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
         ${a.startTime && shows('times') ? `<span class="artist-time">${esc(a.startTime)}</span>` : ''}
         ${links.length ? `<p class="artist-links">${links.map(url => `<a href="${esc(url)}" target="_blank" rel="noopener nofollow">${esc(linkName(url))}</a>`).join('')}</p>` : ''}</li>`;
     }).join('')}</ul>`] : null),
