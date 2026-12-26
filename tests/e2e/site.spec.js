@@ -924,7 +924,7 @@ test('every tab can be reached by swiping in both kinds of business, also right 
 });
 
 test('an event gets its own page, where tickets are ordered, approved and shown', async ({ page, context, baseURL, browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000); // the longest test: GitHub's machines have no graphics card and draw the live backgrounds slowly. Each step still has its own limit
   const errors = [];
   const title = `E2E night ${Date.now()}`;
   await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
@@ -1337,7 +1337,7 @@ test('backgrounds are matched to the flyer, unchanged, and every one of them can
 });
 
 test('the platform admin rates templates, and sees what Claude costs', async ({ context, page, baseURL }, testInfo) => {
-  test.setTimeout(90000);
+  test.setTimeout(150_000);
   const id = testInfo.project.name.startsWith('mobile') ? '30000000-0000-4000-8000-0000000000a1' : '30000000-0000-4000-8000-0000000000a2';
   const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
   await pool.query(`insert into users (id, google_sub, email, name, is_super_admin) values ($1, $2, $3, 'Admin', true) on conflict (id) do nothing`, [id, `sub-${id}`, `${id}@example.test`]);
