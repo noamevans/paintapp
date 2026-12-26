@@ -11,4 +11,5 @@
 .is-empty { opacity: 0.75; }
 .written { min-height: 1.6em; }
 .unseen[data-style] { pointer-events: none; }
-.is-sticky .flyer, .top { z-index: 1; }
+.is-sticky .flyer { z-index: 1; }
+.top[data-section]:is(:hover, .is-picked) { outline-offset: -4px; }

@@ -48,27 +48,33 @@
     tickets: { list: 'רשימה', cards: 'זה לצד זה' },
     extra: { text: 'רגיל', split: 'כותרת בצד', words: 'מילים גדולות' },
     location: { text: 'רגיל', split: 'כותרת בצד' },
-    rules: { small: 'אותיות קטנות', fold: 'נפתח בלחיצה' }
+    rules: { small: 'אותיות קטנות', fold: 'נפתח בלחיצה' },
+    added: { text: 'רגיל', beside: 'תמונה בצד', split: 'כותרת בצד', words: 'מילים גדולות' }
   };
   const BACKGROUNDS = { solid: 'צבע אחד', down: 'למטה', diagonal: 'באלכסון', center: 'מהמרכז' };
   const ALIGNS = { start: 'ימין', center: 'מרכז', end: 'שמאל' };
   const SHAPES = { sharp: 'ישרות', soft: 'מעוגלות', round: 'עגולות' };
   const PHOTOS = { round: 'עיגול', square: 'ריבוע' };
   const BRANDS = { producer: 'שם ההפקה', event: 'שם האירוע' }; // what the top bar says when there's no logo
-  // Single things a producer can take off the page. Rules, prices and the minimum age aren't here:
-  // buyers have to see those.
+  // Single things a producer can take off the page; whole sections are turned off in `sections`. Price,
+  // minimum age and rules are always in the order form, so buyers see them there whatever is hidden here.
   const ELEMENTS = {
-    brand: 'לוגו או שם למעלה', topBuy: 'כפתור כרטיסים למעלה', heroBuy: 'כפתור כרטיסים ליד הכותרת', buyBar: 'פס כרטיסים למטה בטלפון', title: 'שם האירוע', tagline: 'שורת משנה',
-    when: 'תאריך ושעה', place: 'מקום', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', footer: 'שם ההפקה בתחתית'
+    flyer: 'הפלייר', brand: 'לוגו או שם למעלה', menu: 'תפריט חלקים למעלה', topBuy: 'כפתור כרטיסים למעלה', heroBuy: 'כפתור כרטיסים ליד הכותרת', buyBar: 'פס כרטיסים למטה בטלפון', title: 'שם האירוע', tagline: 'שורת משנה',
+    when: 'תאריך ושעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
+    phone: 'טלפון לשאלות', footer: 'שם ההפקה בתחתית'
   };
   const SECTIONS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', extra: 'טקסט נוסף', location: 'איך מגיעים', rules: 'תקנון' };
   const HEADINGS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', extra: 'דוכנים', location: 'איך מגיעים', rules: 'תקנון האירוע' };
+  // Sections that producers add themselves: a title, text, a picture and a link, all optional.
+  const ADDED = ['text1', 'text2', 'text3', 'text4', 'text5', 'text6', 'text7', 'text8'];
+  const layoutsOf = key => LAYOUTS[ADDED.includes(key) ? 'added' : key];
   // bg and bg2 are the page's one background: a color, or a gradient between the two.
   const PALETTE = { bg: '#1b1230', bg2: '#3a1a4d', text: '#ffffff', accent: '#ff5c8a' };
   // Lettering that can have its own font, color, weight and size, and the kind it starts from.
   const STYLES = {
     title: 'title', tagline: 'body', when: 'names', place: 'body',
-    ...Object.fromEntries(Object.keys(SECTIONS).map(key => [`${key}.title`, 'title'])),
+    ...Object.fromEntries([...Object.keys(SECTIONS), ...ADDED].map(key => [`${key}.title`, 'title'])),
+    ...Object.fromEntries(ADDED.map(key => [`${key}.text`, 'body'])),
     'lineup.text': 'names', 'about.text': 'body', 'extra.text': 'body', 'location.text': 'body', 'rules.text': 'body'
   };
   // Titles and names start bold and text doesn't.
@@ -101,16 +107,17 @@
     for (const key of Object.keys(PALETTE)) palette[key] = isHex(d.palette?.[key]) ? d.palette[key].toLowerCase() : PALETTE[key];
     // Designs from before the flyer was always shown whole keep their colors, fonts and sections.
     if (!d.flyer && isHex(d.palette?.bg)) { palette.bg = readableUnder(palette.bg, palette.text); palette.bg2 = palette.bg; }
+    const textOf = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
     const sections = [];
-    // The rules can move and change their look, but not be hidden: buyers agree to them.
     const section = (key, s) => ({
-      key, on: key === 'rules' || s.on !== false, title: s.title !== false, heading: typeof s.heading === 'string' ? s.heading.trim().slice(0, 80) : '',
-      layout: pick(LAYOUTS[key], s.layout, Object.keys(LAYOUTS[key])[0]), align: pick(ALIGNS, s.align, null),
+      key, on: s.on !== false, title: s.title !== false, heading: typeof s.heading === 'string' ? s.heading.trim().slice(0, 80) : '',
+      layout: pick(layoutsOf(key), s.layout, Object.keys(layoutsOf(key))[0]), align: pick(ALIGNS, s.align, null),
       space: Number.isFinite(s.space) && d.flyer ? Math.round(between(s.space, 0, 240)) : null,
-      ...(key === 'lineup' ? { columns: Math.round(between(s.columns, 2, 6, 3)), photo: pick(PHOTOS, s.photo, 'round') } : {})
+      ...(key === 'lineup' ? { columns: Math.round(between(s.columns, 2, 6, 3)), photo: pick(PHOTOS, s.photo, 'round') } : {}),
+      ...(ADDED.includes(key) ? { text: textOf(s.text, 4000), link: textOf(s.link, 500), linkText: textOf(s.linkText, 60) } : {})
     });
     for (const s of Array.isArray(d.sections) ? d.sections : []) {
-      if (s && typeof s.key === 'string' && Object.hasOwn(SECTIONS, s.key) && !sections.some(x => x.key === s.key)) sections.push(section(s.key, s));
+      if (s && typeof s.key === 'string' && (Object.hasOwn(SECTIONS, s.key) || ADDED.includes(s.key)) && !sections.some(x => x.key === s.key)) sections.push(section(s.key, s));
     }
     for (const key of Object.keys(SECTIONS)) if (!sections.some(x => x.key === key)) sections.push(section(key, {}));
     const f = d.flyer && typeof d.flyer === 'object' ? d.flyer : {}, first = TEMPLATES.stickyRight;
@@ -119,6 +126,7 @@
         place: pick(PLACES, f.place, first.flyer.place), side: pick(SIDES, f.side, first.flyer.side), size: Math.round(between(f.size, 20, 100, first.flyer.size)),
         sticky: typeof f.sticky === 'boolean' ? f.sticky : first.flyer.sticky, ratio: between(f.ratio ?? d.art?.ratio, 0.3, 4, 0)
       },
+      stickyTop: d.stickyTop === true, // the header stays in view while the page scrolls
       width: Math.round(between(d.width, 520, 1320, first.width)),
       gap: Math.round(between(d.flyer ? d.gap : NaN, 16, 200, 80)),
       background: pick(BACKGROUNDS, d.background, 'solid'),
@@ -213,6 +221,8 @@
   const price = cents => (cents ? `${(cents / 100).toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪` : 'חינם');
   const hours = e => (e.time ? (e.endTime ? `${e.time} עד ${e.endTime}` : e.time) : '');
   const webLink = url => (/^https?:\/\//i.test(url || '') ? url : null);
+  // What was typed as an address: 'instagram.com/x' is enough, and anything but a website is dropped.
+  const typedLink = value => webLink(value) || (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(value) ? `https://${value}` : null);
   const linkName = url => {
     const host = url.replace(/^https?:\/\/(www\.|m\.)?/i, '').split(/[/?#]/)[0].toLowerCase();
     const known = { 'instagram.com': 'אינסטגרם', 'open.spotify.com': 'ספוטיפיי', 'soundcloud.com': 'סאונדקלאוד', 'youtube.com': 'יוטיוב', 'youtu.be': 'יוטיוב', 'tiktok.com': 'טיקטוק', 'facebook.com': 'פייסבוק' };
@@ -256,12 +266,12 @@
   // ---------- Sections ----------
   // state: 'open' | 'soon' | 'ended' | 'soldout', worked out by the server for each round.
   const ROUND_STATE = { soon: r => (r.salesStart ? `נפתח ב${longDate(r.salesStart)}` : 'ייפתח בקרוב'), ended: () => 'המכירה הסתיימה', soldout: () => 'אזל' };
-  function ticketRow(round) {
+  function ticketRow(round, prices) {
     const open = round.state === 'open';
     const note = open && round.salesEnd ? `עד ${longDate(round.salesEnd)}` : '';
     return `<li class="ticket${open ? '' : ' is-closed'}">
       <div class="ticket-info"><h3>${esc(round.name)}</h3>${note ? `<p>${esc(note)}</p>` : ''}</div>
-      <div class="ticket-buy"><span class="ticket-price">${price(round.priceCents)}</span>
+      <div class="ticket-buy">${prices ? `<span class="ticket-price">${price(round.priceCents)}</span>` : ''}
       ${open
         ? `<button type="button" class="buy" data-round="${esc(round.id)}" aria-label="הזמנת כרטיס: ${esc(round.name)}">הזמנה</button>`
         : `<span class="ticket-state">${esc(ROUND_STATE[round.state](round))}</span>`}</div>
@@ -271,11 +281,12 @@
   // What to write where nothing is written yet. Only the editor shows these.
   const EMPTY = {
     lineup: 'עוד אין אמנים. לחצו כאן כדי להוסיף.', about: 'כתבו כאן פסקה או שתיים על האירוע.', extra: 'כתבו כאן על דוכנים, אוכל, חניה או כל דבר אחר.',
-    location: 'עוד אין כתובת. מוסיפים אותה במסך ניהול האירוע.', rules: 'כתבו כאן את התקנון.'
+    location: 'עוד אין כתובת. מוסיפים אותה בעמוד האירוע באפליקציה.', rules: 'כתבו כאן את התקנון.', added: 'כתבו כאן, או הוסיפו תמונה או קישור בלוח שבצד.'
   };
 
   // data: { slug, published, producerName, logoUrl, flyerUrl, design, event: { title, tagline, description,
-  // date, time, endTime, location, minAge, contactPhone, extraTitle, extraText, rules, over }, rounds, artists }
+  // date, time, endTime, location, minAge, contactPhone, extraTitle, extraText, rules, over }, rounds, artists,
+  // images: { text1: address } for added sections }
   // edit: marks for the editor, so that a click finds what it landed on. Buyers never get them.
   function bodyHtml(data, { edit = false } = {}) {
     const design = cleanDesign(data.design);
@@ -294,16 +305,16 @@
     // Each returns what's under the section's title, or nothing when there's nothing to show.
     const CONTENT = {
       tickets: () => (e.over ? '<p class="quiet">האירוע כבר התקיים.</p>'
-        : data.rounds.length ? `<ul class="tickets">${data.rounds.map(ticketRow).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
+        : data.rounds.length ? `<ul class="tickets">${data.rounds.map(r => ticketRow(r, shows('prices'))).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
       lineup: s => (data.artists.length ? `<ul class="lineup photo-${s.photo}" style="--columns:${s.columns}">${data.artists.map((a, i) => {
         const links = (shows('links') && a.links || []).map(webLink).filter(Boolean);
-        const photo = a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : s.layout === 'photos' ? `<span class="no-photo" aria-hidden="true">${esc([...a.name.trim()][0] || '')}</span>` : '';
-        return `<li${mark('artist', i)}>${s.layout === 'photos' || s.layout === 'list' ? photo : ''}<h3 class="name"${letters('lineup.text', a.name)}><bdi>${esc(a.name).replace(/\//g, '/<wbr>')}</bdi></h3>${a.note && shows('notes') ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
+        const photo = !shows('photos') ? '' : a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : s.layout === 'photos' ? `<span class="no-photo" aria-hidden="true">${esc([...a.name.trim()][0] || '')}</span>` : '';
+        return `<li${mark('artist', i)}>${s.layout === 'photos' || s.layout === 'list' ? photo : ''}<h3 class="name${shows('names') ? '' : ' unseen'}"${letters('lineup.text', a.name)}><bdi>${esc(a.name).replace(/\//g, '/<wbr>')}</bdi></h3>${a.note && shows('notes') ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
         ${a.startTime && shows('times') ? `<span class="artist-time">${esc(a.startTime)}</span>` : ''}
         ${links.length ? `<p class="artist-links">${links.map(url => `<a href="${esc(url)}" target="_blank" rel="noopener nofollow">${esc(linkName(url))}</a>`).join('')}</p>` : ''}</li>`;
       }).join('')}</ul>` : ''),
-      about: () => (e.description || e.minAge ? `<div class="prose">${e.description || edit ? prose('about.text', e.description, 'description') : ''}
-        ${e.minAge ? `<p class="quiet">הכניסה מגיל ${esc(e.minAge)} ומעלה, בהצגת תעודה מזהה.</p>` : ''}</div>` : ''),
+      about: () => (e.description || (e.minAge && shows('minAge')) ? `<div class="prose">${e.description || edit ? prose('about.text', e.description, 'description') : ''}
+        ${e.minAge && shows('minAge') ? `<p class="quiet">הכניסה מגיל ${esc(e.minAge)} ומעלה, בהצגת תעודה מזהה.</p>` : ''}</div>` : ''),
       extra: s => {
         if (!e.extraText) return '';
         // Big words suit a list ("food, bar, coffee"); longer sentences stay ordinary text.
@@ -312,23 +323,35 @@
           ? `<ul class="words">${words.map(w => `<li style="${esc(look(design, 'extra.text', w, 'names'))}"${mark('style', 'extra.text')}><bdi>${esc(w)}</bdi></li>`).join('')}</ul>` : `<div class="prose">${prose('extra.text', e.extraText, 'extraText')}</div>`;
       },
       location: () => (e.location ? `<div class="prose"><p${letters('location.text', e.location)}>${esc(e.location)}</p>
-        <p class="place-links"><a href="https://waze.com/ul?q=${encodeURIComponent(e.location)}&amp;navigate=yes" target="_blank" rel="noopener">ניווט ב־Waze</a>
-        <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">פתיחה ב־Google Maps</a></p></div>` : ''),
+        ${shows('maps') ? `<p class="place-links"><a href="https://waze.com/ul?q=${encodeURIComponent(e.location)}&amp;navigate=yes" target="_blank" rel="noopener">ניווט ב־Waze</a>
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">פתיחה ב־Google Maps</a></p>` : ''}</div>` : ''),
       rules: s => {
         if (!e.rules) return '';
         const text = `<p dir="auto"${letters('rules.text', e.rules, 'rules')}>${esc(e.rules)}</p>`;
         return s.layout === 'fold' ? `<details class="rules-body"${edit ? ' open' : ''}><summary>לקריאת התקנון</summary>${text}</details>` : `<div class="rules-body">${text}</div>`;
       }
     };
-    const WRITTEN = { about: 'description', extra: 'extraText', rules: 'rules' };
+    const added = s => {
+      const image = data.images?.[s.key], link = typedLink(s.link), words = s.text.split(/[,\n]+/).map(w => w.trim()).filter(Boolean);
+      const picture = image ? `<img class="added-image" src="${esc(image)}" alt="">` : '';
+      const text = s.layout === 'words' && words.length > 1 && words.every(w => w.length <= 28)
+        ? `<ul class="words">${words.map(w => `<li style="${esc(look(design, `${s.key}.text`, w, 'names'))}"${mark('style', `${s.key}.text`)}><bdi>${esc(w)}</bdi></li>`).join('')}</ul>`
+        : s.text || (edit && !image && !link) ? `<div class="prose">${s.text ? prose(`${s.key}.text`, s.text, `part:${s.key}`) : ''}</div>` : '';
+      const button = link ? `<p class="added-link"><a class="buy" href="${esc(link)}" target="_blank" rel="noopener nofollow">${esc(s.linkText || linkName(link))}</a></p>` : '';
+      return s.text || picture || button ? `<div class="added">${picture}<div class="added-text">${text}${button}</div></div>` : '';
+    };
+    const WRITTEN = { about: 'description', extra: 'extraText', rules: 'rules', ...Object.fromEntries(ADDED.map(key => [key, `part:${key}`])) };
+    const menu = []; // the sections that are really on the page, for the header's menu
     const sections = design.sections.filter(s => s.on).map(s => {
-      let html = CONTENT[s.key](s);
+      const own = ADDED.includes(s.key);
+      let html = own ? added(s) : CONTENT[s.key](s);
       const empty = !html;
-      if (empty && !edit) return '';
-      if (empty) html = WRITTEN[s.key] ? `<div class="prose"><div class="written" dir="auto" data-hint="${EMPTY[s.key]}"${letters(`${s.key}.text`, '', WRITTEN[s.key])}></div></div>` : `<p class="quiet">${EMPTY[s.key]}</p>`;
-      const heading = (s.key === 'extra' && e.extraTitle) || s.heading || HEADINGS[s.key];
+      if (empty && !edit && !(own && s.heading)) return '';
+      if (empty && edit) html = WRITTEN[s.key] ? `<div class="prose"><div class="written" dir="auto" data-hint="${EMPTY[own ? 'added' : s.key]}"${letters(`${s.key}.text`, '', WRITTEN[s.key])}></div></div>` : `<p class="quiet">${EMPTY[s.key]}</p>`;
+      const heading = (s.key === 'extra' && e.extraTitle) || s.heading || HEADINGS[s.key] || '';
+      if (heading) menu.push(`<li><a href="#${s.key}">${esc(heading)}</a></li>`);
       // A hidden title is still read out by screen readers, which need it to tell the parts apart.
-      return `<section class="part part-${s.key} l-${s.layout}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${empty ? ' is-empty' : ''}" id="${s.key}"${s.space === null ? '' : ` style="--space:${s.space}px"`}${mark('section', s.key)}><h2${s.title ? '' : ' class="unseen"'}${letters(`${s.key}.title`, heading, s.key === 'extra' ? 'extraTitle' : `heading:${s.key}`)}>${esc(heading)}</h2>${html}</section>`;
+      return `<section class="part part-${own ? 'added' : s.key} l-${s.layout}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${empty ? ' is-empty' : ''}" id="${s.key}"${s.space === null ? '' : ` style="--space:${s.space}px"`}${mark('section', s.key)}>${heading || (edit && s.title) ? `<h2${s.title ? '' : ' class="unseen"'}${edit ? ' data-hint="כותרת"' : ''}${letters(`${s.key}.title`, heading, s.key === 'extra' ? 'extraTitle' : `heading:${s.key}`)}>${esc(heading)}</h2>` : ''}${html}</section>`;
     }).join('\n');
 
     // ----- The opening
@@ -347,7 +370,8 @@
       ${when.length || place ? `<dl class="facts">${when.length ? `<div><dt>מתי</dt><dd class="when"${letters('when', when[0])}>${when.map(esc).join('<br>')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd class="where"${letters('place', place)}>${esc(place)}</dd></div>` : ''}</dl>` : ''}
       ${canBuy && shows('heroBuy') ? '<p class="hero-buy"><a class="buy" href="#tickets">לכרטיסים</a></p>' : ''}</div>`;
     const { place: at, side, size, sticky, ratio } = design.flyer;
-    const flyer = data.flyerUrl ? `<div class="flyer"${mark('section', 'flyer')}><img src="${esc(data.flyerUrl)}" alt="הפלייר של ${esc(e.title)}"${ratio ? ` style="aspect-ratio:${(1 / ratio).toFixed(4)}"` : ''}></div>` : '';
+    const hasFlyer = data.flyerUrl && shows('flyer');
+    const flyer = hasFlyer ? `<div class="flyer"${mark('section', 'flyer')}><img src="${esc(data.flyerUrl)}" alt="הפלייר של ${esc(e.title)}"${ratio ? ` style="aspect-ratio:${(1 / ratio).toFixed(4)}"` : ''}></div>` : '';
     const main = `<main>${sections}</main>`;
     const page = !flyer ? `<div class="content">${intro}${main}</div>`
       : at === 'top' ? `<div class="content">${flyer}${intro}${main}</div>`
@@ -355,21 +379,26 @@
       : sticky ? `<div class="beside">${flyer}<div class="content">${intro}${main}</div></div>`
       : `<div class="beside">${flyer}<div class="content">${intro}</div></div><div class="content">${main}</div>`;
 
+    // Opens without a script; js/event-page.js closes it again after a choice.
+    const menuHtml = shows('menu') && menu.length > 1 ? `<details class="menu"><summary aria-label="תפריט" title="תפריט"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary><nav class="ui" aria-label="חלקי הדף"><ul>${menu.join('')}</ul></nav></details>` : '';
+    const brandHtml = shows('brand') ? brand : '';
+    const topBuy = canBuy && shows('topBuy') ? '<a class="top-buy ui" href="#tickets">לכרטיסים</a>' : '';
+    const top = menuHtml || brandHtml || topBuy;
     const c = colorsFor(design);
     const radius = { sharp: ['0px', '3px'], soft: ['16px', '12px'], round: ['28px', '999px'] }[design.shape];
     const vars = Object.entries({
       bg: c.bg, text: c.text, soft: c.soft, accent: c.accent, go: c.go, 'on-go': c.onGo,
       ...Object.fromEntries(Object.entries(c.ui).map(([k, v]) => [`ui-${k === 'onAccent' ? 'on-accent' : k}`, v])),
-      radius: radius[0], 'radius-btn': radius[1], space: `${design.gap}px`, width: `${design.width}px`, flyer: `${size}%`, 'body-font': `'${FONTS[design.font].body}'`
+      'top-bg': design.background === 'center' ? c.bg2 : c.bg, radius: radius[0], 'radius-btn': radius[1], space: `${design.gap}px`, width: `${design.width}px`, flyer: `${size}%`, 'body-font': `'${FONTS[design.font].body}'`
     }).map(([k, v]) => `--${k}:${v}`).join(';');
-    const phone = (e.contactPhone || '').replace(/[^\d+]/g, '');
-    return `<body class="${data.flyerUrl ? `f-${at} on-${side}${at === 'side' && sticky ? ' is-sticky' : ''}` : 'f-none'} a-${design.align} ${c.dark ? 'is-dark' : 'is-light'}" style="${esc(`${vars};background:${backgroundCss(design)};color-scheme:${c.dark ? 'dark' : 'light'}`)}">
-${shows('brand') || (canBuy && shows('topBuy')) ? `<header class="top"${mark('section', 'brand')}><div class="brand">${shows('brand') ? brand : ''}</div>${canBuy && shows('topBuy') ? '<a class="top-buy ui" href="#tickets">לכרטיסים</a>' : ''}</header>` : '<div class="no-top"></div>'}
+    const phone = shows('phone') ? (e.contactPhone || '').replace(/[^\d+]/g, '') : '';
+    return `<body class="${hasFlyer ? `f-${at} on-${side}${at === 'side' && sticky ? ' is-sticky' : ''}` : 'f-none'} a-${design.align} ${c.dark ? 'is-dark' : 'is-light'}${top && design.stickyTop ? ' has-sticky-top' : ''}" style="${esc(`${vars};background:${backgroundCss(design)};color-scheme:${c.dark ? 'dark' : 'light'}`)}">
+${top ? `<header class="top"${mark('section', 'brand')}>${menuHtml}<div class="brand">${brandHtml}</div>${topBuy}</header>` : '<div class="no-top"></div>'}
 <div class="page">
 ${page}
 </div>
 ${shows('footer') || phone ? `<footer class="foot">${shows('footer') ? `<p><bdi>${esc(data.producerName)}</bdi></p>` : ''}${phone ? `<p>שאלות? <a href="tel:${esc(phone)}" dir="ltr">${esc(e.contactPhone)}</a></p>` : ''}</footer>` : ''}
-${canBuy && shows('buyBar') ? `<div class="buy-bar ui"><span>${cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets">לכרטיסים</a></div>` : ''}
+${canBuy && shows('buyBar') ? `<div class="buy-bar ui"><span>${!shows('prices') ? '' : cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets">לכרטיסים</a></div>` : ''}
 <div id="overlay-root"></div>
 </body>`;
   }
@@ -379,7 +408,9 @@ ${canBuy && shows('buyBar') ? `<div class="buy-bar ui"><span>${cheapest === 0 ? 
     const design = cleanDesign(data.design);
     const e = data.event;
     const summary = [eventDates(e), hours(e), e.location].filter(Boolean).join(', ');
-    const payload = { slug: data.slug, title: e.title, producerName: data.producerName, minAge: e.minAge || null, hasRules: !!e.rules, rounds: data.rounds.map(({ id, name, priceCents }) => ({ id, name, priceCents })) };
+    const payload = { slug: data.slug, title: e.title, producerName: data.producerName, minAge: e.minAge || null, hasRules: !!e.rules,
+      // The order form shows the rules from the page itself, unless they aren't on it.
+      rules: e.rules && !design.sections.some(s => s.key === 'rules' && s.on) ? e.rules : undefined, rounds: data.rounds.map(({ id, name, priceCents }) => ({ id, name, priceCents })) };
     return `<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(e.title)} | ${esc(data.producerName)}</title>
@@ -394,5 +425,5 @@ ${live ? `<script id="event-data" type="application/json">${JSON.stringify(paylo
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top"/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, FONTS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, HEADINGS, PALETTE, STYLES };
+  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, FONTS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

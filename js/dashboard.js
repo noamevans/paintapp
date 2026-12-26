@@ -946,7 +946,6 @@ const modals = {
   ticketQr: document.getElementById('ticketQrModal'),
   ticketSearch: document.getElementById('ticketSearchModal'),
   coupon: document.getElementById('couponModal'),
-  eventDetail: document.getElementById('eventDetailModal'),
   eventWizard: document.getElementById('eventWizardModal'),
   eventReview: document.getElementById('eventReviewModal'),
   orderDetail: document.getElementById('orderDetailModal'),
@@ -1244,8 +1243,9 @@ function renderEventCard(job) {
       ${renderRoundProgressBars(job.id)}
       <div class="job-card-actions" data-stop>
         ${cardAction('ticket', 'כרטיסים', { action: 'open-tickets' })}
-        ${cardAction('users', 'ניהול', { action: 'open-event-detail', title: 'אמנים, סבבים, צוות ותזכורות' })}
-        ${cardAction('attach', 'קבצים', { action: 'open-files' })}
+        ${cardAction('users', 'ניהול', { action: 'open-project', title: 'אמנים, סבבים, צוות ותזכורות' })}
+        ${job.pageSlug ? cardAction('linkOut', 'אתר', { href: `/e/${job.pageSlug}`, external: true, title: 'דף המכירה של האירוע' })
+          : perms.canEdit ? cardAction('linkOut', 'אתר', { action: 'open-project', title: 'יצירת דף מכירה לאירוע' }) : ''}
         ${cardAction('check', 'סיום', { action: 'complete', tone: 'good' })}
       </div>
     </article>`;
@@ -1335,17 +1335,24 @@ function renderProjectPage() {
     </div>
     ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
     <div class="job-card-meta">
-      ${metaItem('כתובת', job.location)}${metaItem('לקוח', job.contactName)}${metaItem('טלפון', job.contactPhone)}
+      ${metaItem(event ? 'מקום' : 'כתובת', job.location)}${metaItem('לקוח', job.contactName)}${metaItem('טלפון', job.contactPhone)}
     </div>
+    ${event ? renderEventMiniDashboard(job.id) : ''}
     <div class="job-card-actions">
       ${phone ? cardAction('phone', 'חיוג', { href: `tel:${phone}` }) : ''}
       ${job.location ? cardAction('navigation', 'ניווט', { href: wazeUrl(job.location), external: true, title: 'ניווט בוויז' }) : ''}
-      ${event && !done ? cardAction('ticket', 'כרטיסים', { action: 'open-tickets' }) + cardAction('users', 'ניהול', { action: 'open-event-detail', title: 'אמנים, סבבים, צוות ותזכורות' }) : ''}
+      ${event && !done ? cardAction('ticket', 'כרטיסים', { action: 'open-tickets' }) : ''}
+      ${event && job.pageSlug ? cardAction('linkOut', 'אתר', { href: `/e/${job.pageSlug}`, external: true, title: 'דף המכירה של האירוע' }) : ''}
       ${cardAction('edit', 'עריכה', { action: 'edit' })}
       ${done ? cardAction('undo', 'פתיחה מחדש', { action: 'undo' }) : cardAction('check', 'סיום', { action: 'complete', tone: 'good' })}
       ${cardAction('trash', 'מחיקה', { action: 'delete', tone: 'bad' })}
     </div>`;
   document.getElementById('projectPlan').innerHTML = renderJobExpandedPanel(job);
+  document.getElementById('projectLogTitle').textContent = event ? 'יומן האירוע' : 'יומן הפרויקט';
+  // An event's page also holds everything there is to manage: its site, rounds and artists. The
+  // artists aren't drawn again here, because someone may be writing in them.
+  document.getElementById('eventManage').hidden = !event;
+  if (event) document.getElementById('eventRounds').innerHTML = renderJobRounds(job);
 }
 
 function openProjectPage(id) {
@@ -1359,6 +1366,7 @@ function openProjectPage(id) {
   showPage('project');
   document.dispatchEvent(new CustomEvent('layer:open')); // js/gestures.js
   loadJobUpdates();
+  if (isEventBusiness()) loadEventManage(id);
 }
 
 function renderJobExpandedPanel(job) {
@@ -1415,6 +1423,7 @@ async function deleteJob(id) {
 
 // Shared by the project list and the project page, which offer the same actions.
 function handleProjectClick(e) {
+  if (e.target.closest('#eventManage')) return; // has a listener of its own
   const openBtn = e.target.closest('[data-action="open-project"], [data-action="open-files"]');
   if (openBtn) {
     const { id } = openBtn.closest('[data-id]').dataset;
@@ -1474,15 +1483,13 @@ function handleProjectClick(e) {
     return;
   }
 
-  const actionBtn = e.target.closest('[data-action="complete"], [data-action="undo"], [data-action="delete"], [data-action="edit"], [data-action="open-tickets"], [data-action="open-event-detail"]');
+  const actionBtn = e.target.closest('[data-action="complete"], [data-action="undo"], [data-action="delete"], [data-action="edit"], [data-action="open-tickets"]');
   if (actionBtn) {
     const action = actionBtn.dataset.action;
     if (action === 'open-tickets') {
       ticketsJobId = id;
       showPage('tickets');
       loadTicketsPage();
-    } else if (action === 'open-event-detail') {
-      openEventDetailModal(id);
     } else if (action === 'undo') {
       patchJob(id, { status: 'upcoming' }).then(renderAll);
     } else if (action === 'complete') {
@@ -1970,7 +1977,6 @@ document.getElementById('reminderForm').addEventListener('submit', async (e) => 
     renderJobs();
     renderQuotes();
     renderHomeReminders();
-    returnToEventDetailIfPending();
   } finally {
     submitBtn.disabled = false;
   }
@@ -2284,11 +2290,7 @@ document.getElementById('homeRemindersList').addEventListener('click', (e) => {
   const type = btn.dataset.gotoType;
   const id = btn.dataset.gotoId;
   if (type === 'job') {
-    if (isEventBusiness()) {
-      openEventDetailModal(id);
-    } else {
-      openProjectPage(id);
-    }
+    openProjectPage(id);
   } else {
     expandedQuoteId = id;
     renderQuotes();
@@ -2475,7 +2477,6 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
     if (isEventBusiness()) await fetchAllJobRounds();
     closeModals();
     renderAll();
-    returnToEventDetailIfPending();
   } finally {
     submitBtn.disabled = false;
   }
@@ -4095,113 +4096,22 @@ document.getElementById('ticketCategoryForm').addEventListener('submit', async (
   closeModals();
   await fetchJobRounds(activeRoundJobId);
   renderJobs();
-  returnToEventDetailIfPending();
 });
 
-// ---------- Event detail modal (staff / reminders / rounds / artists for one event) ----------
-let eventDetailJobId = null;
-let eventDetailReturnOpen = false; // set true right before opening a sub-modal from within the event-detail modal
-
-function returnToEventDetailIfPending() {
-  if (!eventDetailReturnOpen || !eventDetailJobId) return;
-  eventDetailReturnOpen = false;
-  openEventDetailModal(eventDetailJobId);
-}
-
-function renderEventDetailStaffList(job) {
-  const assignedIds = new Set(job.staffIds || []);
-  document.getElementById('eventDetailStaffList').innerHTML = state.staff.length === 0
-    ? '<p class="empty-hint">אין עובדים ברשימה.</p>'
-    : state.staff.map(s => `
-        <button type="button" class="staff-toggle-chip ${assignedIds.has(s.id) ? 'active' : ''}" data-action="toggle-staff" data-staff-id="${s.id}">${escapeHtml(s.name)}</button>
-      `).join('');
-}
-
-function renderEventDetailReminders(job) {
-  document.getElementById('eventDetailReminders').innerHTML = renderReminderRows(state.reminders.filter(r => r.jobId === job.id));
-}
-
-function renderEventDetailRounds(job) {
-  document.getElementById('eventDetailRounds').innerHTML = renderJobRounds(job);
-}
-
-function renderEventDetailHead(job) {
-  const coverImg = document.getElementById('eventDetailCoverImg');
-  if (job.coverImageDataUrl) {
-    coverImg.src = job.coverImageDataUrl;
-    coverImg.hidden = false;
-  } else {
-    coverImg.hidden = true;
-  }
-  document.getElementById('eventDetailTitle').textContent = job.title;
-  const metaParts = [`${formatDay(job.date)}${job.time ? `, ${job.time}` : ''}`];
-  if (job.location) metaParts.push(escapeHtml(job.location));
-  document.getElementById('eventDetailMeta').innerHTML = metaParts.map(p => `<span>${p}</span>`).join('');
-  const descEl = document.getElementById('eventDetailDesc');
-  if (job.description) {
-    descEl.textContent = job.description;
-    descEl.hidden = false;
-  } else {
-    descEl.hidden = true;
-  }
-}
-
-async function openEventDetailModal(jobId) {
-  const job = state.jobs.find(j => j.id === jobId);
-  if (!job) return;
-  eventDetailJobId = jobId;
-  renderEventDetailHead(job);
-  renderEventDetailStaffList(job);
-  renderEventDetailReminders(job);
-  renderEventDetailRounds(job);
-  openModal('eventDetail');
+// ---------- Managing an event, on its own page: its site, ticket rounds and artists ----------
+async function loadEventManage(jobId) {
   document.dispatchEvent(new CustomEvent('event-detail:open', { detail: { jobId } })); // js/event-wizard.js
-  if (!jobRoundsCache[jobId]) {
-    await fetchJobRounds(jobId);
-    renderEventDetailRounds(job);
-  }
-  await loadArtistsIntoModal(jobId);
+  await Promise.all([
+    loadArtists(jobId),
+    jobRoundsCache[jobId] ? null : fetchJobRounds(jobId).then(renderProjectPage)
+  ]);
 }
 
-document.getElementById('eventDetailModal').addEventListener('click', async (e) => {
-  const job = state.jobs.find(j => j.id === eventDetailJobId);
+document.getElementById('eventManage').addEventListener('click', async (e) => {
+  const job = state.jobs.find(j => j.id === projectPageId);
   if (!job) return;
-
-  if (e.target.closest('[data-action="edit-event"]')) {
-    eventDetailReturnOpen = true;
-    openEditJob(job.id);
-    return;
-  }
-
-  const staffChip = e.target.closest('[data-action="toggle-staff"]');
-  if (staffChip) {
-    const sid = staffChip.dataset.staffId;
-    const set = new Set(job.staffIds || []);
-    set.has(sid) ? set.delete(sid) : set.add(sid);
-    await patchJob(job.id, { staffIds: [...set] });
-    renderJobs();
-    const updated = state.jobs.find(j => j.id === eventDetailJobId);
-    if (updated) renderEventDetailStaffList(updated);
-    return;
-  }
-
-  if (e.target.closest('[data-action="open-add-reminder"]')) {
-    eventDetailReturnOpen = true;
-    openAddReminder('job', job.id);
-    return;
-  }
-
-  const removeReminderBtn = e.target.closest('[data-action="remove-reminder"]');
-  if (removeReminderBtn) {
-    await fetch(`/api/reminders/${removeReminderBtn.dataset.reminderId}`, { method: 'DELETE' });
-    await fetchReminders();
-    renderEventDetailReminders(job);
-    renderHomeReminders();
-    return;
-  }
 
   if (e.target.closest('[data-action="open-add-round"]')) {
-    eventDetailReturnOpen = true;
     openAddRoundModal(job.id);
     return;
   }
@@ -4211,7 +4121,6 @@ document.getElementById('eventDetailModal').addEventListener('click', async (e) 
     const round = (jobRoundsCache[job.id] || []).find(c => c.id === roundRow.dataset.id);
     if (!round) return;
     if (e.target.closest('[data-action="edit-round"]')) {
-      eventDetailReturnOpen = true;
       activeRoundJobId = job.id;
       document.getElementById('ticketCategoryIdField').value = round.id;
       document.getElementById('ticketCategoryModalTitle').textContent = 'עריכת סבב';
@@ -4237,7 +4146,6 @@ document.getElementById('eventDetailModal').addEventListener('click', async (e) 
         return;
       }
       await fetchJobRounds(job.id);
-      renderEventDetailRounds(job);
       renderJobs();
       return;
     }
@@ -4246,7 +4154,37 @@ document.getElementById('eventDetailModal').addEventListener('click', async (e) 
   handleArtistLineClick(e);
 });
 
-// ---------- Artist lineup (added/removed like quote lines, saved as one batch) ----------
+// ---------- Artist lineup ----------
+// Saved by itself a moment after every change, always the whole list. A list belongs to the event it
+// was loaded for, so moving on to another event first sends what's waiting.
+let artistsJobId = null;
+let artistsTimer = null;
+let artistsSaving = Promise.resolve();
+const artistsStatus = (text, bad = false) => {
+  const el = document.getElementById('artistsStatus');
+  el.textContent = text;
+  el.classList.toggle('is-bad', bad);
+};
+function saveArtistsSoon() {
+  if (!artistsJobId || !perms.canEdit) return;
+  clearTimeout(artistsTimer);
+  artistsTimer = setTimeout(saveArtistsNow, 700);
+}
+function saveArtistsNow() {
+  if (!artistsTimer) return artistsSaving;
+  clearTimeout(artistsTimer);
+  artistsTimer = null;
+  const jobId = artistsJobId, artists = collectArtistsFromForm();
+  artistsStatus('שומרים');
+  artistsSaving = artistsSaving.then(async () => {
+    const res = await fetch(`/api/event-artists?jobId=${jobId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ artists }) }).catch(() => null);
+    if (res?.ok) { if (artistsJobId === jobId && !artistsTimer) artistsStatus('נשמר'); return; }
+    if (artistsJobId === jobId) artistsStatus('לא נשמר. שנו משהו כדי לנסות שוב.', true);
+    else alert('השינוי האחרון באמנים לא נשמר. פתחו את האירוע ובדקו אותם.');
+  });
+  return artistsSaving;
+}
+window.addEventListener('beforeunload', e => { if (artistsTimer) { saveArtistsNow(); e.preventDefault(); } });
 function artistLinkRowHtml(link = '') {
   return `
     <div class="artist-link-row">
@@ -4259,7 +4197,7 @@ function artistLineRowHtml(artist = {}) {
   const links = artist.links || [];
   if (artist.savedView) return `<div class="artist-line-row artist-line-saved">
     ${artist.photoDataUrl ? `<img class="artist-line-avatar-img" src="${escapeHtml(artist.photoDataUrl)}" alt="">` : `<span class="artist-saved-avatar">${escapeHtml((artist.name || '?').slice(0,1))}</span>`}
-    <span class="artist-saved-who"><strong class="artist-saved-name">${escapeHtml(artist.name || '')}</strong><span class="artist-saved-note">${escapeHtml(artist.note || '')}</span></span><span class="artist-saved-time">${escapeHtml(artist.startTime || '—')}</span>
+    <span class="artist-saved-who"><strong class="artist-saved-name"><bdi>${escapeHtml(artist.name || '')}</bdi></strong><span class="artist-saved-note">${escapeHtml(artist.note || '')}</span></span><span class="artist-saved-time">${escapeHtml(artist.startTime || '')}</span>
     <button type="button" class="icon-btn icon-btn-xs" data-action="edit-artist" aria-label="עריכת אמן" title="עריכה">${ICONS.edit}</button>
     <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="remove-artist" aria-label="הסרת אמן" title="הסרה">${ICONS.trash}</button>
     ${links.map((url, i) => `<a class="icon-btn icon-btn-xs" href="${escapeHtml(url)}" target="_blank" rel="noopener" aria-label="קישור ${i+1}" title="פתיחת קישור">${ICONS.link}</a>`).join('')}
@@ -4287,14 +4225,26 @@ function artistLineRowHtml(artist = {}) {
 function addArtistLineRow(artist = {}) {
   document.getElementById('artistLines').insertAdjacentHTML('beforeend', artistLineRowHtml(artist));
 }
-document.getElementById('addArtistLineBtn').addEventListener('click', () => addArtistLineRow());
+document.getElementById('addArtistLineBtn').addEventListener('click', () => {
+  if (!artistsJobId) return;
+  addArtistLineRow();
+  document.querySelector('#artistLines .artist-line-row:last-child .artist-line-name').focus();
+});
 
-async function loadArtistsIntoModal(jobId) {
+async function loadArtists(jobId) {
+  await saveArtistsNow();
+  if (projectPageId !== jobId) return;
+  artistsJobId = null; // nothing is saved until the list on the screen is this event's
   const wrap = document.getElementById('artistLines');
-  const res = await fetch(`/api/event-artists?jobId=${jobId}`);
-  const data = await res.json();
+  wrap.innerHTML = '<p class="empty-hint">טוענים את האמנים</p>';
+  artistsStatus('');
+  const res = await fetch(`/api/event-artists?jobId=${jobId}`).catch(() => null);
+  const data = res?.ok ? await res.json().catch(() => null) : null;
+  if (projectPageId !== jobId) return;
+  if (!data) { wrap.innerHTML = '<p class="empty-hint">האמנים לא נטענו. צאו מהאירוע ופתחו אותו שוב.</p>'; return; }
   wrap.innerHTML = '';
-  (data.artists || []).forEach(a => addArtistLineRow(a));
+  (data.artists || []).forEach(a => addArtistLineRow({ ...a, savedView: true }));
+  artistsJobId = jobId;
 }
 
 // An artist whose row was closed with the check mark: text and links instead of fields.
@@ -4320,10 +4270,12 @@ function handleArtistLineClick(e) {
     const artist = { name: row.querySelector('.artist-line-name').value.trim(), note: row.querySelector('.artist-line-note').value.trim(), startTime: row.querySelector('.artist-line-time').value, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean) };
     if (!artist.name) { row.querySelector('.artist-line-name').focus(); return; }
     row.outerHTML = artistLineRowHtml({ ...artist, savedView: true });
+    saveArtistsSoon();
     return;
   }
   if (e.target.closest('[data-action="remove-artist"]')) {
     e.target.closest('.artist-line-row').remove();
+    saveArtistsSoon();
     return;
   }
   if (e.target.closest('[data-action="add-artist-link"]')) {
@@ -4332,9 +4284,11 @@ function handleArtistLineClick(e) {
   }
   if (e.target.closest('[data-action="remove-artist-link"]')) {
     e.target.closest('.artist-link-row').remove();
+    saveArtistsSoon();
   }
 }
 
+document.getElementById('artistLines').addEventListener('input', e => { if (e.target.type !== 'file') saveArtistsSoon(); });
 document.getElementById('artistLines').addEventListener('change', async (e) => {
   if (!e.target.classList.contains('artist-line-photo-input')) return;
   const file = e.target.files[0];
@@ -4350,6 +4304,7 @@ document.getElementById('artistLines').addEventListener('change', async (e) => {
   }
   img.src = dataUrl;
   if (placeholder) placeholder.remove();
+  saveArtistsSoon();
 });
 
 function collectArtistsFromForm() {
@@ -4361,30 +4316,6 @@ function collectArtistsFromForm() {
     links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean)
   })).filter(a => a.name);
 }
-
-document.getElementById('saveArtistsBtn').addEventListener('click', async () => {
-  if (!eventDetailJobId) return;
-  const btn = document.getElementById('saveArtistsBtn');
-  btn.disabled = true;
-  try {
-    const artists = collectArtistsFromForm();
-    const res = await fetch(`/api/event-artists?jobId=${eventDetailJobId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ artists })
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(errorText(err, 'לא ניתן היה לשמור את האמנים.'));
-      return;
-    }
-    const data = await res.json();
-    document.getElementById('artistLines').innerHTML = '';
-    (data.artists || []).forEach(a => addArtistLineRow(a));
-  } finally {
-    btn.disabled = false;
-  }
-});
 
 let scanStream = null;
 let scanLoopActive = false;

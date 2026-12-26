@@ -87,6 +87,8 @@ describe('event pages with Postgres', () => {
     expect(await count()).toBe(before);
     expect((await call('event-pages', { user: mine.user })).body.rules).toBe('Bring ID');
     expect((await call('event-pages', { user: other.user })).body.rules).toBe('');
+    const { body: { jobs } } = await invoke(jobsHandler, { user: mine.user });
+    expect(jobs.find(j => j.id === page.jobId).pageSlug).toBe(page.slug);
   });
 
   it('shows a draft only to its own team, and anyone a published page', async () => {
@@ -116,6 +118,23 @@ describe('event pages with Postgres', () => {
     await call('event-pages', { method: 'PUT', user: mine.user, query, body: { design: { background: 'down', styles: { title: { bold: false } } } } });
     const { rows: [{ design }] } = await pool.query('select design from event_pages where job_id = $1', [page.jobId]);
     expect([design.print, design.background, design.styles]).toEqual([undefined, 'down', { title: { bold: false } }]);
+  });
+
+  it('keeps the pictures of added sections apart from the design, and drops them with their section', async () => {
+    const page = await newEvent({ publish: false });
+    const query = { jobId: page.jobId }, image = { slug: page.slug, kind: 'section-text1' };
+    const save = body => call('event-pages', { method: 'PUT', user: mine.user, query, body });
+    const design = { sections: [{ key: 'text1', text: 'Hi' }] };
+    const saved = (await save({ design, images: { text1: PNG } })).body.page;
+    expect(Object.keys(saved.images)).toEqual(['text1']);
+    expect(JSON.stringify(saved.design)).not.toContain('base64');
+    for (const user of [undefined, other.user]) expect((await call('event-image', { query: image, user })).statusCode).toBe(404);
+    expect((await save({ design: { ...design, gap: 40 }, published: true })).body.page.images.text1).toBeTruthy(); // still there
+    expect((await call('event-image', { query: image })).headers['Content-Type']).toBe('image/png');
+    expect((await call('event-image', { query: { ...image, kind: 'section-text2' } })).statusCode).toBe(404);
+    for (const images of [{ text1: 'data:image/svg+xml;base64,AAAA' }, { evil: PNG }, 'x']) expect((await save({ images })).statusCode).toBe(400);
+    expect((await call('event-pages', { method: 'PUT', user: other.user, query, body: { images: { text1: null } } })).statusCode).toBe(404);
+    expect((await save({ design: { sections: [] } })).body.page.images).toEqual({});
   });
 
   it("answers 404 for another business's event and changes nothing", async () => {

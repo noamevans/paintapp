@@ -39,8 +39,8 @@ const Flyer = (() => {
     return png.length < 800e3 ? png : canvas.toDataURL('image/webp', 0.85);
   }
 
-  // An artist's picture for the line-up, small because a page can hold dozens.
-  const photo = async file => jpeg(await load(file), 480, 0.8);
+  // An artist's picture for the line-up, small because a page can hold dozens; or a section's, larger.
+  const photo = async (file, side = 480) => jpeg(await load(file), side, 0.8);
 
   const toHex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

@@ -7,7 +7,8 @@ const { checkImage, parseAttachment, isUuid, isIsoDate } = require('./_lib/valid
 
 const JOB_SELECT = `id, title, description, location, contact_name as "contactName",
   contact_phone as "contactPhone", date, time, price::float8 as price, status, staff_ids as "staffIds",
-  cover_image_data_url as "coverImageDataUrl"`;
+  cover_image_data_url as "coverImageDataUrl",
+  (select p.slug from event_pages p where p.job_id = jobs.id) as "pageSlug"`;
 
 const MAX_COVER_IMAGE_BYTES = 2 * 1024 * 1024;
 

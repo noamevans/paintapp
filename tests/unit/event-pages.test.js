@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, fontHref, worst, BACKGROUNDS, FONTS, LAYOUTS, TEMPLATES } = require('../../js/event-render.js');
+const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, fontHref, worst, BACKGROUNDS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const { cleanReading } = require('../../api/_lib/flyer-reader');
 const { isIsraeliId, hideBuyerId, revealBuyerId, fingerprint } = require('../../api/_lib/buyer-data');
 const { isOver, roundState } = require('../../api/_lib/event-pages');
@@ -65,14 +65,47 @@ describe('event page', () => {
     expect(contrast(old.palette.text, old.palette.bg)).toBeGreaterThan(6);
   });
 
+  it('draws sections that the producer added, and only what is in them', () => {
+    const draw = (section, over = {}) => documentHtml(full({ design: { sections: [{ key: 'text1', ...section }] }, ...over })).split('</head>')[1];
+    const html = draw({ heading: '<Parking>', text: 'By <the> gate', link: 'instagram.com/x"y', linkText: 'Photos', layout: 'beside' }, { images: { text1: '/i"1', text2: '/no' } });
+    for (const part of ['class="part part-added l-beside', '>&lt;Parking&gt;</h2>', 'By &lt;the&gt; gate', 'src="/i&quot;1"', 'href="https://instagram.com/x&quot;y"', '>Photos</a>', '<a href="#text1">']) expect(html).toContain(part);
+    expect(html).not.toContain('/no');
+    for (const link of ['javascript:alert(1)', 'data:text/html,x', '//evil', 'word']) expect(draw({ text: 'T', link })).not.toContain('added-link');
+    expect(draw({ text: '' })).not.toContain('part-added');
+    expect(cleanDesign({ sections: [{ key: 'text9' }, { key: 'text1', text: 5 }] }).sections.filter(s => s.text !== undefined).map(s => [s.key, s.text])).toEqual([['text1', '']]);
+  });
+
+  it('lets everything be hidden, and still shows buyers the price, age and rules when they order', () => {
+    const design = { hidden: Object.keys(ELEMENTS), sections: Object.keys(SECTIONS).map(key => ({ key, on: false })) };
+    const html = documentHtml(full({ design, event: { ...full().event, minAge: 18, contactPhone: '03-1234567' } }));
+    const [head, body] = html.split('</head>');
+    for (const part of ['<img', '<section', 'class="top"', 'class="foot"', 'buy-bar', 'tel:', '<dt>']) expect(body).not.toContain(part);
+    expect(body).toContain('<h1 class="unseen"');
+    const payload = JSON.parse(/id="event-data"[^>]*>(.*?)<\/script>/.exec(head)[1]);
+    expect([payload.hasRules, payload.rules, payload.minAge, payload.rounds[0].priceCents]).toEqual([true, 'Rules', 18, 100]);
+    expect(documentHtml(full())).not.toContain('"rules":');
+    const prices = documentHtml(full({ design: { hidden: ['prices', 'photos', 'names', 'maps'] } })).split('</head>')[1];
+    for (const part of ['₪', 'no-photo', 'waze.com']) expect(prices).not.toContain(part);
+    expect(prices).toContain('data-round="1"');
+  });
+
+  it('lists in the menu only what is on the page, and keeps the header in view only when asked', () => {
+    const items = html => [...html.matchAll(/<li><a href="#(\w+)">([^<]*)/g)].map(m => m.slice(1).join(' '));
+    const design = { stickyTop: true, sections: [{ key: 'about', title: false, heading: '<b>' }, { key: 'extra', on: false }] };
+    const html = documentHtml(full({ design, event: { ...full().event, location: '' } }));
+    expect(items(html)).toEqual(['about &lt;b&gt;', 'lineup ליינאפ', 'tickets כרטיסים', 'rules תקנון האירוע']);
+    expect(html).toContain('has-sticky-top');
+    const plain = documentHtml(full({ design: { hidden: ['menu'] } })).split('</head>')[1];
+    expect(plain).not.toContain('class="menu"');
+    expect(plain).not.toContain('has-sticky-top');
+  });
+
   it('draws every layout of every section, with its own spacing and alignment', () => {
-    for (const [key, layouts] of Object.entries(LAYOUTS)) {
+    for (const [key, layouts] of Object.entries(LAYOUTS).filter(([key]) => key !== 'added')) {
       for (const layout of Object.keys(layouts)) {
         expect(documentHtml(full({ design: { flyer: {}, sections: [{ key, layout, align: 'center', space: 40 }] } }))).toMatch(new RegExp(`class="part part-${key} l-${layout} a-center[^>]*--space:40px`));
       }
     }
-    // The rules can't be hidden: buyers agree to them.
-    expect(cleanDesign({ sections: [{ key: 'rules', on: false }] }).sections[0].on).toBe(true);
     const photos = documentHtml(full({ artists: [{ name: 'Dana', photoDataUrl: '/p"x', links: [] }, { name: 'שירי', links: [] }], design: { flyer: {}, sections: [{ key: 'lineup', layout: 'photos', columns: 4, photo: 'square' }] } }));
     for (const part of ['photo-square" style="--columns:4"', 'src="/p&quot;x"', 'class="no-photo" aria-hidden="true">ש<']) expect(photos).toContain(part);
   });
@@ -98,7 +131,7 @@ describe('event page', () => {
     const data = page({ artists: [{ name: 'A', note: 'Label', startTime: '23:00', links: ['https://instagram.com/a'] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, tagline: 'Line', location: 'Haifa', rules: 'Rules' } });
     const all = documentHtml(data);
     for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>מתי', '<dt>איפה', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(all).toContain(text);
-    const hidden = ['brand', 'topBuy', 'heroBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
+    const hidden = ['brand', 'menu', 'topBuy', 'heroBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
     const bare = documentHtml({ ...data, design: { hidden } }).split('</head>')[1];
     for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(bare).not.toContain(text);
     expect(bare).toContain('class="rules-body"');

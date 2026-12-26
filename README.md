@@ -17,7 +17,7 @@ Static Hebrew/RTL site for the painting business, plus an internal team dashboar
 
 Event businesses create an event in two steps ("הוספת אירוע"): production name, logo, flyer and ticket rounds, then a
 check of what was read from the flyer. Saving makes the event and its public page, `/e/<name>`, as a draft. The page is
-published, shared and edited from "ניהול אירוע"; the design editor is `event-editor.html`
+published, shared and edited from the event's own page in the app; the design editor is `event-editor.html`
 (`js/event-editor.js`): click anything on the page to change it there.
 
 - `js/event-render.js` draws the page, for buyers (on the server) and in the editor (in the browser). `js/flyer.js`
