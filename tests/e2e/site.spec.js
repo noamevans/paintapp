@@ -943,6 +943,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   // The event's own page opens, and everything about the event is managed there.
   await expect(page.locator('#projectTitle')).toHaveText(title);
   const box = page.locator('#eventPageBox');
+  if (page.viewportSize().width < 720) await expect(page.locator('#projectCover')).toBeVisible();
   await expect(page.locator('#eventRounds')).toContainText('Early');
   await expect(page.locator('#artistLines')).toContainText('DJ One');
   await page.locator('#addArtistLineBtn').click();
@@ -1027,6 +1028,30 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(preview.locator('#about h2')).toHaveAttribute('style', /font-weight:700/);
   await page.locator('#editorRedo').click();
   await expect(preview.locator('#about h2')).toHaveAttribute('style', /font-weight:400/);
+  // Only the marked words change: a double click marks one.
+  await preview.locator('h1').dblclick({ position: { x: 20, y: 20 } });
+  await expect(page.locator('#editorBar .is-on')).toHaveCount(1);
+  await page.locator('#editorBar [aria-label="צבע"]').fill('#ff0000');
+  await expect(preview.locator('h1 span')).toHaveAttribute('style', /color:#ff0000/);
+  await expect(preview.locator('h1')).toHaveText(title);
+  expect((await preview.locator('h1 span').textContent()).length).toBeLessThan(title.length);
+  await page.locator('#editorBar .is-deep').click();
+  await expect(preview.locator('h1 span')).toHaveAttribute('style', /text-shadow:0.012em/);
+  await expect(preview.locator('h1')).not.toHaveAttribute('style', /text-shadow/);
+  // A button of its own, and the way the date is written.
+  await preview.locator('.hero-buy .buy').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' })); // clear of the bar
+  await preview.locator('.hero-buy .buy').click();
+  await page.locator('#editorBar [aria-label="צבע הכפתור"]').fill('#ffffff');
+  await expect(preview.locator('.hero-buy .buy')).toHaveAttribute('style', /background:#ffffff/);
+  await expect(preview.locator('#tickets .buy').first()).not.toHaveAttribute('style', /./);
+  await tool('sections');
+  await panel.locator('[data-open="intro"]').click();
+  await panel.locator('[data-set="button.heroBuy:text"]').fill('Get tickets');
+  await expect(preview.locator('.hero-buy .buy')).toHaveText('Get tickets');
+  await panel.locator('[data-value="short"]').click();
+  await expect(preview.locator('.when .line').first()).toHaveText(/\d+\.\d+\.\d{4}/);
+  expect(await severeA11yViolations(page, 'event editor, opening')).toEqual([]);
+  if (phone) await panel.locator('[data-close]').click();
   // The first thing in a section's panel is whether its title shows.
   await tool('sections');
   await panel.locator('[data-open="lineup"]').click();
@@ -1059,6 +1084,9 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await tool('sections');
   await panel.locator('[data-open="brand"]').click();
   await panel.locator('[data-set="design.stickyTop"]').check();
+  await panel.locator('[data-set="header.bg"][type="checkbox"]').check();
+  await panel.locator('[data-set="header.bg"][type="color"]').fill('#101820');
+  await expect(preview.locator('.top')).toHaveClass(/is-filled/);
   await expect(preview.locator('body')).toHaveClass(/has-sticky-top/);
   await tool('layout');
   await panel.locator('[data-template="top"]').click();
@@ -1082,6 +1110,8 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(buyer.locator('#lineup h2')).toHaveClass(/unseen/);
   await expect(buyer.locator('#lineup img')).toHaveCount(1);
   await expect(buyer.locator('#text1')).toContainText('Next to the gate');
+  await expect(buyer.locator('h1 span')).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(buyer.locator('.top')).toHaveCSS('background-color', 'rgb(16, 24, 32)');
   await expect.poll(() => buyer.locator('#text1 img').evaluate(img => img.naturalWidth)).toBeGreaterThan(100);
   await expect(buyer.locator('.facts')).not.toContainText('מתי');
   // The header stays in view, and its menu leads to a section without the header covering it.

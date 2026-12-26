@@ -422,6 +422,19 @@ button.job-card-title { cursor: pointer; }
 /* ---------- One project ---------- */
 #projectPage .page-head { align-items: flex-start; flex-direction: column-reverse; gap: 0; }
 #projectTitle { font-size: 1.6rem; overflow-wrap: anywhere; }
+.project-cover { display: none; }
+.project-when { display: flex; flex-wrap: wrap; gap: 0 16px; font-weight: 600; color: var(--ink-soft); }
+@media (max-width: 720px) {
+  /* The graphic runs from edge to edge, with the event's name, date and place on its bottom part. */
+  #projectPage .has-cover { position: relative; display: block; margin: calc(-1 * var(--page-y)) calc(-1 * var(--page-x)) 16px; overflow: hidden; border-radius: 0 0 28px 28px; }
+  .has-cover .project-cover:not([hidden]) { display: block; width: 100%; min-height: 300px; max-height: 66dvh; object-fit: cover; object-position: 50% 0; }
+  .has-cover::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(to top, rgba(8, 10, 32, 0.94) 10%, rgba(8, 10, 32, 0.66) 48%, transparent); pointer-events: none; }
+  #projectPage .has-cover > :is(h2, .project-when) { position: absolute; inset-inline: var(--page-x); z-index: 1; color: #fff; }
+  #projectPage .has-cover > .project-when { bottom: 16px; height: 24px; overflow: hidden; flex-wrap: nowrap; white-space: nowrap; }
+  .has-cover > .project-when span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  #projectPage .has-cover > h2 { bottom: 44px; font-size: 2.1rem; line-height: 1.1; }
+  .has-cover #projectBackBtn { position: absolute; top: 14px; inset-inline-start: var(--page-x); z-index: 1; min-height: 40px; padding: 4px 16px; border-radius: 99px; background: rgba(8, 10, 32, 0.72); color: #fff; }
+}
 #projectSummary { padding-top: 10px; }
 #projectSummary .job-card-date { margin: 0; }
 #projectSummary .job-card-actions { flex-wrap: wrap; margin-top: 16px; border-bottom: 1px solid var(--line); }
