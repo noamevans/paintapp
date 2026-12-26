@@ -4,8 +4,28 @@ For the public pages at `/e/<name>` only (`css/event.css`, `js/event-render.js`,
 system, at the top of `css/dashboard.css`. The producer designs the page in `event-editor.html`; these rules say what the
 page can be made of.
 
-## The flyer
-- If there is a flyer, the page shows it, **always whole**. Never crop, mask, cut out, redraw, blur or stretch it, and
+## A site in the flyer's style
+- By default the flyer isn't on the page: the page is built in its style, and the producer can choose to show the flyer itself instead (`show.flyer`).
+- A kit (`KITS`) is a whole look: an opening (`HEROES`), titles for all sections (`TITLES`), a pattern (`MOTIFS`), and a design for each
+  section (`LAYOUTS`). Each of these can also be changed alone. Choosing a kit never changes texts, order or what's hidden.
+- **A flyer's colors are never changed.** `design.colors` holds the few that were measured (`Flyer.looks`), and each kit only arranges them:
+  `ground` says which is behind the page. Where one can't be read, another of them is used (`flyerColors()`), and white or black only
+  when none of them can. Don't mix, darken or add colors there. The patterns are a faint layer of the text color.
+- Without a flyer a kit brings its own colors and fonts. Keywords (`design.keywords`, up to 10) choose the kit and the tone of the texts.
+- A new page starts finished (`starter()`): two paragraphs, rules, rooms and stands. Rooms and stands that nobody confirmed carry `sample`
+  and are left out for buyers, because they'd be false facts about the event.
+- Tiles, strips and panels are filled with `tones`, each with an `--ink` that can be read on it.
+- A line marked `.fit` fills its column: `--w` is estimated on the server and measured in the browser.
+- To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
+
+## Movement
+- `js/event-motion.js` and the end of `css/event-looks.css`, the same on every page. Names rise, sections come in once, strips run, rooms stack.
+- Everything must be there without it: hidden starting states exist only under `.moves`, which the script turns on.
+- With "reduce motion", in the editor and in previews nothing comes in; the editor only lets strips and patterns run.
+- Never put a clip on the element that's being watched: a clipped element is never reported as reached.
+
+## The flyer itself
+- If the producer shows the flyer, it's there, **always whole**. Never crop, mask, cut out, redraw, blur or stretch it, and
   never use it as a background.
 - The page's templates (`TEMPLATES`) are ways to show it: where it is (beside the text, on top, under the title), on which
   side, how large, how wide the page is, and whether it stays in view while the rest scrolls beside it.
@@ -13,10 +33,10 @@ page can be made of.
 
 ## One background
 - The whole page has one background: a color, or a gradient between two (`BACKGROUNDS`). Sections never have their own.
-- No illustrations, dividers, textures, glows or soft shadows. The one shadow is the sharp side of 3D letters, when the producer
+- No illustrations, glows or soft shadows, and no picture as a background; one faint pattern at most. The one shadow is the sharp side of 3D letters, when the producer
   turns it on.
-- `Flyer.looksOf()` measures backgrounds that fit the flyer; the editor offers them first. What the producer picks is
-  drawn exactly. Text and accent colors move, in `colorsFor()`, until they can be read on it.
+- `Flyer.looksOf()` measures the flyer's colors and the editor offers their arrangements first. What the producer picks is
+  drawn exactly. On a page without a flyer's colors, text and accent move, in `colorsFor()`, until they can be read on it.
 
 ## Header and buttons
 - A menu of the page's sections, the logo or name, and a tickets button. The producer can hide each, give the header its own
@@ -26,7 +46,7 @@ page can be made of.
   Without a choice it looks like the others.
 
 ## Sections
-- Each has two to four layouts (`LAYOUTS`), its own title, alignment and spacing. A new layout is a class `l-<name>` in
+- Each has a few layouts (`LAYOUTS`), its own title, alignment and spacing. A new layout is a class `l-<name>` in
   `css/event.css`, an entry in `LAYOUTS` and a small drawing in `SKETCHES` (`js/event-editor.js`).
 - Producers can add up to eight sections of their own (`ADDED`): a title, text, a picture and a link button, all optional. The
   pictures are stored in `design.images`, sent to the server only when they change, and served by `/api/event-image`.

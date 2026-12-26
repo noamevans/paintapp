@@ -52,8 +52,13 @@ async function prepareForA11yAudit(page) {
   await page.locator('.reveal').evaluateAll(elements => elements.forEach(element => element.classList.add('is-visible')));
 }
 
+// axe measures the inside of a letter and not the line around it. Lettering drawn only as an outline has the background's color inside, and
+// its line is the text color, whose contrast tests/unit/event-pages.test.js checks. The strips' repeats are hidden from screen readers.
 async function severeA11yViolations(page, label) {
+  // What's still fading in is measured only once it's there. Strips and patterns never stop, and don't change any color.
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity));
   const { violations } = await new AxeBuilder({ page })
+    .exclude('.t-outline > h2').exclude('.echo-top').exclude('.echo-end')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   return violations
@@ -930,6 +935,10 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.locator('#openAddJobBtn').click();
   await page.setInputFiles('#wizardFlyerInput', 'assets/dashboard-icon-512.png');
   await expect(page.locator('#wizardFlyerImg')).toBeVisible();
+  await page.locator('#wizardFlyerUse select').selectOption('show');
+  await page.locator('#wizardWords').fill('techno, beach');
+  await page.locator('.word-chip').first().click();
+  await expect(page.locator('#wizardWordsCount')).toHaveText('3 מתוך 10');
   await page.locator('#wizardRounds .round-line-name').fill('Early');
   await page.locator('#wizardRounds .round-line-price').fill('120');
   await page.locator('#wizardNext').click();
@@ -963,6 +972,9 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   buyer.on('pageerror', error => errors.push(error.message));
   expect((await buyer.goto(url)).status()).toBe(404); // still a draft
   await box.locator('[data-page-action="publish"]').click();
+  // The rooms and stands are still examples: the producer is told that buyers won't see them.
+  await expect(page.locator('#confirmMessage')).toContainText('דוכנים');
+  await page.locator('#confirmOkBtn').click();
   await expect(box.locator('[data-page-action="unpublish"]')).toBeVisible();
   expect((await buyer.goto(url)).status()).toBe(200);
   await expect(buyer.locator('h1')).toHaveText(title);
@@ -1025,6 +1037,11 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   const tool = name => page.locator(`#editorRail [data-open="${name}"]`).click();
   const phone = page.viewportSize().width < 860;
   await expect(preview.locator('h1')).toHaveText(title);
+  // The simplest kit, with the flyer on the page.
+  if (phone) await tool('layout');
+  await panel.locator('[data-kit="plain"]').click();
+  await expect(preview.locator('#lineup')).toHaveClass(/l-photos/);
+  if (phone) await panel.locator('[data-close]').click();
   // The title of a section, written on the page itself.
   await preview.locator('#about h2').click();
   await page.keyboard.press('ControlOrMeta+a');
@@ -1124,7 +1141,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect(await severeA11yViolations(page, 'event editor, a section')).toEqual([]);
   await panel.locator('[data-open="sections"]').click();
   await panel.locator('[data-move="-1"][data-key="tickets"]').click();
-  await expect(preview.locator('main > section').nth(1)).toHaveAttribute('id', 'tickets');
+  await expect(preview.locator('main > section').nth(2)).toHaveAttribute('id', 'tickets');
   await panel.locator('[data-toggle="extra"]').click();
   await expect(preview.locator('#extra')).toHaveCount(0);
   // A section of the producer's own, with a picture and a link.
@@ -1161,7 +1178,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(page.locator('#editorStatus')).toContainText('נשמר,');
   await buyer.goto(url);
   await expect(buyer.locator('body')).toHaveClass(/f-top .*a-center/);
-  await expect(buyer.locator('main > section').nth(1)).toHaveAttribute('id', 'tickets');
+  await expect(buyer.locator('main > section').nth(2)).toHaveAttribute('id', 'tickets');
   await expect(buyer.locator('#about h2')).toHaveText('Our story');
   await expect(buyer.locator('#lineup h2')).toHaveClass(/unseen/);
   await expect(buyer.locator('#lineup img')).toHaveCount(1);
@@ -1180,11 +1197,39 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
     const top = document.querySelector('.top').getBoundingClientRect(), title = document.querySelector('#about h2').getBoundingClientRect();
     return top.top === 0 && title.top >= top.bottom && title.bottom <= innerHeight;
   })).toBe(true);
+
+  // The same page as a site in the flyer's style: a large opening, and the rooms once they're approved.
+  await tool('layout');
+  await panel.locator('[data-kit="tape"]').click();
+  await panel.locator('[data-set="show.flyer"][data-value="false"]').click();
+  await expect(preview.locator('.hero.h-tape h1')).toHaveText(title);
+  await expect(preview.locator('.flyer')).toHaveCount(0);
+  expect(await severeA11yViolations(page, 'event editor, kits')).toEqual([]);
+  await tool('sections');
+  await panel.locator('[data-open="rooms"]').click();
+  await expect(preview.locator('#rooms .sample-note')).toHaveCount(1);
+  await panel.locator('[data-set="item.rooms.0.name"]').fill('Main floor');
+  await expect(preview.locator('#rooms h3').first()).toHaveText('Main floor');
+  await expect(preview.locator('#rooms .sample-note')).toHaveCount(0);
+  if (phone) await panel.locator('[data-close]').click();
+  await page.locator('#editorSave').click();
+  await expect(page.locator('#editorStatus')).toContainText('נשמר,');
+  await buyer.goto(url);
+  await expect(buyer.locator('h1')).toBeVisible();
+  await expect(buyer.locator('#rooms h3').first()).toHaveText('Main floor');
+  await expect(buyer.locator('#stands')).toHaveCount(0); // still an example
+  // Everything comes into view on the way down, and nothing on the page can be reached sideways.
+  for (const key of ['lineup', 'rooms', 'tickets', 'rules']) {
+    await buyer.locator(`#${key}`).evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+    await expect(buyer.locator(`#${key}`)).toHaveClass(/is-in/);
+  }
+  expect(await buyer.evaluate(() => { scrollTo({ left: -500, behavior: 'instant' }); return Math.round(scrollX); })).toBe(0);
+  expect(await severeA11yViolations(buyer, 'event page as a site')).toEqual([]);
   expect(errors).toEqual([]);
   await buyerContext.close();
 });
 
-test('backgrounds are matched to the flyer, and every one of them can be read on', async ({ page, context, baseURL }) => {
+test('backgrounds are matched to the flyer, unchanged, and every one of them can be read on', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
   await page.goto('/dashboard.html');
   const result = await page.evaluate(async () => {
@@ -1202,8 +1247,8 @@ test('backgrounds are matched to the flyer, and every one of them can be read on
       plain: await Flyer.looksOf(flyer('#ffffff'))
     };
     const readable = looks => looks.every(look => { const c = EventPage.colorsFor(EventPage.cleanDesign(Flyer.wear({ flyer: {} }, look))); return EventPage.worst(c.text, c.on) >= 4.5 && EventPage.worst(c.accent, c.on) >= 3; });
-    const dark = look => EventPage.contrast(look.bg, '#ffffff') > 7;
-    return { counts: Object.values(all).map(l => l.length >= 3), readable: Object.values(all).map(readable), dark: Object.values(all).map(l => dark(l[0])), accent: all.teal[0].accent };
+    const own = looks => looks.every(look => [look.bg, look.accent, look.second].every(color => [...Object.values(look.colors), '#ffffff', '#000000'].includes(color)));
+    return { counts: Object.values(all).map(l => l.length >= 3), readable: Object.values(all).map(readable), own: Object.values(all).map(own), first: Object.values(all).map(l => l[0].bg), strong: all.teal[0].colors.accent };
   });
-  expect(result).toEqual({ counts: [true, true, true, true], readable: [true, true, true, true], dark: [true, false, true, false], accent: '#ff8088' });
+  expect(result).toEqual({ counts: [true, true, true, false], readable: [true, true, true, true], own: [true, true, true, true], first: ['#17a3a8', '#faeee1', '#000000', '#ffffff'], strong: '#ff8088' });
 });

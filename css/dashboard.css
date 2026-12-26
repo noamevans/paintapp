@@ -1278,3 +1278,11 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .order-detail > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .order-detail dt { color: var(--ink-soft); }
 .order-detail dd { font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+
+/* Suggested keywords when an event is created. */
+.wizard-words { display: grid; gap: 8px; }
+.wizard-words label { display: flex; justify-content: space-between; gap: 12px; }
+.word-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.word-chip { min-height: 40px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 99px; background: var(--white); color: var(--ink); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.word-chip[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: #fff; }
+.word-chip:disabled { opacity: 0.45; cursor: default; }

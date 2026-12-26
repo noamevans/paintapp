@@ -11,7 +11,7 @@ const { isIsraeliId, hideBuyerId, fingerprint } = require('./buyer-data');
 const { qrDataUrl } = require('./qr');
 const { readFlyer, isConfigured } = require('./flyer-reader');
 const { onlineFee } = require('./billing');
-const { cleanDesign, documentHtml, ADDED } = require('../../js/event-render.js');
+const { cleanDesign, cleanWords, documentHtml, starter, ADDED, KITS } = require('../../js/event-render.js');
 
 const PUBLIC_RESOURCES = ['event-site', 'event-image', 'event-orders'];
 const TEAM_RESOURCES = ['event-pages', 'flyer-reader'];
@@ -263,7 +263,7 @@ async function insertPage(client, business, jobId, body, title) {
     `insert into event_pages (job_id, business_id, slug, producer_name, logo_data_url, flyer_data_url, design, details)
      values ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [jobId, business.id, slugFrom(body.slug, title), text(body.producerName, 100) || business.name,
-      body.logoDataUrl || null, body.flyerDataUrl || null, JSON.stringify(cleanDesign(body.design)), JSON.stringify(cleanDetails(body.details))]
+      body.logoDataUrl || null, body.flyerDataUrl || null, JSON.stringify(body.design ? cleanDesign(body.design) : starter({ palette: KITS.warehouse.palette, font: 'poster', namesFont: 'poster', flyer: {} }, { showFlyer: !!body.flyerDataUrl })), JSON.stringify(cleanDetails(body.details))]
   );
 }
 
@@ -368,9 +368,9 @@ async function handleFlyer(req, res, business) {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   if (!canEditBusiness(business)) throw new HttpError(403, 'Not allowed to edit events');
   if (business.businessType !== 'event_production') throw new HttpError(400, 'Only event businesses have event pages');
-  const { flyerDataUrl, swatches } = req.body || {};
+  const { flyerDataUrl, swatches, keywords } = req.body || {}, words = cleanWords(keywords);
   const error = checkImage(flyerDataUrl, MAX_IMAGE, 'Flyer');
-  if (error || !flyerDataUrl) throw new HttpError(400, error || 'Flyer is required');
+  if (error || (!flyerDataUrl && !words.length)) throw new HttpError(400, error || 'A flyer or keywords are required');
   if (!isConfigured()) { res.status(200).json({ reading: null, reason: 'off' }); return; }
   // Counted before reading, so a failed read counts too: it may still have cost money.
   const { rowCount } = await query(
@@ -380,7 +380,7 @@ async function handleFlyer(req, res, business) {
   if (!rowCount) { res.status(200).json({ reading: null, reason: 'limit' }); return; }
   const colors = (Array.isArray(swatches) ? swatches : []).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8);
   try {
-    res.status(200).json({ reading: await readFlyer(flyerDataUrl, colors, israelNow().day) });
+    res.status(200).json({ reading: await readFlyer(flyerDataUrl, colors, israelNow().day, words) });
   } catch (err) {
     console.error('Flyer reading failed:', err.name, /^Flyer/.test(err.message) ? err.message : '');
     res.status(200).json({ reading: null, reason: 'failed' });

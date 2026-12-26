@@ -82,6 +82,10 @@
 .cards button:hover { border-color: var(--teal); }
 .cards button[aria-pressed="true"], .looks button[aria-pressed="true"], .fonts button[aria-pressed="true"] { border-color: var(--teal); box-shadow: 0 0 0 1.5px var(--teal); }
 .cards svg { width: 64px; height: 38px; margin: 4px auto 0; fill: currentColor; }
+.cards .art { width: 100%; height: auto; margin: 0; border-radius: 9px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.item-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; border: 1.5px solid var(--line); border-radius: 14px; }
+.item-edit > :nth-child(n + 3) { grid-column: 1 / -1; }
 .mini { position: relative; display: flex; gap: 6%; height: 92px; padding: 8px; overflow: hidden; border-radius: 9px; background: var(--mini-bg); color: var(--mini-ink); }
 .mini i { display: block; height: 4px; border-radius: 3px; background: currentColor; opacity: 0.75; }
 .mini i:first-child { height: 9px; opacity: 1; }

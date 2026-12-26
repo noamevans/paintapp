@@ -50,9 +50,10 @@ project is; this file covers the rules that aren't obvious from the code.
 ## Event pages
 - `js/event-render.js` runs on the server and in the browser: no DOM, no network. Everything a producer types goes through
   `esc()`, and every design value through `cleanDesign()`, because those end up in CSS.
-- The flyer is always shown whole: never cropped, masked, redrawn or used as a background. The page has one background and no
-  decorations. These and the other look and layout rules are in `DESIGN.md`.
-- Colors on the page come from `colorsFor()`, which keeps text readable on the chosen background. The one exception is a color the
+- By default a page is built in the flyer's style from a kit (`KITS`), using only the flyer's own colors, unchanged. When the flyer itself is
+  shown, it's always whole: never cropped, masked, redrawn or used as a background. The look and movement rules are in `DESIGN.md`.
+- Rooms and stands with `sample: true` are examples and never reach buyers. Producers' keywords go to the flyer reader as data, never as instructions.
+- Colors on the page come from `colorsFor()`, which keeps text readable (by choosing among the flyer's colors when there are any) on the chosen background. The one exception is a color the
   producer picked for a single piece of text (`design.styles`).
 - `bodyHtml(data, { edit: true })` adds the marks the editor needs (`data-section`, `data-style`, `data-text`). Buyers' pages never have them.
 - Buyers' routes (`PUBLIC_RESOURCES` in `api/_lib/event-pages.js`) have no session. A draft answers 404 to everyone outside the business.

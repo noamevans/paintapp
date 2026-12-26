@@ -10,7 +10,7 @@
 
   const flyerZone = setupImageDropzone({ inputId: 'wizardFlyerInput', placeholderId: 'wizardFlyerPlaceholder', previewId: 'wizardFlyerPreview', imgId: 'wizardFlyerImg', removeBtnId: 'wizardFlyerRemove' });
   const logoZone = setupImageDropzone({ inputId: 'wizardLogoInput', placeholderId: 'wizardLogoPlaceholder', previewId: 'wizardLogoPreview', imgId: 'wizardLogoImg', removeBtnId: 'wizardLogoRemove' });
-  $('wizardFlyerRemove').addEventListener('click', () => { flyer = null; });
+  $('wizardFlyerRemove').addEventListener('click', () => { flyer = null; $('wizardFlyerUse').hidden = true; });
   $('wizardLogoRemove').addEventListener('click', () => setLogo(null));
 
   function setLogo(value) {
@@ -23,8 +23,25 @@
     if (!file) return;
     try { await use(file); } catch { input.value = ''; alert('לא ניתן היה לפתוח את התמונה. נסו קובץ JPG או PNG.'); }
   }
-  $('wizardFlyerInput').addEventListener('change', e => chosen(e.target, async file => { flyer = await Flyer.prepare(file); flyerZone.showPreview(flyer.cover); }));
+  $('wizardFlyerInput').addEventListener('change', e => chosen(e.target, async file => { flyer = await Flyer.prepare(file); flyerZone.showPreview(flyer.cover); $('wizardFlyerUse').hidden = false; }));
   $('wizardLogoInput').addEventListener('change', e => chosen(e.target, async file => { setLogo(await Flyer.logo(file)); logoZone.showPreview(logo); }));
+
+  // ---------- Keywords: typed with commas, or added from the suggestions ----------
+  const SUGGESTED = ['טכנו', 'טראנס', 'האוס', 'היפ הופ', 'ג׳אז', 'פסטיבל', 'מסיבה', 'טבע', 'חוף', 'יוקרתי', 'אינטימי', 'פרוע', 'צבעוני', 'מינימליסטי', 'אומנות', 'קולינרי', 'משפחתי', 'צעיר'];
+  const wordsIn = () => EventPage.cleanWords(form.keywords.value.split(/[,\n]/));
+  function showWords() {
+    const words = wordsIn();
+    $('wizardWordsCount').textContent = words.length ? `${words.length} מתוך 10` : '';
+    $('wizardWordChips').innerHTML = SUGGESTED.map(word => `<button type="button" class="word-chip" aria-pressed="${words.includes(word)}"${words.length >= 10 && !words.includes(word) ? ' disabled' : ''}>${word}</button>`).join('');
+  }
+  form.keywords.addEventListener('input', showWords);
+  $('wizardWordChips').addEventListener('click', e => {
+    const word = e.target.closest('button')?.textContent, words = wordsIn();
+    if (!word) return;
+    form.keywords.value = (words.includes(word) ? words.filter(w => w !== word) : [...words, word]).join(', ');
+    showWords();
+    [...$('wizardWordChips').children].find(b => b.textContent === word)?.focus();
+  });
 
   const rounds = setupRoundLines($('wizardRounds'), $('wizardAddRound'));
 
@@ -34,6 +51,8 @@
     reviewForm.reset();
     flyer = reading = null;
     flyerZone.reset();
+    $('wizardFlyerUse').hidden = true;
+    showWords();
     logoZone.reset();
     form.producerName.value = currentBusiness?.name || '';
     setLogo(currentBusiness?.logo_data_url || null);
@@ -49,29 +68,33 @@
 
   function setBusy(on) {
     $('wizardNext').disabled = on;
-    $('wizardNext').textContent = on ? 'קוראים את הפלייר' : 'המשך';
+    $('wizardNext').textContent = on ? (flyer ? 'קוראים את הפלייר' : 'מכינים את האתר') : 'המשך';
     $('wizardReading').hidden = !on;
   }
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const mine = ++run;
-    let note = 'בלי פלייר נעצב דף כללי. תמיד אפשר להוסיף פלייר בעורך הדף.';
+    let note = 'הכנו אתר מוכן עם טקסטים לדוגמה. שנו כאן מה שצריך, ואת העיצוב בוחרים אחר כך בעורך.';
     reading = null;
-    if (flyer) {
+    const words = wordsIn();
+    if (flyer || words.length) {
       setBusy(true);
-      const answer = await Flyer.read(flyer);
+      const answer = await Flyer.read(flyer, words);
       setBusy(false);
       if (mine !== run || !modals.eventWizard.classList.contains('open')) return; // closed meanwhile
       reading = answer.reading;
-      note = reading ? 'מילאנו את מה שמצאנו בפלייר. בדקו במיוחד את התאריך והשעה.' : Flyer.WHY[answer.reason] || Flyer.WHY.failed;
+      if (flyer) note = reading ? 'מילאנו את מה שמצאנו בפלייר. בדקו במיוחד את התאריך והשעה.' : Flyer.WHY[answer.reason] || Flyer.WHY.failed;
+      else if (reading) note = 'כתבנו טקסטים ובחרנו עיצוב לפי מילות המפתח. מלאו את פרטי האירוע.';
     }
     const r = reading || {};
     $('reviewNote').textContent = note;
     reviewForm.reset();
     for (const name of ['title', 'date', 'endDate', 'time', 'endTime', 'location', 'tagline', 'description', 'minAge']) reviewForm.elements[name].value = r[name] || '';
     $('reviewArtists').innerHTML = '';
-    reviewForm.elements.rules.value = await lastRules;
+    // A finished page from the start: texts that fit any event until the producer writes better ones.
+    if ((r.description || '').length < 60) reviewForm.elements.description.value = [r.description, EventPage.blurb(r.title, words)].filter(Boolean).join('\n\n');
+    reviewForm.elements.rules.value = (await lastRules) || EventPage.RULES;
     (r.artists || []).forEach(addArtist);
     await offerLogo(r.logoBox);
     openModal('eventReview');
@@ -106,8 +129,8 @@
     const button = $('reviewSave');
     button.disabled = true;
     try {
-      // Without a reading, the page still wears the flyer's colors.
-      const design = reading?.design || (flyer?.looks[0] ? { ...Flyer.wear({}, flyer.looks[0]), flyer: { ...EventPage.TEMPLATES.stickyRight.flyer, ratio: flyer.ratio } } : { flyer: {}, align: 'center' });
+      // In the flyer's style, or with the flyer itself on the page. Without a reading, the page still wears its colors.
+      const design = Flyer.design(flyer, reading, { showFlyer: !!flyer && form.flyerUse.value === 'show', words: wordsIn() });
       const res = await fetch('/api/event-pages', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -198,6 +221,9 @@
       try { await navigator.clipboard.writeText(url); button.querySelector('span').textContent = 'הועתק'; } catch { prompt('העתיקו את הקישור:', url); }
       return;
     }
+    const examples = shown.page.design.sections.filter(s => s.on && s.sample).map(s => EventPage.SECTIONS[s.key]);
+    if (action === 'publish' && examples.length &&
+      !await askConfirm(`בחלקים האלה עוד יש דוגמאות שלנו: ${examples.join(', ')}. הקונים לא יראו אותם עד שתשנו או תאשרו אותם בעיצוב הדף.`, { title: 'פרסום הדף', okLabel: 'פרסום' })) return;
     if (action === 'publish' && !shown.page.rounds.length &&
       !await askConfirm('עוד אין סבבי כרטיסים, ולכן אי אפשר יהיה להזמין. לפרסם בכל זאת?', { title: 'פרסום הדף', okLabel: 'פרסום' })) return;
     if (action === 'unpublish' && !await askConfirm('מי שיפתח את הקישור לא יראה את הדף ולא יוכל להזמין. כרטיסים שכבר אושרו נשארים תקפים.', { title: 'הורדת הדף מהאוויר', okLabel: 'הורדה', danger: true })) return;

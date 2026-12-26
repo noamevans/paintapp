@@ -27,3 +27,9 @@
 html { --safe: 0px; --safe-end: 0px; }
 /* While writing, a space at the end of a line is really there. */
 [contenteditable] { white-space: pre-wrap; }
+/* The name in a large opening is written as one plain text; its lines take the page's width again afterwards. */
+.hero h1[contenteditable] { font-size: calc(min((99cqw - 2 * var(--edge)) / var(--w), var(--cap)) * var(--own, 1)); }
+.hero h1[contenteditable] :is(.fit, .rise) { display: inline; font-size: inherit; white-space: inherit; }
+/* A strip waits while something on it is pointed at or written. */
+.run:is(:hover, :has([contenteditable])) { animation-play-state: paused; }
+.motif { pointer-events: none; }

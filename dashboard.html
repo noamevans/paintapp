@@ -985,12 +985,21 @@
             <button type="button" class="upload-dropzone-remove" id="wizardFlyerRemove" aria-label="הסרת התמונה" title="הסרת התמונה">✕</button>
           </span>
         </label>
+      <div class="wizard-words">
+        <label for="wizardWords">מילות מפתח לאתר (לא חובה) <span id="wizardWordsCount"></span></label>
+        <input type="text" id="wizardWords" name="keywords" dir="auto" maxlength="320" autocomplete="off" aria-describedby="wizardWordsHint" placeholder="לדוגמה: טכנו, חוף, זריחה, צעיר, פרוע">
+        <p class="form-note" id="wizardWordsHint">5 עד 10 מילים עם פסיקים ביניהן. לפיהן נבחר את הסגנון ונכתוב את הטקסטים. הצבעים יילקחו מהפלייר, אם יש.</p>
+        <div class="word-chips" id="wizardWordChips" role="group" aria-label="הצעות למילים"></div>
+      </div>
+      <label id="wizardFlyerUse" hidden>מה לעשות עם הפלייר?
+        <select name="flyerUse"><option value="style">לבנות אתר בסגנון שלו</option><option value="show">להציג את הפלייר עצמו בדף</option></select>
+      </label>
       <div id="wizardRoundsSection">
         <div class="quote-lines-head"><h4>סבבי כרטיסים</h4></div>
         <div class="round-lines" id="wizardRounds"></div>
         <button type="button" id="wizardAddRound" class="quote-line-add">הוספת סבב</button>
       </div>
-      <p class="form-note" id="wizardReading" role="status" hidden>קוראים את הפלייר. זה לוקח עד חצי דקה.</p>
+      <p class="form-note" id="wizardReading" role="status" hidden>מכינים את האתר. זה לוקח עד חצי דקה.</p>
       <button type="submit" class="btn btn-primary btn-full" id="wizardNext">המשך</button>
     </form>
   </div>

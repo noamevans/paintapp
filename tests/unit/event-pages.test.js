@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { arrange, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
 const { cleanReading } = require('../../api/_lib/flyer-reader');
@@ -20,7 +20,9 @@ describe('event page', () => {
     expect(design.align).toBe('start');
     expect(design.palette.bg).toBe('#1b1230');
     expect(design.palette.accent).toBe('#abcdef');
-    expect(design.sections.map(s => s.key)).toEqual(['lineup', 'about', 'tickets', 'extra', 'location', 'rules']);
+    expect(design.sections.map(s => s.key)).toEqual(['lineup', 'about', 'tickets', 'rooms', 'stands', 'extra', 'location', 'rules']);
+    // A page from before there were rooms and stands doesn't get them by itself.
+    expect(design.sections.filter(s => s.items).map(s => [s.on, s.items])).toEqual([[false, []], [false, []]]);
     expect(design.sections[0].on).toBe(false);
   });
 
@@ -49,7 +51,7 @@ describe('event page', () => {
     }));
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('javascript:');
-    expect(html.match(/<\/script>/g)).toHaveLength(2);
+    expect(html.match(/<\/script>/g)).toHaveLength(3);
   });
 
   const full = over => page({ artists: [{ name: 'A', links: [] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, description: 'Text', extraText: 'Food, bar', location: 'Haifa', rules: 'Rules' }, ...over });
@@ -146,7 +148,7 @@ describe('event page', () => {
     expect(documentHtml(full({ rounds: [rounds[0]] }))).toContain('כרטיס ב־189 ₪');
     // Its words and look can be changed, or it can be taken off.
     const own = documentHtml(full({ rounds, design: { cost: { ticket: '<b>', fee: 7 }, styles: { 'ticket.text': { color: '#ff0000', size: 1.2 } } } }));
-    expect(own).toContain('style="font-weight:400;color:#ff0000;--k:1.2">180 ₪ &lt;b&gt; + 9 ₪ דמי רכישה אונליין</p>');
+    expect(own).toContain('style="font-weight:400;color:#ff0000;--own:1.2;--k:1.2">180 ₪ &lt;b&gt; + 9 ₪ דמי רכישה אונליין</p>');
     expect(lines(documentHtml(full({ rounds, design: { hidden: ['cost'] } })))).toEqual([]);
     const hidden = documentHtml(full({ rounds, design: { hidden: ['prices'] } }));
     expect(lines(hidden)).toEqual([]);
@@ -272,17 +274,79 @@ describe('event page', () => {
   it('draws every layout of every section, with its own spacing and alignment', () => {
     for (const [key, layouts] of Object.entries(LAYOUTS).filter(([key]) => key !== 'added')) {
       for (const layout of Object.keys(layouts)) {
-        expect(documentHtml(full({ design: { flyer: {}, sections: [{ key, layout, align: 'center', space: 40 }] } }))).toMatch(new RegExp(`class="part part-${key} l-${layout} a-center[^>]*--space:40px`));
+        expect(documentHtml(full({ design: { flyer: {}, sections: [{ key, layout, align: 'center', space: 40, items: [{ name: 'Main', note: 'Techno', text: '<b>' }] }] } }))).toMatch(new RegExp(`class="part part-${key} l-${layout} a-center[^>]*--space:40px`));
       }
     }
     const photos = documentHtml(full({ artists: [{ name: 'Dana', photoDataUrl: '/p"x', links: [] }, { name: 'שירי', links: [] }], design: { flyer: {}, sections: [{ key: 'lineup', layout: 'photos', columns: 4, photo: 'square' }] } }));
     for (const part of ['photo-square" style="--columns:4"', 'src="/p&quot;x"', 'class="no-photo" aria-hidden="true">ש<']) expect(photos).toContain(part);
   });
 
+  const FLYER = { main: '#09a5a9', accent: '#fa686a', second: '#fbb7b9', light: '#fdf8f8', dark: '#041619' };
+  it('uses only the flyer\'s own colors in every kit, unchanged, and keeps them readable', () => {
+    const palettes = [FLYER, { main: '#f8e7d8', accent: '#e43a3a', second: '#ecc679', light: '#f8e7d8', dark: '#293258' }, { main: '#808080', accent: '#828282', second: '#7f7f7f', light: '#909090', dark: '#707070' }];
+    for (const colors of palettes) {
+      const own = [...Object.values(colors), '#ffffff', '#000000']; // plain white or black only where none of them can be read
+      const grounds = new Set();
+      for (const key of Object.keys(KITS)) {
+        const design = cleanDesign(wearKit(cleanDesign({ flyer: {}, colors }), key)), c = colorsFor(design);
+        grounds.add(c.bg);
+        for (const color of [c.bg, c.text, c.soft, c.accent, c.go, c.onGo, ...c.tones, ...c.tones.map(tone => inkOf(colors, tone))]) expect(own).toContain(color);
+        for (const color of [c.text, c.soft]) expect(worst(color, c.on)).toBeGreaterThanOrEqual(4.5);
+        for (const [ink, under] of [[c.onGo, c.go], [c.ui.onAccent, c.ui.accent], ...c.tones.map(tone => [inkOf(colors, tone), tone])]) expect(contrast(ink, under)).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(grounds.size).toBeGreaterThanOrEqual(3);
+    }
+    expect(arrange(FLYER, 'dark').bg).toBe('#041619');
+    expect(cleanDesign({ colors: { ...FLYER, dark: 'red;}' } }).colors).toBe(null);
+  });
+
+  it('starts a new page as a finished site, and keeps examples away from buyers', () => {
+    const design = starter({ colors: FLYER, flyer: {} }, { kit: 'trip', stands: [{ name: 'Food', note: '', text: '' }] });
+    expect(design.sections.map(s => s.key)).toEqual(['about', 'lineup', 'rooms', 'tickets', 'stands', 'extra', 'location', 'rules']);
+    expect(design.hidden).toEqual(['flyer']);
+    const at = key => design.sections.find(s => s.key === key);
+    expect([at('rooms').sample, at('stands').sample, at('stands').items[0].name]).toEqual([true, false, 'Food']);
+    const draw = over => documentHtml(full({ design, flyerUrl: '/f', ...over }));
+    expect(draw({ published: true })).not.toContain('id="rooms"');
+    expect(draw({ published: true })).toContain('id="stands"');
+    expect(draw({ published: false })).toContain('id="rooms"');
+    expect(draw()).not.toContain('<div class="flyer">');
+    expect(blurb('Night', ['חוף']).split('\n\n').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('draws every opening, title style and pattern, with the name written once for screen readers', () => {
+    const attack = '<img src=x>';
+    for (const hero of Object.keys(HEROES)) for (const titles of Object.keys(TITLES)) {
+      const html = documentHtml(full({ flyerUrl: null, design: { flyer: {}, hero, titles, motif: 'grid' }, event: { ...page().event, title: `Night ${attack}`, description: 'Text', date: '2027-09-03', endDate: '2027-10-01' } }));
+      expect(html.match(/<h1/g)).toHaveLength(1);
+      expect(html.match(/<h2/g)).toHaveLength(html.match(/<section/g).length);
+      expect(html).not.toContain(attack);
+      if (hero !== 'simple') expect(html).toContain(`hero h-${hero}`);
+    }
+    for (const motif of Object.keys(MOTIFS).filter(m => m !== 'none')) expect(documentHtml(full({ design: { motif } }))).toContain(`class="m-${motif}"`);
+    expect(cleanDesign({ hero: '__proto__', titles: 'x', motif: 'constructor', kit: 'toString' })).toMatchObject({ hero: 'simple', titles: 'plain', motif: 'none', kit: null });
+    // A name keeps the producer's own lines, and otherwise is broken evenly.
+    expect(nameLines('SYCHO')).toEqual([{ text: 'SYCHO', at: 0 }]);
+    expect(nameLines('לילה לבן בנמל').map(l => l.text)).toEqual(['לילה לבן', 'בנמל']);
+    expect(nameLines('A\nlong name').map(l => l.text)).toEqual(['A', 'long name']);
+  });
+
+  it('shows the rules one by one, and gives them to the order form as they were typed', () => {
+    const html = documentHtml(full({ design: { flyer: {}, sections: [{ key: 'rules', layout: 'rows' }] }, event: { ...page().event, rules: '1. ID <b>\n2. No glass' } }));
+    expect(html).toContain('>ID &lt;b&gt;</li>');
+    expect(JSON.parse(/type="application\/json">(.*?)<\/script>/.exec(html)[1]).rules).toBe('1. ID <b>\n2. No glass');
+  });
+
+  it('reads keywords as plain words and picks a kit by them', () => {
+    expect(cleanWords([' טכנו ', 'טכנו', '', 5, 'x'.repeat(99), ...'abcdefghijk'])).toHaveLength(10);
+    expect(cleanDesign({ keywords: 'x' }).keywords).toEqual([]);
+    expect([kitFromWords(['טכנו', 'מחסן']), kitFromWords(['ג׳אז', 'יין']), kitFromWords(['משהו']), kitFromWords([])]).toEqual(['warehouse', 'evening', null, null]);
+  });
+
   it('gives a piece of text its own font, color, weight and size, and leaves the rest alone', () => {
     const design = { font: 'modern', styles: { 'about.title': { font: 'book', color: '#ff0000', bold: false, size: 1.5 }, 'about.text': { bold: true } } };
     const html = documentHtml(full({ design }));
-    expect(html).toContain(`<h2 style="font-family:&#39;Frank Ruhl Libre&#39;,system-ui,sans-serif;font-weight:400;color:#ff0000;--k:1.5">על האירוע`);
+    expect(html).toContain(`<h2 style="font-family:&#39;Frank Ruhl Libre&#39;,system-ui,sans-serif;font-weight:400;color:#ff0000;--own:1.5;--k:1.5">על האירוע`);
     expect(html).toContain('dir="auto" style="font-weight:700">Text');
     expect(html).toContain('<h2 style="font-family:&#39;Rubik&#39;,system-ui,sans-serif;font-weight:800">ליינאפ');
     expect(fontHref(cleanDesign(design))).toContain('Frank+Ruhl+Libre:wght@400;700');
