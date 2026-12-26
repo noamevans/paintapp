@@ -112,8 +112,10 @@ const Flyer = (() => {
     return EventPage.contrast(colors.main, '#ffffff') < 1.6 ? 'gallery' : vivid ? 'liquid' : 'warehouse';
   }
   // A whole new design: the flyer's colors and lettering, or colors that suit the keywords, on one of the page's kits.
-  function design(prepared, reading, { use = 'style', words = [] } = {}) {
-    const colors = prepared?.looks[0]?.colors || null, style = reading?.style || {}, kit = style.kit || kitFor(words, colors), usual = EventPage.KITS[kit];
+  function design(prepared, reading, { use = 'style', words = [], templates = [] } = {}) {
+    const colors = prepared?.looks[0]?.colors || null, style = reading?.style || {}, suits = EventTemplates.fromWords(templates, words);
+    // The reader's choice, else the library's template that answers to the most keywords, else a kit.
+    const kit = templates.find(t => t.id === style.kit) || (EventPage.KITS[style.kit] && style.kit) || (suits.hits ? suits.template : kitFor(words, colors)), usual = EventPage.kitOf(kit);
     const base = { ...(reading?.design || { font: usual.font, namesFont: usual.namesFont, palette: usual.palette }), keywords: words, colors: colors && reading ? named(colors, prepared.swatches, reading.design.palette) : colors };
     const page = EventPage.starter({ ...base, flyer: { ...EventPage.TEMPLATES.stickyRight.flyer, ratio: prepared?.ratio } }, { kit, align: style.align, rooms: reading?.rooms, stands: reading?.stands, showFlyer: use === 'show' && !!prepared });
     // The flyer itself inside the opening of whichever kit was chosen.

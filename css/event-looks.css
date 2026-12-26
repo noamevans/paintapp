@@ -280,7 +280,7 @@ body:not(.has-blend) :is(.hero-tape, .title-tape, .strip:not([style*="--paint"])
 /* A sheet is as wide as the window, and its content as wide as the page. */
 .sheet { position: relative; margin-inline: var(--bleed); padding: 0 calc(50vw - 50% + 10px) calc(var(--space) * var(--dense)); background: var(--bg); }
 .has-scene .page { padding-block: 0; }
-.has-scene .foot { max-width: none; margin-top: 0; padding: 24px max(var(--edge), calc((100% - var(--width)) / 2)) 32px; background: var(--bg); }
+.has-scene .foot { margin-top: 0; }
 .window { position: relative; display: grid; align-items: center; height: calc(clamp(230px, 40svh, 420px) + 1.5 * var(--edge-h, 0px)); margin-inline: var(--bleed); overflow: hidden; }
 .window .again { padding-inline: 0.18em; color: var(--text) !important; font-size: clamp(4.5rem, 15vw, 13rem); line-height: 1.1; -webkit-text-stroke: 0.16em var(--bg) !important; paint-order: stroke fill !important; text-shadow: none !important; }
 /* A gradient chosen for the page runs inside each sheet, and comes back to the first color where the sheet meets the scene. */

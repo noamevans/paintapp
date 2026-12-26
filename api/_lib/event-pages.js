@@ -12,6 +12,7 @@ const { qrDataUrl } = require('./qr');
 const { readFlyer } = require('./flyer-reader');
 const { assist } = require('./page-assistant');
 const { isConfigured } = require('./claude');
+const { library } = require('./templates');
 const { onlineFee } = require('./billing');
 const { cleanDesign, cleanWords, documentHtml, starter, ADDED, KITS } = require('../../js/event-render.js');
 
@@ -363,7 +364,7 @@ async function sendPage(res, business, jobId) {
   const { rows: [row] } = await query(
     `select ${PAGE_SELECT}, ${JOB_SELECT} from event_pages p join jobs j on j.id = p.job_id where p.job_id = $1 and p.business_id = $2`, [jobId, business.id]);
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json({ page: row ? await pageData(row) : null });
+  res.status(200).json({ page: row ? await pageData(row) : null, templates: await library() });
 }
 
 // Counted before asking, so a failed answer counts too: it may still have cost money. false: today's uses are over.
@@ -386,7 +387,7 @@ async function handleAssistant(req, res, business) {
   if (!await countAiUse(business)) { res.status(200).json({ answer: null, reason: 'limit' }); return; }
   const before = (Array.isArray(body.before) ? body.before : []).slice(-6).map(p => text(p, 500)).filter(Boolean);
   try {
-    res.status(200).json({ answer: await assist(prompt, body.page && typeof body.page === 'object' ? body.page : {}, before) });
+    res.status(200).json({ answer: await assist(prompt, body.page && typeof body.page === 'object' ? body.page : {}, before, business.id) });
   } catch (err) {
     console.error('Page editing failed:', err.name, /^Page editing/.test(err.message) ? err.message : '');
     res.status(200).json({ answer: null, reason: 'failed' });
@@ -404,7 +405,7 @@ async function handleFlyer(req, res, business) {
   if (!await countAiUse(business)) { res.status(200).json({ reading: null, reason: 'limit' }); return; }
   const colors = (Array.isArray(swatches) ? swatches : []).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8);
   try {
-    res.status(200).json({ reading: await readFlyer(flyerDataUrl, colors, israelNow().day, words) });
+    res.status(200).json({ reading: await readFlyer(flyerDataUrl, colors, israelNow().day, words, { businessId: business.id, templates: (await library()).slice(0, 24) }) });
   } catch (err) {
     console.error('Flyer reading failed:', err.name, /^Flyer/.test(err.message) ? err.message : '');
     res.status(200).json({ reading: null, reason: 'failed' });
@@ -421,7 +422,7 @@ async function handleTeam(req, res, business) {
     if (req.method === 'GET' && jobId === undefined) {
       if (!canEditBusiness(business)) throw new HttpError(403, 'Not allowed to edit events');
       const { rows } = await query(`select details->>'rules' as rules from event_pages where business_id = $1 and details->>'rules' <> '' order by created_at desc limit 1`, [business.id]);
-      res.status(200).json({ rules: rows[0]?.rules || '' });
+      res.status(200).json({ rules: rows[0]?.rules || '', templates: await library() });
       return;
     }
     if (!isUuid(jobId)) throw new HttpError(404, 'Not found');
@@ -432,4 +433,4 @@ async function handleTeam(req, res, business) {
   });
 }
 
-module.exports = { handlePublic, handleTeam, PUBLIC_RESOURCES, TEAM_RESOURCES, isOver, roundState };
+module.exports = { AI_USES_A_DAY, handlePublic, handleTeam, PUBLIC_RESOURCES, TEAM_RESOURCES, isOver, roundState };

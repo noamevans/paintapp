@@ -13,6 +13,8 @@
   let picked = {}; // what's chosen on the page: { section, style } or { section, button }
   let marked = null; // the words highlighted in it: { key, style, from, to, text }
   let caret = null; // the last place in a text of a few lines where the cursor was: { path, from, to }
+  let templates = []; // the library's, made by the app and rated by the platform (js/event-templates.js)
+  const kitNamed = key => (Object.hasOwn(P.KITS, key) ? key : templates.find(t => t.id === key));
   let looks = []; // backgrounds measured from the flyer
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const hebrew = (data, fallback) => (/[\u0590-\u05FF]/.test(data?.error || '') ? data.error : fallback);
@@ -41,6 +43,8 @@
     if (kind === 'design') return [page.design, rest[0], 'design'];
     if (kind === 'flyer') return [page.design.flyer, rest[0], 'design'];
     if (kind === 'header') return [page.design.header, rest[0], 'design'];
+    if (kind === 'footer') return [page.design.footer, rest[0], 'design'];
+    if (kind === 'footlink') return [page.design.footer.links[rest[0]], rest[1], 'design'];
     if (kind === 'tickets') return [page.design.tickets, rest[0], 'design'];
     if (kind === 'cost') return [page.design.cost, rest[0], 'design'];
     if (kind === 'palette') return [page.design.palette, rest[0], 'design'];
@@ -263,7 +267,7 @@
   function typeTools(target, onBar = false) {
     const style = styleOf(target), base = ownFont(target), c = P.colorsFor(page.design), only = isMarked(target);
     const bold = style.bold ?? P.startsBold(target), depth = style.depth || 0;
-    const inside = sectionOf(target.split('.')[0]), behind = page.design.blocks[target]?.bg || inside?.bg, on = target === 'ticket.text' ? P.stripColors(page.design, 'ticket', c).on : target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
+    const inside = sectionOf(target.split('.')[0]), behind = page.design.blocks[target]?.bg || inside?.bg, on = target === 'ticket.text' ? P.stripColors(page.design, 'ticket', c).on : target === 'brand' ? P.headerOf(page.design, c).on : target.startsWith('footer.') ? P.footerOf(page.design, c).on : behind ? [behind] : c.on;
     const shown = style.color || (target === 'brand' ? P.headerOf(page.design, c).color : P.startColor(page.design, target));
     const weak = style.color && !style.stroke && P.worst(style.color, on) < 3; // a line around the letters separates them from any background
     return `${only && !onBar ? '<p class="hint is-on">העיצוב כאן חל רק על המילים שסימנתם בדף.</p>' : ''}<div class="type-tools">
@@ -439,17 +443,18 @@
   // Everything that can be hidden, by where it is on the page.
   const SHOWN = {
     'למעלה בדף': ['brand', 'menu', 'share', 'topBuy'], 'בפתיחה': ['flyer', 'title', 'tagline', 'when', 'hours', 'place', 'heroBuy'], 'בליינאפ': ['photos', 'names', 'notes', 'times', 'links'],
-    'בכרטיסים': ['prices', 'cost', 'buyBar'], 'בשאר הדף': ['minAge', 'maps', 'phone', 'footer']
+    'בכרטיסים': ['prices', 'cost', 'buyBar'], 'בשאר הדף': ['minAge', 'maps', 'phone'], 'למטה בדף': ['footer', 'footMenu', 'footInfo', 'footRights']
   };
   const PANELS = {
     ai: () => ['עריכה עם AI', group('', `<label class="field">מה לשנות בדף?<textarea data-ask dir="auto" rows="4" maxlength="1500" placeholder="לדוגמה: תעשה את הפתיחה יותר פרועה, ותוסיף חלק על חניה"${asking ? ' disabled' : ''}>${esc(draft)}</textarea></label>
         <button type="button" class="btn btn-primary btn-sm" data-send${asking ? ' disabled' : ''}>${asking ? 'עובדים על זה' : 'שליחה'}</button>
-        ${aiOn && (isSection(aiOn) || aiElement) ? `<p class="hint is-on">הבקשה היא על ${aiElement ? `"${esc(elementName(aiElement))}" ב${esc(aiOn === 'intro' ? 'פתיחה' : aiOn === 'brand' ? 'חלק העליון' : name(aiOn))}` : aiCard ? `הכרטיס "${esc(aiCard.name)}"` : `החלק "${esc(name(aiOn))}"`}. <button type="button" class="link-btn" data-ai-all>על כל הדף</button></p>` : ''}
+        ${aiOn && (isSection(aiOn) || aiElement) ? `<p class="hint is-on">הבקשה היא על ${aiElement ? `"${esc(elementName(aiElement))}" ב${esc(aiOn === 'intro' ? 'פתיחה' : aiOn === 'brand' ? 'חלק העליון' : aiOn === 'foot' ? 'חלק התחתון' : name(aiOn))}` : aiCard ? `הכרטיס "${esc(aiCard.name)}"` : `החלק "${esc(name(aiOn))}"`}. <button type="button" class="link-btn" data-ai-all>על כל הדף</button></p>` : ''}
         <p class="hint">השינויים מופיעים מיד בדף ונשמרים רק כשלוחצים על "שמירה".</p>`)
       + (asks.length ? group('', `<div role="log" aria-label="הבקשות שלכם"><ul class="asks">${asks.map((a, i) => `<li><p class="ask">${esc(a.prompt)}</p><p class="answer${a.bad ? ' is-bad' : ''}">${esc(a.reply)}</p>${a.at && i === 0 && a.at === past.length ? '<button type="button" class="link-btn" data-ai-undo>ביטול השינוי הזה</button>' : ''}</li>`).join('')}</ul></div>`) : '')
       + group('רעיונות', `<div class="chips">${IDEAS.map(idea => `<button type="button" class="tool" data-idea>${idea}</button>`).join('')}</div>`)],
     layout() {
       const { flyer } = page.design, showing = page.flyerUrl && get('show.flyer');
+      const more = templates.length ? group('עוד סגנונות', `<div class="cards is-art">${templates.map(t => `<button type="button" data-kit="${t.id}" ${pressed(page.design.kit === t.id)}>${art(t.hero, page.flyerUrl ? { motif: t.motif, scene: t.scene, shape: t.shape, ground: t.ground, palette: t.palette } : t)}${esc(t.label)}</button>`).join('')}</div>`) : '';
       const kits = group('סגנון האתר', `<div class="cards is-art">${Object.entries(P.KITS).filter(([, kit]) => kit.hero !== 'flyer' || page.flyerUrl).map(([key, kit]) => `<button type="button" data-kit="${key}" ${pressed(page.design.kit === key)}>${art(kit.hero, page.flyerUrl ? { motif: kit.motif, scene: kit.scene, shape: kit.shape, ground: kit.ground, palette: kit.palette } : kit)}${kit.label}</button>`).join('')}</div>
         <p class="hint">סגנון מחליף את הפתיחה, הכותרות והעיצוב של כל החלקים. ${page.flyerUrl ? 'כולם משתמשים רק בצבעים של הפלייר, כל אחד בסידור אחר. הגופנים והטקסטים נשארים.' : 'הטקסטים נשארים.'}</p>`);
       const use = page.flyerUrl ? group('הפלייר עצמו', `<div class="field"><div class="segmented" role="group" aria-label="איפה מופיע הפלייר"><button type="button" data-use="style" ${pressed(!showing && page.design.hero !== 'flyer')}>בלי הפלייר</button><button type="button" data-use="hero" ${pressed(!showing && page.design.hero === 'flyer')}>בתוך הפתיחה</button><button type="button" data-use="show" ${pressed(showing)}>לצד כל הדף</button></div></div>${!showing && page.design.hero === 'flyer' ? segments('flyer.side', P.SIDES, 'צד במחשב') : ''}`)
@@ -461,7 +466,7 @@
         + (page.design.scene !== 'none' && !showing ? '' : group('דוגמה ברקע', `<div class="chips" role="group" aria-label="דוגמה ברקע">${Object.entries(P.MOTIFS).map(([key, label]) => `<button type="button" class="tool" data-set="design.motif" data-value="${key}" ${pressed(page.design.motif === key)}>${label}</button>`).join('')}</div>`)));
       const again = group('עיצוב מחדש', `<label class="field">מילות מפתח, 5 עד 10, עם פסיקים<input data-words value="${esc(page.design.keywords.join(', '))}" dir="auto" maxlength="320" placeholder="טכנו, חוף, זריחה, צעיר, פרוע"></label>
         <button type="button" class="btn btn-ghost btn-sm" data-read>${page.flyerUrl ? 'עיצוב לפי הפלייר והמילים' : 'עיצוב לפי המילים'}</button><p class="hint">הטקסטים והסדר נשארים. אפשר לחזור אחורה עם "ביטול".</p>`);
-      return ['תבנית', inCat('style', kits + again) + inCat('opening', use) + looksOfPage + inCat('opening', showing ? group('איך מציגים את הפלייר', `<div class="cards">${Object.entries(P.TEMPLATES).map(([key, t]) => `<button type="button" data-template="${key}" ${pressed(isTemplate(t))}>${miniPage(t)}${t.label}</button>`).join('')}</div>`)
+      return ['תבנית', inCat('style', kits + more + again) + inCat('opening', use) + looksOfPage + inCat('opening', showing ? group('איך מציגים את הפלייר', `<div class="cards">${Object.entries(P.TEMPLATES).map(([key, t]) => `<button type="button" data-template="${key}" ${pressed(isTemplate(t))}>${miniPage(t)}${t.label}</button>`).join('')}</div>`)
         + group('הפלייר', segments('flyer.place', P.PLACES, 'מיקום')
           + (flyer.place === 'side' ? segments('flyer.side', P.SIDES, 'צד') + toggle('flyer.sticky', 'נשאר במקום בזמן הגלילה') : '')
           + slider('flyer.size', 'גודל', 20, 100, 1, '%')
@@ -477,6 +482,7 @@
           <button type="button" class="icon-btn icon-btn-xs" data-move="-1" data-key="${s.key}" aria-label="${name(s.key)}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button>
           <button type="button" class="icon-btn icon-btn-xs" data-move="1" data-key="${s.key}" aria-label="${name(s.key)}: למטה" title="למטה"${i < list.length - 1 ? '' : ' disabled'}>${ICONS.down}</button>
           <button type="button" class="icon-btn icon-btn-xs" data-toggle="${s.key}" aria-label="${name(s.key)}: ${s.on ? 'הסתרה' : 'הצגה'}" title="${s.on ? 'הסתרה' : 'הצגה'}">${s.on ? ICONS.eye : ICONS.eyeOff}</button></li>`).join('')}</ul>
+        <ul class="parts"><li${page.design.footer.on ? '' : ' class="is-off"'}><button type="button" class="part-open" data-open="foot">למטה בדף: שם, קישורים וזכויות${page.design.footer.on ? '' : ' (מוסתר)'}</button></li></ul>
         <button type="button" class="btn btn-primary btn-sm" data-add="">הוספת חלק</button>`)
         + group('', `<button type="button" class="link-btn" data-titles>${list.some(s => s.title) ? 'הסתרת כל הכותרות' : 'הצגת כל הכותרות'}</button>`)];
     },
@@ -508,6 +514,16 @@
           + toggle('header.line', 'קו דק מתחת') + slider('header.height', 'גובה', 48, 160, 2, '', header.height ?? (stickyTop ? 68 : 84)) + segments('header.place', P.HEADER_PLACES, 'מיקום הלוגו או השם')
           + (page.logoUrl ? slider('header.logo', 'גודל הלוגו', 24, 130, 2, '', header.logo ?? 52) : ''))
         ) + inCat('button', buttonGroup('topBuy', 'show.topBuy'))];
+    },
+    foot() {
+      const { footer } = page.design, look = P.footerOf(page.design), own = footer.bg || footer.color;
+      if (!footer.on) return ['למטה בדף', group('', `<p class="hint">החלק התחתון מוסתר.</p>${toggle('footer.on', 'להציג את החלק התחתון')}`)];
+      return ['למטה בדף', inCat('content', group('', toggle('footer.on', 'להציג את החלק התחתון') + ['footer', 'footMenu', 'footInfo', 'phone', 'footRights'].map(key => toggle(`show.${key}`, P.ELEMENTS[key])).join(''))
+        + group('משפט משלכם', area('footer.text', 'טקסט', 3, 600) + typeTools('footer.text')) + (!page.logoUrl || footer.layout === 'giant' ? group('השם', '<p class="hint">את השם עצמו משנים בהגדרות.</p>' + typeTools('footer.name')) : '')
+        + group('קישורים', footer.links.map((l, i) => `<div class="item-edit" data-row="footlink.${i}">${field(`footlink.${i}.name`, 'מה כתוב', 'dir="auto" maxlength="40" placeholder="אינסטגרם"')}${field(`footlink.${i}.url`, 'כתובת', 'dir="ltr" inputmode="url" maxlength="500" placeholder="instagram.com/..."')}<button type="button" class="link-btn" data-unlink="${i}">הסרת הקישור</button></div>`).join('')
+          + (footer.links.length < P.MAX_LINKS ? '<button type="button" class="btn btn-ghost btn-sm" data-link-more>הוספת קישור</button>' : '')))
+        + inCat('look', group('סידור', segments('footer.layout', P.FOOTERS, 'איך זה מסודר') + slider('footer.space', 'גובה', 12, 160, 4, '', footer.space ?? 44) + toggle('footer.line', 'קו דק מעל'))
+          + group('צבעים', fillPicker('footer.bg', footer.bg, look.fill, 'רקע') + (footer.bg?.includes(',') ? segments('footer.turn', P.TURNS, 'כיוון המעבר') : '') + `<div class="colors">${color('footer.color', 'טקסט', look.color)}</div>${own ? '<button type="button" class="link-btn" data-foot-plain>חזרה לצבע של החלק העליון</button>' : '<p class="hint">כרגע בצבע של החלק העליון, ומשתנה יחד איתו.</p>'}`))];
     },
     intro: () => ['פתיחה', inCat('content', group('שם האירוע', toggle('show.title', 'להציג את שם האירוע') + area('event.title', 'שם האירוע', 2, 120) + typeTools('title') + MARK_HINT)
       + group('שורת משנה', toggle('show.tagline', 'להציג') + area('event.tagline', 'טקסט', 2, 160) + typeTools('tagline')))
@@ -576,7 +592,7 @@
     // Focus stays on the same control when the panel is drawn again around it.
     const f = panel.contains(document.activeElement) ? document.activeElement : null;
     const focus = f && ['data-set', 'data-value', 'data-size', 'data-bsize', 'data-ssize', 'data-by', 'data-list', 'data-blend', 'data-fill', 'data-at', 'data-template', 'data-look', 'data-toggle', 'data-key', 'data-move'].filter(a => f.hasAttribute(a) && !(a === 'data-value' && f.matches('.is-bold, .is-deep'))).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
-    panel.innerHTML = `<div class="panel-head">${inSection || ['intro', 'brand', 'add'].includes(tab) ? `<button type="button" class="icon-btn icon-btn-xs" data-open="sections" aria-label="חזרה לכל החלקים" title="חזרה לכל החלקים">${ICONS.back}</button>` : ''}<h2 id="panelTitle">${esc(title)}</h2><button type="button" class="icon-btn icon-btn-xs panel-close" data-close aria-label="סגירה">${ICONS.close}</button>${inSection || ['sections', 'intro', 'brand', 'ai'].includes(tab) ? jumpList() : ''}</div>${html}`;
+    panel.innerHTML = `<div class="panel-head">${inSection || ['intro', 'brand', 'foot', 'add'].includes(tab) ? `<button type="button" class="icon-btn icon-btn-xs" data-open="sections" aria-label="חזרה לכל החלקים" title="חזרה לכל החלקים">${ICONS.back}</button>` : ''}<h2 id="panelTitle">${esc(title)}</h2><button type="button" class="icon-btn icon-btn-xs panel-close" data-close aria-label="סגירה">${ICONS.close}</button>${inSection || ['sections', 'intro', 'brand', 'ai'].includes(tab) ? jumpList() : ''}</div>${html}`;
     showCats();
     const c = P.colorsFor(page.design);
     panel.style.cssText = `--mini-bg:${P.backgroundCss(page.design)};--mini-ink:${c.text}`;
@@ -585,7 +601,7 @@
     else panel.querySelectorAll('.fonts').forEach(el => { const on = el.querySelector('[aria-pressed="true"]'); if (on) el.scrollTop = on.offsetTop - el.offsetTop - 8; });
     if (focus) panel.querySelector(focus)?.focus({ preventScroll: true });
     shown = tab;
-    const main = inSection || ['intro', 'brand', 'add'].includes(tab) ? 'sections' : tab;
+    const main = inSection || ['intro', 'brand', 'foot', 'add'].includes(tab) ? 'sections' : tab;
     $('editorRail').innerHTML = Object.entries(TABS).map(([key, label]) => `<button type="button" data-open="${key}" ${pressed(key === main && (!narrow.matches || $('editorMain').classList.contains('has-panel')))}>${ICONS[key]}${label}</button>`).join('');
     $('editorTitle').textContent = page.event.title;
     $('editorOpen').href = `/e/${page.slug}`;
@@ -634,7 +650,7 @@
     if (d.use) {
       remember('');
       // Out of the opening, it goes back to the kit's own.
-      const usual = P.KITS[page.design.kit]?.hero;
+      const usual = P.kitOf(kitNamed(page.design.kit))?.hero;
       if (d.use === 'hero') page.design.hero = 'flyer'; else if (page.design.hero === 'flyer') page.design.hero = usual && usual !== 'flyer' ? usual : 'flood';
       page.design.hidden = d.use === 'show' ? page.design.hidden.filter(k => k !== 'flyer') : [...new Set([...page.design.hidden, 'flyer'])];
       touch('design');
@@ -657,7 +673,7 @@
       set(d.set, d.set.endsWith('.align') && d.set.startsWith('section.') ? value || null : value);
       showPanel();
     } else if (d.more !== undefined) pick(picked, { more: true }); // all the tools for what's chosen now
-    else if (d.open) { if (isSection(d.open) || d.open === 'intro' || d.open === 'brand') pick({ section: d.open }, { scroll: true }); else { if (Object.hasOwn(TABS, d.open)) picked = {}; paintPicked(); if (narrow.matches && el.closest('.editor-rail') && tab === d.open && $('editorMain').classList.contains('has-panel')) closePanel(); else open(d.open); } }
+    else if (d.open) { if (isSection(d.open) || ['intro', 'brand', 'foot'].includes(d.open)) pick({ section: d.open }, { scroll: true }); else { if (Object.hasOwn(TABS, d.open)) picked = {}; paintPicked(); if (narrow.matches && el.closest('.editor-rail') && tab === d.open && $('editorMain').classList.contains('has-panel')) closePanel(); else open(d.open); } }
     else if (d.close !== undefined) closePanel();
     else if (d.size) {
       const size = Math.round(Math.min(2, Math.max(0.5, (styleOf(d.size).size || 1) + Number(d.by))) * 10) / 10;
@@ -687,12 +703,20 @@
       later(() => doc()?.scrollingElement.scrollTo({ top: 0, behavior: 'smooth' }));
     } else if (d.kit) {
       remember('');
-      page.design = P.cleanDesign(P.wearKit(page.design, d.kit, { fonts: !page.flyerUrl, palette: !page.flyerUrl, colors: flyerColors() }));
+      page.design = P.cleanDesign(P.wearKit(page.design, kitNamed(d.kit), { fonts: !page.flyerUrl, palette: !page.flyerUrl, colors: flyerColors() }));
       touch('design');
       showPanel();
       later(() => doc()?.scrollingElement.scrollTo({ top: 0, behavior: 'smooth' }));
     } else if (d.colors) { remember(''); page.design.palette = { ...page.design.palette, ...P.KITS[d.colors].palette }; page.design.background = 'solid'; page.design.colors = null; touch('design'); showPanel(); }
     else if (d.approve) { set(`section.${d.approve}.sample`, false); showPanel(); }
+    else if ('linkMore' in d || d.unlink) {
+      remember('');
+      const { links } = page.design.footer;
+      if (d.unlink) links.splice(Number(d.unlink), 1); else links.push({ name: '', url: '' });
+      touch('design');
+      showPanel();
+      if (!d.unlink) panel.querySelector(`[data-set="footlink.${links.length - 1}.name"]`)?.focus();
+    } else if ('footPlain' in d) { remember(''); Object.assign(page.design.footer, { bg: null, color: null }); touch('design'); showPanel(); }
     else if (d.itemAdd) {
       remember('');
       const items = sectionOf(d.itemAdd).items;
@@ -1026,13 +1050,13 @@
     const inside = tab === 'ai' ? aiOn : tab === 'sections' ? '' : tab, now = picked.at ? `card:${picked.at.slice(6, -1)}` : picked.style ? `style:${picked.style}` : picked.button ? `button:${picked.button}` : picked.strip ? `strip:${picked.strip}` : '';
     const option = (value, label, chosen) => `<option value="${esc(value)}"${value === chosen ? ' selected' : ''}>${esc(label)}</option>`;
     const elements = elementsOf(inside);
-    return `<div class="jump"><select data-jump="section" aria-label="בחירת חלק">${option('', tab === 'ai' ? 'כל הדף' : 'בחירת חלק', inside)}${option('brand', 'למעלה בדף', inside)}${option('intro', 'פתיחה', inside)}${page.design.sections.filter(s => s.on).map(s => option(s.key, name(s.key), inside)).join('')}</select>
+    return `<div class="jump"><select data-jump="section" aria-label="בחירת חלק">${option('', tab === 'ai' ? 'כל הדף' : 'בחירת חלק', inside)}${option('brand', 'למעלה בדף', inside)}${option('intro', 'פתיחה', inside)}${page.design.sections.filter(s => s.on).map(s => option(s.key, name(s.key), inside)).join('')}${page.design.footer.on ? option('foot', 'למטה בדף', inside) : ''}</select>
       <select data-jump="element" aria-label="בחירת אלמנט"${elements.size ? '' : ' disabled'}>${option('', inside ? 'כל החלק' : 'בחירת אלמנט', now)}${[...elements].map(([value, label]) => option(value, label, now)).join('')}</select></div>`;
   }
   function jump(el) {
     const both = el.closest('.jump').querySelectorAll('select');
     // Only names that are really there: what's chosen goes on to be drawn in the controls.
-    const section = ['brand', 'intro', ...page.design.sections.map(s => s.key)].find(key => key === both[0].value) || '';
+    const section = ['brand', 'intro', 'foot', ...page.design.sections.map(s => s.key)].find(key => key === both[0].value) || '';
     const chosen = el.dataset.jump === 'element' ? [...elementsOf(section).keys()].find(key => key === both[1].value) || '' : '';
     const cut = chosen.indexOf(':'), kind = chosen.slice(0, cut), value = chosen.slice(cut + 1), inAi = tab === 'ai';
     const next = section ? { section, ...(kind === 'card' ? { at: `[data-${value}]` } : kind ? { [kind]: value } : {}) } : {};
@@ -1052,7 +1076,7 @@
     again?.focus({ preventScroll: true });
   }
 
-  const STYLE_NAMES = { title: 'שם האירוע', tagline: 'שורת משנה', when: 'תאריך', place: 'מקום', brand: 'השם למעלה', 'lineup.text': 'שמות האמנים', 'ticket.text': 'טקסט קטן' };
+  const STYLE_NAMES = { title: 'שם האירוע', tagline: 'שורת משנה', when: 'תאריך', place: 'מקום', brand: 'השם למעלה', 'lineup.text': 'שמות האמנים', 'ticket.text': 'טקסט קטן', 'footer.name': 'שם ההפקה', 'footer.text': 'משפט משלכם' };
   function showBar() {
     const el = page && find(picked);
     bar.hidden = !el || (narrow.matches && $('editorMain').classList.contains('has-panel'));
@@ -1075,7 +1099,8 @@
       html = `<strong>${esc(name(section))}</strong><button type="button" class="tool" data-move="-1" data-key="${section}" aria-label="הזזה למעלה" title="הזזה למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button><button type="button" class="tool" data-move="1" data-key="${section}" aria-label="הזזה למטה" title="הזזה למטה"${i < page.design.sections.length - 1 ? '' : ' disabled'}>${ICONS.down}</button>
         ${s.title ? '' : `<button type="button" class="tool" data-set="section.${section}.title" data-value="true">הצגת הכותרת</button>`}<button type="button" class="tool" data-toggle="${section}" aria-label="הסתרת החלק" title="הסתרת החלק">${ICONS.eyeOff}</button><button type="button" class="tool" data-add="${section}">הוספת חלק מתחת</button>`;
     } else html = section === 'brand'
-      ? `<strong>למעלה בדף</strong><button type="button" class="tool" data-set="design.stickyTop" data-value="${!page.design.stickyTop}" ${pressed(page.design.stickyTop)}>נשאר למעלה</button><button type="button" class="tool" data-set="show.menu" data-value="${!get('show.menu')}" ${pressed(get('show.menu'))}>תפריט</button>` : '<strong>פתיחה</strong>';
+      ? `<strong>למעלה בדף</strong><button type="button" class="tool" data-set="design.stickyTop" data-value="${!page.design.stickyTop}" ${pressed(page.design.stickyTop)}>נשאר למעלה</button><button type="button" class="tool" data-set="show.menu" data-value="${!get('show.menu')}" ${pressed(get('show.menu'))}>תפריט</button>` : section === 'foot'
+      ? `<strong>למטה בדף</strong>${Object.entries(P.FOOTERS).map(([key, label]) => `<button type="button" class="tool" data-set="footer.layout" data-value="${key}" ${pressed(page.design.footer.layout === key)}>${label}</button>`).join('')}` : '<strong>פתיחה</strong>';
     if (section && section !== 'flyer') html += `<button type="button" class="tool is-ai" data-ai-open="${section}" aria-label="עריכה עם AI" title="עריכה עם AI">${ICONS.ai}</button>`;
     if (narrow.matches) html += `<button type="button" class="tool" data-more data-open="${section === 'flyer' ? 'layout' : section}">עוד</button>`;
     // An open color picker belongs to the control under it, so that control mustn't be replaced.
@@ -1095,8 +1120,8 @@
 
   // ---------- Writing on the page ----------
   // Which value a text on the page belongs to: a section's title, an added section's text, or the event's own.
-  const TITLE = /^(title|brand|tagline|extraTitle|heading:|item:)/; // short texts: lines, and no lists
-  const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : text.startsWith('part:') ? `section.${text.slice(5)}.text` : text.startsWith('item:') ? `item.${text.slice(5)}` : text === 'brand' ? 'brand.text' : `event.${text}`);
+  const TITLE = /^(title|brand|tagline|extraTitle|footText|heading:|item:)/; // short texts: lines, and no lists
+  const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : text.startsWith('part:') ? `section.${text.slice(5)}.text` : text.startsWith('item:') ? `item.${text.slice(5)}` : text === 'brand' ? 'brand.text' : text === 'footText' ? 'footer.text' : `event.${text}`);
   let marking = 0, pressing = false;
   panel.addEventListener('pointerdown', () => { pressing = true; });
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { setTimeout(() => { pressing = false; }); });
@@ -1105,7 +1130,7 @@
     writing = null;
     el.removeAttribute('contenteditable');
     draw();
-    if (shown !== 'intro' && shown !== 'brand' && !isSection(shown)) return;
+    if (!['intro', 'brand', 'foot'].includes(shown) && !isSection(shown)) return;
     // Not under a finger or a cursor that is just now pressing something in the panel: that would lose the press.
     setTimeout(() => { if (!pressing && !writing && !panel.contains(document.activeElement)) showPanel(); });
   }
@@ -1210,10 +1235,10 @@
   });
   // The whole page in the flyer's style. Sections keep their order, texts, items and whatever was hidden.
   function redesign(flyer, reading) {
-    const { kit, palette, colors, background, font, namesFont, styles, align } = Flyer.design(flyer, reading, { words: page.design.keywords });
+    const { kit, palette, colors, background, font, namesFont, styles, align } = Flyer.design(flyer, reading, { words: page.design.keywords, templates });
     const old = page.design, keep = { ...old.styles };
     for (const target of ['title', 'lineup.text']) { if (styles[target]) keep[target] = styles[target]; else delete keep[target]; }
-    page.design = P.cleanDesign({ ...P.wearKit(old, kit, { fonts: false, palette: false, colors: null }), palette, colors, background, font, namesFont, align, styles: keep });
+    page.design = P.cleanDesign({ ...P.wearKit(old, kitNamed(kit), { fonts: false, palette: false, colors: null }), palette, colors, background, font, namesFont, align, styles: keep });
   }
   async function readAgain(button) {
     const url = page.flyerUrl;
@@ -1298,6 +1323,7 @@
       return;
     }
     page = data.page;
+    templates = data.templates || [];
     document.title = `עיצוב: ${page.event.title}`;
     $('editorMessage').hidden = true;
     $('editorMain').hidden = false;

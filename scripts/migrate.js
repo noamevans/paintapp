@@ -388,6 +388,48 @@ create table if not exists flyer_reads (
 create index if not exists flyer_reads_idx on flyer_reads(business_id, created_at);
 alter table flyer_reads enable row level security;
 
+-- Every request to the Claude API with its size and price (api/_lib/ai-usage.js). Never what was asked or answered.
+-- cost_micros: millionths of a US dollar. limits: what the API said about its rate limits in that answer.
+create table if not exists ai_calls (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  use text not null,
+  business_id uuid references businesses(id) on delete set null,
+  model text not null,
+  status text not null,
+  http_status integer,
+  input_tokens integer not null default 0,
+  output_tokens integer not null default 0,
+  cost_micros bigint not null default 0,
+  limits jsonb,
+  duration_ms integer not null default 0
+);
+create index if not exists ai_calls_created_idx on ai_calls(created_at);
+alter table ai_calls enable row level security;
+
+-- Single settings of the whole platform, such as the monthly budget for the Claude API.
+create table if not exists app_settings (
+  key text primary key,
+  value jsonb not null default '{}',
+  updated_at timestamptz not null default now()
+);
+alter table app_settings enable row level security;
+
+-- Page templates that the app made (api/_lib/templates.js). Without a rating they wait for the admin; in_library ones are offered to producers.
+create table if not exists page_templates (
+  id uuid primary key default gen_random_uuid(),
+  template jsonb not null,
+  made_by text not null default 'mix',
+  rating smallint check (rating between 1 and 5),
+  parts jsonb not null default '{}',
+  note text not null default '',
+  in_library boolean not null default false,
+  created_at timestamptz not null default now(),
+  rated_at timestamptz
+);
+create index if not exists page_templates_waiting_idx on page_templates(created_at) where rating is null;
+alter table page_templates enable row level security;
+
 -- Customer messaging (api/_lib/messaging). Off for every business until switched on by hand:
 --   update businesses set messaging_enabled = true where id = '...';
 -- No table names a platform: provider ids are generic, and only api/_lib/messaging/adapters

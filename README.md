@@ -25,6 +25,10 @@ published, shared and edited from the event's own page in the app; the design ed
 - `api/_lib/event-pages.js` has the API, `css/event.css` and `css/event-looks.css` the page's style, `js/event-page.js` its ordering form and `js/event-motion.js` its movement.
 - **Reading flyers** uses the Claude API and is off until `ANTHROPIC_API_KEY` is set in Vercel. Without it, the page
   still gets a background and accent color measured from the flyer. `FLYER_MODEL` overrides the model. The editor's AI box uses the same key (`EDITOR_MODEL` overrides its model). Flyers and requests together are limited to 80 a day for each business.
+- **Templates** (`admin.html` → תבניות לאתרים): the app makes page templates, the platform admin rates them, and those with 4 stars or more are offered
+  in the editor. With the Claude key it asks Claude for some of them (`TEMPLATES_MODEL` overrides the model, at most 20 times a day), and without it
+  it crosses the ones that did well. Run `node scripts/migrate.js` once for its tables.
+- **Claude usage** (`admin.html` → Claude API): requests, cost by use, day and business, rate limits, and a monthly budget that stops requests when it's used up.
 - **Orders** wait for approval in the app, and the QR ticket then appears at the buyer's private link. No payment company
   is connected: the place for it is `reserveOrder()` in `api/_lib/ticket-orders.js`.
 - **ID numbers** are encrypted with a key made from `SESSION_SECRET` and deleted 30 days after the event by the nightly
