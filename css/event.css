@@ -160,7 +160,7 @@ h2 { margin-bottom: clamp(20px, 2.6vw, 36px); font-size: calc(clamp(2rem, 4.6vw,
 .l-list .artist-time { grid-column: 3; font-size: 1.25rem; }
 .l-list .artist-links { grid-column: 1 / 4; justify-content: flex-start; }
 /* cards */
-.l-cards .lineup { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; text-align: start; }
+.l-cards .lineup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; text-align: start; }
 .l-cards .lineup li { --name: clamp(1.7rem, 2.6vw, 2.25rem); display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 190px; padding: 20px; border-radius: var(--radius); background: var(--panel); }
 .l-cards .lineup img { width: 100%; height: auto; aspect-ratio: 1; margin-bottom: auto; border-radius: calc(var(--radius) / 2); }
 .l-cards .artist-links { justify-content: flex-start; }
