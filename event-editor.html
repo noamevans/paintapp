@@ -28,33 +28,46 @@
 <main class="editor-main" id="editorMain" hidden>
   <form class="editor-panel contact-form" id="editorForm" novalidate>
     <section>
-      <h2>עיצוב</h2>
-      <fieldset><legend>תבנית</legend><div class="segmented" data-choice="template"></div></fieldset>
-      <div class="art-cuts" id="editorArt">
-        <label>עד איפה הפתיחה מהפלייר <input type="range" name="heroBottom" min="0.08" max="1" step="0.005"></label>
-        <label>מאיפה הנוף בתחתית הפלייר (עד הסוף = בלי) <input type="range" name="sceneTop" min="0.3" max="1" step="0.005"></label>
-        <label class="art-check"><input type="checkbox" name="hasTitle"> שם האירוע כבר כתוב בפתיחה</label>
-      </div>
-      <fieldset><legend>צבעים</legend><div class="segmented" data-choice="theme"></div></fieldset>
-      <fieldset><legend>יישור</legend><div class="segmented" data-choice="align"></div></fieldset>
-      <div class="swatches" id="editorPalette">
-        <label><input type="color" name="bg"> רקע</label>
-        <label><input type="color" name="text"> טקסט</label>
-        <label><input type="color" name="accent"> כפתורים ושמות</label>
-        <label><input type="color" name="accent2"> הדגשות</label>
-      </div>
-      <p class="form-note">אם צבע קשה לקריאה על הרקע, הדף מתאים אותו לבד.</p>
+      <h2>עיצוב מוכן</h2>
+      <p class="form-note">כל לחיצה מרכיבה עיצוב אחר לאותו אירוע: פתיחה, חלקים, רקעים וקווי מעבר. הטקסטים, הצבעים והגופנים נשארים.</p>
+      <div class="button-pair"><button type="button" class="btn btn-primary btn-sm" id="editorShuffle">עיצוב אחר</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="editorUndo" disabled>חזרה לקודם</button></div>
       <button type="button" class="link-btn" id="editorFromFlyer">בנייה מחדש מהפלייר</button>
-      <label>גופן הכותרות <select name="font"></select></label>
-      <label>גופן שמות האמנים <select name="namesFont"></select></label>
-      <fieldset><legend>אפקט לכותרות ולשמות</legend><div class="segmented" data-choice="effect"></div></fieldset>
-      <fieldset><legend>פינות</legend><div class="segmented" data-choice="shape"></div></fieldset>
-      <fieldset><legend>רקע</legend><div class="segmented" data-choice="texture"></div></fieldset>
+    </section>
+    <section>
+      <h2>פתיחת הדף</h2>
+      <div class="choice-grid" data-choice="hero"></div>
+      <fieldset><legend>רקע הפתיחה</legend><div class="tones" data-choice="heroTone"></div></fieldset>
+      <fieldset id="editorFrame"><legend>צורת המסגרת</legend><div class="segmented" data-choice="frame"></div></fieldset>
+      <details class="fold"><summary>מה נלקח מהפלייר</summary><div class="art-cuts" id="editorArt">
+        <label>עד איפה הפתיחה <input type="range" name="heroBottom" min="0.08" max="1" step="0.005"></label>
+        <label>מאיפה הנוף בתחתית (עד הסוף = בלי) <input type="range" name="sceneTop" min="0.3" max="1" step="0.005"></label>
+        <label class="art-check"><input type="checkbox" name="hasTitle"> שם האירוע כבר כתוב בפתיחה</label>
+      </div></details>
     </section>
     <section>
       <h2>חלקי הדף</h2>
+      <label>רווח בין החלקים <input type="range" name="gap" min="24" max="200" step="4"></label>
+      <fieldset><legend>קו המעבר בין רקעים</legend><div class="choice-grid is-small" data-choice="edge"></div></fieldset>
       <ul class="part-list" id="editorSections"></ul>
       <button type="button" class="link-btn" id="editorAllTitles"></button>
+    </section>
+    <section>
+      <h2>צבעים וגופנים</h2>
+      <fieldset><legend>צבעים</legend><div class="segmented" data-choice="theme"></div></fieldset>
+      <div class="swatches" id="editorPalette">
+        <label><input type="color" name="bg"> רקע</label>
+        <label><input type="color" name="text"> טקסט</label>
+        <label><input type="color" name="accent"> צבע ראשי</label>
+        <label><input type="color" name="accent2"> צבע שני</label>
+      </div>
+      <p class="form-note">אם צבע קשה לקריאה על הרקע, הדף מתאים אותו לבד.</p>
+      <label>גופן הכותרות <select name="font"></select></label>
+      <label>גופן שמות האמנים <select name="namesFont"></select></label>
+      <fieldset><legend>יישור</legend><div class="segmented" data-choice="align"></div></fieldset>
+      <fieldset><legend>אפקט לכותרות ולשמות</legend><div class="segmented" data-choice="effect"></div></fieldset>
+      <fieldset><legend>פינות</legend><div class="segmented" data-choice="shape"></div></fieldset>
+      <fieldset><legend>מרקם</legend><div class="segmented" data-choice="texture"></div></fieldset>
     </section>
     <section>
       <h2>מה רואים בדף</h2>

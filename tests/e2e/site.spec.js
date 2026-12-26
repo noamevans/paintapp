@@ -923,7 +923,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.route('**/api/flyer-reader', route => route.fulfill({ json: { reading: {
     title, tagline: 'All night', description: '', date: '2099-09-04', endDate: '2099-09-05', time: '22:00', endTime: '', location: 'Tel Aviv', minAge: 18, slug: 'e2e-night',
     artists: [{ name: 'DJ One', note: 'Label', startTime: '23:00' }], logoBox: null,
-    design: { font: 'groovy', namesFont: 'poster', theme: 'match', template: 'site', texture: 'none', align: 'start', shape: 'soft', effect: 'glow', art: { heroBottom: 0.4, footTop: 0.8, margin: 0.1, hasTitle: false }, palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#8ff5ee' } }
+    design: { font: 'groovy', namesFont: 'poster', theme: 'match', hero: 'split', edge: 'wave', frame: 'arch', texture: 'none', align: 'start', shape: 'soft', effect: 'glow', art: { heroBottom: 0.4, sceneTop: 1, margin: 0.1, hasTitle: false }, palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#8ff5ee' } }
   } } }));
   await page.goto('/dashboard.html');
   await page.locator('.bottom-nav-btn[data-page="jobs"]').click();
@@ -953,6 +953,8 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(buyer.locator('h1')).toHaveText(title);
   await expect(buyer.locator('.artist-note')).toHaveText('Label');
   await expect(buyer.locator('.rules')).toContainText('Bring an ID');
+  // The flyer's artwork, redrawn, opens the page.
+  await expect.poll(() => buyer.locator('.framed img').evaluate(img => img.naturalWidth)).toBeGreaterThan(100);
   expect(await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await severeA11yViolations(buyer, 'event page')).toEqual([]);
 
@@ -992,14 +994,31 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.locator('#editorSections [data-key="tickets"] [data-move="-1"]').click();
   await expect(preview.locator('section').first()).toHaveAttribute('id', 'lineup');
   await expect(preview.locator('section').nth(1)).toHaveAttribute('id', 'tickets');
-  await page.locator('#editorSections [data-key="lineup"] [data-title]').click();
-  await expect(preview.locator('#lineup h2')).toHaveClass('unseen');
-  await expect(preview.locator('#tickets h2')).not.toHaveClass('unseen');
+  const lineup = page.locator('#editorSections [data-key="lineup"]');
+  await lineup.locator('summary').click();
+  await lineup.locator('[data-part="title"]').uncheck();
+  await expect(preview.locator('#lineup h2')).toHaveClass(/unseen/);
+  await expect(preview.locator('#tickets h2')).not.toHaveClass(/unseen/);
+  await lineup.locator('[data-layout="cards"]').click();
+  await lineup.locator('[data-tone="accent"]').click();
+  await expect(preview.locator('#lineup')).toHaveClass(/l-cards.* starts/);
+  const height = () => preview.locator('#lineup').evaluate(el => el.offsetHeight);
+  const before = await height();
+  await lineup.locator('[data-part="space"]').fill('240');
+  await expect.poll(height).toBeGreaterThan(before + 60);
+  // Another design for the same event, and the way back to this one.
+  const look = () => preview.locator('body').getAttribute('class');
+  const mine = await look();
+  await page.locator('#editorShuffle').click();
+  await expect.poll(look).not.toBe(mine);
+  await page.locator('#editorUndo').click();
+  await expect.poll(look).toBe(mine);
+  await expect(preview.locator('#lineup')).toHaveClass(/l-cards/);
   await page.locator('[data-choice="brandName"] [data-value="event"]').click();
   await expect(preview.locator('.brand-name')).toHaveText(title);
   await page.locator('[data-element="when"]').uncheck();
   await expect(preview.locator('.facts')).not.toContainText('מתי');
-  await page.locator('#editorSections [data-key="extra"] input').uncheck();
+  await page.locator('#editorSections [data-key="extra"] [data-part="on"]').uncheck();
   await expect(preview.locator('#extra')).toHaveCount(0);
   expect(await severeA11yViolations(page, 'event editor')).toEqual([]);
   await page.locator('#editorSave').click();
@@ -1007,7 +1026,8 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await buyer.goto(url);
   await expect(buyer.locator('body')).toHaveClass(/is-light a-center/);
   await expect(buyer.locator('main section').nth(1)).toHaveAttribute('id', 'tickets');
-  await expect(buyer.locator('#lineup h2')).toHaveClass('unseen');
+  await expect(buyer.locator('#lineup h2')).toHaveClass(/unseen/);
+  await expect(buyer.locator('#lineup')).toHaveClass(/l-cards/);
   await expect(buyer.locator('.brand-name')).toHaveText(title);
   await expect(buyer.locator('.facts')).not.toContainText('מתי');
   expect(await severeA11yViolations(buyer, 'light event page')).toEqual([]);
@@ -1015,7 +1035,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await buyerContext.close();
 });
 
-test('the artwork is cut out of a flyer: scenery without its sky and text, small objects, exact colors', async ({ page, context, baseURL }) => {
+test('the artwork of a flyer is redrawn: scenery without its sky and text, small objects, exact colors', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
   await page.goto('/dashboard.html');
   const result = await page.evaluate(async () => {
@@ -1030,25 +1050,26 @@ test('the artwork is cut out of a flyer: scenery without its sky and text, small
     box('#000000', 250, 600, 120, 30); // text in the sky
     box('#402020', 0, 800, 600, 100);
     box('#402020', 60, 700, 80, 100);
-    const design = { template: 'site', palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#ffffff' },
-      art: { heroBottom: 0.3, sceneTop: 0.6, footTop: 0.9, pieces: [{ x: 0.08, y: 0.44, width: 0.17, height: 0.12 }, { x: 0.3, y: 0.75, width: 0.4, height: 0.25 }] } };
+    const design = { palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#ffffff' },
+      art: { heroBottom: 0.3, sceneTop: 0.6, pieces: [{ x: 0.08, y: 0.44, width: 0.17, height: 0.12 }, { x: 0.3, y: 0.75, width: 0.4, height: 0.25 }] } };
     const built = await Flyer.build(canvas.toDataURL(), design);
-    const alpha = async (mask, x, y) => {
+    const { hero, main, scene, piece0, piece1 } = EventPage.cleanPrints(built.prints);
+    // The color drawn at a point, or nothing where the drawing is see-through.
+    const at = async (print, x, y) => {
       const img = new Image();
-      img.src = mask;
+      img.src = URL.createObjectURL(new Blob([EventPage.printSvg(print)], { type: 'image/svg+xml' }));
       await img.decode();
       const c = document.createElement('canvas');
       c.width = img.width; c.height = img.height;
       c.getContext('2d').drawImage(img, 0, 0);
-      return c.getContext('2d').getImageData(Math.round(x * img.width), Math.round(y * img.height), 1, 1).data[3];
+      const [r, g, b, a] = c.getContext('2d').getImageData(Math.round(x * img.width), Math.round(y * img.height), 1, 1).data;
+      return a < 128 ? '' : Math.max(Math.abs(r - 0x40), Math.abs(g - 0x20), Math.abs(b - 0x20)) < 12 ? 'brown' : Math.max(Math.abs(r - 0xff), Math.abs(g - 0x80), Math.abs(b - 0x88)) < 12 ? 'pink' : Math.max(Math.abs(r - 0x17), Math.abs(g - 0xa3), Math.abs(b - 0xa8)) < 20 ? 'teal' : `${r},${g},${b}`;
     };
-    const { scene, pieces, seam } = built.art;
-    const noScene = await Flyer.build(canvas.toDataURL(), { ...design, art: { ...design.art, sceneTop: 0.3, pieces: [] } });
     return {
-      bg: built.palette.bg, seam: seam[6], pieces: pieces.length,
-      tower: await alpha(scene, 100 / 600, 230 / 360), sky: await alpha(scene, 0.8, 0.2), words: await alpha(scene, 310 / 600, 75 / 360), ground: await alpha(scene, 0.8, 0.9),
-      disc: await alpha(pieces[0].mask, 0.5, 0.5), around: await alpha(pieces[0].mask, 0.04, 0.04), still: noScene.art.scene.length > 0
+      bg: built.design.palette.bg, shapes: Object.keys(built.design.art.prints), kept: !!piece1, middle: !!main,
+      opening: await at(hero, 0.5, 0.6), tower: await at(scene, 100 / 600, 230 / 360), sky: await at(scene, 0.8, 0.2), words: await at(scene, 310 / 600, 75 / 360), ground: await at(scene, 0.8, 0.9),
+      disc: await at(piece0, 0.5, 0.5), around: await at(piece0, 0.04, 0.04)
     };
   });
-  expect(result).toEqual({ bg: '#0a2f3c', seam: '#17a3a8', pieces: 1, tower: 255, sky: 0, words: 0, ground: 255, disc: 255, around: 0, still: true });
+  expect(result).toEqual({ bg: '#0a2f3c', shapes: ['hero', 'main', 'scene', 'piece0'], kept: false, middle: true, opening: 'teal', tower: 'brown', sky: '', words: '', ground: 'brown', disc: 'pink', around: '' });
 });

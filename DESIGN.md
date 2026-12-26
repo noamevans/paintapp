@@ -1,42 +1,44 @@
 # Event pages: design rules
 
 For the public pages at `/e/<name>` only (`css/event.css`, `js/event-render.js`, `js/flyer.js`). The team app has its own
-system, at the top of `css/dashboard.css`. A page should look like a site someone built for that one event: the flyer
-supplies the art and the colors, these rules supply the discipline.
+system, at the top of `css/dashboard.css`. A page should look like a site someone designed for that one event, not like its
+flyer cropped and stretched: the flyer supplies drawings, colors and lettering, and the layout is the page's own.
 
-Looked at for direction: coachella.com (flat paper background, single cut-out objects, poster line-up), ozorafestival.eu
-(one color on a flat ground, date set in the display face), boomfestival.org (full-width artwork, date and tickets on top).
-
-## Color
-| Token | Role |
-|---|---|
-| `--bg` | The page. **One flat color**, a deep (or, for flyers with dark text, pale) tone that is really in the flyer |
-| `--text`, `--soft` | Reading text 4.6:1 or more; second-level text |
-| `--accent` | Artists' names, the date, buttons. The flyer's strongest color |
-| `--accent2` | Set times and focus rings only |
-| `--shade` | Hard shadow behind lettering |
-| `--ui-*` | Tickets and forms: neutral, the same on every event |
-
-Never: a blurred copy of the flyer, glows or radial gradients behind content, a fade through gray, a third accent.
-All values come from `colorsFor()`, which keeps them readable.
+Looked at for direction: coachella.com (flat paper background, single objects, poster line-up), ozorafestival.eu (one color
+on a flat ground, date set in the display face), boomfestival.org (full-width artwork, date and tickets on top).
 
 ## The flyer's artwork
-- **Opening**: the top of the flyer, full width and sharp. Its last row of colors runs on below it (`--seam`) and ends in
-  `--bg`, so there is no line and no mismatch. Without measured colors it ends in a clean straight edge, never a haze.
-- **Scenery**: what stands on the flyer's bottom edge, cut away from its sky and any text in it, set on `--bg`.
-- **Pieces**: up to four small objects, cut out, on both sides of a section title. Pieces drift slowly; nothing else moves by itself.
-- Cut-outs are masks over the stored flyer, so they are as sharp as the flyer. A cut that fails its checks isn't used.
+- `js/flyer.js` **redraws** parts of the flyer as flat shapes in a few of its own colors, like a screen print. The result is
+  vector, so it is sharp at any size. The flyer's own picture is only ever shown whole (the "poster" opening), never enlarged.
+- Drawings: the opening strip, the central artwork (no text in it), the scenery at the bottom without its sky, and up to
+  four small objects. What can't be cut out well isn't used, and the opening falls back to one that doesn't need it.
+- Only colors and path data are stored (`design.print`); `cleanPrints()` checks them and `printSvg()` builds the SVG.
+
+## What makes each page different
+| Choice | Options |
+|---|---|
+| Opening (`hero`) | artwork across the page, title over framed artwork, split, lettering only, whole flyer |
+| Layout of each section | 2 to 4 per section, in `LAYOUTS` |
+| Background of each section (`TONES`) | page, a shade of it, accent, second accent, inverted |
+| Line between backgrounds (`EDGES`) | straight, wave, slant, peaks, zigzag, steps, drip, arcs |
+| Frame around artwork (`FRAMES`) | card, arch, circle, cut corners |
+| Spacing | one value for the page (24 to 200px), and one for any section |
+
+`arrange(design, seed)` combines these from arrangements checked by eye, so any seed gives a page that holds together. A new
+layout is a class `l-<name>` in `css/event.css` and an entry in `LAYOUTS`; a new arrangement is a row in `ARRANGEMENTS`.
+
+## Color
+- All values come from `colorsFor(design, tone)`, which keeps them readable: text 4.5:1, big lettering 3:1.
+- Backgrounds are flat. Never a blurred flyer, a glow behind content, or a fade. The glow on titles is only ever the producer's own choice.
+- Neighbouring sections of the same tone read as one block: half the spacing between them and no line.
 
 ## Type
-- Display (`--title-font`): title and section titles. Names (`--names-font`): artists and the date. Body: everything read.
-- Scale: 0.875 small print, 1 notes, 1.125 text, 1.375 lead, then fluid: section title 1.9 to 2.75, names 2 to 3.5, date
-  2 to 3.5, title 3 to 6 rem. Lines of text up to 62 characters.
+- Title (`--title-font`): the event and section titles; the event's title fills its line (`--wide`). Names (`--names-font`):
+  artists, the date, short lists. Everything read is in the plain body font, up to 62 characters a line.
 
-## Space and shape
-- Steps of 8px. Between sections 64px on a phone, 112px on a computer. Page 1120px wide, tickets 640px.
-- Corners from the producer's choice (4, 20 or 28px). One soft shadow, on the ticket card only.
+## Tickets and forms
+- Same on every event: neutral system surfaces and the phone's own font. From the event they take the button color, the
+  corners and one of three layouts (rows, cards, stubs).
 
-## Components
-- Top bar over the artwork: logo or name, and one tickets button. Labels such as "when" are for screen readers only.
-- Tickets, order form and ticket: calm system-style surfaces; only the button color and corners belong to the event.
-- One filled button style. Links are underlined in the accent color.
+## Movement
+- Only the small objects drift, slowly, and not when the person asked for less motion.
