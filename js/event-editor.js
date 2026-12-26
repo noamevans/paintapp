@@ -1,346 +1,631 @@
-// The page editor (event-editor.html?event=<id>). Every change is drawn at once by the same code
-// that draws the real page (js/event-render.js); nothing reaches buyers until it's saved.
+// The page editor (event-editor.html?event=<id>), in the way of a site builder: click anything on the page
+// to change it there, or use the tools on the side. Every change is drawn at once by the same code that
+// draws the real page (js/event-render.js); nothing reaches buyers until it's saved.
 (function () {
   const $ = id => document.getElementById(id);
+  const P = EventPage;
   const jobId = new URLSearchParams(location.search).get('event') || '';
-  const form = $('editorForm');
-  const frame = $('editorPreview');
+  const panel = $('editorPanel'), frame = $('editorPreview'), bar = $('editorBar'), stage = $('editorStage');
+  const narrow = matchMedia('(max-width: 859px)');
   let page = null; // what's on the screen now, in the shape js/event-render.js draws
   const changed = {}; // what a save has to send
-
-  const CHOICES = { hero: EventPage.HEROES, heroTone: EventPage.TONES, frame: EventPage.FRAMES, edge: EventPage.EDGES, theme: EventPage.THEMES, align: EventPage.ALIGNS, shape: EventPage.SHAPES, texture: EventPage.TEXTURES, effect: EventPage.EFFECTS, brandName: EventPage.BRANDS };
-  const FIELDS = ['title', 'tagline', 'description', 'contactPhone', 'minAge', 'extraTitle', 'extraText', 'rules'];
+  let tab = 'layout'; // the open tool
+  let picked = {}; // what's chosen on the page: { section, style }
+  let looks = []; // backgrounds measured from the flyer
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const hebrew = (data, fallback) => (/[\u0590-\u05FF]/.test(data?.error || '') ? data.error : fallback);
-
-  // A tiny drawing of each template: x, y, width, height on a 48 by 28 card. A leading ~ is artwork.
-  const SKETCHES = {
-    hero: { print: '~0 0 48 17,28 20 16 3,4 20 10 4', frame: '10 2 28 6,~6 7 36 14,28 23 14 2', split: '26 6 18 6,30 15 14 2,34 19 10 4,~4 3 18 22', type: '6 6 36 9,24 18 18 2,32 22 10 4', poster: '26 6 18 6,30 15 14 2,34 19 10 4,~8 2 12 24' },
-    lineup: { poster: '28 4 16 5,8 4 17 5,32 12 12 5,14 12 15 5,24 20 20 5', tiers: '8 3 36 9,26 15 18 5,8 15 15 5,34 23 10 2,22 23 9 2,10 23 9 2', list: '26 4 18 3,4 9 40 1,30 12 14 3,4 17 40 1,24 20 20 3,4 25 40 1', cards: '~33 4 12 20,~18 4 12 20,~3 4 12 20' },
-    about: { text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', lead: '10 4 34 4,16 10 28 4,18 18 26 2,24 22 20 2', split: '30 5 14 5,4 5 22 2,4 9 22 2,10 13 16 2,4 19 22 2', box: '4 3 40 1,4 24 40 1,4 3 1 22,43 3 1 22,14 9 24 2,14 13 24 2,20 17 18 2' },
-    tickets: { list: '~4 4 40 9,~4 15 40 9,8 7 8 3,8 18 8 3', cards: '~25 4 19 20,~4 4 19 20,28 18 13 3,7 18 13 3', stubs: '~17 4 27 9,~4 4 12 9,~17 15 27 9,~4 15 12 9' },
-    extra: { text: '28 4 16 4,12 12 32 2,12 16 32 2', words: '32 5 12 6,18 5 11 6,4 5 11 6,26 15 18 6,10 15 13 6', split: '30 7 14 5,4 7 22 2,4 11 22 2,10 15 16 2', box: '4 3 40 1,4 24 40 1,4 3 1 22,43 3 1 22,14 9 24 2,14 13 24 2' },
-    location: { text: '28 6 16 4,20 14 24 3,30 20 14 2', split: '30 9 14 5,10 9 16 3,14 15 12 2', box: '4 3 40 1,4 24 40 1,4 3 1 22,43 3 1 22,18 9 20 3,24 15 14 2' },
-    rules: { small: '34 5 10 2,22 11 22 1,22 14 22 1,22 17 22 1,22 20 14 1', columns: '34 5 10 2,26 11 18 1,26 14 18 1,26 17 18 1,4 11 18 1,4 14 18 1,4 17 18 1', fold: '34 9 10 2,28 15 16 2' }
+  const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONS = {
+    layout: icon('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16M15 9h3M15 13h3"/>'), sections: icon('<rect x="4" y="4" width="16" height="4.5" rx="1.5"/><rect x="4" y="11" width="16" height="4.5" rx="1.5"/><path d="M4 20h16"/>'),
+    design: icon('<path d="M12 3.5c4 4.3 6 7.4 6 10.2a6 6 0 0 1-12 0c0-2.8 2-5.9 6-10.2z"/><path d="M12 17a3.2 3.2 0 0 0 3-3"/>'), images: icon('<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="M4 18l5-5 3.5 3.5L16 13l4.5 4.5"/>'),
+    settings: icon('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'), back: icon('<path d="M9 5l7 7-7 7"/>'), close: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
+    up: icon('<path d="M6 14l6-6 6 6"/>'), down: icon('<path d="M6 10l6 6 6-6"/>'), eye: icon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+    eyeOff: icon('<path d="M4 4l16 16M9.5 5.9A9.5 9.5 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6 8a16 16 0 0 0-3.5 4S6 18.5 12 18.5c1.3 0 2.5-.3 3.5-.7"/>'),
+    undo: icon('<path d="M15 6l5 5-5 5M20 11H9a5 5 0 0 0 0 10h2" transform="translate(0 -2)"/>'), redo: icon('<path d="M9 6l-5 5 5 5M4 11h11a5 5 0 0 1 0 10h-2" transform="translate(0 -2)"/>')
   };
-  const sketch = (kind, value) => (SKETCHES[kind]?.[value] ? `<svg viewBox="0 0 48 28" aria-hidden="true">${SKETCHES[kind][value].split(',').map(r => { const [x, y, w, h] = r.replace('~', '').split(' '); return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(1.5, h / 2)}"${r[0] === '~' ? ' opacity=".3"' : ''}/>`; }).join('')}</svg>` : '');
+  const TABS = { layout: 'תבנית', sections: 'חלקים', design: 'עיצוב', images: 'תמונות', settings: 'הגדרות' };
 
   function status(text, bad = false) {
     $('editorStatus').textContent = text;
     $('editorStatus').classList.toggle('is-bad', bad);
   }
-  function mark(...keys) {
-    keys.forEach(key => { changed[key] = true; });
+
+  // ---------- Reading and changing what's on the page ----------
+  // Every control names the one thing it changes: design.width, flyer.size, palette.bg, show.tagline,
+  // section.lineup.title, style.about.title:font, event.rules, page.slug, artist.2.name.
+  const sectionOf = key => page.design.sections.find(s => s.key === key);
+  function where(path) {
+    const [kind, ...rest] = path.split('.');
+    if (kind === 'design') return [page.design, rest[0], 'design'];
+    if (kind === 'flyer') return [page.design.flyer, rest[0], 'design'];
+    if (kind === 'palette') return [page.design.palette, rest[0], 'design'];
+    if (kind === 'section') return [sectionOf(rest[0]), rest[1], 'design'];
+    if (kind === 'event') return [page.event, rest[0], rest[0] === 'title' || rest[0] === 'description' ? rest[0] : 'details'];
+    if (kind === 'artist') return [page.artists[rest[0]], rest[1], 'artists'];
+    return [page, rest[0], rest[0]];
+  }
+  function get(path) {
+    if (path.startsWith('show.')) return !page.design.hidden.includes(path.slice(5));
+    if (path.startsWith('style.')) { const [target, key] = path.slice(6).split(':'); return page.design.styles[target]?.[key]; }
+    const [holder, key] = where(path);
+    return holder?.[key];
+  }
+  function set(path, value, { redraw = true } = {}) {
+    remember(path);
+    let what = 'design';
+    if (path.startsWith('show.')) {
+      const key = path.slice(5);
+      page.design.hidden = value ? page.design.hidden.filter(k => k !== key) : [...new Set([...page.design.hidden, key])];
+    } else if (path.startsWith('style.')) {
+      const [target, key] = path.slice(6).split(':');
+      const style = { ...page.design.styles[target] };
+      if (value === undefined || value === '') delete style[key]; else style[key] = value;
+      page.design.styles[target] = style;
+    } else {
+      const [holder, key, part] = where(path);
+      holder[key] = value;
+      what = part;
+      // One spacing for the whole page again: a section's own is given up.
+      if (path === 'design.gap') page.design.sections.forEach(s => { s.space = null; });
+    }
+    touch(what, redraw);
+  }
+  function touch(what, redraw = true) {
+    [].concat(what).forEach(key => { changed[key] = true; });
     $('editorSave').disabled = false;
     status('יש שינויים שלא נשמרו');
-    draw();
+    if (redraw) draw();
   }
 
-  const paintTones = () => document.querySelectorAll('.tones button').forEach(b => { b.style.cssText = swatch(b.dataset.tone || b.dataset.value); });
-  // Brings the part being changed into view.
-  const show = key => setTimeout(() => frame.contentDocument?.getElementById(key)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+  // ---------- Undo ----------
+  // Pictures are kept as they are and the rest as text, so a long history stays small.
+  const past = [], future = [];
+  let lastPath = '', lastAt = 0;
+  const snapshot = () => ({
+    text: JSON.stringify([page.design, page.event, page.producerName, page.slug]), flyerUrl: page.flyerUrl, cover: page.cover, logoUrl: page.logoUrl, artists: page.artists.map(a => ({ ...a })), looks
+  });
+  // Called before a change. Moving one slider or typing in one field is a single step.
+  function remember(path) {
+    const now = Date.now();
+    const same = path && path === lastPath && now - lastAt < 1200;
+    lastPath = path; lastAt = now;
+    if (same) return;
+    past.push(snapshot());
+    if (past.length > 80) past.shift();
+    future.length = 0;
+    showHistory();
+  }
+  function showHistory() { $('editorUndo').disabled = !past.length; $('editorRedo').disabled = !future.length; }
+  function travel(from, to) {
+    if (!from.length) return;
+    to.push(snapshot());
+    const s = from.pop(), before = page;
+    const [design, event, producerName, slug] = JSON.parse(s.text);
+    page = { ...page, design, event, producerName, slug, flyerUrl: s.flyerUrl, cover: s.cover, logoUrl: s.logoUrl, artists: s.artists };
+    looks = s.looks;
+    lastPath = '';
+    showHistory();
+    touch(['design', 'title', 'description', 'details', 'producerName', 'slug', 'artists', ...(before.flyerUrl === page.flyerUrl ? [] : ['flyer']), ...(before.logoUrl === page.logoUrl ? [] : ['logo'])]);
+    showPanel();
+  }
+  const undo = () => travel(past, future), redo = () => travel(future, past);
+  $('editorUndo').innerHTML = ICONS.undo;
+  $('editorRedo').innerHTML = ICONS.redo;
+  document.querySelector('.editor-back').innerHTML = ICONS.back;
+  $('editorUndo').addEventListener('click', undo);
+  $('editorRedo').addEventListener('click', redo);
+  function shortcuts(e) {
+    if (e.key === 'Escape' && !e.target.closest?.('dialog')) { writing?.blur(); pick({}); return; }
+    if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyZ' || writing || e.target.closest?.('input:not([type="range"], [type="checkbox"], [type="color"]), textarea')) return;
+    e.preventDefault();
+    (e.shiftKey ? redo : undo)();
+  }
+  document.addEventListener('keydown', shortcuts);
 
-  // The first drawing fills the frame; later ones swap only the body, so the page keeps its place.
-  let drawn = false, waiting = false;
+  // ---------- Controls ----------
+  const pressed = on => `aria-pressed="${!!on}"`;
+  const toggle = (path, label) => `<label class="switch"><span>${label}</span><input type="checkbox" role="switch" data-set="${path}"${get(path) ? ' checked' : ''}></label>`;
+  const segments = (path, options, label) => `<div class="field"><span>${label}</span><div class="segmented" role="group" aria-label="${label}">${Object.entries(options).map(([value, name]) =>
+    `<button type="button" data-set="${path}" data-value="${value}" ${pressed((get(path) ?? '') === value)}>${name}</button>`).join('')}</div></div>`;
+  const slider = (path, label, min, max, step, unit, value = get(path)) => `<label class="field"><span>${label} <output>${value}${unit}</output></span><input type="range" data-set="${path}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+  const field = (path, label, attrs = '') => `<label class="field">${label}<input data-set="${path}" value="${esc(get(path))}" ${attrs}></label>`;
+  const area = (path, label, rows, max) => `<label class="field">${label}<textarea data-set="${path}" dir="auto" rows="${rows}" maxlength="${max}">${esc(get(path))}</textarea></label>`;
+  const color = (path, label, value = get(path)) => `<label><input type="color" data-set="${path}" value="${value}"> ${label}</label>`;
+  const group = (title, html) => `<section class="group">${title ? `<h3>${title}</h3>` : ''}${html}</section>`;
+
+  // The font a piece of lettering has when none was chosen for it.
+  const ownFont = target => ({ title: page.design.font, names: page.design.namesFont })[P.STYLES[target]];
+  function typeTools(target) {
+    const style = page.design.styles[target] || {}, base = ownFont(target), c = P.colorsFor(page.design);
+    const bold = style.bold ?? P.startsBold(target), size = style.size || 1;
+    const shown = style.color || (P.STYLES[target] === 'names' ? c.accent : c.text);
+    const weak = style.color && P.worst(style.color, c.on) < 3;
+    return `<div class="type-tools">
+      <select data-set="style.${target}:font" aria-label="גופן"><option value="">${base ? `${P.FONTS[base].label} (כמו בדף)` : 'גופן רגיל'}</option>${Object.entries(P.FONTS).map(([key, f]) => `<option value="${key}"${style.font === key ? ' selected' : ''}>${f.label}</option>`).join('')}</select>
+      <button type="button" class="tool is-bold" data-set="style.${target}:bold" data-value="${!bold}" ${pressed(bold)} aria-label="מודגש" title="מודגש">B</button>
+      <input type="color" data-set="style.${target}:color" value="${shown}" aria-label="צבע" title="צבע">
+      <div class="stepper" role="group" aria-label="גודל"><button type="button" class="tool" data-size="${target}" data-by="-0.1" aria-label="הקטנה" title="הקטנה"${size <= 0.5 ? ' disabled' : ''}>א−</button><button type="button" class="tool" data-size="${target}" data-by="0.1" aria-label="הגדלה" title="הגדלה"${size >= 2 ? ' disabled' : ''}>א+</button></div>
+      ${Object.keys(style).length ? `<button type="button" class="link-btn" data-plain="${target}">חזרה לעיצוב של הדף</button>` : ''}
+      ${weak ? '<p class="hint is-bad">קשה לקרוא את הצבע הזה על הרקע</p>' : ''}</div>`;
+  }
+
+  // Tiny drawings of the sections' templates: x, y, width, height on a 48 by 28 card. A leading ~ is lighter.
+  const SKETCHES = {
+    lineup: { photos: '~34 3 10 10,~19 3 10 10,~4 3 10 10,34 15 10 2,19 15 10 2,4 15 10 2,~34 20 10 6,~19 20 10 6,~4 20 10 6', poster: '28 4 16 5,8 4 17 5,32 12 12 5,14 12 15 5,24 20 20 5', tiers: '8 3 36 9,26 15 18 5,8 15 15 5,34 23 10 2,22 23 9 2,10 23 9 2', list: '26 4 18 3,4 9 40 1,30 12 14 3,4 17 40 1,24 20 20 3,4 25 40 1' },
+    about: { text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', split: '30 5 14 5,4 5 22 2,4 9 22 2,10 13 16 2,4 19 22 2' },
+    tickets: { list: '~4 4 40 9,~4 15 40 9,8 7 8 3,8 18 8 3', cards: '~25 4 19 20,~4 4 19 20,28 18 13 3,7 18 13 3' },
+    extra: { text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', split: '30 7 14 5,4 7 22 2,4 11 22 2,10 15 16 2', words: '32 5 12 6,18 5 11 6,4 5 11 6,26 15 18 6,10 15 13 6' },
+    location: { text: '28 6 16 4,20 14 24 3,30 20 14 2', split: '30 9 14 5,10 9 16 3,14 15 12 2' },
+    rules: { small: '34 5 10 2,22 11 22 1,22 14 22 1,22 17 22 1,22 20 14 1', fold: '34 9 10 2,28 15 16 2' }
+  };
+  const sketch = (key, value) => `<svg viewBox="0 0 48 28" aria-hidden="true">${SKETCHES[key][value].split(',').map(r => { const [x, y, w, h] = r.replace('~', '').split(' '); return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(1.5, h / 2)}"${r[0] === '~' ? ' opacity=".35"' : ''}/>`; }).join('')}</svg>`;
+
+  // ---------- The panels ----------
+  const isTemplate = t => Object.entries(t.flyer).every(([key, value]) => (key === 'side' && t.flyer.place !== 'side') || page.design.flyer[key] === value) && page.design.width === t.width;
+  function miniPage(t) {
+    const pic = `<div class="pic">${page.flyerUrl ? `<img src="${esc(page.flyerUrl)}" alt="">` : '<b></b>'}</div>`;
+    const lines = n => `<div>${'<i></i>'.repeat(n)}</div>`;
+    const { place, side } = t.flyer;
+    return `<span class="mini${place === 'side' ? '' : ' is-column'}${t.width <= 600 ? ' is-wide' : ''}">${place === 'below' ? lines(2) + pic : place === 'top' ? pic + lines(3) : side === 'start' ? pic + lines(t.flyer.sticky ? 8 : 3) : lines(t.flyer.sticky ? 8 : 3) + pic}</span>`;
+  }
+  const PANELS = {
+    layout() {
+      const { flyer } = page.design;
+      return ['תבנית', (page.flyerUrl ? group('איך מציגים את הפלייר', `<div class="cards">${Object.entries(P.TEMPLATES).map(([key, t]) => `<button type="button" data-template="${key}" ${pressed(isTemplate(t))}>${miniPage(t)}${t.label}</button>`).join('')}</div>`)
+        + group('הפלייר', segments('flyer.place', P.PLACES, 'מיקום')
+          + (flyer.place === 'side' ? segments('flyer.side', P.SIDES, 'צד') + toggle('flyer.sticky', 'נשאר במקום בזמן הגלילה') : '')
+          + slider('flyer.size', 'גודל', 20, 100, 1, '%')
+          + (flyer.place === 'side' ? '<p class="hint">בטלפון אין מקום לשניהם, ולכן הפלייר מופיע שלם למעלה והשאר אחריו.</p>' : ''))
+        : group('', '<p class="hint">אחרי שמוסיפים פלייר אפשר לבחור כאן איך להציג אותו.</p><button type="button" class="btn btn-primary btn-sm" data-image="flyer">הוספת פלייר</button>'))
+        + group('כל הדף', segments('design.align', P.ALIGNS, 'יישור הטקסט') + slider('design.gap', 'רווח בין החלקים', 16, 200, 4, '') + slider('design.width', 'רוחב הדף', 520, 1320, 20, ''))];
+    },
+    sections() {
+      const list = page.design.sections;
+      return ['חלקים', group('', `<p class="hint">לוחצים על חלק כדי לערוך אותו. גוררים או משתמשים בחצים כדי לשנות סדר.</p>
+        <ul class="parts"><li><button type="button" class="part-open" data-open="intro">פתיחה: שם, תאריך ומקום</button></li></ul>
+        <ul class="parts" id="partList">${list.map((s, i) => `<li data-key="${s.key}" draggable="true"${s.on ? '' : ' class="is-off"'}><button type="button" class="part-open" data-open="${s.key}">${name(s.key)}${s.on ? '' : ' (מוסתר)'}</button>
+          <button type="button" class="icon-btn icon-btn-xs" data-move="-1" data-key="${s.key}" aria-label="${name(s.key)}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button>
+          <button type="button" class="icon-btn icon-btn-xs" data-move="1" data-key="${s.key}" aria-label="${name(s.key)}: למטה" title="למטה"${i < list.length - 1 ? '' : ' disabled'}>${ICONS.down}</button>
+          ${s.key === 'rules' ? '' : `<button type="button" class="icon-btn icon-btn-xs" data-toggle="${s.key}" aria-label="${name(s.key)}: ${s.on ? 'הסתרה' : 'הצגה'}" title="${s.on ? 'הסתרה' : 'הצגה'}">${s.on ? ICONS.eye : ICONS.eyeOff}</button>`}</li>`).join('')}</ul>
+        <p class="hint">התקנון תמיד מוצג, כי הקונים מאשרים אותו.</p>`)
+        + group('', `<button type="button" class="link-btn" data-titles>${list.some(s => s.title) ? 'הסתרת כל הכותרות' : 'הצגת כל הכותרות'}</button>`)];
+    },
+    design() {
+      const d = page.design, gradient = d.background !== 'solid';
+      return ['עיצוב', group('רקע לכל הדף', `${looks.length ? `<div class="looks" role="group" aria-label="רקעים שמתאימים לפלייר">${looks.map((look, i) => { const w = Flyer.wear(d, look), c = P.colorsFor(P.cleanDesign(w)); return `<button type="button" data-look="${i}" ${pressed(d.background === look.background && d.palette.bg === look.bg && (d.background === 'solid' || d.palette.bg2 === look.bg2))} aria-label="רקע ${i + 1} מהפלייר" style="background:${P.backgroundCss(P.cleanDesign(w))};color:${c.accent}">אב</button>`; }).join('')}</div><p class="hint">רקעים שהתאמנו לצבעי הפלייר</p>` : ''}
+        ${segments('design.background', P.BACKGROUNDS, 'צבע אחד, או מעבר בין שניים')}
+        <div class="colors">${color('palette.bg', gradient ? 'צבע ראשון' : 'צבע הרקע')}${gradient ? color('palette.bg2', 'צבע שני') : ''}</div>`)
+        + group('צבעים', `<div class="colors">${color('palette.text', 'טקסט')}${color('palette.accent', 'הדגשה')}</div><p class="hint">צבע ההדגשה הוא של שמות האמנים, התאריך והכפתורים. אם צבע קשה לקריאה על הרקע, הדף מתאים אותו מעט.</p>`)
+        + group('גופן הכותרות', fontCards('font')) + group('גופן האמנים והתאריך', fontCards('namesFont'))
+        + group('', segments('design.shape', P.SHAPES, 'פינות'))];
+    },
+    images: () => ['תמונות', group('פלייר', picture('flyer', page.flyerUrl) + (page.flyerUrl ? '<button type="button" class="link-btn" data-read>קריאת הצבעים והגופנים מהפלייר מחדש</button>' : '')) + group('לוגו', picture('logo', page.logoUrl))
+      + group('תמונות של אמנים', '<p class="hint">מוסיפים ומחליפים אותן בתוך הליינאפ.</p><button type="button" class="btn btn-ghost btn-sm" data-open="lineup">לליינאפ</button>')],
+    settings: () => ['הגדרות', group('כתובת הדף', field('page.slug', 'השם שבקישור', 'dir="ltr" maxlength="60" autocapitalize="none" spellcheck="false"') + '<p class="hint">אותיות באנגלית קטנות, ספרות ומקפים. אחרי שינוי, קישורים ששלחתם קודם יפסיקו לעבוד, גם קישורים לכרטיסים.</p>')
+      + group('פרטים', field('page.producerName', 'שם ההפקה', 'dir="auto" maxlength="100"') + field('event.contactPhone', 'טלפון לשאלות (לא חובה)', 'type="tel" dir="ltr" maxlength="30"') + field('event.minAge', 'גיל מינימלי', 'type="number" min="0" max="99" placeholder="ללא הגבלה"'))
+      + group('מה רואים בדף', Object.entries(P.ELEMENTS).map(([key, label]) => toggle(`show.${key}`, label)).join('') + '<p class="hint">מחיר, גיל מינימלי ותקנון תמיד מוצגים, כי הקונים צריכים לראות אותם.</p>')],
+    brand: () => ['למעלה בדף', group('', toggle('show.brand', 'לוגו או שם') + toggle('show.topBuy', 'כפתור כרטיסים')) + (page.logoUrl ? '' : group('', segments('design.brandName', P.BRANDS, 'אין לוגו. מה יופיע?'))) + group('לוגו', picture('logo', page.logoUrl))],
+    intro: () => ['פתיחה', group('שם האירוע', toggle('show.title', 'להציג את שם האירוע') + field('event.title', 'שם האירוע', 'dir="auto" maxlength="120"') + typeTools('title'))
+      + group('שורת משנה', toggle('show.tagline', 'להציג') + field('event.tagline', 'טקסט', 'dir="auto" maxlength="160"') + typeTools('tagline'))
+      + group('תאריך ושעה', toggle('show.when', 'להציג') + typeTools('when')) + group('מקום', toggle('show.place', 'להציג') + typeTools('place') + '<p class="hint">תאריך, שעה ומקום משנים במסך ניהול האירוע.</p>')
+      + group('', toggle('show.heroBuy', 'כפתור לכרטיסים'))]
+  };
+  const name = key => (key === 'extra' && page.event.extraTitle) || P.SECTIONS[key];
+  const fontCards = key => `<div class="fonts" role="group">${Object.entries(P.FONTS).map(([value, f]) => `<button type="button" data-set="design.${key}" data-value="${value}" ${pressed(page.design[key] === value)}><b style="font-family:${[f.latin, f.title].filter(Boolean).map(n => `'${n}'`).join(',')}">לילה Night</b><span>${f.label}</span></button>`).join('')}</div>`;
+  const picture = (kind, url) => `<div class="picture">${url ? `<img src="${esc(url)}" alt="${kind === 'logo' ? 'הלוגו' : 'הפלייר'}">` : ''}<div class="button-pair"><button type="button" class="btn btn-ghost btn-sm" data-image="${kind}">${url ? 'החלפה' : 'הוספה'}</button>${url ? `<button type="button" class="link-btn" data-remove="${kind}">הסרה</button>` : ''}</div></div>`;
+
+  function sectionPanel(key) {
+    const s = sectionOf(key);
+    const heading = key === 'extra' ? 'event.extraTitle' : `section.${key}.heading`;
+    // Whether the title shows comes first, and with it everything about how the title looks.
+    let html = group('כותרת', toggle(`section.${key}.title`, 'להציג את הכותרת') + (s.title ? field(heading, 'טקסט הכותרת', `dir="auto" maxlength="80" placeholder="${P.HEADINGS[key]}"`) + typeTools(`${key}.title`) : ''));
+    html += group('תבנית', `<div class="cards" role="group" aria-label="תבנית">${Object.entries(P.LAYOUTS[key]).map(([value, label]) => `<button type="button" data-set="section.${key}.layout" data-value="${value}" ${pressed(s.layout === value)}>${sketch(key, value)}${label}</button>`).join('')}</div>
+      ${key === 'lineup' && s.layout === 'photos' ? slider('section.lineup.columns', 'אמנים בשורה', 2, 6, 1, '') + segments('section.lineup.photo', P.PHOTOS, 'צורת התמונה') : ''}`);
+    if (key === 'lineup') html += group('שמות האמנים', typeTools('lineup.text')) + group('אמנים', `${page.artists.map(artistRow).join('')}<button type="button" class="btn btn-ghost btn-sm" data-artist-add>הוספת אמן</button>`)
+      + group('', toggle('show.notes', 'שורה מתחת לשם') + toggle('show.times', 'שעות הופעה') + toggle('show.links', 'קישורים'));
+    if (key === 'about') html += group('טקסט', area('event.description', 'על האירוע', 8, 4000) + typeTools('about.text'));
+    if (key === 'extra') html += group('טקסט', area('event.extraText', 'דוכנים, אוכל, חניה או כל דבר אחר', 6, 4000) + typeTools('extra.text') + (s.layout === 'words' ? '<p class="hint">במילים גדולות מפרידים בין הפריטים בפסיק.</p>' : ''));
+    if (key === 'rules') html += group('טקסט', area('event.rules', 'תקנון', 12, 12000) + typeTools('rules.text'));
+    if (key === 'location') html += group('כתובת', `${typeTools('location.text')}<p class="hint">את הכתובת משנים במסך ניהול האירוע.</p>`);
+    if (key === 'tickets') html += group('', '<p class="hint">הכרטיסים וטופס ההזמנה נראים אותו דבר בכל האירועים. מהעיצוב הם מקבלים את צבע הכפתור ואת הפינות. סבבים ומחירים משנים במסך ניהול האירוע.</p>');
+    html += group('מיקום ורווח', segments(`section.${key}.align`, { '': 'כמו בדף', ...P.ALIGNS }, 'יישור') + slider(`section.${key}.space`, 'רווח מעל החלק', 0, 240, 4, '', s.space ?? page.design.gap));
+    if (key !== 'rules') html += group('', `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${key}">${s.on ? 'הסתרת החלק מהדף' : 'הצגת החלק בדף'}</button>`);
+    return [name(key), html];
+  }
+  const artistRow = (a, i, all) => `<div class="artist-edit" data-row="${i}">
+    <button type="button" class="artist-face" data-image="artist" data-index="${i}" aria-label="תמונה של ${esc(a.name || 'האמן')}">${a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : 'הוספת תמונה'}</button>
+    <input data-set="artist.${i}.name" value="${esc(a.name)}" dir="auto" maxlength="100" placeholder="שם האמן" aria-label="שם האמן">
+    <div class="artist-buttons"><button type="button" class="icon-btn icon-btn-xs" data-artist-up="${i}" aria-label="${esc(a.name)}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button><button type="button" class="icon-btn icon-btn-xs" data-artist-remove="${i}" aria-label="${esc(a.name)}: הסרה" title="הסרה">${ICONS.close}</button></div>
+    <div class="pair"><input data-set="artist.${i}.note" value="${esc(a.note)}" dir="auto" maxlength="120" placeholder="שורה מתחת לשם" aria-label="שורה מתחת לשם"><input type="time" data-set="artist.${i}.startTime" value="${esc(a.startTime)}" aria-label="שעת הופעה"></div></div>`;
+
+  let shown = '';
+  function showPanel() {
+    const inSection = Object.hasOwn(P.SECTIONS, tab);
+    const [title, html] = inSection ? sectionPanel(tab) : PANELS[tab]();
+    const at = shown === tab ? panel.scrollTop : 0, fonts = [...panel.querySelectorAll('.fonts')].map(el => el.scrollTop);
+    // Focus stays on the same control when the panel is drawn again around it.
+    const f = panel.contains(document.activeElement) ? document.activeElement : null;
+    const focus = f && ['data-set', 'data-value', 'data-size', 'data-by', 'data-template', 'data-look', 'data-toggle', 'data-key', 'data-move'].filter(a => f.hasAttribute(a) && !(a === 'data-value' && f.classList.contains('is-bold'))).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
+    panel.innerHTML = `<div class="panel-head">${inSection || tab === 'intro' || tab === 'brand' ? `<button type="button" class="icon-btn icon-btn-xs" data-open="sections" aria-label="חזרה לכל החלקים" title="חזרה לכל החלקים">${ICONS.back}</button>` : ''}<h2 id="panelTitle">${esc(title)}</h2><button type="button" class="icon-btn icon-btn-xs panel-close" data-close aria-label="סגירה">${ICONS.close}</button></div>${html}`;
+    const c = P.colorsFor(page.design);
+    panel.style.cssText = `--mini-bg:${P.backgroundCss(page.design)};--mini-ink:${c.text}`;
+    panel.scrollTop = at;
+    if (shown === tab) panel.querySelectorAll('.fonts').forEach((el, i) => { el.scrollTop = fonts[i] || 0; });
+    else panel.querySelectorAll('.fonts').forEach(el => { const on = el.querySelector('[aria-pressed="true"]'); if (on) el.scrollTop = on.offsetTop - el.offsetTop - 8; });
+    if (focus) panel.querySelector(focus)?.focus({ preventScroll: true });
+    shown = tab;
+    const main = inSection || tab === 'intro' || tab === 'brand' ? 'sections' : tab;
+    $('editorRail').innerHTML = Object.entries(TABS).map(([key, label]) => `<button type="button" data-open="${key}" ${pressed(key === main && (!narrow.matches || $('editorMain').classList.contains('has-panel')))}>${ICONS[key]}${label}</button>`).join('');
+    $('editorTitle').textContent = page.event.title;
+    $('editorOpen').href = `/e/${page.slug}`;
+    $('editorPublish').hidden = page.published;
+    showBar();
+  }
+  function open(next) {
+    tab = next;
+    $('editorMain').classList.add('has-panel');
+    showPanel();
+  }
+
+  // One listener for the panel and for the bar on the page: both hold the same controls.
+  function change(e) {
+    const el = e.target.closest('[data-set]');
+    if (!el || el.tagName === 'BUTTON') return;
+    writing?.blur();
+    const path = el.dataset.set;
+    let value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+    if (path === 'event.minAge') value = Number(value) || null;
+    if (path === 'event.title' && !value.trim()) return; // an event always has a name
+    if (path === 'page.slug') value = value.trim();
+    if (path.endsWith(':font') && !value) value = undefined;
+    set(path, value);
+    if (el.type === 'range') { el.closest('.field').querySelector('output').textContent = value + el.dataset.unit; if (path === 'design.gap') return; }
+    if (path === 'event.title') $('editorTitle').textContent = value;
+    // Typing and dragging go on undisturbed; anything else may change which controls are shown.
+    if (el.tagName === 'SELECT' || el.type === 'checkbox') showPanel();
+  }
+  const settle = e => { if (e.target.matches('input[type="color"], input[type="range"]')) showPanel(); };
+
+  function act(e) {
+    const el = e.target.closest('button');
+    if (!el) return;
+    const d = el.dataset;
+    writing?.blur();
+    if (d.set !== undefined) {
+      const value = d.value === 'true' ? true : d.value === 'false' ? false : d.value;
+      set(d.set, d.set.endsWith('.align') && d.set.startsWith('section.') ? value || null : value);
+      showPanel();
+    } else if (d.open) { if (Object.hasOwn(P.SECTIONS, d.open) || d.open === 'intro') pick({ section: d.open }, { scroll: true }); else { if (Object.hasOwn(TABS, d.open)) picked = {}; paintPicked(); if (narrow.matches && el.closest('.editor-rail') && tab === d.open && $('editorMain').classList.contains('has-panel')) closePanel(); else open(d.open); } }
+    else if (d.close !== undefined) closePanel();
+    else if (d.size) {
+      const size = Math.round(Math.min(2, Math.max(0.5, (page.design.styles[d.size]?.size || 1) + Number(d.by))) * 10) / 10;
+      set(`style.${d.size}:size`, size === 1 ? undefined : size);
+      showPanel();
+    } else if (d.plain) { remember(''); delete page.design.styles[d.plain]; touch('design'); showPanel(); }
+    else if (d.template) {
+      remember('');
+      const t = P.TEMPLATES[d.template];
+      Object.assign(page.design, { width: t.width, align: t.align, flyer: { ...page.design.flyer, ...t.flyer } });
+      touch('design');
+      showPanel();
+      later(() => doc()?.scrollingElement.scrollTo({ top: 0, behavior: 'smooth' }));
+    } else if (d.look) { remember(''); page.design = Flyer.wear(page.design, looks[d.look]); touch('design'); showPanel(); }
+    else if (d.move) move(d.key, Number(d.move));
+    else if (d.toggle) {
+      const s = sectionOf(d.toggle);
+      set(`section.${d.toggle}.on`, !s.on);
+      if (!s.on && tab === d.toggle) { picked = {}; tab = 'sections'; }
+      showPanel();
+      if (s.on) reveal(s.key);
+    } else if (d.titles !== undefined) {
+      remember('');
+      const on = page.design.sections.every(s => !s.title);
+      page.design.sections.forEach(s => { s.title = on; });
+      touch('design');
+      showPanel();
+    } else if (d.image) { fileFor = { kind: d.image, index: Number(d.index) }; $('editorFile').click(); }
+    else if (d.remove) {
+      remember('');
+      if (d.remove === 'logo') page.logoUrl = null; else { page.flyerUrl = page.cover = null; looks = []; }
+      touch(d.remove);
+      showPanel();
+    } else if (d.read !== undefined) readAgain(el);
+    else if (d.artistAdd !== undefined) {
+      remember('');
+      page.artists.push({ name: '', note: '', startTime: null, photoDataUrl: null, links: [] });
+      showPanel();
+      panel.querySelector(`[data-set="artist.${page.artists.length - 1}.name"]`).focus();
+    } else if (d.artistRemove) { remember(''); page.artists.splice(Number(d.artistRemove), 1); touch('artists'); showPanel(); }
+    else if (d.artistUp) { remember(''); const i = Number(d.artistUp); page.artists.splice(i - 1, 0, page.artists.splice(i, 1)[0]); touch('artists'); showPanel(); }
+  }
+  for (const el of [panel, bar, $('editorRail')]) {
+    el.addEventListener('click', act);
+    el.addEventListener('input', change);
+    el.addEventListener('change', settle);
+  }
+  panel.addEventListener('submit', e => e.preventDefault());
+  function closePanel() { $('editorMain').classList.remove('has-panel'); showPanel(); }
+
+  function move(key, step) {
+    const list = page.design.sections, from = list.findIndex(s => s.key === key), to = from + step;
+    if (to < 0 || to >= list.length) return;
+    remember('');
+    list.splice(to, 0, list.splice(from, 1)[0]);
+    touch('design');
+    showPanel();
+    reveal(key);
+  }
+  // Dragging a row in the list of sections, for those with a mouse; the arrows do the same for everyone.
+  let dragged = null;
+  panel.addEventListener('dragstart', e => { dragged = e.target.closest?.('#partList li')?.dataset.key || null; });
+  panel.addEventListener('dragover', e => {
+    const row = e.target.closest('#partList li');
+    if (!dragged || !row) return;
+    e.preventDefault();
+    panel.querySelectorAll('.is-over').forEach(el => el.classList.remove('is-over'));
+    row.classList.add('is-over');
+  });
+  panel.addEventListener('drop', e => {
+    const row = e.target.closest('#partList li'), list = page.design.sections;
+    if (!dragged || !row) return;
+    e.preventDefault();
+    move(dragged, list.findIndex(s => s.key === row.dataset.key) - list.findIndex(s => s.key === dragged));
+  });
+  panel.addEventListener('dragend', () => { dragged = null; panel.querySelectorAll('.is-over').forEach(el => el.classList.remove('is-over')); });
+
+  // ---------- The page itself ----------
+  const doc = () => frame.contentDocument;
+  const later = fn => setTimeout(fn, 60); // after the next drawing
+  let drawn = false, waiting = false, scale = 1, writing = null;
+  // Only the body is swapped after the first time, so the page keeps its place and pictures don't blink.
   function draw() {
-    const doc = frame.contentDocument;
-    if (!drawn || !doc?.getElementById('event-font')) { drawn = true; frame.srcdoc = EventPage.documentHtml(page, { live: false }); return; }
-    if (waiting) return;
+    if (!drawn) { drawn = true; frame.srcdoc = P.documentHtml(page, { live: false, edit: true }); return; }
+    if (waiting || writing || !doc()?.getElementById('event-font')) return;
     waiting = true;
     requestAnimationFrame(() => {
       waiting = false;
-      const next = new DOMParser().parseFromString(EventPage.documentHtml(page, { live: false }), 'text/html');
-      const font = doc.getElementById('event-font'), href = next.getElementById('event-font').getAttribute('href');
+      if (writing) return;
+      const d = doc(), next = new DOMParser().parseFromString(P.documentHtml(page, { live: false, edit: true }), 'text/html');
+      const font = d.getElementById('event-font'), href = next.getElementById('event-font').getAttribute('href');
       if (font.getAttribute('href') !== href) font.setAttribute('href', href);
-      const at = doc.scrollingElement.scrollTop;
-      doc.body.replaceWith(doc.adoptNode(next.body));
-      doc.scrollingElement.scrollTo({ top: at, behavior: 'instant' });
+      const images = new Map([...d.images].map(img => [img.getAttribute('src'), img]));
+      const at = d.scrollingElement.scrollTop, body = d.adoptNode(next.body);
+      for (const img of body.querySelectorAll('img')) {
+        const old = images.get(img.getAttribute('src'));
+        if (!old) continue;
+        images.delete(img.getAttribute('src'));
+        for (const a of ['style', 'alt', 'class']) { if (img.hasAttribute(a)) old.setAttribute(a, img.getAttribute(a)); else old.removeAttribute(a); }
+        img.replaceWith(old);
+      }
+      d.body.replaceWith(body);
+      d.scrollingElement.scrollTo({ top: at, behavior: 'instant' });
+      paintPicked();
     });
   }
-  // Links in the preview would leave the page inside the frame; in-page ones just scroll.
-  frame.addEventListener('load', () => frame.contentDocument.addEventListener('click', e => {
-    const link = e.target.closest('a');
-    if (!link) return;
-    e.preventDefault();
-    const target = link.getAttribute('href');
-    if (target?.startsWith('#')) frame.contentDocument.getElementById(target.slice(1))?.scrollIntoView({ behavior: 'smooth' });
-  }));
+  // On a computer the page is shown at a computer's width and made smaller to fit, as buyers see it there.
+  function fit() {
+    const w = stage.clientWidth, h = stage.clientHeight, phone = stage.classList.contains('is-phone');
+    const width = narrow.matches ? w : phone ? 390 : Math.max(1280, w), height = phone && !narrow.matches ? Math.min(844, h - 48) : 0;
+    scale = narrow.matches || phone ? 1 : w / width;
+    const left = phone && !narrow.matches ? (w - width) / 2 : 0, top = height ? (h - height) / 2 : 0;
+    frame.style.cssText = `width:${width}px;height:${height || h / scale}px;left:${left}px;top:${top}px;transform:scale(${scale})`;
+    showBar();
+  }
+  new ResizeObserver(fit).observe(stage);
 
-  // Why an opening can't be chosen now, or nothing.
-  const missing = hero => (hero === 'print' && !page.design.art.prints.hero || (hero === 'frame' || hero === 'split') && !page.design.art.prints.main ? 'אין איור מתאים מהפלייר' : hero === 'poster' && !page.flyerUrl ? 'קודם מעלים פלייר' : '');
-  const swatch = tone => { const c = EventPage.colorsFor(page.design, tone); return `--tone:${c.bg};--tone-ink:${c.text}`; };
-  function fill() {
-    const d = page.design;
-    document.title = `עיצוב: ${page.event.title}`;
-    $('editorTitle').textContent = page.event.title;
-    for (const [key, options] of Object.entries(CHOICES)) {
-      form.querySelector(`[data-choice="${key}"]`).innerHTML = Object.entries(options).map(([value, label]) =>
-        `<button type="button" data-value="${value}" aria-pressed="${d[key] === value}"${key === 'hero' && missing(value) ? ` disabled title="${missing(value)}"` : ''}${key === 'heroTone' ? ` style="${swatch(value)}"` : ''}>${sketch(key, value)}${label}</button>`).join('');
+  const find = ({ section, style }) => {
+    const d = doc();
+    if (!d?.body) return null;
+    return (style && [...d.querySelectorAll(`[data-style="${style}"]`)].find(el => !el.classList.contains('unseen'))) || (section && d.querySelector(`[data-section="${section}"]`)) || null;
+  };
+  const reveal = key => later(() => find({ section: key })?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  function paintPicked() {
+    doc()?.querySelectorAll('.is-picked').forEach(el => el.classList.remove('is-picked'));
+    find(picked)?.classList.add('is-picked');
+    showBar();
+  }
+  // Choosing something, on the page or in the list: its own panel opens beside it.
+  function pick(next, { scroll = false } = {}) {
+    picked = next;
+    paintPicked();
+    if (next.section) {
+      const to = next.section === 'flyer' ? 'layout' : next.section;
+      if (narrow.matches && !scroll) { tab = to; showPanel(); } else open(to);
+      if (next.style) panel.querySelector(`[data-set^="style.${CSS.escape(next.style)}:"]`)?.closest('.group').scrollIntoView({ block: 'nearest' });
     }
-    for (const key of ['font', 'namesFont']) form.elements[key].innerHTML = Object.entries(EventPage.FONTS).map(([value, f]) => `<option value="${value}"${d[key] === value ? ' selected' : ''}>${f.label}</option>`).join('');
-    for (const key of Object.keys(EventPage.PALETTE)) form.elements[key].value = d.palette[key];
-    showArt();
-    $('editorBrand').hidden = !!page.logoUrl;
-    $('editorElements').innerHTML = Object.entries(EventPage.ELEMENTS).map(([key, label]) => `<label class="art-check"><input type="checkbox" data-element="${key}"${d.hidden.includes(key) ? '' : ' checked'}> ${label}</label>`).join('');
-    $('editorFromFlyer').hidden = !page.flyerUrl;
-    for (const key of FIELDS) form.elements[key].value = page.event[key] || '';
-    form.elements.producerName.value = page.producerName;
-    form.elements.slug.value = page.slug;
-    for (const [kind, url] of [['Logo', page.logoUrl], ['Flyer', page.flyerUrl]]) {
-      $(`editor${kind}`).hidden = $(`editor${kind}Remove`).hidden = !url;
-      if (url) $(`editor${kind}`).src = url;
-    }
-    fillSections();
-  }
-  function showArt() {
-    const { art, hero, gap } = page.design;
-    $('editorArt').closest('details').hidden = !page.flyerUrl;
-    $('editorFrame').hidden = hero !== 'frame' && hero !== 'split';
-    form.elements.heroBottom.value = art.heroBottom;
-    form.elements.sceneTop.value = art.sceneTop;
-    form.elements.hasTitle.checked = art.hasTitle;
-    form.elements.gap.value = gap;
-  }
-  function showAllTitles() {
-    $('editorAllTitles').textContent = page.design.sections.some(s => s.title) ? 'הסתרת כל הכותרות' : 'הצגת כל הכותרות';
-  }
-  function fillSections() {
-    const list = page.design.sections, opened = [...document.querySelectorAll('#editorSections details[open]')].map(el => el.closest('li').dataset.key);
-    $('editorSections').innerHTML = list.map((s, i) => {
-      const name = EventPage.SECTIONS[s.key];
-      return `<li data-key="${s.key}"><div class="part-row">
-        <label><input type="checkbox" data-part="on"${s.on ? ' checked' : ''}${s.key === 'rules' ? ' disabled title="הקונים חייבים לראות את התקנון"' : ''}> ${name}</label>
-        <button type="button" class="icon-btn icon-btn-xs" data-move="-1" aria-label="${name}: הזזה למעלה" title="למעלה"${i === 0 ? ' disabled' : ''}>↑</button>
-        <button type="button" class="icon-btn icon-btn-xs" data-move="1" aria-label="${name}: הזזה למטה" title="למטה"${i === list.length - 1 ? ' disabled' : ''}>↓</button></div>
-        <details class="fold"${opened.includes(s.key) ? ' open' : ''}><summary aria-label="${name}: תבנית, רקע ורווח">תבנית, רקע ורווח</summary>
-          <div class="choice-grid is-small" role="group" aria-label="${name}: תבנית">${Object.entries(EventPage.LAYOUTS[s.key]).map(([value, label]) => `<button type="button" data-layout="${value}" aria-pressed="${s.layout === value}">${sketch(s.key, value)}${label}</button>`).join('')}</div>
-          <div class="tones" role="group" aria-label="${name}: רקע">${Object.entries(EventPage.TONES).map(([value, label]) => `<button type="button" data-tone="${value}" aria-pressed="${s.tone === value}" style="${swatch(value)}">${label}</button>`).join('')}</div>
-          <label>רווח בחלק הזה <input type="range" data-part="space" min="0" max="240" step="4" value="${s.space ?? page.design.gap}"></label>
-          <label class="art-check"><input type="checkbox" data-part="title"${s.title ? ' checked' : ''}> להציג את הכותרת</label>
-        </details></li>`;
-    }).join('');
-    showAllTitles();
+    if (scroll) reveal(next.section);
   }
 
-  form.addEventListener('submit', e => e.preventDefault());
-  form.addEventListener('click', e => {
-    const choice = e.target.closest('[data-value]');
-    if (choice) {
-      const group = choice.closest('[data-choice]');
-      page.design[group.dataset.choice] = choice.dataset.value;
-      group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === choice)));
-      showArt();
-      if (group.dataset.choice === 'theme') paintTones();
-      mark('design');
-    }
-    const option = e.target.closest('[data-layout], [data-tone]');
-    if (option) {
-      const section = page.design.sections.find(s => s.key === option.closest('li').dataset.key);
-      Object.assign(section, option.dataset.layout ? { layout: option.dataset.layout } : { tone: option.dataset.tone });
-      option.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === option)));
-      mark('design');
-      show(section.key);
-    }
-    if (e.target.closest('#editorAllTitles')) {
-      const show = page.design.sections.every(s => !s.title);
-      page.design.sections.forEach(s => { s.title = show; });
-      fillSections();
-      mark('design');
-    }
-    const move = e.target.closest('[data-move]');
-    if (move) {
-      const list = page.design.sections, key = move.closest('li').dataset.key, step = Number(move.dataset.move);
-      const from = list.findIndex(s => s.key === key);
-      list.splice(from + step, 0, list.splice(from, 1)[0]);
-      fillSections();
-      const row = $('editorSections').querySelector(`[data-key="${key}"]`);
-      (row.querySelector(`[data-move="${step}"]:not(:disabled)`) || row.querySelector('[data-move]:not(:disabled)')).focus();
-      mark('design');
-    }
-  });
-  form.addEventListener('input', e => {
-    const { name, value } = e.target;
-    const part = e.target.closest('#editorSections li');
-    if (e.target.dataset.element) {
-      const key = e.target.dataset.element;
-      page.design.hidden = e.target.checked ? page.design.hidden.filter(k => k !== key) : [...page.design.hidden, key];
-      mark('design');
-    } else if (part) {
-      const section = page.design.sections.find(s => s.key === part.dataset.key), what = e.target.dataset.part;
-      section[what] = what === 'space' ? Number(value) : e.target.checked;
-      if (what === 'title') showAllTitles();
-      mark('design');
-    } else if (name === 'gap') {
-      // One spacing for the whole page again: a section's own is given up.
-      page.design.gap = Number(value);
-      page.design.sections.forEach(s => { s.space = null; });
-      document.querySelectorAll('#editorSections [data-part="space"]').forEach(el => { el.value = value; });
-      mark('design');
-    } else if (Object.hasOwn(EventPage.PALETTE, name)) {
-      page.design.palette[name] = value;
-      paintTones();
-      // Dark and light pages have a background and text of their own.
-      if ((name === 'bg' || name === 'text') && page.design.theme !== 'match') form.querySelector('[data-value="match"]').click();
-      mark('design');
-    } else if (name === 'heroBottom' || name === 'sceneTop' || name === 'hasTitle') {
-      const { art } = page.design;
-      art[name] = name === 'hasTitle' ? e.target.checked : Number(value);
-      mark('design');
-      if (name !== 'hasTitle') recut();
-    } else if (name === 'font' || name === 'namesFont') {
-      page.design[name] = value;
-      mark('design');
-    } else if (FIELDS.includes(name)) {
-      page.event[name] = name === 'minAge' ? Number(value) || null : value;
-      mark(name === 'title' || name === 'description' ? name : 'details');
-    } else if (name === 'producerName' || name === 'slug') {
-      page[name] = value.trim();
-      mark(name);
-    }
+  const STYLE_NAMES = { title: 'שם האירוע', tagline: 'שורת משנה', when: 'תאריך', place: 'מקום', 'lineup.text': 'שמות האמנים' };
+  function showBar() {
+    const el = page && find(picked);
+    bar.hidden = !el || (narrow.matches && $('editorMain').classList.contains('has-panel'));
+    if (bar.hidden) return;
+    const { section, style } = picked, s = sectionOf(section);
+    let html;
+    if (style) {
+      const hide = style === 'title' || style === 'tagline' || style === 'when' || style === 'place' ? `data-set="show.${style}" data-value="false"` : style.endsWith('.title') ? `data-set="section.${section}.title" data-value="false"` : '';
+      html = `<strong>${STYLE_NAMES[style] || (style.endsWith('.title') ? 'כותרת' : 'טקסט')}</strong>${typeTools(style)}${hide ? `<button type="button" class="tool" ${hide} aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
+    } else if (section === 'flyer') {
+      const f = page.design.flyer;
+      html = `<strong>פלייר</strong><button type="button" class="tool" data-image="flyer">החלפה</button>${f.place === 'side' ? `<button type="button" class="tool" data-set="flyer.side" data-value="${f.side === 'start' ? 'end' : 'start'}">לצד ${f.side === 'start' ? 'שמאל' : 'ימין'}</button><button type="button" class="tool" data-set="flyer.sticky" data-value="${!f.sticky}" ${pressed(f.sticky)}>נשאר במקום</button>` : ''}`;
+    } else if (s) {
+      const i = page.design.sections.indexOf(s);
+      html = `<strong>${esc(name(section))}</strong><button type="button" class="tool" data-move="-1" data-key="${section}" aria-label="הזזה למעלה" title="הזזה למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button><button type="button" class="tool" data-move="1" data-key="${section}" aria-label="הזזה למטה" title="הזזה למטה"${i < page.design.sections.length - 1 ? '' : ' disabled'}>${ICONS.down}</button>
+        ${s.title ? '' : `<button type="button" class="tool" data-set="section.${section}.title" data-value="true">הצגת הכותרת</button>`}${section === 'rules' ? '' : `<button type="button" class="tool" data-toggle="${section}" aria-label="הסתרת החלק" title="הסתרת החלק">${ICONS.eyeOff}</button>`}`;
+    } else html = `<strong>${section === 'brand' ? 'למעלה בדף' : 'פתיחה'}</strong>`;
+    if (narrow.matches) html += `<button type="button" class="tool" data-open="${section === 'flyer' ? 'layout' : section}">עוד</button>`;
+    // An open color picker belongs to the control under it, so that control mustn't be replaced.
+    if (bar.dataset.html !== html && !(document.activeElement?.type === 'color' && bar.contains(document.activeElement))) { bar.innerHTML = html; bar.dataset.html = html; }
+    placeBar(el);
+  }
+  // Above what was clicked, or below it when there's no room, and always inside the stage.
+  function placeBar(el) {
+    const r = el.getBoundingClientRect(), left = parseFloat(frame.style.left), top = parseFloat(frame.style.top);
+    const w = bar.offsetWidth, h = bar.offsetHeight, y = top + r.top * scale, end = top + r.bottom * scale;
+    const limit = stage.clientHeight - h - 8;
+    bar.style.visibility = end < 0 || y > stage.clientHeight ? 'hidden' : '';
+    if (narrow.matches) { bar.style.left = `${(stage.clientWidth - w) / 2}px`; bar.style.top = `${limit}px`; return; }
+    bar.style.left = `${Math.max(8, Math.min(stage.clientWidth - w - 8, left + (r.left + r.width / 2) * scale - w / 2))}px`;
+    bar.style.top = `${Math.max(8, Math.min(limit, y - h - 14 >= 8 ? y - h - 14 : end + 14))}px`;
+  }
+
+  // ---------- Writing on the page ----------
+  const ONE_LINE = /^(title|tagline|extraTitle|heading:)/;
+  const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : `event.${text}`);
+  function finish(el) {
+    if (writing !== el) return;
+    writing = null;
+    el.removeAttribute('contenteditable');
+    draw();
+    if (shown !== 'intro' && !Object.hasOwn(P.SECTIONS, shown)) return;
+    if (!panel.contains(document.activeElement)) showPanel();
+  }
+  frame.addEventListener('load', () => {
+    const d = doc();
+    if (!d.getElementById('event-font')) return;
+    // The place for writing opens before the click lands, so the cursor goes where it was pointed.
+    d.addEventListener('mousedown', e => {
+      const el = e.target.closest('[data-text]');
+      if (!el || el === writing) return;
+      el.setAttribute('contenteditable', 'plaintext-only');
+      if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+      writing = el;
+    });
+    d.addEventListener('click', e => {
+      e.preventDefault(); // links and buttons do nothing here
+      const style = e.target.closest('[data-style]'), section = e.target.closest('[data-section]');
+      pick(section ? { section: section.dataset.section, style: style?.dataset.style } : {});
+      const artist = e.target.closest('[data-artist]');
+      if (artist && !narrow.matches) panel.querySelector(`[data-row="${artist.dataset.artist}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+    d.addEventListener('focusout', e => { if (e.target === writing) finish(e.target); });
+    d.addEventListener('input', e => {
+      const text = e.target.dataset?.text;
+      if (!text) return;
+      const path = pathOf(text), value = e.target.innerText.replace(/\u00a0/g, ' ').replace(ONE_LINE.test(text) ? /\s*\n\s*/g : /\n+$/, ONE_LINE.test(text) ? ' ' : '');
+      if (text === 'title' && !value.trim()) return;
+      set(path, value, { redraw: false });
+      const same = panel.querySelector(`[data-set="${path}"]`);
+      if (same) same.value = value;
+      if (text === 'title') $('editorTitle').textContent = value;
+      const el = find(picked);
+      if (el) placeBar(el);
+    });
+    d.addEventListener('keydown', e => {
+      if (writing && e.key === 'Enter' && ONE_LINE.test(writing.dataset.text)) { e.preventDefault(); writing.blur(); return; }
+      shortcuts(e);
+    });
+    d.addEventListener('scroll', () => { const el = page && find(picked); if (el) placeBar(el); }, { passive: true });
+    paintPicked();
   });
 
   // ---------- Pictures ----------
-  async function picked(e, use) {
-    const file = e.target.files[0];
+  let fileFor = null;
+  $('editorFile').addEventListener('change', async e => {
+    const file = e.target.files[0], { kind, index } = fileFor || {};
     e.target.value = '';
     if (!file) return;
-    try { await use(file); } catch { status('לא ניתן היה לפתוח את התמונה. נסו קובץ JPG או PNG.', true); }
-  }
-  $('editorLogoInput').addEventListener('change', e => picked(e, async file => {
-    page.logoUrl = await Flyer.logo(file);
-    fill();
-    mark('logo');
-  }));
-  $('editorFlyerInput').addEventListener('change', e => picked(e, async file => {
-    const flyer = await Flyer.prepare(file);
-    page.flyerUrl = flyer.flyer;
-    page.cover = flyer.cover;
-    remember();
-    page.design = { ...page.design, hero: 'poster', theme: 'match', art: EventPage.cleanDesign({ art: { ratio: flyer.ratio, heroBottom: 0.5 } }).art, palette: flyer.palette || page.design.palette };
-    usePrints({});
-    fill();
-    mark('flyer', 'prints', 'design');
-    status('קוראים את העיצוב של הפלייר');
-    const answer = await Flyer.read(flyer);
-    if (page.flyerUrl === flyer.flyer) await useReading(answer, flyer);
-  }));
-  $('editorLogoRemove').addEventListener('click', () => { page.logoUrl = null; fill(); mark('logo'); });
-  $('editorFlyerRemove').addEventListener('click', () => { page.flyerUrl = page.cover = null; page.design.hero = 'type'; page.design.art = EventPage.cleanDesign({}).art; usePrints({}); fill(); mark('flyer', 'prints', 'design'); });
-  // Drawings live as addresses, like the ones that come from the server.
-  function usePrints(prints) {
-    for (const url of Object.values(page.prints || {})) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-    page.newPrints = prints;
-    page.prints = Object.fromEntries(Object.entries(EventPage.cleanPrints(prints)).map(([key, p]) => [key, URL.createObjectURL(new Blob([EventPage.printSvg(p)], { type: 'image/svg+xml' }))]));
-  }
-  // The artwork is redrawn when the finger rests on a cut.
-  let cutTimer, cutRun = 0;
-  function recut() {
-    clearTimeout(cutTimer);
-    const mine = ++cutRun;
-    cutTimer = setTimeout(async () => {
-      const url = page.flyerUrl;
-      status('מציירים מחדש את האיור');
-      const built = await Flyer.build(url, page.design, { colors: false }).catch(() => null);
-      if (!built || mine !== cutRun || page.flyerUrl !== url) return;
-      page.design.art = built.design.art;
-      usePrints(built.prints);
-      fill();
-      mark('prints', 'design');
-    }, 450);
-  }
-
-  // Other designs for the same event, and the way back.
-  const history = [];
-  let seed = 0;
-  function remember() {
-    history.push(JSON.stringify(page.design));
-    $('editorUndo').disabled = false;
-  }
-  $('editorShuffle').addEventListener('click', () => {
-    remember();
-    if (!seed) seed = EventPage.seedOf(page.event.title + page.slug) % 1000;
-    let next = page.design;
-    // The next one that opens differently, so every press is a visible change.
-    for (let i = 0; i < 12 && next.hero === page.design.hero; i++) next = EventPage.arrange(page.design, seed += 7);
-    page.design = next;
-    fill();
-    mark('design');
-    setTimeout(() => frame.contentDocument?.scrollingElement?.scrollTo({ top: 0, behavior: 'instant' }), 80);
+    try {
+      if (kind === 'logo') {
+        const logo = await Flyer.logo(file);
+        remember('');
+        page.logoUrl = logo;
+        touch('logo');
+      } else if (kind === 'artist') {
+        const photo = await Flyer.photo(file);
+        remember('');
+        page.artists[index].photoDataUrl = photo;
+        touch('artists');
+      } else {
+        const flyer = await Flyer.prepare(file);
+        remember('');
+        const first = !page.flyerUrl;
+        Object.assign(page, { flyerUrl: flyer.flyer, cover: flyer.cover });
+        looks = flyer.looks;
+        if (looks[0]) page.design = Flyer.wear(page.design, looks[0]);
+        page.design.flyer = { ...page.design.flyer, ...(first ? P.TEMPLATES.stickyRight.flyer : {}), ratio: flyer.ratio };
+        if (first) page.design.width = P.TEMPLATES.stickyRight.width;
+        touch(['flyer', 'design']);
+      }
+      showPanel();
+    } catch { status('לא ניתן היה לפתוח את התמונה. נסו קובץ JPG או PNG.', true); }
   });
-  $('editorUndo').addEventListener('click', () => {
-    const { art } = page.design;
-    page.design = { ...JSON.parse(history.pop()), art };
-    $('editorUndo').disabled = !history.length;
-    fill();
-    mark('design');
-  });
-  // Reads the flyer again and builds the design from the start; what's hidden stays hidden.
-  $('editorFromFlyer').addEventListener('click', async e => {
-    const button = e.currentTarget, url = page.flyerUrl;
+  // Colors and fonts again from the flyer. Texts, templates and spacing stay as they are.
+  async function readAgain(button) {
+    const url = page.flyerUrl;
     button.disabled = true;
-    status('קוראים את הפלייר ובונים עיצוב. זה לוקח עד דקה');
+    status('קוראים את הפלייר. זה לוקח עד דקה');
     try {
       const flyer = await Flyer.prepare(await (await fetch(url)).blob());
-      const answer = await Flyer.read(flyer);
+      const { reading } = await Flyer.read(flyer);
       if (page.flyerUrl !== url) return;
-      remember();
-      await useReading(answer, flyer);
-    } catch {
-      status('הפלייר לא נטען. נסו שוב.', true);
-    } finally {
-      button.disabled = false;
-    }
-  });
-  async function useReading(answer, flyer) {
-    const { hidden, brandName } = page.design;
-    let built = answer.reading;
-    if (!built) {
-      built = await Flyer.build(flyer.flyer, { ...page.design, theme: 'match', palette: flyer.palette || page.design.palette });
-      built.design = EventPage.arrange(built.design, EventPage.seedOf(flyer.flyer.slice(-600)));
-    }
-    const on = new Map(page.design.sections.map(s => [s.key, s.on]));
-    page.design = { ...built.design, hidden, brandName, sections: built.design.sections.map(s => ({ ...s, on: on.get(s.key) ?? true })) };
-    usePrints(built.prints);
-    fill();
-    mark('prints', 'design');
-    if (!answer.reading) status('לא הצלחנו לקרוא את הפלייר, אז בנינו עיצוב מהצבעים ומהאיור שלו');
+      remember('');
+      looks = flyer.looks;
+      if (reading) {
+        const { palette, background, font, namesFont, shape } = reading.design;
+        Object.assign(page.design, { palette, background, font, namesFont, shape });
+      } else if (looks[0]) page.design = Flyer.wear(page.design, looks[0]);
+      touch('design');
+      if (!reading) status('לא הצלחנו לקרוא את הגופנים, אז לקחנו מהפלייר רק את הצבעים');
+      showPanel();
+    } catch { status('הפלייר לא נטען. נסו שוב.', true); } finally { button.disabled = false; }
   }
 
+  // ---------- Saving ----------
   $('editorView').addEventListener('click', e => {
     const button = e.target.closest('[data-view]');
     if (!button) return;
-    document.querySelector('.editor-stage').classList.toggle('is-phone', button.dataset.view === 'phone');
+    stage.classList.toggle('is-phone', button.dataset.view === 'phone');
     $('editorView').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    fit();
   });
-
-  $('editorSave').addEventListener('click', async () => {
+  const send = async (url, body) => {
+    const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    return { ok: res?.ok, data: await res?.json().catch(() => ({})) };
+  };
+  const isNew = url => !url || url.startsWith('data:'); // a picture that's already on the server isn't sent again
+  async function save(extra = {}) {
+    writing?.blur();
     const e = page.event;
     const values = {
       design: () => ({ design: page.design }), title: () => ({ title: e.title }), description: () => ({ description: e.description }),
       details: () => ({ details: { tagline: e.tagline, endTime: e.endTime, endDate: e.endDate, minAge: e.minAge, contactPhone: e.contactPhone, extraTitle: e.extraTitle, extraText: e.extraText, rules: e.rules } }),
-      producerName: () => ({ producerName: page.producerName }), slug: () => ({ slug: page.slug }),
-      logo: () => ({ logoDataUrl: page.logoUrl }), prints: () => ({ prints: page.newPrints || {} }), flyer: () => ({ flyerDataUrl: page.flyerUrl, coverDataUrl: page.cover })
+      producerName: () => ({ producerName: page.producerName }), slug: () => ({ slug: page.slug }), artists: () => ({}),
+      logo: () => (isNew(page.logoUrl) ? { logoDataUrl: page.logoUrl } : {}), flyer: () => (isNew(page.flyerUrl) ? { flyerDataUrl: page.flyerUrl, coverDataUrl: page.cover } : {})
     };
     const sending = Object.keys(changed);
-    const body = Object.assign({}, ...sending.map(key => values[key]()));
+    const body = Object.assign({}, ...sending.map(key => values[key]()), extra);
+    const artists = page.artists.filter(a => a.name.trim()).map(({ name, note, startTime, photoDataUrl, links }) => ({ name, note, startTime: startTime || null, photoDataUrl, links }));
     sending.forEach(key => delete changed[key]);
     $('editorSave').disabled = true;
     status('שומרים');
-    const res = await fetch(`/api/event-pages?jobId=${encodeURIComponent(jobId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) {
+    let result = sending.includes('artists') ? await send(`/api/event-artists?jobId=${encodeURIComponent(jobId)}`, { artists }) : { ok: true };
+    if (result.ok) result = await send(`/api/event-pages?jobId=${encodeURIComponent(jobId)}`, body);
+    if (!result.ok) {
       sending.forEach(key => { changed[key] = true; });
       $('editorSave').disabled = false;
-      status(hebrew(data, 'לא נשמר. בדקו את החיבור ונסו שוב.'), true);
-      return;
+      status(hebrew(result.data, 'לא נשמר. בדקו את החיבור ונסו שוב.'), true);
+      return false;
     }
-    if (Object.keys(changed).length) return; // changed again while saving
-    page = data.page;
-    fill();
+    if (Object.keys(changed).length) { page.published = result.data.page.published; return true; } // changed again while saving
+    // The steps before this one point at pictures that have just been replaced on the server.
+    if (sending.some(key => key === 'flyer' || key === 'logo')) { past.length = future.length = 0; showHistory(); }
+    page = result.data.page;
     draw();
+    showPanel();
     status(page.published ? 'נשמר, והדף באוויר עודכן' : 'נשמר');
+    return true;
+  }
+  $('editorSave').addEventListener('click', () => save());
+  $('editorPublish').addEventListener('click', () => {
+    $('editorDialogText').textContent = page.rounds.length ? 'כל מי שיש לו את הקישור יראה את הדף ויוכל להזמין כרטיסים.' : 'כל מי שיש לו את הקישור יראה את הדף. עוד אין סבבי כרטיסים, ולכן אי אפשר יהיה להזמין.';
+    $('editorDialog').returnValue = '';
+    $('editorDialog').showModal();
   });
+  $('editorDialog').addEventListener('close', async () => { if ($('editorDialog').returnValue === 'yes' && await save({ published: true })) { showPanel(); status('הדף באוויר'); } });
   window.addEventListener('beforeunload', e => { if (Object.keys(changed).length) e.preventDefault(); });
+  narrow.addEventListener('change', () => { fit(); showPanel(); });
 
   (async function start() {
     const res = await fetch(`/api/event-pages?jobId=${encodeURIComponent(jobId)}`).catch(() => null);
@@ -351,11 +636,17 @@
       return;
     }
     page = data.page;
+    document.title = `עיצוב: ${page.event.title}`;
     $('editorMessage').hidden = true;
     $('editorMain').hidden = false;
-    fill();
+    showPanel();
+    fit();
     draw();
-    // A page from before its artwork was redrawn gets it now.
-    if (page.flyerUrl && !Object.keys(page.prints).length) recut();
+    status(page.published ? 'הדף באוויר' : 'טיוטה');
+    // The font cards show the fonts themselves. Only the letters on them are loaded.
+    const families = [...new Set(Object.values(P.FONTS).flatMap(f => [f.latin, f.title]).filter(Boolean))].map(f => `family=${f.replace(/ /g, '+')}`).join('&');
+    document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${esc(families)}&amp;text=${encodeURIComponent('לילהNight ')}&amp;display=swap">`);
+    if (page.flyerUrl) looks = await Flyer.looksOf(page.flyerUrl).catch(() => []);
+    if (tab === 'design') showPanel();
   })();
 })();

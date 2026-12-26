@@ -17,13 +17,14 @@ Static Hebrew/RTL site for the painting business, plus an internal team dashboar
 
 Event businesses create an event in two steps ("הוספת אירוע"): production name, logo, flyer and ticket rounds, then a
 check of what was read from the flyer. Saving makes the event and its public page, `/e/<name>`, as a draft. The page is
-published, shared and edited from "ניהול אירוע"; the design editor is `event-editor.html`.
+published, shared and edited from "ניהול אירוע"; the design editor is `event-editor.html`
+(`js/event-editor.js`): click anything on the page to change it there.
 
-- `js/event-render.js` draws the page, for buyers (on the server) and in the editor (in the browser). `js/flyer.js` redraws
-  the flyer's artwork as vector shapes. The design rules are in `DESIGN.md`.
+- `js/event-render.js` draws the page, for buyers (on the server) and in the editor (in the browser). `js/flyer.js`
+  measures the flyer's colors. The design rules are in `DESIGN.md`.
 - `api/_lib/event-pages.js` has the API, `css/event.css` and `js/event-page.js` the page's own style and ordering form.
 - **Reading flyers** uses the Claude API and is off until `ANTHROPIC_API_KEY` is set in Vercel. Without it, the page
-  shows the whole flyer beside the text, in the flyer's colors. `FLYER_MODEL` overrides the model. Each business can have 30 flyers read a day.
+  still gets a background and accent color measured from the flyer. `FLYER_MODEL` overrides the model. Each business can have 30 flyers read a day.
 - **Orders** wait for approval in the app, and the QR ticket then appears at the buyer's private link. No payment company
   is connected: the place for it is `reserveOrder()` in `api/_lib/ticket-orders.js`.
 - **ID numbers** are encrypted with a key made from `SESSION_SECRET` and deleted 30 days after the event by the nightly

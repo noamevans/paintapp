@@ -106,11 +106,8 @@
     const button = $('reviewSave');
     button.disabled = true;
     try {
-      // Without a reading, the flyer's colors and an arrangement of this event's own.
-      const seed = EventPage.seedOf(value('title') + value('date'));
-      let design = reading?.design, prints = reading?.prints;
-      if (!design && flyer) ({ design, prints } = await Flyer.build(flyer.flyer, EventPage.cleanDesign({ palette: flyer.palette || undefined, art: { ratio: flyer.ratio, heroBottom: 0.5 } })).catch(() => ({ design: {}, prints: {} })));
-      if (!reading) design = { ...EventPage.arrange(design || {}, seed), hero: flyer ? 'poster' : 'type' };
+      // Without a reading, the page still wears the flyer's colors.
+      const design = reading?.design || (flyer?.looks[0] ? { ...Flyer.wear({}, flyer.looks[0]), flyer: { ...EventPage.TEMPLATES.stickyRight.flyer, ratio: flyer.ratio } } : { flyer: {}, align: 'center' });
       const res = await fetch('/api/event-pages', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -118,7 +115,7 @@
           producerName: form.producerName.value.trim(), slug: reading?.slug,
           logoDataUrl: logo || (!$('reviewLogo').hidden && $('reviewLogoUse').checked ? $('reviewLogoImg').src : null),
           flyerDataUrl: flyer?.flyer || null, coverDataUrl: flyer?.cover || null,
-          rounds: rounds.read(), design: { ...design, brandName: form.brandName.value }, prints: prints || {},
+          rounds: rounds.read(), design: { ...design, brandName: form.brandName.value },
           artists: [...$('reviewArtists').children].map(row => ({ name: row.querySelector('[data-name]').value.trim(), note: row.querySelector('[data-note]').value.trim(), startTime: row.querySelector('[data-time]').value })),
           details: { tagline: value('tagline'), endDate: value('endDate'), endTime: value('endTime'), minAge: value('minAge'), extraText: value('extraText'), extraTitle: value('extraTitle'), rules: value('rules') }
         })

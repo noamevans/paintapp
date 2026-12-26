@@ -1,0 +1,14 @@
+/* Only inside the page editor: what can be clicked on the page, and what's chosen now. */
+[data-section], [data-style], [data-artist] { cursor: pointer; }
+[data-text] { cursor: text; }
+[data-section]:hover { outline: 2px dashed #3d7bff; outline-offset: 6px; }
+[data-style]:hover { outline: 2px solid #3d7bff; outline-offset: 4px; }
+[data-section].is-picked { outline: 2px solid #3d7bff; outline-offset: 6px; }
+[data-style].is-picked { outline: 3px solid #3d7bff; outline-offset: 4px; }
+[data-section]:has([data-style].is-picked) { outline: 2px dashed #3d7bff; }
+[contenteditable]:focus { outline: 3px solid #3d7bff; outline-offset: 4px; cursor: text; }
+[data-hint]:empty::before { content: attr(data-hint); opacity: 0.55; }
+.is-empty { opacity: 0.75; }
+.written { min-height: 1.6em; }
+.unseen[data-style] { pointer-events: none; }
+.is-sticky .flyer, .top { z-index: 1; }
