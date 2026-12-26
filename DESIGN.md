@@ -5,7 +5,8 @@ system, at the top of `css/dashboard.css`. The producer designs the page in `eve
 page can be made of.
 
 ## A site in the flyer's style
-- By default the flyer isn't on the page: the page is built in its style, and the producer can choose to show the flyer itself instead (`show.flyer`).
+- By default the flyer isn't on the page: the page is built in its style. The producer can always choose to show the flyer itself: inside the opening
+  of any kit (the `flyer` hero, which is also the `graphic` kit's), or beside the whole page (`show.flyer`). It's whole in both.
 - A kit (`KITS`) is a whole look: an opening (`HEROES`), titles for all sections (`TITLES`), a pattern (`MOTIFS`), and a design for each
   section (`LAYOUTS`). Each of these can also be changed alone. Choosing a kit never changes texts, order or what's hidden.
 - **A flyer's colors are never changed.** `design.colors` holds the few that were measured (`Flyer.looks`), and each kit only arranges them:
@@ -25,6 +26,9 @@ page can be made of.
 - A line marked `.fit` fills its column: `--w` is estimated on the server and measured in the browser.
 - A section can have a color behind it (`bg`), one for all its cards (`tile`), and each card its own. `sectionColors()` then picks which of the page's
   colors can be read there. These are the producer's choices, so they may be any color.
+- What fills a section, a card or a button (`cleanFill`) is one color, or two with a comma: a gradient. The writing on it is picked for both (`inkFor`).
+- `design.spots` gives one thing a side to stand on and room above and below it. `SPOTS` lists what can have one; the rules for each are at the end of
+  `css/event-looks.css`.
 - To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
 
 ## Movement
@@ -95,6 +99,7 @@ page can be made of.
   has the common actions, and the panel on the side has all of them. Everything can also be reached from the panel alone.
 - A panel with many controls is sorted into categories (`CATS`, `inCat()`), one open at a time. Clicking something on the page opens the category
   that its control is in.
+- A section, and then one thing in it, can also be chosen by name. The list is read from the page, so it needs no upkeep; names are in `elementName()`.
 - The AI tab changes the page from a request in words. It proposes changes by the controls' own names (`js/event-changes.js`), which lists all that it
   may change: never prices, dates, the address or publishing. They're drawn at once, are one step in the history, and are saved only by the producer.
 - Whether a title shows is the first control in every section.

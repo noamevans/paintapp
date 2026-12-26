@@ -6,6 +6,7 @@ const { isIsoDate } = require('./validate');
 const { askClaude } = require('./claude');
 
 const MODEL = process.env.FLYER_MODEL || 'claude-sonnet-5-6';
+const { graphic, ...READ_KITS } = KITS; // showing the flyer itself is the producer's choice and not the reader's
 const text = description => ({ type: 'string', description });
 const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const choice = keys => ({ type: 'string', enum: Object.keys(keys) });
@@ -33,7 +34,7 @@ const SCHEMA = object({
     palette: object({ bg: text('#rrggbb'), text: text('#rrggbb'), accent: text('#rrggbb'), second: text('#rrggbb') })
   }),
   style: object({
-    kit: choice(KITS), align: { type: 'string', enum: ['start', 'center', 'end'] },
+    kit: choice(READ_KITS), align: { type: 'string', enum: ['start', 'center', 'end'] },
     titleColor: text('#rrggbb'), titleOutline: text('#rrggbb, or empty if the letters have no line or glow around them'), titleShadow: text('#rrggbb, or empty if the letters have no hard shadow or 3D side'),
     namesShadow: text('#rrggbb, or empty if the artists\' names have no hard shadow')
   })
@@ -93,7 +94,7 @@ function cleanReading(raw) {
     logoBox: box.found && inside && box.width > 0.02 && box.height > 0.01 ? { x: box.x, y: box.y, width: box.width, height: box.height } : null,
     rooms: (Array.isArray(r.rooms) ? r.rooms : []).slice(0, 8).map(i => ({ name: short(i?.name, 80), note: short(i?.note, 100), text: short(i?.text, 600) })).filter(i => i.name),
     stands: (Array.isArray(r.stands) ? r.stands : []).slice(0, 12).map(i => ({ name: short(i?.name, 80), note: short(i?.note, 100), text: '' })).filter(i => i.name),
-    style: { kit: Object.hasOwn(KITS, String(r.style?.kit)) ? r.style.kit : null, align: ['start', 'center', 'end'].includes(r.style?.align) ? r.style.align : null },
+    style: { kit: Object.hasOwn(READ_KITS, String(r.style?.kit)) ? r.style.kit : null, align: ['start', 'center', 'end'].includes(r.style?.align) ? r.style.align : null },
     design: cleanDesign({ ...r.design, styles: lettersOf(r.style), flyer: {} })
   };
 }

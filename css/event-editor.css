@@ -190,6 +190,15 @@
   .editor-bar .is-ai { order: -1; }
 }
 
-/* The color of one card. */
-.card-color { display: flex; align-items: center; gap: 10px; grid-column: 1 / -1; font-size: 0.86rem; font-weight: 600; }
-.card-color .link-btn { margin-inline-start: auto; }
+/* One color, or two that run into each other. */
+.fill-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1 / -1; font-size: 0.88rem; font-weight: 600; }
+.fill-picker > span { flex: 1 0 84px; }
+.fill-picker .link-btn { flex: 0 0 auto; min-height: 28px; }
+.type-tools .is-whole { grid-column: 1 / -1; }
+.tool.is-italic { font-family: Georgia, serif; font-style: italic; }
+.tool.is-underline { text-decoration: underline; text-underline-offset: 3px; }
+/* Choosing a section and a thing in it by name. */
+.jump { display: grid; flex: 1 0 100%; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 4px; }
+.editor .jump select { min-height: 42px; padding: 6px 10px; font-size: 0.88rem; font-weight: 600; text-overflow: ellipsis; }
+.editor-panel:has(.jump) .group { scroll-margin-top: 116px; }
+.editor-panel:has(.jump):has(.panel-cats) .group { scroll-margin-top: 164px; }

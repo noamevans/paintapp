@@ -1212,7 +1212,11 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await category('style');
   await panel.locator('[data-kit="tape"]').click();
   await category('opening');
-  await panel.locator('[data-set="show.flyer"][data-value="false"]').click();
+  await panel.locator('[data-use="hero"]').click();
+  await expect(preview.locator('.hero.h-flyer .hero-flyer img')).toHaveCount(1);
+  const inHero = await preview.locator('.hero-flyer img').evaluate(img => [img.width / img.height, img.naturalWidth / img.naturalHeight]);
+  expect(Math.abs(inHero[0] - inHero[1])).toBeLessThan(0.02);
+  await panel.locator('[data-use="style"]').click();
   await expect(preview.locator('.hero.h-tape h1')).toHaveText(title);
   await expect(preview.locator('.flyer')).toHaveCount(0);
   expect(await severeA11yViolations(page, 'event editor, kits')).toEqual([]);
@@ -1250,11 +1254,27 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(preview.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(preview.locator('#rooms .sample-note')).toHaveCount(0);
   // One card in a color of its own, and one behind the whole section.
-  await panel.locator('[data-set="item.rooms.1.color"]').fill('#ffee00');
+  await panel.locator('[data-fill="item.rooms.1.color"]').fill('#ffee00');
   await expect(preview.locator('#rooms .tile').nth(1)).toHaveAttribute('style', /--fill:#ffee00/);
   await category('look');
-  await panel.locator('[data-set="section.rooms.bg"]').fill('#ffffff');
+  await panel.locator('[data-fill="section.rooms.bg"]').fill('#ffffff');
   await expect(preview.locator('#rooms')).toHaveAttribute('style', /--bg:#ffffff/);
+  await panel.locator('[data-blend="section.rooms.bg"]').click();
+  await expect(preview.locator('#rooms')).toHaveAttribute('style', /--under:linear-gradient/);
+  await panel.locator('[data-blend="section.rooms.bg"]').click();
+  await expect(preview.locator('#rooms')).not.toHaveAttribute('style', /linear-gradient/);
+  // Choosing by name: a section, and then one thing in it, which is marked on the page and has its own place.
+  await panel.locator('[data-jump="section"]').selectOption('intro');
+  await panel.locator('[data-jump="element"]').selectOption('style:tagline');
+  await expect(preview.locator('.tagline')).toHaveClass(/is-picked/);
+  await panel.locator('[data-set="spot.tagline:align"][data-value="left"]').click();
+  await expect(preview.locator('.tagline')).toHaveCSS('text-align', 'left');
+  await panel.locator('[data-jump="element"]').selectOption('button:heroBuy');
+  await expect(panel.locator('[data-set="button.heroBuy:text"]')).toBeVisible();
+  await panel.locator('[data-jump="section"]').selectOption('rooms');
+  await panel.locator('[data-jump="element"]').selectOption({ label: 'חדר: Main floor' });
+  await expect(panel.locator('[data-set="item.rooms.0.name"]')).toBeVisible();
+  expect(await severeA11yViolations(page, 'event editor, choosing by name')).toEqual([]);
   if (phone) await panel.locator('[data-close]').click();
   await page.locator('#editorSave').click();
   await expect(page.locator('#editorStatus')).toContainText('נשמר,');

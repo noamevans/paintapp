@@ -265,7 +265,7 @@ async function insertPage(client, business, jobId, body, title) {
     `insert into event_pages (job_id, business_id, slug, producer_name, logo_data_url, flyer_data_url, design, details)
      values ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [jobId, business.id, slugFrom(body.slug, title), text(body.producerName, 100) || business.name,
-      body.logoDataUrl || null, body.flyerDataUrl || null, JSON.stringify(body.design ? cleanDesign(body.design) : starter({ palette: KITS.warehouse.palette, font: 'poster', namesFont: 'poster', flyer: {} }, { showFlyer: !!body.flyerDataUrl })), JSON.stringify(cleanDetails(body.details))]
+      body.logoDataUrl || null, body.flyerDataUrl || null, JSON.stringify(body.design ? cleanDesign(body.design) : starter({ ...(body.flyerDataUrl ? { palette: KITS.graphic.palette } : { palette: KITS.warehouse.palette, font: 'poster', namesFont: 'poster' }), flyer: {} }, { kit: body.flyerDataUrl ? 'graphic' : 'warehouse' })), JSON.stringify(cleanDetails(body.details))]
   );
 }
 

@@ -130,7 +130,7 @@
     button.disabled = true;
     try {
       // In the flyer's style, or with the flyer itself on the page. Without a reading, the page still wears its colors.
-      const design = Flyer.design(flyer, reading, { showFlyer: !!flyer && form.flyerUse.value === 'show', words: wordsIn() });
+      const design = Flyer.design(flyer, reading, { use: form.flyerUse.value, words: wordsIn() });
       const res = await fetch('/api/event-pages', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

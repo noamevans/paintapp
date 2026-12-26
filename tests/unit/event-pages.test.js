@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { arrange, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
 const { cleanReading, KIT_NOTES } = require('../../api/_lib/flyer-reader');
@@ -304,6 +304,20 @@ describe('event page', () => {
     expect(cleanDesign({ colors: { ...FLYER, dark: 'red;}' } }).colors).toBe(null);
   });
 
+  it('can show the flyer itself, whole, in the opening of any kit', () => {
+    for (const key of Object.keys(KITS)) {
+      const design = cleanDesign({ ...wearKit(starter({ colors: FLYER, flyer: { ratio: 1.4 } }), key), hero: 'flyer' }), html = documentHtml(full({ design })).split('</head>')[1];
+      expect(html.match(/<div class="hero-flyer">/g)).toHaveLength(1);
+      expect(html).toContain('aspect-ratio:0.7143');
+      expect(html).not.toContain('<div class="flyer">');
+      // Without a flyer there's still an opening.
+      expect(documentHtml(full({ design, flyerUrl: null }))).toContain('hero h-flood');
+    }
+    expect(wearKit(cleanDesign({}), 'graphic').hidden).toContain('flyer');
+    const ask = (flyerUrl, path, value) => apply({ flyerUrl, design: {}, event: {} }, [{ path, value }]);
+    expect([ask(null, 'kit', 'graphic').done, ask(null, 'design.hero', 'flyer').done, ask('/f', 'design.hero', 'flyer').design.hidden]).toEqual([0, 0, ['flyer']]);
+  });
+
   it('starts a new page as a finished site, and keeps examples away from buyers', () => {
     const design = starter({ colors: FLYER, flyer: {} }, { kit: 'echo', stands: [{ name: 'Food', note: '', text: '' }] });
     expect(design.sections.map(s => s.key)).toEqual(['about', 'lineup', 'rooms', 'tickets', 'stands', 'extra', 'location', 'rules']);
@@ -325,7 +339,7 @@ describe('event page', () => {
       expect(html.match(/<h1/g)).toHaveLength(1);
       expect(html.match(/<h2/g)).toHaveLength(html.match(/<section/g).length);
       expect(html).not.toContain(attack);
-      if (hero !== 'simple') expect(html).toContain(`hero h-${hero}`);
+      if (!['simple', 'flyer'].includes(hero)) expect(html).toContain(`hero h-${hero}`);
     }
     for (const motif of Object.keys(MOTIFS).filter(m => m !== 'none')) expect(documentHtml(full({ design: { motif } }))).toContain(`class="m-${motif}"`);
     expect(cleanDesign({ hero: '__proto__', titles: 'x', motif: 'constructor', kit: 'toString' })).toMatchObject({ hero: 'simple', titles: 'plain', motif: 'none', kit: null });
@@ -397,8 +411,28 @@ describe('event page', () => {
     expect(cleanDesign({ sections: [{ key: 'lineup', bg: 'x', tile: 5, cards: { A: 'red', B: '#FFFFFF' } }] }).sections[0]).toMatchObject({ bg: null, tile: null, cards: { B: '#ffffff' } });
   });
 
+  it('fills a section, a card or a button with a gradient, and places single things on the page', () => {
+    const start = { flyerUrl: null, artists: [{ name: 'Dana' }], event: { title: 'Night' }, design: starter({ colors: FLYER, flyer: {} }, { kit: 'echo', rooms: [{ name: 'Hall' }] }) };
+    const run = list => apply(start, list.map(([path, value]) => ({ path, value })));
+    const { design, done } = run([['section.rooms.bg', '#112233,#334455'], ['section.rooms.turn', 'side'], ['card.rooms.0', '#ffee00,#ff9900'], ['button.heroBuy:bg', '#ffffff,#ffee00'],
+      ['place.title:align', 'center'], ['place.heroBuy:align', 'right'], ['place.facts:up', '40'], ['place.rooms.title:align', 'left'], ['style.title:italic', 'true'], ['style.title:spacing', '12'], ['style.about.title:line', '1.4']]);
+    expect(done).toBe(11);
+    const html = documentHtml(full({ flyerUrl: null, design, event: { ...full().event, date: '2027-01-01' } }));
+    expect(html).toMatch(/id="rooms" style="[^"]*--under:linear-gradient\(90deg,#112233,#334455\)/);
+    expect(html).toMatch(/<li class="tile"[^>]*--ink:#041619;--paint:linear-gradient\(90deg,#ffee00,#ff9900\)/);
+    expect(html).toMatch(/class="buy" href="#tickets" style="background:linear-gradient\(150deg,#ffffff,#ffee00\)/);
+    expect(html).toMatch(/<h1 style="[^"]*font-style:italic[^"]*letter-spacing:0.12em[^"]*--pull:center/);
+    expect(html).toMatch(/<p class="hero-buy" style="--pull:right/);
+    expect(html).toMatch(/<dl class="facts" style="margin-top:40px"/);
+    // Writing is picked for both colors of a gradient, whichever way it runs.
+    for (const fill of ['#000000,#333333', '#ffffff,#dddddd', '#09a5a9,#fbb7b9']) for (const under of fill.split(',')) expect(contrast(inkFor(FLYER, fill), under)).toBeGreaterThanOrEqual(4.5);
+    const none = run([['section.rooms.bg', '#112233,red'], ['card.rooms.0', '#112233,#334455,#000000'], ['place.nope:align', 'left'], ['place.title:color', '#ffffff']]);
+    expect(none.done).toBe(0);
+    expect(cleanDesign({ spots: { title: { align: 'x;}', up: 9999 }, constructor: { up: 5 } }, buttons: { order: { bg: '#fff,url(x)' } } })).toMatchObject({ spots: { title: { up: 240 } }, buttons: {} });
+  });
+
   it('tells the AI about every kit, and sends it the page without personal details', async () => {
-    for (const key of Object.keys(KITS)) for (const text of [guide(), KIT_NOTES]) expect(text).toContain(key);
+    for (const key of Object.keys(KITS)) for (const text of [guide(), ...(key === 'graphic' ? [] : [KIT_NOTES])]) expect(text).toContain(key);
     const sent = [], real = global.fetch;
     global.fetch = async (url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'בוצע', changes: [{ path: 'design.scene', value: 'lava' }, { path: '<x>', value: '1' }] }) }] }) }; };
     try {

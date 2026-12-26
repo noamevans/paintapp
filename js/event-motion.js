@@ -41,7 +41,6 @@
   function scrolled() {
     waiting = false;
     const high = innerHeight;
-    root.style.setProperty('--gone', Math.min(1, scrollY / high).toFixed(3));
     for (const { el, words } of lit) {
       const box = el.getBoundingClientRect(), share = (high * 0.85 - box.top) / (box.height + high * 0.3), until = share * words.length;
       words.forEach((word, i) => word.classList.toggle('is-lit', i < until));
