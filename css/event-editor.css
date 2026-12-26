@@ -83,6 +83,11 @@
 .cards button[aria-pressed="true"], .looks button[aria-pressed="true"], .fonts button[aria-pressed="true"] { border-color: var(--teal); box-shadow: 0 0 0 1.5px var(--teal); }
 .cards svg { width: 64px; height: 38px; margin: 4px auto 0; fill: currentColor; }
 .cards .art { width: 100%; height: auto; margin: 0; border-radius: 9px; }
+.scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.scenes button { display: grid; gap: 4px; padding: 5px 5px 7px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.scenes button:hover { border-color: var(--teal); }
+.scenes button[aria-pressed="true"] { border-color: var(--teal); box-shadow: 0 0 0 1.5px var(--teal); }
+.scenes :is(img, span) { display: block; width: 100%; aspect-ratio: 1.6; border-radius: 8px; background: var(--mini-bg); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .item-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; border: 1.5px solid var(--line); border-radius: 14px; }
 .item-edit > :nth-child(n + 3) { grid-column: 1 / -1; }

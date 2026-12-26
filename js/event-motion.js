@@ -4,7 +4,7 @@
 (function () {
   const root = document.documentElement;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const moves = !calm && !('edit' in root.dataset) && !('still' in root.dataset);
+  const moves = !calm && !('edit' in root.dataset);
   if (moves) root.classList.add('moves');
 
   // The size a line needs to fill its column follows from how wide it is at the size it has now (.fit in css/event.css).

@@ -51,7 +51,7 @@ describe('event page', () => {
     }));
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('javascript:');
-    expect(html.match(/<\/script>/g)).toHaveLength(3);
+    expect(html.match(/<\/script>/g)).toHaveLength(4);
   });
 
   const full = over => page({ artists: [{ name: 'A', links: [] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, description: 'Text', extraText: 'Food, bar', location: 'Haifa', rules: 'Rules' }, ...over });
@@ -331,6 +331,26 @@ describe('event page', () => {
     expect(nameLines('A\nlong name').map(l => l.text)).toEqual(['A', 'long name']);
   });
 
+  it('draws a scene only in the page\'s own colors, with every section on a solid sheet over it', () => {
+    for (const [key, kit] of Object.entries(KITS).filter(([, kit]) => kit.scene)) {
+      for (const colors of [FLYER, null]) {
+        const design = cleanDesign(wearKit(cleanDesign({ flyer: {}, colors }), key)), c = colorsFor(design);
+        const html = documentHtml(full({ flyerUrl: null, design })).split('</head>')[1];
+        const used = /data-scene="(\w+)" data-colors="([^"]*)"/.exec(html);
+        expect(used[1]).toBe(kit.scene);
+        for (const color of used[2].split(',')) expect([c.bg, c.text, ...c.tones]).toContain(color);
+        const main = html.split('<main>')[1].split('</main>')[0];
+        expect(main.startsWith('<div class="sheet is-first">')).toBe(true);
+        expect(main.match(/<section/g).length).toBeGreaterThan(3);
+        // With blended tiles the writing can be read on both of their colors.
+        for (const [, fill, ink, to] of html.matchAll(/--fill:(#\w{6});--ink:(#\w{6})(?:;--fill-to:(#\w{6}))?/g)) for (const under of [fill, to].filter(Boolean)) expect(contrast(ink, under)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // No scene behind the flyer itself or a simple opening, and only known ones.
+    expect(documentHtml(full({ design: { flyer: {}, scene: 'lava', hero: 'flood' } }))).not.toContain('data-scene');
+    expect(cleanDesign({ scene: 'x"onload=', edge: '__proto__', blend: 1 })).toMatchObject({ scene: 'none', edge: 'flat', blend: false });
+  });
+
   it('shows the rules one by one, and gives them to the order form as they were typed', () => {
     const html = documentHtml(full({ design: { flyer: {}, sections: [{ key: 'rules', layout: 'rows' }] }, event: { ...page().event, rules: '1. ID <b>\n2. No glass' } }));
     expect(html).toContain('>ID &lt;b&gt;</li>');
@@ -340,7 +360,7 @@ describe('event page', () => {
   it('reads keywords as plain words and picks a kit by them', () => {
     expect(cleanWords([' טכנו ', 'טכנו', '', 5, 'x'.repeat(99), ...'abcdefghijk'])).toHaveLength(10);
     expect(cleanDesign({ keywords: 'x' }).keywords).toEqual([]);
-    expect([kitFromWords(['טכנו', 'מחסן']), kitFromWords(['ג׳אז', 'יין']), kitFromWords(['משהו']), kitFromWords([])]).toEqual(['warehouse', 'evening', null, null]);
+    expect([kitFromWords(['טכנו', 'מחסן']), kitFromWords(['ג׳אז', 'יין', 'ארוחה']), kitFromWords(['משהו']), kitFromWords([])]).toEqual(['warehouse', 'evening', null, null]);
   });
 
   it('gives a piece of text its own font, color, weight and size, and leaves the rest alone', () => {

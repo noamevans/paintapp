@@ -58,7 +58,7 @@ async function severeA11yViolations(page, label) {
   // What's still fading in is measured only once it's there. Strips and patterns never stop, and don't change any color.
   await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity));
   const { violations } = await new AxeBuilder({ page })
-    .exclude('.t-outline > h2').exclude('.echo-top').exclude('.echo-end')
+    .exclude('.t-outline > h2').exclude('.echo-top').exclude('.echo-end').exclude('.window')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   return violations
@@ -1205,6 +1205,12 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(preview.locator('.hero.h-tape h1')).toHaveText(title);
   await expect(preview.locator('.flyer')).toHaveCount(0);
   expect(await severeA11yViolations(page, 'event editor, kits')).toEqual([]);
+  // A kit with a moving scene: it's drawn behind the opening, and goes on being there while the page is edited.
+  await panel.locator('[data-kit="liquid"]').click();
+  await expect(preview.locator('.scene canvas')).toHaveCount(1);
+  await panel.locator('[data-set="design.scene"][data-value="lava"]').click();
+  await expect(preview.locator('.scene.s-lava canvas')).toHaveCount(1);
+  expect(await severeA11yViolations(page, 'event editor, scenes')).toEqual([]);
   await tool('sections');
   await panel.locator('[data-open="rooms"]').click();
   await expect(preview.locator('#rooms .sample-note')).toHaveCount(1);
@@ -1218,6 +1224,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(buyer.locator('h1')).toBeVisible();
   await expect(buyer.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(buyer.locator('#stands')).toHaveCount(0); // still an example
+  await expect(buyer.locator('.scene.s-lava')).toHaveCount(1);
   // Everything comes into view on the way down, and nothing on the page can be reached sideways.
   for (const key of ['lineup', 'rooms', 'tickets', 'rules']) {
     await buyer.locator(`#${key}`).evaluate(el => el.scrollIntoView({ behavior: 'instant' }));

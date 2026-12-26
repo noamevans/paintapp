@@ -215,7 +215,7 @@
     const bold = style.bold ?? P.startsBold(target), depth = style.depth || 0;
     const behind = page.design.blocks[target]?.bg, on = target === 'ticket.text' ? P.stripColors(page.design, 'ticket', c).on : target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
     const shown = style.color || (target === 'brand' ? P.headerOf(page.design, c).color : P.startColor(page.design, target));
-    const weak = style.color && P.worst(style.color, on) < 3;
+    const weak = style.color && !style.stroke && P.worst(style.color, on) < 3; // a line around the letters separates them from any background
     return `${only && !onBar ? '<p class="hint is-on">העיצוב כאן חל רק על המילים שסימנתם בדף.</p>' : ''}<div class="type-tools">
       ${fontPicker(`style.${target}:font`, style.font, base ? `${P.FONTS[base].label} (כמו בדף)` : 'גופן רגיל')}
       <button type="button" class="tool is-bold" data-set="style.${target}:bold" data-value="${!bold}" ${pressed(bold)} aria-label="מודגש" title="מודגש">B</button>
@@ -311,17 +311,23 @@
     const id = `m${hero}${look.motif || ''}`, tint = `stroke="${c.text}" stroke-opacity=".16" fill="none"`;
     const motif = { grid: `<pattern id="${id}" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 0H16M0 0V16" ${tint}/></pattern>`, dots: `<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.4" fill="${c.text}" opacity=".16"/></pattern>`, stripes: `<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="${c.text}" opacity=".08"/></pattern>`, checker: `<pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0h10v10H0zM10 10h10v10H10z" fill="${c.text}" opacity=".07"/></pattern>` }[look.motif];
     const back = motif ? `<defs>${motif}</defs><rect width="160" height="100" fill="url(#${id})"/>` : look.motif === 'rays' ? `<g fill="${c.text}" opacity=".09">${Array.from({ length: 12 }, (_, i) => `<path d="M80 50L200 34V66z" transform="rotate(${i * 30} 80 50)"/>`).join('')}</g>` : look.motif === 'rings' ? [20, 34, 48, 62, 76, 90].map(r => `<circle cx="80" cy="50" r="${r}" ${tint}/>`).join('') : '';
+    // The part under the name is the page's own color, as on the page itself.
+    const scene = look.scene && look.scene !== 'none' && hero !== 'simple' ? EventScene.picture(look.scene, P.sceneColors(d, c, look.scene)) : '', halo = scene ? `stroke="${c.bg}" stroke-width="5" paint-order="stroke" stroke-linejoin="round"` : '';
+    const low = () => (scene ? bar(0, 72, 160, 28, c.bg) : '') + facts(118, 80) + button(8, 80);
     const front = {
+      trail: () => { const under = [[9, c.tones[2] || red], [6, two], [3, red]].map(([y, color]) => words(10, 140, 34 + y, 44, color)).join(''); return under + words(10, 140, 34, 44, c.text, halo) + low(); },
+      portal: () => `<ellipse cx="80" cy="36" rx="66" ry="32" fill="${c.bg}"/>${words(28, 104, 36, 40, c.text)}${low()}`,
+      flood: () => words(8, 144, 42, 54, c.text, halo) + low(),
       simple: () => words(35, 90, 32, 26, c.text) + bar(58, 52, 44, 3, c.text) + bar(64, 60, 32, 3, c.accent) + button(66, 72),
       giant: () => words(8, 144, 43, 62, c.text) + bar(50, 80, 102, 1.5, c.text) + facts(118, 85) + button(8, 84),
       burst: () => `<circle cx="80" cy="42" r="30" fill="${red}"/><circle cx="80" cy="42" r="35" fill="none" stroke="${red}"/>${words(16, 128, 42, 46, c.text, `stroke="${c.bg}" stroke-width="4" paint-order="stroke" stroke-linejoin="round"`)}${bar(60, 79, 40, 3, c.text)}${button(66, 86)}`,
       tape: () => `<g transform="rotate(-3 80 16)">${bar(-10, 11, 180, 11, red)}${[4, 44, 84, 124].map(x => bar(x, 15, 26, 3, ink(red))).join('')}</g>${words(16, 128, 47, 36, c.text)}${facts(118, 68)}${button(8, 68)}<g transform="rotate(2 80 90)">${bar(-10, 86, 180, 11, two)}${[14, 54, 94, 134].map(x => bar(x, 90, 26, 3, ink(two))).join('')}</g>`,
-      echo: () => { const one = P.flat(page.event.title) || 'שם', size = 15, w = P.widthOf(f, one) * size + 6; return [9, 24, 71, 86].map((y, row) => Array.from({ length: Math.ceil(200 / w) + 1 }, (_, i) => `<text x="${i * w - row * 9}" y="${y + 5}" font-size="${size}" ${face} fill="none" stroke="${c.text}" stroke-opacity=".6" stroke-width=".5">${esc(one)}</text>`).join('')).join('') + words(20, 120, 48, 28, c.accent); },
+      echo: () => { const one = P.flat(page.event.title) || 'שם', size = 15, w = P.widthOf(f, one) * size + 6; return [9, 24, 71, 86].map((y, row) => Array.from({ length: Math.ceil(200 / w) + 1 }, (_, i) => `<text x="${i * w - row * 9}" y="${y + 5}" font-size="${size}" ${face} fill="none" stroke="${c.text}" stroke-opacity=".6" stroke-width=".5">${esc(one)}</text>`).join('')).join('') + words(20, 120, 48, 28, scene ? c.text : c.accent, halo); },
       poster: () => `<rect x="7" y="7" width="146" height="86" fill="none" stroke="${c.text}" stroke-width="1.6"/>${bar(114, 13, 34, 3, c.text)}${bar(12, 13, 24, 3, c.text)}${bar(12, 21, 136, 1.4, c.text)}${words(14, 132, 50, 46, c.text)}${bar(108, 83, 40, 3, c.text)}${button(12, 79)}`,
       date: () => { const n = P.FONTS[d.namesFont], [, m, day] = (page.event.date || '2027-01-01').split('-'); return `<rect x="7" y="7" width="58" height="86" rx="5" fill="${red}"/>${[day, m].map((t, i) => `<text x="36" y="${44 + i * 40}" font-size="${Math.min(38, 48 / P.widthOf(n, t))}" fill="${ink(red)}" font-family="${[n.latin, n.title].filter(Boolean).join(',')}" font-weight="${n.weights.at(-1)}" text-anchor="middle">${t}</text>`).join('')}${words(74, 78, 36, 40, c.text)}${facts(118, 66)}${button(124, 80)}`; },
       split: () => bar(70, 0, 90, 100, red) + words(76, 78, 50, 60, ink(red)) + bar(16, 38, 40, 5, c.text) + bar(20, 50, 32, 3, c.text) + bar(24, 57, 24, 3, c.text) + button(22, 68)
     }[hero];
-    return `<svg class="art" viewBox="0 0 160 100" aria-hidden="true" direction="ltr"><rect width="160" height="100" fill="${c.bg}"/>${back}${front()}</svg>`;
+    return `<svg class="art" viewBox="0 0 160 100" aria-hidden="true" direction="ltr"><rect width="160" height="100" fill="${c.bg}"/>${scene ? `<image href="${scene}" width="160" height="100" preserveAspectRatio="none"/>` : back}${front()}</svg>`;
   }
   let addAfter = ''; // where the next added section goes
   const isAdded = key => P.ADDED.includes(key), isSection = key => !!sectionOf(key);
@@ -335,13 +341,15 @@
   const PANELS = {
     layout() {
       const { flyer } = page.design, showing = page.flyerUrl && get('show.flyer');
-      const kits = group('סגנון האתר', `<div class="cards is-art">${Object.entries(P.KITS).map(([key, kit]) => `<button type="button" data-kit="${key}" ${pressed(page.design.kit === key)}>${art(kit.hero, page.flyerUrl ? { motif: kit.motif, shape: kit.shape, ground: kit.ground, palette: kit.palette } : kit)}${kit.label}</button>`).join('')}</div>
+      const kits = group('סגנון האתר', `<div class="cards is-art">${Object.entries(P.KITS).map(([key, kit]) => `<button type="button" data-kit="${key}" ${pressed(page.design.kit === key)}>${art(kit.hero, page.flyerUrl ? { motif: kit.motif, scene: kit.scene, shape: kit.shape, ground: kit.ground, palette: kit.palette } : kit)}${kit.label}</button>`).join('')}</div>
         <p class="hint">סגנון מחליף את הפתיחה, הכותרות והעיצוב של כל החלקים. ${page.flyerUrl ? 'כולם משתמשים רק בצבעים של הפלייר, כל אחד בסידור אחר. הגופנים והטקסטים נשארים.' : 'הטקסטים נשארים.'}</p>`);
       const use = page.flyerUrl ? group('מה רואים בפתיחה', `<div class="field"><div class="segmented" role="group" aria-label="מה רואים בפתיחה"><button type="button" data-set="show.flyer" data-value="false" ${pressed(!showing)}>אתר בסגנון הפלייר</button><button type="button" data-set="show.flyer" data-value="true" ${pressed(showing)}>הפלייר עצמו</button></div></div>`)
         : group('יש פלייר?', '<p class="hint">ניקח ממנו צבעים, גופנים וסגנון, או נציג אותו עצמו בדף.</p><button type="button" class="btn btn-ghost btn-sm" data-image="flyer">הוספת פלייר</button>');
-      const looksOfPage = (showing ? '' : group('הפתיחה', `<div class="cards is-art">${Object.entries(P.HEROES).map(([key, label]) => `<button type="button" data-set="design.hero" data-value="${key}" ${pressed(page.design.hero === key)}>${art(key, { motif: page.design.motif })}${label}</button>`).join('')}</div>`))
+      const looksOfPage = (showing ? '' : group('הפתיחה', `<div class="cards is-art">${Object.entries(P.HEROES).map(([key, label]) => `<button type="button" data-set="design.hero" data-value="${key}" ${pressed(page.design.hero === key)}>${art(key, { motif: page.design.motif, scene: page.design.scene })}${label}</button>`).join('')}</div>`))
         + group('הכותרות של כל החלקים', `<div class="chips" role="group" aria-label="הכותרות של כל החלקים">${Object.entries(P.TITLES).map(([key, label]) => `<button type="button" class="tool" data-set="design.titles" data-value="${key}" ${pressed(page.design.titles === key)}>${label}</button>`).join('')}</div>`)
-        + group('דוגמה ברקע', `<div class="chips" role="group" aria-label="דוגמה ברקע">${Object.entries(P.MOTIFS).map(([key, label]) => `<button type="button" class="tool" data-set="design.motif" data-value="${key}" ${pressed(page.design.motif === key)}>${label}</button>`).join('')}</div>`);
+        + (showing ? '' : group('רקע חי', `<div class="scenes" role="group" aria-label="רקע חי">${Object.entries(P.SCENES).map(([key, label]) => `<button type="button" data-set="design.scene" data-value="${key}" ${pressed(page.design.scene === key)}>${key === 'none' ? '<span></span>' : `<img src="${EventScene.picture(key, P.sceneColors(page.design, P.colorsFor(page.design), key), 160, 100)}" alt="">`}${label}</button>`).join('')}</div>
+          <p class="hint">הרקע מאחורי הפתיחה ובין החלקים. הטקסטים תמיד על משטח אחיד, כדי שיהיה קל לקרוא.</p>${page.design.scene === 'none' ? '' : segments('design.edge', P.EDGES, 'איך המשטח נגמר')}${toggle('design.blend', 'מעברי צבע במשבצות')}`))
+        + (page.design.scene !== 'none' && !showing ? '' : group('דוגמה ברקע', `<div class="chips" role="group" aria-label="דוגמה ברקע">${Object.entries(P.MOTIFS).map(([key, label]) => `<button type="button" class="tool" data-set="design.motif" data-value="${key}" ${pressed(page.design.motif === key)}>${label}</button>`).join('')}</div>`));
       const again = group('עיצוב מחדש', `<label class="field">מילות מפתח, 5 עד 10, עם פסיקים<input data-words value="${esc(page.design.keywords.join(', '))}" dir="auto" maxlength="320" placeholder="טכנו, חוף, זריחה, צעיר, פרוע"></label>
         <button type="button" class="btn btn-ghost btn-sm" data-read>${page.flyerUrl ? 'עיצוב לפי הפלייר והמילים' : 'עיצוב לפי המילים'}</button><p class="hint">הטקסטים והסדר נשארים. אפשר לחזור אחורה עם "ביטול".</p>`);
       return ['תבנית', kits + again + use + looksOfPage + (showing ? group('איך מציגים את הפלייר', `<div class="cards">${Object.entries(P.TEMPLATES).map(([key, t]) => `<button type="button" data-template="${key}" ${pressed(isTemplate(t))}>${miniPage(t)}${t.label}</button>`).join('')}</div>`)
@@ -501,6 +509,8 @@
     writing?.blur();
     if (d.set !== undefined) {
       const value = d.value === 'true' ? true : d.value === 'false' ? false : d.set.endsWith(':depth') ? Number(d.value) || (isMarked(d.set.slice(6, -6)) ? 0 : undefined) : d.value;
+      // The simple opening has no room for a scene, so choosing one brings a large opening too.
+      if (d.set === 'design.scene' && value !== 'none' && page.design.hero === 'simple') set('design.hero', 'flood');
       set(d.set, d.set.endsWith('.align') && d.set.startsWith('section.') ? value || null : value);
       showPanel();
     } else if (d.more !== undefined) pick(picked, { more: true }); // all the tools for what's chosen now
@@ -661,6 +671,7 @@
   // Lines are measured again, and strips go on from where they were instead of from their start.
   function settleMovement() {
     frame.contentWindow.EventMotion?.fit();
+    frame.contentWindow.EventScene?.mount();
     for (const movement of doc().getAnimations()) movement.startTime = 0;
   }
   // Only the body is swapped after the first time, so the page keeps its place and pictures don't blink.

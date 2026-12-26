@@ -15,6 +15,13 @@ page can be made of.
 - A new page starts finished (`starter()`): two paragraphs, rules, rooms and stands. Rooms and stands that nobody confirmed carry `sample`
   and are left out for buyers, because they'd be false facts about the event.
 - Tiles, strips and panels are filled with `tones`, each with an `--ink` that can be read on it.
+- The kits the producer liked best (`echo` and those after it) share a formula: the flyer's darkest color as the ground, huge solid titles, and
+  sections made of filled blocks. New kits should start from it.
+- `SCENES` are psychedelic patterns and gradients behind the opening and between groups of sections, drawn by `js/event-scene.js` with WebGL in
+  flat stripes of the page's own colors, or in gradients between them. Texts never stand on a scene: sections are on solid `.sheet`s, small
+  texts of the opening on the first of them, and the name carries an outline of the background. `EDGES` are the shapes of the sheets' ends.
+- A scene is drawn small, about 30 times a second, and only while it's in view. It's still with "reduce motion", and without WebGL a CSS gradient replaces it.
+- `design.blend` lets a tile run into the next color, only when its writing can be read on both.
 - A line marked `.fit` fills its column: `--w` is estimated on the server and measured in the browser.
 - To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
 
@@ -33,7 +40,7 @@ page can be made of.
 
 ## One background
 - The whole page has one background: a color, or a gradient between two (`BACKGROUNDS`). Sections never have their own.
-- No illustrations, glows or soft shadows, and no picture as a background; one faint pattern at most. The one shadow is the sharp side of 3D letters, when the producer
+- No illustrations, glows or soft shadows, and no picture as a background: a faint pattern, or a scene that the texts don't stand on. The one shadow is the sharp side of 3D letters, when the producer
   turns it on.
 - `Flyer.looksOf()` measures the flyer's colors and the editor offers their arrangements first. What the producer picks is
   drawn exactly. On a page without a flyer's colors, text and accent move, in `colorsFor()`, until they can be read on it.
