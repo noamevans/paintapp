@@ -215,7 +215,8 @@
     if (!res?.ok) { body.innerHTML = '<p class="empty-hint">ההזמנה לא נטענה. נסו שוב.</p>'; return; }
     const { order: o } = await res.json();
     const rows = [
-      ['כרטיס', `${o.categoryName || ''}, ${formatCurrency(o.grossAmountCents / 100)}`], ['טלפון', o.buyerPhone], ['אימייל', o.buyerEmail],
+      ['כרטיס', `${o.categoryName || ''}, ${formatCurrency(o.grossAmountCents / 100)}`],
+      ...(o.platformFeeCents ? [['לתשלום', `${formatExact((o.grossAmountCents + o.platformFeeCents) / 100)}, כולל ${formatExact(o.platformFeeCents / 100)} דמי רכישה אונליין`]] : []), ['טלפון', o.buyerPhone], ['אימייל', o.buyerEmail],
       ['אינסטגרם', o.buyerInstagram], ['גיל', o.buyerAge], ['מגדר', GENDER_LABELS[o.buyerGender]],
       [/^P/.test(o.buyerIdNumber || '') ? 'מספר דרכון' : 'תעודת זהות', (o.buyerIdNumber || '').replace(/^P/, '')], ['קוד הנחה', o.couponCode]
     ].filter(([, value]) => value);

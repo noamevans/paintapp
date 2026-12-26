@@ -125,6 +125,9 @@ const currencyFmt = new Intl.NumberFormat('he-IL', { style: 'currency', currency
 const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 
 function formatCurrency(n) { return currencyFmt.format(n || 0); }
+// With agorot when there are any, where the exact sum matters.
+const exactFmt = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+function formatExact(n) { return exactFmt.format(n || 0); }
 // formatDate() and isIsoDate() come from js/date-format.js.
 
 // ---------- Bottom nav / page switching ----------
@@ -4066,6 +4069,16 @@ function renderJobRounds(job) {
     </div>`).join('');
 }
 
+// What buyers on the event's site pay on top of the price. The rate is in api/_lib/billing.js.
+function showFeeNote() {
+  const price = Number(document.getElementById('ticketCategoryForm').price.value) || 0;
+  const bps = currentBusiness?.platformFeeBps || 500, fee = Math.round(price * bps / 100) / 100;
+  document.getElementById('ticketCategoryFeeNote').textContent = price
+    ? `המחיר מגיע אליכם במלואו. באתר הקונים משלמים גם ${bps / 100}% דמי רכישה אונליין: ${formatExact(price)} + ${formatExact(fee)} = ${formatExact(price + fee)}.`
+    : `המחיר מגיע אליכם במלואו. באתר הקונים משלמים גם ${bps / 100}% דמי רכישה אונליין. בכרטיס חינם אין דמי רכישה.`;
+}
+document.getElementById('ticketCategoryForm').price.addEventListener('input', showFeeNote);
+
 function openAddRoundModal(jobId) {
   activeRoundJobId = jobId;
   const form = document.getElementById('ticketCategoryForm');
@@ -4073,9 +4086,7 @@ function openAddRoundModal(jobId) {
   document.getElementById('ticketCategoryIdField').value = '';
   document.getElementById('ticketCategoryModalTitle').textContent = 'סבב כרטיסים חדש';
   document.getElementById('ticketCategorySubmitBtn').textContent = 'שמירת סבב';
-  const feeBps = currentBusiness?.platformFeeBps || 0;
-  document.getElementById('ticketCategoryFeeNote').textContent =
-    `המחיר נקבע על ידכם במלואו. מחיר זה כפוף לעמלת פלטפורמה של ${(feeBps / 100).toFixed(1)}%, המנוכה בנפרד מהתמורה ואינה חלק ממחיר הכרטיס.`;
+  showFeeNote();
   openModal('ticketCategory');
 }
 
@@ -4138,9 +4149,7 @@ document.getElementById('eventManage').addEventListener('click', async (e) => {
       form.price.value = round.priceCents / 100;
       form.quantity.value = round.quantity;
       form.salesEnd.value = round.salesEnd || '';
-      const feeBps = currentBusiness?.platformFeeBps || 0;
-      document.getElementById('ticketCategoryFeeNote').textContent =
-        `המחיר נקבע על ידכם במלואו. מחיר זה כפוף לעמלת פלטפורמה של ${(feeBps / 100).toFixed(1)}%, המנוכה בנפרד מהתמורה ואינה חלק ממחיר הכרטיס.`;
+      showFeeNote();
       openModal('ticketCategory');
       return;
     }

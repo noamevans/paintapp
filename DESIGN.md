@@ -39,9 +39,21 @@ page can be made of.
 - The date is written in one of `DATE_FORMATS`.
 - Titles are sized by the column they're in (container units), so they fit beside a flyer as well as across the page.
 
+## Texts of a few lines
+- Every line and blank line is shown exactly as it was typed (`written()`). A text is plain: a list is lines that start with "• ", "✓ ", "– " or "1. ",
+  so it also reads well in the app and in the order form. The steps for Enter, Backspace and the list buttons are in `js/event-text.js`.
+- Alignment, line spacing, width and a color behind the text are in `design.blocks`. Text on a color of its own is kept readable, like the page's.
+- `written()` adds nothing between the letters: the editor finds places in a text by counting them.
+
 ## Tickets and forms
-- The same on every event: neutral system surfaces and the phone's own font. From the event they take the button color
-  and the corners, and whatever the producer chose for the order button.
+- The order form and the ticket are the same on every event: neutral system surfaces and the phone's own font. From the event they take
+  the button color and the corners.
+- The row of each ticket and the bar at the bottom of a phone can be designed (`design.strips`). `stripColors()` fills in whatever wasn't
+  chosen so that it can be read, and keeps the button from sinking into the strip.
+- Beside every price, in small print: ticket + online fee = total (`costLine`). The order form and the ticket say the same. The rate is in
+  `api/_lib/billing.js`; the server works the fee out again when an order is placed.
+- Every page has a share button in its header unless the producer hid it. It shares the page's address without the `#` part, which may hold
+  the key to a ticket.
 
 ## The editor
 - Works like a site builder: click anything on the page to change it there; text is written in place; a small bar next to it

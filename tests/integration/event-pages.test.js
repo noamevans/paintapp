@@ -159,16 +159,20 @@ describe('event pages with Postgres', () => {
     const sent = await call('event-orders', { method: 'POST', body: buyer(page.slug, page.rounds[0].id) });
     expect(sent.statusCode).toBe(200);
     const [row] = await orders(page.jobId);
-    expect([row.status, row.gross_amount_cents, row.quantity]).toEqual(['pending', 18000, 1]);
+    expect([row.status, row.gross_amount_cents, row.platform_fee_cents, row.quantity]).toEqual(['pending', 18000, 900, 1]);
     expect(JSON.stringify(row)).not.toContain('123456782');
     const headers = { 'x-ticket-key': sent.body.key };
     const pending = (await call('event-orders', { headers })).body.order;
-    expect([pending.status, pending.tickets.length, pending.id]).toEqual(['pending', 0, undefined]);
+    expect([pending.status, pending.tickets.length, pending.id, pending.feeCents]).toEqual(['pending', 0, undefined, 900]);
+    expect(page.rounds[0].feeCents).toBe(900);
     expect((await call('event-orders', { headers: { 'x-ticket-key': 'x'.repeat(32) } })).statusCode).toBe(404);
     expect((await call('event-orders')).statusCode).toBe(404);
     await call('orders', { method: 'PATCH', user: mine.user, query: { id: row.id }, body: { status: 'confirmed' } });
     const approved = (await call('event-orders', { headers })).body.order;
     expect(approved.tickets).toHaveLength(1);
+    // The fee is the buyer's: the producer's income is the whole ticket price.
+    const { summary } = (await call('summary', { user: mine.user, query: { jobId: page.jobId } })).body;
+    expect([summary.grossRevenue, summary.platformFee, summary.netRevenue]).toEqual([180, 9, 180]);
     expect(approved.tickets[0].qrDataUrl).toMatch(/^data:image\/png/);
     await call('orders', { method: 'PATCH', user: mine.user, query: { id: row.id }, body: { status: 'cancelled' } });
     expect((await call('event-orders', { headers })).body.order.tickets).toHaveLength(0);

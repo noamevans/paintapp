@@ -10,6 +10,7 @@ const { HttpError, findActiveCoupon, reserveOrder } = require('./ticket-orders')
 const { isIsraeliId, hideBuyerId, fingerprint } = require('./buyer-data');
 const { qrDataUrl } = require('./qr');
 const { readFlyer, isConfigured } = require('./flyer-reader');
+const { onlineFee } = require('./billing');
 const { cleanDesign, documentHtml, ADDED } = require('../../js/event-render.js');
 
 const PUBLIC_RESOURCES = ['event-site', 'event-image', 'event-orders'];
@@ -56,7 +57,8 @@ const PAGE_SELECT = `p.slug, p.published, p.producer_name as "producerName", p.d
   array(select jsonb_object_keys(coalesce(p.design->'images', '{}'))) as "imageKeys",
   p.logo_data_url is not null as "hasLogo", p.flyer_data_url is not null as "hasFlyer",
   (extract(epoch from p.updated_at) * 1000)::bigint::text as version`;
-const JOB_SELECT = `j.id as "jobId", j.business_id as "businessId", j.title, j.description, j.date, j.time, j.location, j.status`;
+const JOB_SELECT = `j.id as "jobId", j.business_id as "businessId", j.title, j.description, j.date, j.time, j.location, j.status,
+  (select b.platform_fee_bps from businesses b where b.id = j.business_id) as "platformFeeBps"`;
 
 async function pageData(row) {
   const [{ rows: rounds }, { rows: artists }] = await Promise.all([
@@ -84,7 +86,7 @@ async function pageData(row) {
     shareImageUrl: row.hasFlyer ? image('share') : null,
     event: { title: row.title, description: row.description || '', date: row.date, time: row.time || '', location: row.location || '', ...details, over },
     // How many are left stays with the producer: buyers get only whether they can order.
-    rounds: rounds.map(({ soldCount, quantity, ...round }) => ({ ...round, state: roundState({ ...round, soldCount, quantity }, over, now) })),
+    rounds: rounds.map(({ soldCount, quantity, ...round }) => ({ ...round, feeCents: onlineFee(round.priceCents, row.platformFeeBps), state: roundState({ ...round, soldCount, quantity }, over, now) })),
     artists
   };
 }
@@ -194,7 +196,7 @@ async function createOrder(req, res) {
     if (seen.ordered) throw new HttpError(409, 'כבר יש הזמנה לאירוע הזה עם מספר הזהות הזה. פתחו את הקישור לכרטיס שקיבלתם בהזמנה.');
     if (seen.recent >= ORDERS_PER_SOURCE_AN_HOUR) throw new HttpError(429, 'נשלחו יותר מדי הזמנות מהרשת הזו. נסו שוב בעוד שעה.');
     await reserveOrder(client, {
-      business: { id: page.businessId, platformFeeBps: settings.platformFeeBps }, jobId: page.jobId, ticketCategoryId: round.id, coupon,
+      business: { id: page.businessId, platformFeeBps: settings.platformFeeBps }, jobId: page.jobId, ticketCategoryId: round.id, coupon, online: true,
       buyer: { ...buyer, access_key: key, buyer_id_encrypted: hideBuyerId(id), buyer_id_fingerprint: idFingerprint, source_fingerprint: source }
     });
   });
@@ -205,7 +207,7 @@ async function showOrder(req, res) {
   const key = req.headers['x-ticket-key'];
   if (typeof key !== 'string' || !/^[\w-]{20,64}$/.test(key)) throw new HttpError(404, 'Not found');
   const { rows: [order] } = await query(
-    `select o.id, o.status, o.buyer_name as "buyerName", o.gross_amount_cents as "grossAmountCents", c.name as "categoryName"
+    `select o.id, o.status, o.buyer_name as "buyerName", o.gross_amount_cents as "grossAmountCents", o.platform_fee_cents as "feeCents", c.name as "categoryName"
      from ticket_orders o left join ticket_categories c on c.id = o.ticket_category_id where o.access_key = $1`, [key]);
   if (!order) throw new HttpError(404, 'Not found');
   const { id, ...shown } = order;

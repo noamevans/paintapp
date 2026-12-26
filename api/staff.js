@@ -808,7 +808,7 @@ async function handleSummary(req, res, business) {
   const fee = ordersAgg.rows[0].fee;
   const grossRevenue = gross / 100;
   const platformFee = fee / 100;
-  const netRevenue = (gross - fee) / 100;
+  const netRevenue = gross / 100; // the fee is paid by the buyers, on top of the tickets
   const expensesTotal = expensesAgg.rows[0].total;
 
   res.status(200).json({
