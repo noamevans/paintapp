@@ -91,6 +91,10 @@ page can be made of.
 ## The editor
 - Works like a site builder: click anything on the page to change it there; text is written in place; a small bar next to it
   has the common actions, and the panel on the side has all of them. Everything can also be reached from the panel alone.
+- A panel with many controls is sorted into categories (`CATS`, `inCat()`), one open at a time. Clicking something on the page opens the category
+  that its control is in.
+- The AI tab changes the page from a request in words. It proposes changes by the controls' own names (`js/event-changes.js`), which lists all that it
+  may change: never prices, dates, the address or publishing. They're drawn at once, are one step in the history, and are saved only by the producer.
 - Whether a title shows is the first control in every section.
 - Every control carries the name of the one thing it changes (`data-set="section.about.title"`), read and written by
   `get()` and `set()`. `set()` also takes care of undo.

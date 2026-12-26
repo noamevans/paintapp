@@ -90,8 +90,6 @@
       palette: { bg: '#13182b', bg2: '#13182b', text: '#f7f1ea', accent: '#ff9a76', second: '#8fb8ff' } },
     warehouse: { label: 'מחסן', ground: 'main', words: 'טכנו מחסן אנדרגראונד תעשייתי רייב גדול לילה כהה גולמי techno warehouse underground rave industrial raw', hero: 'giant', titles: 'outline', motif: 'grid', shape: 'sharp', align: 'start', font: 'poster', namesFont: 'poster', layouts: { lineup: 'giant', about: 'big', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'grid', extra: 'big' },
       palette: { bg: '#1f2bd8', bg2: '#1f2bd8', text: '#ffffff', accent: '#ff7a3c', second: '#c8d2ff' } },
-    trip: { label: 'טריפ', ground: 'main', words: 'טראנס פסיכדלי טבע יער מדבר גואה רוחני הזוי מסע קסום trance psychedelic psy goa forest nature desert magic', hero: 'burst', titles: 'tag', motif: 'rays', shape: 'round', align: 'center', font: 'groovy', namesFont: 'poster', layouts: { lineup: 'tiers', about: 'big', stands: 'stickers', rooms: 'panels', location: 'panel', rules: 'rows', extra: 'text' },
-      palette: { bg: '#0c5f66', bg2: '#0c5f66', text: '#ffffff', accent: '#ff8f96', second: '#ffd59e' } },
     tape: { label: 'סרט סימון', ground: 'accent', words: 'רחוב היפ הופ ראפ פאנק רועש פרוע מרדני גרפיטי קרנבל street hiphop rap punk loud wild graffiti', hero: 'tape', titles: 'tape', motif: 'stripes', shape: 'sharp', align: 'start', font: 'heavy', namesFont: 'heavy', layouts: { lineup: 'strips', about: 'panel', stands: 'rows', rooms: 'columns', location: 'big', rules: 'grid', extra: 'panel' },
       palette: { bg: '#ffce1f', bg2: '#ffce1f', text: '#16130a', accent: '#d3202f', second: '#16130a' } },
     gallery: { label: 'גלריה', ground: 'light', words: 'אומנות אמנות תערוכה מינימליסטי נקי עיצוב מוזיאון תרבות מודרני קולנוע art gallery exhibition minimal design culture modern clean', hero: 'poster', titles: 'side', motif: 'none', shape: 'sharp', align: 'start', font: 'clean', namesFont: 'clean', layouts: { lineup: 'table', about: 'columns', stands: 'rows', rooms: 'columns', location: 'text', rules: 'rows', extra: 'text' },
@@ -146,7 +144,7 @@
   // minimum age and rules are always in the order form, so buyers see them there whatever is hidden here.
   const ELEMENTS = {
     flyer: 'הפלייר', brand: 'לוגו או שם למעלה', share: 'כפתור שיתוף למעלה', menu: 'תפריט חלקים למעלה', topBuy: 'כפתור כרטיסים למעלה', heroBuy: 'כפתור כרטיסים ליד הכותרת', buyBar: 'פס כרטיסים למטה בטלפון', title: 'שם האירוע', tagline: 'שורת משנה',
-    when: 'תאריך ושעה', hours: 'שעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', cost: 'פירוט המחיר בקטן', saleEnd: 'עד מתי מוכרים כל כרטיס', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
+    when: 'תאריך ושעה', hours: 'שעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', cost: 'פירוט המחיר בקטן', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
     phone: 'טלפון לשאלות', footer: 'שם ההפקה בתחתית'
   };
   const SECTIONS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', rooms: 'חדרים ורחבות', stands: 'דוכנים', extra: 'טקסט נוסף', location: 'איך מגיעים', rules: 'תקנון' };
@@ -397,7 +395,7 @@
       shape: pick(SHAPES, d.shape, 'soft'),
       brandName: pick(BRANDS, d.brandName, 'producer'),
       hidden: Object.keys(ELEMENTS).filter(key => Array.isArray(d.hidden) && d.hidden.includes(key)),
-      palette, styles: cleanStyles(d.styles), marks: cleanMarks(d.marks), lines: cleanLines(d.lines), buttons: cleanButtons(d.buttons), strips: cleanStrips(d.strips), cost: Object.fromEntries(Object.keys(COST).map(key => [key, textOf(d.cost?.[key], 40)])), tickets: { date: d.tickets?.date === true, left: pick(LEFT, d.tickets?.left, 'off') }, blocks: cleanBlocks(d.blocks), sections
+      palette, styles: cleanStyles(d.styles), marks: cleanMarks(d.marks), lines: cleanLines(d.lines), buttons: cleanButtons(d.buttons), strips: cleanStrips(d.strips), cost: Object.fromEntries(Object.keys(COST).map(key => [key, textOf(d.cost?.[key], 40)])), tickets: { date: d.tickets?.date === true, until: d.tickets?.until === true, left: pick(LEFT, d.tickets?.left, 'off') }, blocks: cleanBlocks(d.blocks), sections
     };
   }
 
@@ -809,7 +807,7 @@
     // Each returns what's under the section's title, or nothing when there's nothing to show.
     const CONTENT = {
       tickets: () => (e.over ? '<p class="quiet">האירוע כבר התקיים.</p>'
-        : data.rounds.length ? `<ul class="tickets"${stripLook(design, 'ticket') ? ` style="${esc(stripLook(design, 'ticket'))}"` : ''}>${data.rounds.map(r => ticketRow(r, { prices: shows('prices'), words: shows('cost') && costWords(design), date: design.tickets.date ? eventDates(e, design.dateFormat) : '', until: shows('saleEnd'), left: design.tickets.left, small: text => letters('ticket.text', text), order: { text: buttonText('order'), attrs: buttonAttrs('order'), mark: mark('strip', 'ticket') } })).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
+        : data.rounds.length ? `<ul class="tickets"${stripLook(design, 'ticket') ? ` style="${esc(stripLook(design, 'ticket'))}"` : ''}>${data.rounds.map(r => ticketRow(r, { prices: shows('prices'), words: shows('cost') && costWords(design), date: design.tickets.date ? eventDates(e, design.dateFormat) : '', until: design.tickets.until, left: design.tickets.left, small: text => letters('ticket.text', text), order: { text: buttonText('order'), attrs: buttonAttrs('order'), mark: mark('strip', 'ticket') } })).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
       lineup: s => (!data.artists.length ? '' : ['giant', 'strips', 'cards', 'table'].includes(s.layout) ? bigLineup(s) : `<ul class="lineup photo-${s.photo}" style="--columns:${s.columns}">${data.artists.map((a, i) => {
         const links = (shows('links') && a.links || []).map(webLink).filter(Boolean);
         const photo = !shows('photos') ? '' : a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : s.layout === 'photos' ? `<span class="no-photo" aria-hidden="true">${esc([...a.name.trim()][0] || '')}</span>` : '';

@@ -9,15 +9,17 @@ const { securityEvent } = require('./telemetry');
 const { HttpError, findActiveCoupon, reserveOrder } = require('./ticket-orders');
 const { isIsraeliId, hideBuyerId, fingerprint } = require('./buyer-data');
 const { qrDataUrl } = require('./qr');
-const { readFlyer, isConfigured } = require('./flyer-reader');
+const { readFlyer } = require('./flyer-reader');
+const { assist } = require('./page-assistant');
+const { isConfigured } = require('./claude');
 const { onlineFee } = require('./billing');
 const { cleanDesign, cleanWords, documentHtml, starter, ADDED, KITS } = require('../../js/event-render.js');
 
 const PUBLIC_RESOURCES = ['event-site', 'event-image', 'event-orders'];
-const TEAM_RESOURCES = ['event-pages', 'flyer-reader'];
+const TEAM_RESOURCES = ['event-pages', 'flyer-reader', 'page-assistant'];
 const MAX_IMAGE = 2.6 * 1024 * 1024; // the flyer, logo and cover together stay under Vercel's 4.5MB body
 const MAX_LOGO = 900 * 1024;
-const FLYER_READS_A_DAY = 30;
+const AI_USES_A_DAY = 80; // flyers read and edits asked for in words, together, for each business
 const ORDERS_PER_SOURCE_AN_HOUR = 60; // high, because phones on one mobile network can share an address
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -364,6 +366,33 @@ async function sendPage(res, business, jobId) {
   res.status(200).json({ page: row ? await pageData(row) : null });
 }
 
+// Counted before asking, so a failed answer counts too: it may still have cost money. false: today's uses are over.
+async function countAiUse(business) {
+  const { rowCount } = await query(
+    `insert into flyer_reads (business_id) select $1 where (select count(*) from flyer_reads where business_id = $1 and created_at > now() - interval '1 day') < $2`,
+    [business.id, AI_USES_A_DAY]
+  );
+  return rowCount > 0;
+}
+
+// A change to the page, asked for in words. Nothing is saved here: the editor shows the answer's changes and the producer saves them.
+async function handleAssistant(req, res, business) {
+  if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+  if (!canEditBusiness(business)) throw new HttpError(403, 'Not allowed to edit events');
+  if (business.businessType !== 'event_production') throw new HttpError(400, 'Only event businesses have event pages');
+  const body = req.body && typeof req.body === 'object' ? req.body : {}, prompt = text(body.prompt, 1500);
+  if (!prompt) throw new HttpError(400, 'חסרה בקשה.');
+  if (!isConfigured()) { res.status(200).json({ answer: null, reason: 'off' }); return; }
+  if (!await countAiUse(business)) { res.status(200).json({ answer: null, reason: 'limit' }); return; }
+  const before = (Array.isArray(body.before) ? body.before : []).slice(-6).map(p => text(p, 500)).filter(Boolean);
+  try {
+    res.status(200).json({ answer: await assist(prompt, body.page && typeof body.page === 'object' ? body.page : {}, before) });
+  } catch (err) {
+    console.error('Page editing failed:', err.name, /^Page editing/.test(err.message) ? err.message : '');
+    res.status(200).json({ answer: null, reason: 'failed' });
+  }
+}
+
 async function handleFlyer(req, res, business) {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   if (!canEditBusiness(business)) throw new HttpError(403, 'Not allowed to edit events');
@@ -372,12 +401,7 @@ async function handleFlyer(req, res, business) {
   const error = checkImage(flyerDataUrl, MAX_IMAGE, 'Flyer');
   if (error || (!flyerDataUrl && !words.length)) throw new HttpError(400, error || 'A flyer or keywords are required');
   if (!isConfigured()) { res.status(200).json({ reading: null, reason: 'off' }); return; }
-  // Counted before reading, so a failed read counts too: it may still have cost money.
-  const { rowCount } = await query(
-    `insert into flyer_reads (business_id) select $1 where (select count(*) from flyer_reads where business_id = $1 and created_at > now() - interval '1 day') < $2`,
-    [business.id, FLYER_READS_A_DAY]
-  );
-  if (!rowCount) { res.status(200).json({ reading: null, reason: 'limit' }); return; }
+  if (!await countAiUse(business)) { res.status(200).json({ reading: null, reason: 'limit' }); return; }
   const colors = (Array.isArray(swatches) ? swatches : []).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8);
   try {
     res.status(200).json({ reading: await readFlyer(flyerDataUrl, colors, israelNow().day, words) });
@@ -390,6 +414,7 @@ async function handleFlyer(req, res, business) {
 async function handleTeam(req, res, business) {
   await answering(res, async () => {
     if (req.query.resource === 'flyer-reader') { await handleFlyer(req, res, business); return; }
+    if (req.query.resource === 'page-assistant') { await handleAssistant(req, res, business); return; }
     if (req.method === 'POST') { await createEvent(req, res, business); return; }
     const { jobId } = req.query;
     // Without an event: the rules of the latest event that had any, to start a new one from.

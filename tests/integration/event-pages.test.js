@@ -224,5 +224,12 @@ describe('event pages with Postgres', () => {
     expect((await call('flyer-reader', { method: 'POST', user: mine.user, body: { keywords: [' ', 5] } })).statusCode).toBe(400);
     expect((await call('flyer-reader', { method: 'POST', user: worker, body: { flyerDataUrl: PNG } })).statusCode).toBe(403);
     expect((await call('flyer-reader', { method: 'POST', body: { flyerDataUrl: PNG } })).statusCode).toBe(401);
+    // The same for changes asked for in words.
+    const asked = (user, body) => call('page-assistant', { method: 'POST', user, body });
+    expect((await asked(mine.user, { prompt: 'Make it blue', page: { design: {} } })).body).toEqual({ answer: null, reason: 'off' });
+    expect((await asked(mine.user, { prompt: ' ' })).statusCode).toBe(400);
+    expect((await asked(worker, { prompt: 'x' })).statusCode).toBe(403);
+    expect((await asked(undefined, { prompt: 'x' })).statusCode).toBe(401);
+    expect((await call('page-assistant', { user: mine.user })).statusCode).toBe(405);
   });
 });

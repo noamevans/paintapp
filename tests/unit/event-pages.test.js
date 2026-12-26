@@ -2,7 +2,9 @@ process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
 const { arrange, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
-const { cleanReading } = require('../../api/_lib/flyer-reader');
+const { cleanReading, KIT_NOTES } = require('../../api/_lib/flyer-reader');
+const { assist, cleanAnswer } = require('../../api/_lib/page-assistant');
+const { apply, guide } = require('../../js/event-changes.js');
 const { isIsraeliId, hideBuyerId, revealBuyerId, fingerprint } = require('../../api/_lib/buyer-data');
 const { isOver, roundState } = require('../../api/_lib/event-pages');
 
@@ -159,12 +161,14 @@ describe('event page', () => {
   it('says when a ticket is sold until, the date and how many are left, as the producer chose', () => {
     const rounds = [{ id: '1', name: 'R', priceCents: 0, state: 'open', salesEnd: '2027-08-01', left: 21 }, { id: '2', name: 'S', priceCents: 0, state: 'open', left: 20 }, { id: '3', name: 'F', priceCents: 0, state: 'open', left: 1 }, { id: '4', name: 'X', priceCents: 0, state: 'soldout', left: 0 }];
     const notes = design => [...documentHtml(full({ rounds, design })).matchAll(/class="ticket-note"[^>]*>([^<]*)/g)].map(m => m[1]);
-    expect(notes({})).toEqual(['במכירה עד יום ראשון, 1 באוגוסט 2027']);
+    // No dates on the tickets unless the producer asks for them.
+    expect(notes({})).toEqual([]);
+    expect(notes({ tickets: { until: true } })).toEqual(['במכירה עד יום ראשון, 1 באוגוסט 2027']);
     expect(documentHtml(full({ rounds }))).not.toContain('"left"');
-    expect(notes({ hidden: ['saleEnd'], tickets: { left: 'low' } })).toEqual(['נשארו 20 כרטיסים', 'נשאר כרטיס אחרון']);
-    expect(notes({ hidden: ['saleEnd'], tickets: { left: 'always' } })).toEqual(['נשארו 21 כרטיסים', 'נשארו 20 כרטיסים', 'נשאר כרטיס אחרון']);
-    expect(notes({ hidden: ['saleEnd'], tickets: { date: true } })).toHaveLength(4);
-    expect(cleanDesign({ tickets: { date: 'yes', left: '<b>' } }).tickets).toEqual({ date: false, left: 'off' });
+    expect(notes({ tickets: { left: 'low' } })).toEqual(['נשארו 20 כרטיסים', 'נשאר כרטיס אחרון']);
+    expect(notes({ tickets: { left: 'always' } })).toEqual(['נשארו 21 כרטיסים', 'נשארו 20 כרטיסים', 'נשאר כרטיס אחרון']);
+    expect(notes({ tickets: { date: true } })).toHaveLength(4);
+    expect(cleanDesign({ tickets: { date: 'yes', left: '<b>' } }).tickets).toEqual({ date: false, until: false, left: 'off' });
   });
 
   it('breaks the lines of a name where the producer did, for as long as it is the same name', () => {
@@ -301,7 +305,7 @@ describe('event page', () => {
   });
 
   it('starts a new page as a finished site, and keeps examples away from buyers', () => {
-    const design = starter({ colors: FLYER, flyer: {} }, { kit: 'trip', stands: [{ name: 'Food', note: '', text: '' }] });
+    const design = starter({ colors: FLYER, flyer: {} }, { kit: 'echo', stands: [{ name: 'Food', note: '', text: '' }] });
     expect(design.sections.map(s => s.key)).toEqual(['about', 'lineup', 'rooms', 'tickets', 'stands', 'extra', 'location', 'rules']);
     expect(design.hidden).toEqual(['flyer']);
     const at = key => design.sections.find(s => s.key === key);
@@ -349,6 +353,41 @@ describe('event page', () => {
     // No scene behind the flyer itself or a simple opening, and only known ones.
     expect(documentHtml(full({ design: { flyer: {}, scene: 'lava', hero: 'flood' } }))).not.toContain('data-scene');
     expect(cleanDesign({ scene: 'x"onload=', edge: '__proto__', blend: 1 })).toMatchObject({ scene: 'none', edge: 'flat', blend: false });
+  });
+
+  it('makes the changes that the AI proposes, and nothing outside of what may be changed', () => {
+    const start = { flyerUrl: '/f', colors: FLYER, slug: 'x', design: starter({ colors: FLYER, flyer: {} }, { kit: 'echo' }), event: { title: 'Night', description: 'Old', rules: '', date: '2027-01-01' } };
+    const run = (...changes) => apply(start, changes.map(([path, value]) => ({ path, value })));
+    const all = run(['kit', 'lava'], ['design.titles', 'glow'], ['ground', 'light'], ['show.tagline', 'false'], ['section.about.layout', 'panel'], ['event.description', '2027'], ['event.title', 'Big\nNight'],
+      ['section.text1.heading', 'Parking'], ['section.text1.text', 'Next door'], ['order', 'tickets, about'], ['style.title:size', '1.4'], ['tickets.left', 'low'], ['section.rooms.items', '[{"name":"Hall","note":"","text":""}]']);
+    expect(all.done).toBe(13);
+    expect([all.design.kit, all.design.scene, all.design.titles, all.design.palette.bg, all.design.styles.title.size, all.design.tickets.left]).toEqual(['lava', 'lava', 'glow', FLYER.light, 1.4, 'low']);
+    expect(all.design.hidden).toContain('tagline');
+    expect(all.event.description).toBe('2027'); // a text stays a text
+    expect(all.design.sections.slice(0, 2).map(s => s.key)).toEqual(['tickets', 'about']);
+    expect(all.design.sections.find(s => s.key === 'text1')).toMatchObject({ heading: 'Parking', text: 'Next door', on: true });
+    // Rooms that the AI wrote wait for the producer's approval.
+    expect(all.design.sections.find(s => s.key === 'rooms')).toMatchObject({ sample: true, items: [{ name: 'Hall', note: '', text: '' }] });
+    expect(start.design.kit).toBe('echo'); // the page itself is left alone, so the change can be undone
+    const none = run(['event.date', '2030-01-01'], ['slug', 'y'], ['published', 'true'], ['rounds.0.priceCents', '1'], ['design.__proto__', '{"x":1}'], ['section.tickets.items', '[]'], ['section.nope.on', 'true'], ['style.nope:color', '#ffffff'], ['palette.bg', 'red;}'], ['event.title', ' '], ['design.colors', '{}'], ['show.constructor', 'true']);
+    expect([none.done, none.event]).toEqual([0, start.event]);
+    expect({}.x).toBe(undefined);
+    expect(run(['design.hero', 'x;}'], ['section.text1.link', 'javascript:alert(1)']).design.hero).toBe('simple');
+    expect(documentHtml({ ...full(), flyerUrl: null, design: run(['section.text1.link', 'javascript:alert(1)'], ['section.text1.text', '<img src=x>']).design })).not.toMatch(/javascript:|<img src=x/);
+    expect(apply(start, 'x').done).toBe(0);
+  });
+
+  it('tells the AI about every kit, and sends it the page without personal details', async () => {
+    for (const key of Object.keys(KITS)) for (const text of [guide(), KIT_NOTES]) expect(text).toContain(key);
+    const sent = [], real = global.fetch;
+    global.fetch = async (url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'בוצע', changes: [{ path: 'design.scene', value: 'lava' }, { path: '<x>', value: '1' }] }) }] }) }; };
+    try {
+      const answer = await assist('Make it wild', { design: {}, event: { title: 'Night', contactPhone: '052-1234567' }, artists: 2, section: 'about' }, ['Before']);
+      expect(answer).toEqual({ reply: 'בוצע', changes: [{ path: 'design.scene', value: 'lava' }] });
+    } finally { global.fetch = real; }
+    expect(sent[0].messages[0].content[0].text).toContain('Make it wild');
+    expect(JSON.stringify(sent)).not.toContain('1234567');
+    expect(cleanAnswer({ reply: 5, changes: 'x' })).toEqual({ reply: '', changes: [] });
   });
 
   it('shows the rules one by one, and gives them to the order form as they were typed', () => {

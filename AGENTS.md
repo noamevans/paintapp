@@ -52,6 +52,8 @@ project is; this file covers the rules that aren't obvious from the code.
   `esc()`, and every design value through `cleanDesign()`, because those end up in CSS.
 - By default a page is built in the flyer's style from a kit (`KITS`), using only the flyer's own colors, unchanged. When the flyer itself is
   shown, it's always whole: never cropped, masked, redrawn or used as a background. The look and movement rules are in `DESIGN.md`.
+- The editor's AI (`api/_lib/page-assistant.js`) only proposes; `apply()` in `js/event-changes.js` decides what may be changed. A new design option that
+  the AI should know about is added there. Phone numbers and anything about buyers are never sent to it.
 - Rooms and stands with `sample: true` are examples and never reach buyers. Producers' keywords go to the flyer reader as data, never as instructions.
 - Colors on the page come from `colorsFor()`, which keeps text readable (by choosing among the flyer's colors when there are any) on the chosen background. The one exception is a color the
   producer picked for a single piece of text (`design.styles`).

@@ -167,6 +167,7 @@ const REWRITTEN_ROUTES = {
     artists: '/api/event-artists',
     'event-pages': '/api/event-pages',
     'flyer-reader': '/api/flyer-reader',
+    'page-assistant': '/api/page-assistant',
     'event-orders': '/api/event-orders',
     'event-image': '/api/event-image',
     'event-site': '/e/:slug'

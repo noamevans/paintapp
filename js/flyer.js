@@ -109,7 +109,7 @@ const Flyer = (() => {
     const said = EventPage.kitFromWords(words);
     if (said || !colors) return said || 'warehouse';
     const parts = [1, 3, 5].map(i => parseInt(colors.main.slice(i, i + 2), 16)), vivid = strength(parts) > 0.35;
-    return EventPage.contrast(colors.main, '#ffffff') < 1.6 ? 'gallery' : vivid ? 'trip' : 'warehouse';
+    return EventPage.contrast(colors.main, '#ffffff') < 1.6 ? 'gallery' : vivid ? 'liquid' : 'warehouse';
   }
   // A whole new design: the flyer's colors and lettering, or colors that suit the keywords, on one of the page's kits.
   function design(prepared, reading, { showFlyer = false, words = [] } = {}) {
