@@ -1002,7 +1002,10 @@
             <button type="button" class="upload-dropzone-remove" id="wizardLogoRemove" aria-label="הסרת התמונה" title="הסרת התמונה">✕</button>
           </span>
         </label>
-        <label class="upload-dropzone">
+        <label id="wizardBrandField">בלי לוגו, מה יופיע בראש הדף?
+        <select name="brandName"><option value="producer">שם ההפקה</option><option value="event">שם האירוע</option></select>
+      </label>
+      <label class="upload-dropzone">
           <span class="upload-dropzone-label-text">פלייר האירוע (לא חובה)</span>
           <input type="file" accept="image/*" id="wizardFlyerInput" class="upload-dropzone-input">
           <span class="upload-dropzone-placeholder" id="wizardFlyerPlaceholder"><span>בחירת פלייר. נקרא ממנו את הפרטים ונעצב לפיו את הדף</span></span>

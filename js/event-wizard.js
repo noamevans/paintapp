@@ -11,7 +11,12 @@
   const flyerZone = setupImageDropzone({ inputId: 'wizardFlyerInput', placeholderId: 'wizardFlyerPlaceholder', previewId: 'wizardFlyerPreview', imgId: 'wizardFlyerImg', removeBtnId: 'wizardFlyerRemove' });
   const logoZone = setupImageDropzone({ inputId: 'wizardLogoInput', placeholderId: 'wizardLogoPlaceholder', previewId: 'wizardLogoPreview', imgId: 'wizardLogoImg', removeBtnId: 'wizardLogoRemove' });
   $('wizardFlyerRemove').addEventListener('click', () => { flyer = null; });
-  $('wizardLogoRemove').addEventListener('click', () => { logo = null; });
+  $('wizardLogoRemove').addEventListener('click', () => setLogo(null));
+
+  function setLogo(value) {
+    logo = value;
+    $('wizardBrandField').hidden = !!logo;
+  }
 
   async function chosen(input, use) {
     const file = input.files[0];
@@ -19,7 +24,7 @@
     try { await use(file); } catch { input.value = ''; alert('לא ניתן היה לפתוח את התמונה. נסו קובץ JPG או PNG.'); }
   }
   $('wizardFlyerInput').addEventListener('change', e => chosen(e.target, async file => { flyer = await Flyer.prepare(file); flyerZone.showPreview(flyer.cover); }));
-  $('wizardLogoInput').addEventListener('change', e => chosen(e.target, async file => { logo = await Flyer.logo(file); logoZone.showPreview(logo); }));
+  $('wizardLogoInput').addEventListener('change', e => chosen(e.target, async file => { setLogo(await Flyer.logo(file)); logoZone.showPreview(logo); }));
 
   const rounds = setupRoundLines($('wizardRounds'), $('wizardAddRound'));
 
@@ -31,7 +36,7 @@
     flyerZone.reset();
     logoZone.reset();
     form.producerName.value = currentBusiness?.name || '';
-    logo = currentBusiness?.logo_data_url || null;
+    setLogo(currentBusiness?.logo_data_url || null);
     if (logo) logoZone.showPreview(logo);
     rounds.clear();
     $('wizardRoundsSection').hidden = !perms.fullAccess;
@@ -109,7 +114,7 @@
           producerName: form.producerName.value.trim(), slug: reading?.slug,
           logoDataUrl: logo || (!$('reviewLogo').hidden && $('reviewLogoUse').checked ? $('reviewLogoImg').src : null),
           flyerDataUrl: flyer?.flyer || null, coverDataUrl: flyer?.cover || null,
-          rounds: rounds.read(), design,
+          rounds: rounds.read(), design: { ...design, brandName: form.brandName.value },
           artists: [...$('reviewArtists').children].map(row => ({ name: row.querySelector('[data-name]').value.trim(), note: row.querySelector('[data-note]').value.trim(), startTime: row.querySelector('[data-time]').value })),
           details: { tagline: value('tagline'), endDate: value('endDate'), endTime: value('endTime'), minAge: value('minAge'), extraText: value('extraText'), extraTitle: value('extraTitle'), rules: value('rules') }
         })

@@ -52,6 +52,26 @@ describe('event page', () => {
     expect(html.match(/<\/script>/g)).toHaveLength(2);
   });
 
+  it('hides a section title from the eye only, and not the section', () => {
+    const html = documentHtml(page({ design: { sections: [{ key: 'about', title: false }] }, event: { ...page().event, description: 'Text', extraText: 'Stands' } }));
+    expect(html).toContain('<h2 class="unseen">על האירוע</h2>');
+    expect(html).toContain('<h2><bdi>דוכנים');
+  });
+
+  it('leaves out hidden elements, and can name the event instead of the producer', () => {
+    const data = page({ artists: [{ name: 'A', note: 'Label', startTime: '23:00', links: ['https://instagram.com/a'] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, tagline: 'Line', location: 'Haifa', rules: 'Rules' } });
+    const all = documentHtml(data);
+    for (const text of ['class="top"', 'buy-bar', '>Line<', '<dt>מתי', '<dt>איפה', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(all).toContain(text);
+    const hidden = ['brand', 'topBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
+    const bare = documentHtml({ ...data, design: { hidden } }).split('</head>')[1];
+    for (const text of ['class="top"', 'buy-bar', '>Line<', '<dt>', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(bare).not.toContain(text);
+    expect(bare).toContain('class="rules"');
+    expect(bare).toContain('data-round="1"');
+    expect(documentHtml({ ...data, design: { hidden } }, { notice: 'Draft' })).toContain('draft-note');
+    expect(all).toContain('<span class="brand-name"><bdi>Producer');
+    expect(documentHtml({ ...data, design: { brandName: 'event' } })).toContain('<span class="brand-name"><bdi>Night');
+  });
+
   it('writes the dates of an event that goes on over a few days', () => {
     expect(eventDates({ date: '2026-09-04', endDate: '2026-09-05' })).toBe('4 עד 5 בספטמבר 2026');
     expect(eventDates({ date: '2026-12-31', endDate: '2027-01-01' })).toBe('31 בדצמבר 2026 עד 1 בינואר 2027');
