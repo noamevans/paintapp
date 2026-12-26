@@ -25,3 +25,5 @@
 [data-section]:has([data-strip].is-picked) { outline: 2px dashed #3d7bff; }
 /* The editor's own header and tools are the ones at the edges of the phone. */
 html { --safe: 0px; --safe-end: 0px; }
+/* While writing, a space at the end of a line is really there. */
+[contenteditable] { white-space: pre-wrap; }

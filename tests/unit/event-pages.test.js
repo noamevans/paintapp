@@ -165,6 +165,16 @@ describe('event page', () => {
     expect(cleanDesign({ tickets: { date: 'yes', left: '<b>' } }).tickets).toEqual({ date: false, left: 'off' });
   });
 
+  it('breaks the lines of a name where the producer did, for as long as it is the same name', () => {
+    const event = { ...full().event, title: 'Night Of Light' }, lines = { title: ' Night  Of\n\nLight ', brand: 'Pro\nducer', evil: 'a\nb' };
+    expect(cleanDesign({ lines }).lines).toEqual({ title: 'Night Of\nLight', brand: 'Pro\nducer' });
+    const html = documentHtml(full({ event, design: { lines, marks: { brand: restyle([], 'Producer', 0, 3, { color: '#00ff00' }) } } }));
+    expect(html).toMatch(/<h1[^>]*>Night Of\nLight<\/h1>/);
+    expect(html).toContain('<title>Night Of Light |');
+    expect(html).toMatch(/class="brand-name"[^>]*><bdi><span style="color:#00ff00">Pro<\/span>ducer<\/bdi>/); // "Pro ducer" is another name
+    expect(documentHtml(full({ design: { lines } }))).not.toContain('Light');
+  });
+
   it('designs the two strips, and keeps whatever was not chosen readable', () => {
     const strips = { ticket: { bg: '#fff000', shape: 'sharp', price: '#0000ff', float: true, text: 'x' }, buyBar: { bg: '#101010', float: true, text: '<Now>', size: 9, clear: true }, evil: { bg: '#000000' } };
     const body = documentHtml(full({ design: { strips } })).split('</head>')[1];
