@@ -818,6 +818,8 @@
     frame.contentWindow.EventScene?.mount();
     for (const movement of doc().getAnimations()) movement.startTime = 0;
   }
+  let holding = false, late = false; // a press on the page that hasn't ended yet, and a drawing that waits for it
+  function letGo() { holding = false; if (late) { late = false; draw(); } }
   // Only the body is swapped after the first time, so the page keeps its place and pictures don't blink.
   function draw() {
     if (!drawn) { drawn = true; frame.srcdoc = P.documentHtml(page, { live: false, edit: true }); return; }
@@ -826,6 +828,7 @@
     requestAnimationFrame(() => {
       waiting = false;
       if (writing) return;
+      if (holding) { late = true; return; } // the page is drawn once the button is let go: what's being clicked must still be there
       const d = doc(), next = new DOMParser().parseFromString(P.documentHtml(page, { live: false, edit: true }), 'text/html');
       const font = d.getElementById('event-font'), href = next.getElementById('event-font').getAttribute('href');
       if (font.getAttribute('href') !== href) font.setAttribute('href', href);
@@ -1111,6 +1114,7 @@
     if (!d.getElementById('event-font')) return;
     // The place for writing opens before the click lands, so the cursor goes where it was pointed.
     d.addEventListener('mousedown', e => {
+      holding = true;
       marked = null;
       d.getSelection().removeAllRanges();
       const el = e.target.closest('[data-text]');
@@ -1135,6 +1139,9 @@
       const artist = e.target.closest('[data-artist]');
       if (artist && !narrow.matches) panel.querySelector(`[data-row="${artist.dataset.artist}"]`)?.scrollIntoView({ block: 'nearest' });
     });
+    // After the click itself, which comes right behind the release. A release outside of the page counts too.
+    d.addEventListener('mouseup', () => setTimeout(letGo));
+    d.documentElement.addEventListener('mouseleave', () => { if (holding) letGo(); });
     d.addEventListener('focusout', e => { if (e.target === writing) finish(e.target); });
     d.addEventListener('beforeinput', e => {
       if (!writing || e.isComposing) return;

@@ -594,7 +594,7 @@
   const paintOf = (fill, turn = 'diagonal') => { const [a, b] = stops(fill); return b ? `linear-gradient(${TURN[turn]}deg,${a},${b})` : a; };
   function headerOf(design, c = colorsFor(design)) {
     const { bg, color } = design.header;
-    return { on: bg ? [bg] : c.on, color: color || (bg ? readable(c.text, [bg], 4.6) : c.text) };
+    return { on: bg ? [bg] : c.on, color: color || (bg && contrast(c.text, bg) < 5 ? inkOf(design.colors, bg) : c.text) };
   }
   const scaleOf = (font, text) => (font ? (isHebrew(text) && font.hebrewScale) || font.scale || 1 : 1);
   // One part of a text, on top of the look of the rest of it.
