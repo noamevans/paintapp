@@ -13,13 +13,17 @@ page can be made of.
 
 ## One background
 - The whole page has one background: a color, or a gradient between two (`BACKGROUNDS`). Sections never have their own.
-- No illustrations, dividers, textures, glows or shadows.
+- No illustrations, dividers, textures, glows or soft shadows. The one shadow is the sharp side of 3D letters, when the producer
+  turns it on.
 - `Flyer.looksOf()` measures backgrounds that fit the flyer; the editor offers them first. What the producer picks is
   drawn exactly. Text and accent colors move, in `colorsFor()`, until they can be read on it.
 
-## Header
-- A menu of the page's sections, the logo or name, and a tickets button. The producer can hide each, and can keep the header in
-  view while the page scrolls; a flyer that stays in view then sits below it.
+## Header and buttons
+- A menu of the page's sections, the logo or name, and a tickets button. The producer can hide each, give the header its own
+  background, color, height, line and logo size (`design.header`), put the logo in the middle, and keep the header in view while the
+  page scrolls; a flyer that stays in view then sits below it.
+- Every button in `BUTTONS` can have its own words, colors, corners, size, font, and a filled or outlined look (`design.buttons`).
+  Without a choice it looks like the others.
 
 ## Sections
 - Each has two to four layouts (`LAYOUTS`), its own title, alignment and spacing. A new layout is a class `l-<name>` in
@@ -30,11 +34,14 @@ page can be made of.
   are always in the order form, so buyers see them before ordering whatever is hidden.
 - Any lettering in `STYLES` can have its own font, color, weight and size. A color chosen that way is drawn as it is, and
   the editor warns when it's hard to read.
+- Part of a text can look different from the rest (`design.marks`): the producer highlights words on the page and the same tools
+  apply to them alone. A part remembers how it begins, so it stays on its words when the text changes (`restyle`, `follow`, `partsIn`).
+- The date is written in one of `DATE_FORMATS`.
 - Titles are sized by the column they're in (container units), so they fit beside a flyer as well as across the page.
 
 ## Tickets and forms
-- The same on every event: neutral system surfaces and the phone's own font. From the event they take only the button color
-  and the corners.
+- The same on every event: neutral system surfaces and the phone's own font. From the event they take the button color
+  and the corners, and whatever the producer chose for the order button.
 
 ## The editor
 - Works like a site builder: click anything on the page to change it there; text is written in place; a small bar next to it

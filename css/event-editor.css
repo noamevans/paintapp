@@ -31,6 +31,13 @@
 .group:last-child { border: 0; }
 .group > .link-btn, .group > .btn { justify-self: start; }
 .group .is-bad { color: var(--bad); }
+.editor .hint.is-on, .editor-bar .is-on { color: var(--teal); font-weight: 700; }
+.tool.is-deep { font-weight: 900; text-shadow: 1px 1px 0 color-mix(in srgb, currentColor 45%, var(--white)), 2px 2px 0 color-mix(in srgb, currentColor 45%, var(--white)); }
+.type-tools .field, .type-tools .hint { grid-column: 1 / -1; }
+.dates { display: grid; gap: 6px; }
+.dates button { min-height: 44px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 0.92rem; font-weight: 600; text-align: right; cursor: pointer; }
+.dates button:hover { border-color: var(--teal); }
+.dates button[aria-pressed="true"] { border-color: var(--teal); box-shadow: 0 0 0 1.5px var(--teal); }
 .group h3 { font-size: 0.95rem; font-weight: 700; }
 .editor .hint { font-size: 0.84rem; line-height: 1.45; color: var(--ink-soft); }
 .editor .hint.is-bad { color: var(--bad); font-weight: 600; }
@@ -119,7 +126,7 @@
 .editor-bar { position: absolute; z-index: 3; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 6px; border-radius: 14px; background: var(--white); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 14px 34px -10px rgba(18, 23, 59, 0.45); }
 .editor-bar strong { padding-inline: 8px; font-size: 0.85rem; white-space: nowrap; }
 .editor-bar .type-tools { display: flex; }
-.editor-bar select { width: 128px; }
+.editor .editor-bar .type-tools select { width: 128px; }
 .editor-bar .type-tools .link-btn { display: none; }
 .editor-bar .hint { max-width: 150px; }
 .editor-dialog { width: min(420px, calc(100% - 32px)); margin: auto; padding: 24px; border: 0; border-radius: 22px; background: var(--white); color: var(--ink); box-shadow: var(--shadow-strong); }
@@ -142,6 +149,8 @@
   .editor-bar { gap: 5px; }
   .editor-bar .type-tools { gap: 5px; }
   .editor-bar:has(.type-tools) strong, .editor-bar .hint { display: none; }
-  .editor-bar select { width: 116px; }
+  .editor-bar { justify-content: flex-start; }
+  .editor-bar > *, .editor-bar .type-tools > * { flex-shrink: 0; }
+  .editor .editor-bar .type-tools select { width: 116px; }
   .editor-bar .tool { min-width: 36px; padding: 0 6px; }
 }

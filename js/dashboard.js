@@ -1328,14 +1328,22 @@ function renderProjectPage() {
 
   document.getElementById('projectPage').dataset.id = job.id;
   document.getElementById('projectTitle').textContent = job.title;
+  // An event's date and place go under its name. On a phone they're all on the bottom of its graphic.
+  const cover = document.getElementById('projectCover'), when = document.getElementById('projectWhen');
+  const image = event ? job.coverImageDataUrl || '' : '';
+  if (image && cover.getAttribute('src') !== image) cover.src = image;
+  cover.hidden = !image;
+  cover.parentElement.classList.toggle('has-cover', !!image);
+  when.hidden = !event;
+  when.innerHTML = event ? `<span>${jobWhen(job)}</span>${job.location ? `<span>${escapeHtml(job.location)}</span>` : ''}` : '';
   document.getElementById('projectSummary').innerHTML = `
     <div class="job-card-top">
-      <p class="job-card-date">${jobWhen(job)}${tag ? ` <span class="job-status-tag${done ? ' is-done' : ''}">${tag}</span>` : ''}</p>
+      ${event && !tag ? '' : `<p class="job-card-date">${event ? '' : jobWhen(job)}${tag ? ` <span class="job-status-tag${done ? ' is-done' : ''}">${tag}</span>` : ''}</p>`}
       ${job.price ? `<span class="job-card-price">${formatCurrency(job.price)}</span>` : ''}
     </div>
     ${job.description ? `<p class="job-card-desc">${escapeHtml(job.description)}</p>` : ''}
     <div class="job-card-meta">
-      ${metaItem(event ? 'מקום' : 'כתובת', job.location)}${metaItem('לקוח', job.contactName)}${metaItem('טלפון', job.contactPhone)}
+      ${event ? '' : metaItem('כתובת', job.location)}${metaItem('לקוח', job.contactName)}${metaItem('טלפון', job.contactPhone)}
     </div>
     ${event ? renderEventMiniDashboard(job.id) : ''}
     <div class="job-card-actions">

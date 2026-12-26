@@ -60,7 +60,7 @@
   // minimum age and rules are always in the order form, so buyers see them there whatever is hidden here.
   const ELEMENTS = {
     flyer: 'הפלייר', brand: 'לוגו או שם למעלה', menu: 'תפריט חלקים למעלה', topBuy: 'כפתור כרטיסים למעלה', heroBuy: 'כפתור כרטיסים ליד הכותרת', buyBar: 'פס כרטיסים למטה בטלפון', title: 'שם האירוע', tagline: 'שורת משנה',
-    when: 'תאריך ושעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
+    when: 'תאריך ושעה', hours: 'שעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
     phone: 'טלפון לשאלות', footer: 'שם ההפקה בתחתית'
   };
   const SECTIONS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', extra: 'טקסט נוסף', location: 'איך מגיעים', rules: 'תקנון' };
@@ -70,32 +70,124 @@
   const layoutsOf = key => LAYOUTS[ADDED.includes(key) ? 'added' : key];
   // bg and bg2 are the page's one background: a color, or a gradient between the two.
   const PALETTE = { bg: '#1b1230', bg2: '#3a1a4d', text: '#ffffff', accent: '#ff5c8a' };
-  // Lettering that can have its own font, color, weight and size, and the kind it starts from.
+  // Buttons that can each have their own words and look: the header's, the opening's, the bar on phones, the
+  // one beside every ticket, and an added section's link (whose words are kept with the section).
+  const BUTTONS = { topBuy: 'לכרטיסים', heroBuy: 'לכרטיסים', buyBar: 'לכרטיסים', order: 'הזמנה', ...Object.fromEntries(ADDED.map(key => [key, ''])) };
+  const FILLS = { fill: 'מלא', outline: 'מסגרת' };
+  const HEADER_PLACES = { start: 'בצד', center: 'באמצע' };
+  const DATE_FORMATS = ['long', 'noYear', 'day', 'short', 'english', 'englishShort'];
+  // Lettering that can have its own font, color, weight, size and depth, and the kind it starts from.
   const STYLES = {
-    title: 'title', tagline: 'body', when: 'names', place: 'body',
+    brand: 'body', title: 'title', tagline: 'body', when: 'names', place: 'body',
     ...Object.fromEntries([...Object.keys(SECTIONS), ...ADDED].map(key => [`${key}.title`, 'title'])),
     ...Object.fromEntries(ADDED.map(key => [`${key}.text`, 'body'])),
     'lineup.text': 'names', 'about.text': 'body', 'extra.text': 'body', 'location.text': 'body', 'rules.text': 'body'
   };
   // Titles and names start bold and text doesn't.
-  const startsBold = target => STYLES[target] !== 'body' || target === 'tagline';
+  const startsBold = target => STYLES[target] !== 'body' || target === 'tagline' || target === 'brand';
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const pick = (options, value, fallback) => (typeof value === 'string' && Object.hasOwn(options, value) ? value : fallback);
   const isHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
   const between = (value, min, max, fallback) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
 
+  // One look for lettering. depth: how far the letters stand out, 0 to 10; shade: the color of their side.
+  function cleanStyle(s) {
+    const style = {};
+    if (!s || typeof s !== 'object') return style;
+    if (pick(FONTS, s.font)) style.font = s.font;
+    if (isHex(s.color)) style.color = s.color.toLowerCase();
+    if (typeof s.bold === 'boolean') style.bold = s.bold;
+    if (Number.isFinite(s.size) && s.size !== 1) style.size = Math.round(between(s.size, 0.5, 2, 1) * 100) / 100;
+    if (Number.isFinite(s.depth)) style.depth = Math.round(between(s.depth, 0, 10));
+    if (isHex(s.shade)) style.shade = s.shade.toLowerCase();
+    return style;
+  }
   function cleanStyles(input) {
     const out = {};
     for (const target of Object.keys(STYLES)) {
-      const s = input && Object.hasOwn(input, target) ? input[target] : null;
-      if (!s || typeof s !== 'object') continue;
-      const style = {};
-      if (pick(FONTS, s.font)) style.font = s.font;
-      if (isHex(s.color)) style.color = s.color.toLowerCase();
-      if (typeof s.bold === 'boolean') style.bold = s.bold;
-      if (Number.isFinite(s.size) && s.size !== 1) style.size = Math.round(between(s.size, 0.5, 2, 1) * 100) / 100;
+      const style = cleanStyle(input && Object.hasOwn(input, target) ? input[target] : null);
+      if (!style.depth) delete style.depth;
       if (Object.keys(style).length) out[target] = style;
+    }
+    return out;
+  }
+  // Parts of a text that look different from the rest of it. A text is named by where it's written: title,
+  // heading:about, part:text1, name:<artist>. head is how the part begins, so that a part finds its words
+  // again after the text was changed somewhere else, and is dropped when they're gone.
+  const MARKED = /^(title|tagline|when|place|description|extraTitle|extraText|rules|location|(heading|part):\w{1,12}|name:[^]{1,100})$/;
+  const sameLook = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cleanStyle(b));
+  function cleanMarks(input) {
+    const out = {};
+    if (!input || typeof input !== 'object') return out;
+    for (const key of Object.keys(input).slice(0, 120)) {
+      if (!MARKED.test(key) || !Array.isArray(input[key])) continue;
+      const parts = [];
+      for (const m of input[key].slice(0, 60)) {
+        if (!m || !Number.isInteger(m.from) || !Number.isInteger(m.to) || m.from < (parts.at(-1)?.to ?? 0) || m.to <= m.from || m.to > 12000 || typeof m.head !== 'string' || !m.head) continue;
+        const style = cleanStyle(m);
+        if (Object.keys(style).length) parts.push({ from: m.from, to: m.to, head: m.head.slice(0, 40), ...style });
+      }
+      if (parts.length) out[key] = parts;
+    }
+    return out;
+  }
+  // The parts that are really in this text, in order.
+  function partsIn(marks, text) {
+    let end = 0;
+    return (marks || []).flatMap(m => {
+      const from = text.startsWith(m.head, m.from) ? m.from : text.indexOf(m.head, end), to = Math.min(text.length, from + m.to - m.from);
+      if (from < end || to <= from) return [];
+      end = to;
+      return [{ ...m, from, to }];
+    });
+  }
+  // Changes the look of one stretch of a text; a null patch gives it back the look of the rest.
+  function restyle(marks, text, from, to, patch) {
+    const parts = partsIn(marks, text), out = [];
+    const cuts = [...new Set([0, text.length, from, to, ...parts.flatMap(m => [m.from, m.to])])].filter(at => at >= 0 && at <= text.length).sort((a, b) => a - b);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const [start, end] = [cuts[i], cuts[i + 1]], inside = start >= from && end <= to;
+      const old = cleanStyle(parts.find(m => m.from <= start && m.to >= end)), style = !inside ? old : patch ? cleanStyle({ ...old, ...patch }) : {};
+      if (!Object.keys(style).length) continue;
+      const last = out.at(-1);
+      if (last && last.to === start && sameLook(last, style)) last.to = end; else out.push({ from: start, to: end, ...style });
+    }
+    return out.map(m => ({ ...m, head: text.slice(m.from, Math.min(m.to, m.from + 40)) }));
+  }
+  // Moves the parts along when the text itself is changed: letters typed inside or right after a part join it.
+  function follow(marks, before, after) {
+    let start = 0, tail = 0;
+    while (start < before.length && before[start] === after[start]) start++;
+    while (tail < before.length - start && tail < after.length - start && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+    let end = before.length - tail;
+    const by = after.length - before.length;
+    // Taking "two " out of "one two three" could as well have been "wo t": the one that starts a word is meant.
+    if (start === after.length - tail) {
+      for (let k = 0; start - k >= 0; k++) {
+        if (start - k === 0 || /\s/.test(before[start - k - 1])) { start -= k; end -= k; break; }
+        if (before[start - k - 1] !== before[end - k - 1]) break;
+      }
+    }
+    const from = at => (at >= end && at > start ? at + by : Math.min(at, Math.max(start, end + by)));
+    const to = at => (at >= end ? at + by : Math.min(at, start));
+    return partsIn(marks, before).map(m => ({ ...m, from: from(m.from), to: to(m.to) })).filter(m => m.to > m.from).map(m => ({ ...m, head: after.slice(m.from, Math.min(m.to, m.from + 40)) }));
+  }
+  function cleanButtons(input) {
+    const out = {};
+    for (const key of Object.keys(BUTTONS)) {
+      const b = input && Object.hasOwn(input, key) ? input[key] : null;
+      if (!b || typeof b !== 'object') continue;
+      const { font, color, bold, size } = cleanStyle(b), button = {};
+      if (font) button.font = font;
+      if (color) button.color = color;
+      if (bold !== undefined) button.bold = bold;
+      if (size) button.size = Math.min(1.6, Math.max(0.7, size));
+      if (isHex(b.bg)) button.bg = b.bg.toLowerCase();
+      if (b.fill === 'outline') button.fill = 'outline';
+      if (pick(SHAPES, b.shape)) button.shape = b.shape;
+      if (typeof b.text === 'string' && b.text.trim()) button.text = b.text.trim().slice(0, 40);
+      if (Object.keys(button).length) out[key] = button;
     }
     return out;
   }
@@ -127,6 +219,13 @@
         sticky: typeof f.sticky === 'boolean' ? f.sticky : first.flyer.sticky, ratio: between(f.ratio ?? d.art?.ratio, 0.3, 4, 0)
       },
       stickyTop: d.stickyTop === true, // the header stays in view while the page scrolls
+      // bg and color: null is the page's own. height and logo: null is the usual size.
+      header: {
+        bg: isHex(d.header?.bg) ? d.header.bg.toLowerCase() : null, color: isHex(d.header?.color) ? d.header.color.toLowerCase() : null, line: d.header?.line === true,
+        height: Number.isFinite(d.header?.height) ? Math.round(between(d.header.height, 48, 160)) : null, logo: Number.isFinite(d.header?.logo) ? Math.round(between(d.header.logo, 24, 130)) : null,
+        place: pick(HEADER_PLACES, d.header?.place, 'start')
+      },
+      dateFormat: DATE_FORMATS.includes(d.dateFormat) ? d.dateFormat : 'long',
       width: Math.round(between(d.width, 520, 1320, first.width)),
       gap: Math.round(between(d.flyer ? d.gap : NaN, 16, 200, 80)),
       background: pick(BACKGROUNDS, d.background, 'solid'),
@@ -136,7 +235,7 @@
       shape: pick(SHAPES, d.shape, 'soft'),
       brandName: pick(BRANDS, d.brandName, 'producer'),
       hidden: Object.keys(ELEMENTS).filter(key => Array.isArray(d.hidden) && d.hidden.includes(key)),
-      palette, styles: cleanStyles(d.styles), sections
+      palette, styles: cleanStyles(d.styles), marks: cleanMarks(d.marks), buttons: cleanButtons(d.buttons), sections
     };
   }
 
@@ -209,14 +308,30 @@
     const day = DAYS[date.getUTCDay()];
     return `${day === 'שבת' ? 'שבת' : `יום ${day}`}, ${date.getUTCDate()} ב${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
   }
-  // "יום שישי ושבת, 4 עד 5 בספטמבר 2026" when it goes on past one day.
-  function eventDates(e) {
-    if (!e.endDate || !(e.endDate > e.date)) return longDate(e.date);
-    const [from, to] = [e.date, e.endDate].map(iso => new Date(`${iso}T12:00:00Z`));
-    const sameYear = from.getUTCFullYear() === to.getUTCFullYear();
-    const sameMonth = sameYear && from.getUTCMonth() === to.getUTCMonth();
-    const first = `${from.getUTCDate()}${sameMonth ? '' : ` ב${MONTHS[from.getUTCMonth()]}`}${sameYear ? '' : ` ${from.getUTCFullYear()}`}`;
-    return `${first} עד ${to.getUTCDate()} ב${MONTHS[to.getUTCMonth()]} ${to.getUTCFullYear()}`;
+  const LATIN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const LATIN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const ltr = text => `\u2066${text}\u2069`; // keeps digits and English in their order inside a Hebrew page
+  // An event's date or dates, in one of DATE_FORMATS. "4 עד 5 בספטמבר 2026" when it goes on past one day.
+  function eventDates(e, format = 'long') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) return '';
+    const two = n => String(n).padStart(2, '0');
+    const read = iso => { const d = new Date(`${iso}T12:00:00Z`); return { d: d.getUTCDate(), m: d.getUTCMonth(), y: d.getUTCFullYear(), day: d.getUTCDay() }; };
+    const a = read(e.date), b = e.endDate > e.date ? read(e.endDate) : null;
+    const sameYear = b && a.y === b.y, sameMonth = sameYear && a.m === b.m;
+    const dotted = (x, y, pad = n => n) => [pad(x.d), pad(x.m + 1), ...(y ? [y] : [])].join('.');
+    if (format === 'short' || format === 'day') {
+      const year = x => (format === 'short' ? x.y : '');
+      const dates = ltr(!b ? dotted(a, year(a)) : `${sameMonth ? a.d : dotted(a, sameYear ? '' : year(a))}-${dotted(b, year(b))}`);
+      return format === 'short' ? dates : `${DAYS[a.day]}${b ? ` עד ${DAYS[b.day]}` : ''} ${dates}`;
+    }
+    if (format === 'english') return ltr(!b ? `${LATIN_DAYS[a.day]}, ${LATIN_MONTHS[a.m]} ${a.d}, ${a.y}` : `${LATIN_MONTHS[a.m]} ${a.d}${sameYear ? '' : `, ${a.y}`}-${sameMonth ? '' : `${LATIN_MONTHS[b.m]} `}${b.d}, ${b.y}`);
+    if (format === 'englishShort') {
+      const day = x => LATIN_DAYS[x.day].slice(0, 3).toUpperCase(), year = x => two(x.y % 100);
+      return ltr(!b ? `${day(a)} ${dotted(a, year(a), two)}` : `${day(a)}-${day(b)} ${sameMonth ? two(a.d) : dotted(a, sameYear ? '' : year(a), two)}-${dotted(b, year(b), two)}`);
+    }
+    const year = format === 'noYear' ? '' : ` ${(b || a).y}`;
+    if (!b) return longDate(e.date).replace(/ \d{4}$/, year);
+    return `${a.d}${sameMonth ? '' : ` ב${MONTHS[a.m]}`}${sameYear || !year ? '' : ` ${a.y}`} עד ${b.d} ב${MONTHS[b.m]}${year}`;
   }
   const price = cents => (cents ? `${(cents / 100).toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪` : 'חינם');
   const hours = e => (e.time ? (e.endTime ? `${e.time} עד ${e.endTime}` : e.time) : '');
@@ -233,6 +348,48 @@
   const isHebrew = text => /[\u0590-\u05FF]/.test(text);
   const family = font => [font.latin, font.title].filter(Boolean).map(name => `'${name}'`).join(',');
   // How a piece of lettering looks, as a style attribute's value: its own choices over the design's.
+  // Letters that stand out: their side is a stack of sharp copies, each a step further, with no blur.
+  const deepen = (depth, side) => (depth ? `text-shadow:${Array.from({ length: depth }, (_, i) => `${((i + 1) * 0.012).toFixed(3)}em ${((i + 1) * 0.012).toFixed(3)}em 0 ${side}`).join(',')}` : 'text-shadow:none');
+  const sideOf = color => (luminance(color) > 0.05 ? mix(color, '#000000', 0.55) : mix(color, '#ffffff', 0.45));
+  // The color a piece of lettering has before any choice of its own.
+  function startColor(design, target, kind = STYLES[target]) {
+    const c = colorsFor(design);
+    return target === 'brand' ? headerOf(design, c).color : target === 'rules.text' ? c.soft : kind === 'names' ? c.accent : c.text;
+  }
+  function headerOf(design, c = colorsFor(design)) {
+    const { bg, color } = design.header;
+    return { on: bg ? [bg] : c.on, color: color || (bg ? readable(c.text, [bg], 4.6) : c.text) };
+  }
+  const scaleOf = (font, text) => (font ? (isHebrew(text) && font.hebrewScale) || font.scale || 1 : 1);
+  // One part of a text, on top of the look of the rest of it.
+  function partLook(design, target, part, text, kind = STYLES[target]) {
+    const whole = design.styles[target] || {}, css = [];
+    const usual = whole.font || (kind === 'title' ? design.font : kind === 'names' ? design.namesFont : '');
+    const font = FONTS[part.font || usual];
+    if (part.font) css.push(`font-family:${family(font)},system-ui,sans-serif`);
+    if (part.font || part.bold !== undefined) {
+      const bold = part.bold ?? whole.bold ?? (startsBold(target) || kind === 'names');
+      css.push(`font-weight:${font ? font.weights[bold ? font.weights.length - 1 : 0] : bold ? 700 : 400}`);
+      if (part.bold && font?.weights.length === 1) css.push('font-weight:800', 'font-synthesis:weight');
+    }
+    const size = (part.size || 1) * (part.font ? scaleOf(font, text) / scaleOf(FONTS[usual], text) : 1);
+    if (Math.abs(size - 1) > 0.005) css.push(`font-size:${size.toFixed(3)}em`);
+    if (part.color) css.push(`color:${part.color}`);
+    const depth = part.depth ?? whole.depth;
+    if (part.depth !== undefined || (depth && (part.color || part.shade))) css.push(deepen(depth, part.shade || whole.shade || sideOf(part.color || whole.color || startColor(design, target, kind))));
+    return css.join(';');
+  }
+  // A text with its parts. `whole` is the text the parts were chosen in, when this is only a piece of it, starting at `at`.
+  function lettering(design, target, key, text, { whole = text, at = 0, kind = STYLES[target], wrap = esc } = {}) {
+    let out = '', done = 0;
+    for (const m of partsIn(design.marks[key], whole)) {
+      const from = Math.max(done, m.from - at), to = Math.min(text.length, m.to - at);
+      if (to <= from) continue;
+      out += `${wrap(text.slice(done, from))}<span style="${esc(partLook(design, target, m, text, kind))}">${wrap(text.slice(from, to))}</span>`;
+      done = to;
+    }
+    return out + wrap(text.slice(done));
+  }
   function look(design, target, text = '', kind = STYLES[target]) {
     const own = design.styles[target] || {};
     const bold = own.bold ?? (startsBold(target) || kind === 'names');
@@ -247,13 +404,32 @@
       k *= (isHebrew(text) && f.hebrewScale) || f.scale || 1;
     } else css.push(`font-weight:${bold ? 700 : 400}`);
     if (own.color) css.push(`color:${own.color}`);
+    if (own.depth) css.push(deepen(own.depth, own.shade || sideOf(own.color || startColor(design, target, kind))));
     if (k !== 1) css.push(`--k:${Math.round(k * 1000) / 1000}`);
+    return css.join(';');
+  }
+  // A button's own look over the usual one, as a style attribute. --b scales it whole.
+  function buttonLook(design, key) {
+    const b = design.buttons[key];
+    if (!b) return '';
+    const css = [], font = FONTS[b.font], outline = b.fill === 'outline';
+    if (outline) {
+      css.push('background:transparent', `border:2px solid ${b.bg || b.color || 'currentColor'}`, `color:${b.color || b.bg || 'inherit'}`);
+    } else {
+      if (b.bg) css.push(`background:${b.bg}`, 'border-color:transparent');
+      if (b.color || b.bg) css.push(`color:${b.color || inkOn(b.bg)}`);
+    }
+    if (b.shape) css.push(`border-radius:${{ sharp: '3px', soft: '12px', round: '999px' }[b.shape]}`);
+    if (font) css.push(`font-family:${family(font)},system-ui,sans-serif`);
+    if (font || b.bold !== undefined) css.push(`font-weight:${font ? font.weights[(b.bold ?? true) ? font.weights.length - 1 : 0] : b.bold ? 800 : 400}`);
+    if (b.bold && font?.weights.length === 1) css.push('font-weight:800', 'font-synthesis:weight');
+    if (b.size) css.push(`--b:${b.size}`);
     return css.join(';');
   }
   function fontHref(design) {
     const wanted = new Map(); // font name -> weights
     const want = (name, weights) => wanted.set(name, [...new Set([...(wanted.get(name) || []), ...weights])]);
-    for (const key of new Set([design.font, design.namesFont, ...Object.values(design.styles).map(s => s.font).filter(Boolean)])) {
+    for (const key of new Set([design.font, design.namesFont, ...[...Object.values(design.styles), ...Object.values(design.marks).flat(), ...Object.values(design.buttons)].map(s => s.font).filter(Boolean)])) {
       const font = FONTS[key];
       if (font.latin) want(font.latin, font.latinWeights || [400]);
       want(font.title, font.weights);
@@ -266,18 +442,28 @@
   // ---------- Sections ----------
   // state: 'open' | 'soon' | 'ended' | 'soldout', worked out by the server for each round.
   const ROUND_STATE = { soon: r => (r.salesStart ? `נפתח ב${longDate(r.salesStart)}` : 'ייפתח בקרוב'), ended: () => 'המכירה הסתיימה', soldout: () => 'אזל' };
-  function ticketRow(round, prices) {
+  function ticketRow(round, prices, order) {
     const open = round.state === 'open';
     const note = open && round.salesEnd ? `עד ${longDate(round.salesEnd)}` : '';
     return `<li class="ticket${open ? '' : ' is-closed'}">
       <div class="ticket-info"><h3>${esc(round.name)}</h3>${note ? `<p>${esc(note)}</p>` : ''}</div>
       <div class="ticket-buy">${prices ? `<span class="ticket-price">${price(round.priceCents)}</span>` : ''}
       ${open
-        ? `<button type="button" class="buy" data-round="${esc(round.id)}" aria-label="הזמנת כרטיס: ${esc(round.name)}">הזמנה</button>`
+        ? `<button type="button" class="buy" data-round="${esc(round.id)}" aria-label="${esc(order.text)}: ${esc(round.name)}"${order.attrs}>${esc(order.text)}</button>`
         : `<span class="ticket-state">${esc(ROUND_STATE[round.state](round))}</span>`}</div>
     </li>`;
   }
-  const paragraphs = text => String(text || '').split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
+  // Pieces of a text between separators, each with the place it starts at.
+  function pieces(text, separator) {
+    const out = [];
+    let start = 0;
+    const add = end => { const raw = text.slice(start, end), piece = raw.trim(); if (piece) out.push({ text: piece, at: start + raw.indexOf(piece) }); };
+    for (const m of text.matchAll(separator)) { add(m.index); start = m.index + m[0].length; }
+    add(text.length);
+    return out;
+  }
+  const paragraphs = text => pieces(String(text || ''), /\n\s*\n/g);
+  const wordsOf = text => pieces(text, /[,\n]+/g).map(w => ({ ...w, text: w.text.replace(/\.$/, '') })).filter(w => w.text);
   // What to write where nothing is written yet. Only the editor shows these.
   const EMPTY = {
     lineup: 'עוד אין אמנים. לחצו כאן כדי להוסיף.', about: 'כתבו כאן פסקה או שתיים על האירוע.', extra: 'כתבו כאן על דוכנים, אוכל, חניה או כל דבר אחר.',
@@ -295,8 +481,14 @@
     const mark = (name, value) => (edit ? ` data-${name}="${value}"` : '');
     // Lettering in its chosen look; field says which text it is, for writing straight on the page.
     const letters = (target, text, field = '') => ` style="${esc(look(design, target, text))}"${mark('style', target)}${field ? mark('text', field) : ''}`;
-    const prose = (target, text, field) => (edit ? `<div class="written" dir="auto"${letters(target, text, field)}>${esc(text)}</div>`
-      : paragraphs(text).map(p => `<p dir="auto"${letters(target, p)}>${esc(p)}</p>`).join(''));
+    // `key` names the text for the parts of it that look different; at is where this piece of it starts.
+    const parted = (key, at = 0) => (edit ? ` data-mark="${esc(key)}" data-at="${at}"` : '');
+    const prose = (target, text, field) => (edit ? `<div class="written" dir="auto"${letters(target, text, field)}${parted(field)}>${lettering(design, target, field, text)}</div>`
+      : paragraphs(text).map(p => `<p dir="auto"${letters(target, p.text)}>${lettering(design, target, field, p.text, { whole: text, at: p.at })}</p>`).join(''));
+    const bigWords = (target, key, text) => `<ul class="words">${wordsOf(text).map(w => `<li style="${esc(look(design, target, w.text, 'names'))}"${mark('style', target)}${parted(key, w.at)}><bdi>${lettering(design, target, key, w.text, { whole: text, at: w.at, kind: 'names' })}</bdi></li>`).join('')}</ul>`;
+    const areWords = text => { const words = wordsOf(text); return words.length > 1 && words.every(w => w.text.length <= 28); };
+    const buttonText = key => design.buttons[key]?.text || BUTTONS[key];
+    const buttonAttrs = key => { const css = buttonLook(design, key); return `${css ? ` style="${esc(css)}"` : ''}${mark('button', key)}`; };
 
     const open = data.rounds.filter(r => r.state === 'open');
     const cheapest = open.length ? Math.min(...open.map(r => r.priceCents)) : null;
@@ -305,11 +497,11 @@
     // Each returns what's under the section's title, or nothing when there's nothing to show.
     const CONTENT = {
       tickets: () => (e.over ? '<p class="quiet">האירוע כבר התקיים.</p>'
-        : data.rounds.length ? `<ul class="tickets">${data.rounds.map(r => ticketRow(r, shows('prices'))).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
+        : data.rounds.length ? `<ul class="tickets">${data.rounds.map(r => ticketRow(r, shows('prices'), { text: buttonText('order'), attrs: buttonAttrs('order') })).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
       lineup: s => (data.artists.length ? `<ul class="lineup photo-${s.photo}" style="--columns:${s.columns}">${data.artists.map((a, i) => {
         const links = (shows('links') && a.links || []).map(webLink).filter(Boolean);
         const photo = !shows('photos') ? '' : a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : s.layout === 'photos' ? `<span class="no-photo" aria-hidden="true">${esc([...a.name.trim()][0] || '')}</span>` : '';
-        return `<li${mark('artist', i)}>${s.layout === 'photos' || s.layout === 'list' ? photo : ''}<h3 class="name${shows('names') ? '' : ' unseen'}"${letters('lineup.text', a.name)}><bdi>${esc(a.name).replace(/\//g, '/<wbr>')}</bdi></h3>${a.note && shows('notes') ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
+        return `<li${mark('artist', i)}>${s.layout === 'photos' || s.layout === 'list' ? photo : ''}<h3 class="name${shows('names') ? '' : ' unseen'}"${letters('lineup.text', a.name)}${parted(`name:${a.name}`)}><bdi>${lettering(design, 'lineup.text', `name:${a.name}`, a.name, { wrap: t => esc(t).replace(/\//g, '/<wbr>') })}</bdi></h3>${a.note && shows('notes') ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
         ${a.startTime && shows('times') ? `<span class="artist-time">${esc(a.startTime)}</span>` : ''}
         ${links.length ? `<p class="artist-links">${links.map(url => `<a href="${esc(url)}" target="_blank" rel="noopener nofollow">${esc(linkName(url))}</a>`).join('')}</p>` : ''}</li>`;
       }).join('')}</ul>` : ''),
@@ -318,26 +510,23 @@
       extra: s => {
         if (!e.extraText) return '';
         // Big words suit a list ("food, bar, coffee"); longer sentences stay ordinary text.
-        const words = e.extraText.split(/[,\n]+/).map(w => w.trim().replace(/\.$/, '')).filter(Boolean);
-        return s.layout === 'words' && words.length > 1 && words.every(w => w.length <= 28)
-          ? `<ul class="words">${words.map(w => `<li style="${esc(look(design, 'extra.text', w, 'names'))}"${mark('style', 'extra.text')}><bdi>${esc(w)}</bdi></li>`).join('')}</ul>` : `<div class="prose">${prose('extra.text', e.extraText, 'extraText')}</div>`;
+        return s.layout === 'words' && areWords(e.extraText) ? bigWords('extra.text', 'extraText', e.extraText) : `<div class="prose">${prose('extra.text', e.extraText, 'extraText')}</div>`;
       },
-      location: () => (e.location ? `<div class="prose"><p${letters('location.text', e.location)}>${esc(e.location)}</p>
+      location: () => (e.location ? `<div class="prose"><p${letters('location.text', e.location)}${parted('location')}>${lettering(design, 'location.text', 'location', e.location)}</p>
         ${shows('maps') ? `<p class="place-links"><a href="https://waze.com/ul?q=${encodeURIComponent(e.location)}&amp;navigate=yes" target="_blank" rel="noopener">ניווט ב־Waze</a>
         <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">פתיחה ב־Google Maps</a></p>` : ''}</div>` : ''),
       rules: s => {
         if (!e.rules) return '';
-        const text = `<p dir="auto"${letters('rules.text', e.rules, 'rules')}>${esc(e.rules)}</p>`;
+        const text = `<p dir="auto"${letters('rules.text', e.rules, 'rules')}${parted('rules')}>${lettering(design, 'rules.text', 'rules', e.rules)}</p>`;
         return s.layout === 'fold' ? `<details class="rules-body"${edit ? ' open' : ''}><summary>לקריאת התקנון</summary>${text}</details>` : `<div class="rules-body">${text}</div>`;
       }
     };
     const added = s => {
-      const image = data.images?.[s.key], link = typedLink(s.link), words = s.text.split(/[,\n]+/).map(w => w.trim()).filter(Boolean);
+      const image = data.images?.[s.key], link = typedLink(s.link);
       const picture = image ? `<img class="added-image" src="${esc(image)}" alt="">` : '';
-      const text = s.layout === 'words' && words.length > 1 && words.every(w => w.length <= 28)
-        ? `<ul class="words">${words.map(w => `<li style="${esc(look(design, `${s.key}.text`, w, 'names'))}"${mark('style', `${s.key}.text`)}><bdi>${esc(w)}</bdi></li>`).join('')}</ul>`
+      const text = s.layout === 'words' && areWords(s.text) ? bigWords(`${s.key}.text`, `part:${s.key}`, s.text)
         : s.text || (edit && !image && !link) ? `<div class="prose">${s.text ? prose(`${s.key}.text`, s.text, `part:${s.key}`) : ''}</div>` : '';
-      const button = link ? `<p class="added-link"><a class="buy" href="${esc(link)}" target="_blank" rel="noopener nofollow">${esc(s.linkText || linkName(link))}</a></p>` : '';
+      const button = link ? `<p class="added-link"><a class="buy" href="${esc(link)}" target="_blank" rel="noopener nofollow"${buttonAttrs(s.key)}>${esc(s.linkText || linkName(link))}</a></p>` : '';
       return s.text || picture || button ? `<div class="added">${picture}<div class="added-text">${text}${button}</div></div>` : '';
     };
     const WRITTEN = { about: 'description', extra: 'extraText', rules: 'rules', ...Object.fromEntries(ADDED.map(key => [key, `part:${key}`])) };
@@ -349,26 +538,27 @@
       if (empty && !edit && !(own && s.heading)) return '';
       if (empty && edit) html = WRITTEN[s.key] ? `<div class="prose"><div class="written" dir="auto" data-hint="${EMPTY[own ? 'added' : s.key]}"${letters(`${s.key}.text`, '', WRITTEN[s.key])}></div></div>` : `<p class="quiet">${EMPTY[s.key]}</p>`;
       const heading = (s.key === 'extra' && e.extraTitle) || s.heading || HEADINGS[s.key] || '';
+      const headingKey = s.key === 'extra' && (e.extraTitle || !s.heading) ? 'extraTitle' : `heading:${s.key}`;
       if (heading) menu.push(`<li><a href="#${s.key}">${esc(heading)}</a></li>`);
       // A hidden title is still read out by screen readers, which need it to tell the parts apart.
-      return `<section class="part part-${own ? 'added' : s.key} l-${s.layout}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${empty ? ' is-empty' : ''}" id="${s.key}"${s.space === null ? '' : ` style="--space:${s.space}px"`}${mark('section', s.key)}>${heading || (edit && s.title) ? `<h2${s.title ? '' : ' class="unseen"'}${edit ? ' data-hint="כותרת"' : ''}${letters(`${s.key}.title`, heading, s.key === 'extra' ? 'extraTitle' : `heading:${s.key}`)}>${esc(heading)}</h2>` : ''}${html}</section>`;
+      return `<section class="part part-${own ? 'added' : s.key} l-${s.layout}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${empty ? ' is-empty' : ''}" id="${s.key}"${s.space === null ? '' : ` style="--space:${s.space}px"`}${mark('section', s.key)}>${heading || (edit && s.title) ? `<h2${s.title ? '' : ' class="unseen"'}${edit ? ' data-hint="כותרת"' : ''}${letters(`${s.key}.title`, heading, s.key === 'extra' ? 'extraTitle' : `heading:${s.key}`)}${heading ? parted(headingKey) : ''}>${lettering(design, `${s.key}.title`, headingKey, heading)}</h2>` : ''}${html}</section>`;
     }).join('\n');
 
     // ----- The opening
-    const when = shows('when') ? [eventDates(e), hours(e)].filter(Boolean) : [];
+    const when = shows('when') ? [eventDates(e, design.dateFormat), shows('hours') ? hours(e) : ''].filter(Boolean) : [];
     const place = shows('place') ? e.location : '';
     const brandText = design.brandName === 'event' ? e.title : data.producerName;
-    const brand = data.logoUrl ? `<img class="brand-logo" src="${esc(data.logoUrl)}" alt="${esc(data.producerName)}">` : `<span class="brand-name"><bdi>${esc(brandText)}</bdi></span>`;
+    const brand = data.logoUrl ? `<img class="brand-logo" src="${esc(data.logoUrl)}" alt="${esc(data.producerName)}">` : `<span class="brand-name"${letters('brand', brandText)}><bdi>${esc(brandText)}</bdi></span>`;
     // The longest line the title can't break decides how large it may be.
     const f = FONTS[design.styles.title?.font || design.font];
     const words = e.title.trim().split(/\s+/);
     const long = Math.max(3, ...words.map(w => w.length), words.length > 1 ? Math.ceil(e.title.trim().length / 2.6) : 0);
     const wide = (long * f.wide[isHebrew(e.title) ? 1 : 0] * ((isHebrew(e.title) && f.hebrewScale) || f.scale || 1)).toFixed(2);
-    const title = `<h1${shows('title') ? '' : ' class="unseen"'}${letters('title', e.title, 'title').replace('style="', `style="--wide:${wide};`)}>${esc(e.title)}</h1>`;
+    const title = `<h1${shows('title') ? '' : ' class="unseen"'}${letters('title', e.title, 'title').replace('style="', `style="--wide:${wide};`)}${parted('title')}>${lettering(design, 'title', 'title', e.title)}</h1>`;
     const intro = `<div class="intro"${mark('section', 'intro')}>${title}
-      ${(e.tagline || edit) && shows('tagline') ? `<p class="tagline"${edit ? ' data-hint="שורת משנה"' : ''}${letters('tagline', e.tagline, 'tagline')}>${e.tagline ? `<bdi>${esc(e.tagline)}</bdi>` : ''}</p>` : ''}
-      ${when.length || place ? `<dl class="facts">${when.length ? `<div><dt>מתי</dt><dd class="when"${letters('when', when[0])}>${when.map(esc).join('<br>')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd class="where"${letters('place', place)}>${esc(place)}</dd></div>` : ''}</dl>` : ''}
-      ${canBuy && shows('heroBuy') ? '<p class="hero-buy"><a class="buy" href="#tickets">לכרטיסים</a></p>' : ''}</div>`;
+      ${(e.tagline || edit) && shows('tagline') ? `<p class="tagline"${edit ? ' data-hint="שורת משנה"' : ''}${letters('tagline', e.tagline, 'tagline')}${e.tagline ? parted('tagline') : ''}>${e.tagline ? `<bdi>${lettering(design, 'tagline', 'tagline', e.tagline)}</bdi>` : ''}</p>` : ''}
+      ${when.length || place ? `<dl class="facts">${when.length ? `<div><dt>מתי</dt><dd class="when"${letters('when', when[0])}${parted('when')}>${when.map((line, i) => `<span class="line">${lettering(design, 'when', 'when', line, { whole: when.join(''), at: i ? when[0].length : 0 })}</span>`).join('')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd class="where"${letters('place', place)}${parted('place')}>${lettering(design, 'place', 'place', place)}</dd></div>` : ''}</dl>` : ''}
+      ${canBuy && shows('heroBuy') ? `<p class="hero-buy"><a class="buy" href="#tickets"${buttonAttrs('heroBuy')}>${esc(buttonText('heroBuy'))}</a></p>` : ''}</div>`;
     const { place: at, side, size, sticky, ratio } = design.flyer;
     const hasFlyer = data.flyerUrl && shows('flyer');
     const flyer = hasFlyer ? `<div class="flyer"${mark('section', 'flyer')}><img src="${esc(data.flyerUrl)}" alt="הפלייר של ${esc(e.title)}"${ratio ? ` style="aspect-ratio:${(1 / ratio).toFixed(4)}"` : ''}></div>` : '';
@@ -382,23 +572,24 @@
     // Opens without a script; js/event-page.js closes it again after a choice.
     const menuHtml = shows('menu') && menu.length > 1 ? `<details class="menu"><summary aria-label="תפריט" title="תפריט"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary><nav class="ui" aria-label="חלקי הדף"><ul>${menu.join('')}</ul></nav></details>` : '';
     const brandHtml = shows('brand') ? brand : '';
-    const topBuy = canBuy && shows('topBuy') ? '<a class="top-buy ui" href="#tickets">לכרטיסים</a>' : '';
+    const topBuy = canBuy && shows('topBuy') ? `<a class="top-buy ui" href="#tickets"${buttonAttrs('topBuy')}>${esc(buttonText('topBuy'))}</a>` : '';
     const top = menuHtml || brandHtml || topBuy;
     const c = colorsFor(design);
     const radius = { sharp: ['0px', '3px'], soft: ['16px', '12px'], round: ['28px', '999px'] }[design.shape];
     const vars = Object.entries({
       bg: c.bg, text: c.text, soft: c.soft, accent: c.accent, go: c.go, 'on-go': c.onGo,
       ...Object.fromEntries(Object.entries(c.ui).map(([k, v]) => [`ui-${k === 'onAccent' ? 'on-accent' : k}`, v])),
-      'top-bg': design.background === 'center' ? c.bg2 : c.bg, radius: radius[0], 'radius-btn': radius[1], space: `${design.gap}px`, width: `${design.width}px`, flyer: `${size}%`, 'body-font': `'${FONTS[design.font].body}'`
+      'top-bg': design.header.bg || (design.background === 'center' ? c.bg2 : c.bg), 'top-ink': headerOf(design, c).color,
+      ...(design.header.height ? { 'head-h': `${design.header.height}px` } : {}), ...(design.header.logo ? { logo: `${design.header.logo}px` } : {}), radius: radius[0], 'radius-btn': radius[1], space: `${design.gap}px`, width: `${design.width}px`, flyer: `${size}%`, 'body-font': `'${FONTS[design.font].body}'`
     }).map(([k, v]) => `--${k}:${v}`).join(';');
     const phone = shows('phone') ? (e.contactPhone || '').replace(/[^\d+]/g, '') : '';
     return `<body class="${hasFlyer ? `f-${at} on-${side}${at === 'side' && sticky ? ' is-sticky' : ''}` : 'f-none'} a-${design.align} ${c.dark ? 'is-dark' : 'is-light'}${top && design.stickyTop ? ' has-sticky-top' : ''}" style="${esc(`${vars};background:${backgroundCss(design)};color-scheme:${c.dark ? 'dark' : 'light'}`)}">
-${top ? `<header class="top"${mark('section', 'brand')}>${menuHtml}<div class="brand">${brandHtml}</div>${topBuy}</header>` : '<div class="no-top"></div>'}
+${top ? `<header class="top${design.header.bg ? ' is-filled' : ''}${design.header.line ? ' is-lined' : ''}${design.header.place === 'center' ? ' is-centered' : ''}"${mark('section', 'brand')}>${menuHtml}<div class="brand">${brandHtml}</div>${topBuy}</header>` : '<div class="no-top"></div>'}
 <div class="page">
 ${page}
 </div>
 ${shows('footer') || phone ? `<footer class="foot">${shows('footer') ? `<p><bdi>${esc(data.producerName)}</bdi></p>` : ''}${phone ? `<p>שאלות? <a href="tel:${esc(phone)}" dir="ltr">${esc(e.contactPhone)}</a></p>` : ''}</footer>` : ''}
-${canBuy && shows('buyBar') ? `<div class="buy-bar ui"><span>${!shows('prices') ? '' : cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets">לכרטיסים</a></div>` : ''}
+${canBuy && shows('buyBar') ? `<div class="buy-bar ui"><span>${!shows('prices') ? '' : cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets"${buttonAttrs('buyBar')}>${esc(buttonText('buyBar'))}</a></div>` : ''}
 <div id="overlay-root"></div>
 </body>`;
   }
@@ -422,8 +613,8 @@ ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="i
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="event-font" rel="stylesheet" href="${esc(fontHref(design))}"><link rel="stylesheet" href="/css/event.css">${edit ? '<link rel="stylesheet" href="/css/event-canvas.css">' : ''}
 ${live ? `<script id="event-data" type="application/json">${JSON.stringify(payload).replace(/</g, '\\u003c')}</script><script src="/js/event-page.js" defer></script>` : ''}</head>
-${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top"/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
+${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, FONTS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, FONTS, BUTTONS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

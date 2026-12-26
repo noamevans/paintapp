@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, fontHref, worst, BACKGROUNDS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const { cleanReading } = require('../../api/_lib/flyer-reader');
 const { isIsraeliId, hideBuyerId, revealBuyerId, fingerprint } = require('../../api/_lib/buyer-data');
 const { isOver, roundState } = require('../../api/_lib/event-pages');
@@ -89,6 +89,61 @@ describe('event page', () => {
     expect(prices).toContain('data-round="1"');
   });
 
+  it('colors only the marked words, wherever their text is shown, and escapes them', () => {
+    const text = 'One <two>\n\nthree four';
+    const marks = { title: restyle([], 'A <b> C', 2, 5, { color: '#ff0000' }), description: restyle([], text, 4, 14, { bold: true }), 'name:DJ/X': restyle([], 'DJ/X', 0, 2, { color: '#00ff00', size: 1.5 }) };
+    const html = documentHtml(full({ design: { marks }, artists: [{ name: 'DJ/X', links: [] }], event: { ...full().event, title: 'A <b> C', description: text } }));
+    expect(html).toContain('>A <span style="color:#ff0000">&lt;b&gt;</span> C</h1>');
+    expect(html).toMatch(/One <span[^>]*>&lt;two&gt;<\/span><\/p><p[^>]*><span[^>]*>thr<\/span>ee four/);
+    expect(html).toContain('<span style="font-size:1.500em;color:#00ff00">DJ</span>/<wbr>X');
+    const bad = cleanDesign({ marks: { title: [{ from: 0, to: 2, head: 'A', color: 'red;}' }, { from: 5, to: 4, head: 'A', bold: true }], 'heading:a"b': [{ from: 0, to: 1, head: 'x', bold: true }], constructor: [], place: 'x' } });
+    expect(bad.marks).toEqual({});
+  });
+
+  it('keeps marked words marked while the text around them changes, and drops them when they are gone', () => {
+    const marks = restyle([], 'one two three', 4, 7, { color: '#ff0000' });
+    const words = (parts, text) => partsIn(parts, text).map(m => text.slice(m.from, m.to));
+    expect(words(follow(marks, 'one two three', 'zero one two three'), 'zero one two three')).toEqual(['two']);
+    expect(words(follow(marks, 'one two three', 'one twos three'), 'one twos three')).toEqual(['twos']);
+    expect(follow(marks, 'one two three', 'one three')).toEqual([]);
+    expect(words(marks, 'and one two three')).toEqual(['two']); // changed in the app, not in the editor
+    expect(words(marks, 'something else')).toEqual([]);
+    // Part of a part, then back to plain.
+    const both = restyle(marks, 'one two three', 5, 13, { bold: true });
+    expect(both.map(m => [m.from, m.to, m.color, m.bold])).toEqual([[4, 5, '#ff0000', undefined], [5, 7, '#ff0000', true], [7, 13, undefined, true]]);
+    expect(restyle(both, 'one two three', 0, 13, null)).toEqual([]);
+  });
+
+  it('draws letters with a sharp side, in the chosen color or a darker one', () => {
+    const shadow = styles => /<h1 style="[^"]*text-shadow:([^;"]*)/.exec(documentHtml(full({ design: { styles } })))?.[1];
+    expect(shadow({ title: { depth: 2, shade: '#123456' } })).toBe('0.012em 0.012em 0 #123456,0.024em 0.024em 0 #123456');
+    expect(shadow({ title: { depth: 1, color: '#ffffff' } })).toBe('0.012em 0.012em 0 #737373');
+    expect(shadow({ title: { depth: 0 } })).toBeUndefined();
+    expect(cleanDesign({ styles: { title: { depth: 99, shade: 'x' } } }).styles.title).toEqual({ depth: 10 });
+  });
+
+  it('designs the header and each button on its own', () => {
+    const design = { stickyTop: true, header: { bg: '#112233', color: '#ffee00', height: 999, logo: 40, place: 'center', line: true }, styles: { brand: { font: 'book' } },
+      buttons: { heroBuy: { text: '<Go>', bg: '#ffffff', shape: 'round', size: 1.4 }, order: { fill: 'outline', bg: '#ff0000' }, evil: { bg: '#000000' }, buyBar: { bg: 'red;}', text: ' ' } } };
+    const html = documentHtml(full({ design })), body = html.split('</head>')[1];
+    for (const part of ['class="top is-filled is-lined is-centered"', '--top-bg:#112233;--top-ink:#ffee00;--head-h:160px;--logo:40px', 'class="brand-name" style="font-family:&#39;Frank Ruhl Libre',
+      'style="background:#ffffff;border-color:transparent;color:#000000;border-radius:999px;--b:1.4">&lt;Go&gt;</a>', 'style="background:transparent;border:2px solid #ff0000;color:#ff0000">הזמנה</button>']) expect(body).toContain(part);
+    expect(Object.keys(cleanDesign(design).buttons)).toEqual(['heroBuy', 'order']);
+    // Without a color of its own, the text on the header is readable on its background.
+    const { on, color } = headerOf(cleanDesign({ header: { bg: '#ffffff' }, palette: { bg: '#000000', text: '#ffffff' } }));
+    expect(worst(color, on)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes the date in every format', () => {
+    const plain = (e, format) => eventDates(e, format).replace(/[\u2066\u2069]/g, '');
+    const one = DATE_FORMATS.map(f => plain({ date: '2026-09-04' }, f)), two = DATE_FORMATS.map(f => plain({ date: '2026-09-04', endDate: '2026-09-05' }, f));
+    expect(one).toEqual(['יום שישי, 4 בספטמבר 2026', 'יום שישי, 4 בספטמבר', 'שישי 4.9', '4.9.2026', 'Friday, September 4, 2026', 'FRI 04.09.26']);
+    expect(two).toEqual(['4 עד 5 בספטמבר 2026', '4 עד 5 בספטמבר', 'שישי עד שבת 4-5.9', '4-5.9.2026', 'September 4-5, 2026', 'FRI-SAT 04-05.09.26']);
+    expect(plain({ date: '2026-12-31', endDate: '2027-01-01' }, 'day')).toBe('חמישי עד שישי 31.12-1.1');
+    for (const f of DATE_FORMATS) expect(eventDates({ date: '' }, f)).toBe('');
+    expect(documentHtml(full({ design: { dateFormat: 'englishShort', hidden: ['hours'] } }))).toMatch(/class="line">\u2066[A-Z]{3} /);
+  });
+
   it('lists in the menu only what is on the page, and keeps the header in view only when asked', () => {
     const items = html => [...html.matchAll(/<li><a href="#(\w+)">([^<]*)/g)].map(m => m.slice(1).join(' '));
     const design = { stickyTop: true, sections: [{ key: 'about', title: false, heading: '<b>' }, { key: 'extra', on: false }] };
@@ -137,8 +192,8 @@ describe('event page', () => {
     expect(bare).toContain('class="rules-body"');
     expect(bare).toContain('data-round="1"');
     expect(documentHtml({ ...data, design: { hidden } }, { notice: 'Draft' })).toContain('draft-note');
-    expect(all).toContain('<span class="brand-name"><bdi>Producer');
-    expect(documentHtml({ ...data, design: { brandName: 'event' } })).toContain('<span class="brand-name"><bdi>Night');
+    expect(all).toContain('<span class="brand-name" style="font-weight:700"><bdi>Producer');
+    expect(documentHtml({ ...data, design: { brandName: 'event' } })).toContain('<span class="brand-name" style="font-weight:700"><bdi>Night');
   });
 
   it('writes the dates of an event that goes on over a few days', () => {
