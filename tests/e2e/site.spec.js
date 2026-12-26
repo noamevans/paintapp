@@ -1076,9 +1076,9 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect(await brand.evaluate(el => el.textContent)).toBe(`${brandName}\nEvents`);
   await page.keyboard.press('Shift+Home');
   await expect(page.locator('#editorBar .is-on')).toHaveCount(1);
-  await page.locator('#editorBar [aria-label="צבע"]').fill('#00ffcc');
+  await page.locator('#editorBar [aria-label="צבע"]').fill('#1a0033');
   await expect(brand.locator('span')).toHaveText('Events');
-  await expect(brand.locator('span')).toHaveAttribute('style', /color:#00ffcc/);
+  await expect(brand.locator('span')).toHaveAttribute('style', /color:#1a0033/);
   await expect(preview.locator('.foot')).toContainText(`${brandName} Events`);
   // Lines and lists, written on the page itself: every Enter is a line, and in a list the next item.
   const about = preview.locator('[data-text="description"]');
@@ -1158,7 +1158,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-open="brand"]').click();
   await panel.locator('[data-set="design.stickyTop"]').check();
   await panel.locator('[data-set="header.bg"][type="checkbox"]').check();
-  await panel.locator('[data-set="header.bg"][type="color"]').fill('#101820');
+  await panel.locator('[data-set="header.bg"][type="color"]').fill('#e8e0ff');
   await expect(preview.locator('.top')).toHaveClass(/is-filled/);
   await expect(preview.locator('body')).toHaveClass(/has-sticky-top/);
   await tool('layout');
@@ -1184,7 +1184,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(buyer.locator('#lineup img')).toHaveCount(1);
   await expect(buyer.locator('#text1')).toContainText('Next to the gate');
   await expect(buyer.locator('h1 span')).toHaveCSS('color', 'rgb(255, 0, 0)');
-  await expect(buyer.locator('.top')).toHaveCSS('background-color', 'rgb(16, 24, 32)');
+  await expect(buyer.locator('.top')).toHaveCSS('background-color', 'rgb(232, 224, 255)');
   await expect.poll(() => buyer.locator('#text1 img').evaluate(img => img.naturalWidth)).toBeGreaterThan(100);
   await expect(buyer.locator('.facts')).not.toContainText('מתי');
   // The header stays in view, and its menu leads to a section without the header covering it.
