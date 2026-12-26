@@ -30,6 +30,15 @@
     return [...digits].reduce((sum, d, i) => { const n = d * (i % 2 + 1); return sum + (n > 9 ? n - 9 : n); }, 0) % 10 === 0;
   }
 
+  // The menu closes after a choice, on a press anywhere else, and with Escape.
+  const menu = document.querySelector('.menu');
+  document.addEventListener('click', event => { if (menu?.open && (event.target.closest('.menu a') || !menu.contains(event.target))) menu.open = false; });
+  menu?.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
+
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-round]');
     if (button) openOrder(page.rounds.find(r => r.id === button.dataset.round));
@@ -73,7 +82,7 @@
       if (form.querySelector('.rules-text')) { form.querySelector('.rules-text').remove(); return; }
       const text = document.createElement('p');
       text.className = 'small rules-text';
-      text.textContent = document.querySelector('.rules p').textContent;
+      text.textContent = page.rules || document.querySelector('.rules p').textContent;
       form.elements.rules.closest('label').after(text);
     });
     const errorBox = form.querySelector('.form-error');

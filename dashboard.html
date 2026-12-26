@@ -273,10 +273,23 @@
           <div id="projectSummary"></div>
           <button type="button" class="job-card-manage-btn" id="projectFilesBtn"><span class="dropdown-item-icon" data-icon="file"></span><span>תמונות וקבצים (<span id="projectFilesCount">0</span>)</span></button>
         </div>
+        <div id="eventManage" hidden>
+          <div class="event-page-box" id="eventPageBox"></div>
+          <div class="dash-section">
+            <div class="quote-lines-head"><h4>סבבי כרטיסים</h4></div>
+            <div class="jobs-list" id="eventRounds"></div>
+            <button type="button" class="quote-line-add" data-action="open-add-round">הוספת סבב</button>
+          </div>
+          <div class="dash-section">
+            <div class="quote-lines-head"><h4>אמנים</h4><span class="save-note" id="artistsStatus" role="status"></span></div>
+            <div class="artist-lines" id="artistLines"></div>
+            <button type="button" class="quote-line-add" id="addArtistLineBtn">הוספת אמן</button>
+          </div>
+        </div>
         <div class="dash-section" id="projectPlan"></div>
       </div>
       <div class="dash-section project-log">
-        <h3>יומן הפרויקט</h3>
+        <h3 id="projectLogTitle">יומן הפרויקט</h3>
         <form class="contact-form job-update-form" id="jobUpdateForm">
           <textarea rows="3" maxlength="4000" aria-label="הערה חדשה" placeholder="מה התקדם? מה נשאר לעשות?"></textarea>
           <ul class="job-update-chosen" hidden></ul>
@@ -940,50 +953,6 @@
         <button type="submit" class="btn btn-primary">שמירת הצעה</button>
       </div>
     </form>
-  </div>
-
-  <div class="modal modal-lg modal-event-detail" id="eventDetailModal">
-    <div class="modal-head">
-      <h3>ניהול אירוע</h3>
-      <button class="modal-close" data-close aria-label="סגירה">✕</button>
-    </div>
-    <div class="event-detail-body">
-      <div class="event-detail-head">
-        <img class="event-detail-cover" id="eventDetailCoverImg" alt="" hidden>
-        <h2 class="event-detail-title" id="eventDetailTitle"></h2>
-        <button type="button" class="icon-btn event-detail-edit-btn" data-action="edit-event" title="עריכת פרטי האירוע" aria-label="עריכת פרטי האירוע"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg></button>
-      </div>
-      <div class="event-detail-meta" id="eventDetailMeta"></div>
-      <p class="event-detail-desc" dir="auto" id="eventDetailDesc" hidden></p>
-
-      <div class="event-detail-section event-page-box" id="eventPageBox"></div>
-
-      <div class="event-detail-section">
-        <div class="quote-lines-head"><h4>אמנים</h4></div>
-        <div class="artist-lines" id="artistLines"></div>
-        <button type="button" class="quote-line-add" id="addArtistLineBtn">הוספת אמן</button>
-      </div>
-
-      <div class="event-detail-section">
-        <div class="quote-lines-head"><h4>סבבי כרטיסים</h4></div>
-        <div class="jobs-list" id="eventDetailRounds"></div>
-        <button type="button" class="quote-line-add" id="eventDetailAddRoundBtn" data-action="open-add-round">הוספת סבב</button>
-      </div>
-
-      <div class="event-detail-section">
-        <div class="quote-lines-head"><h4>תזכורות</h4></div>
-        <div class="reminder-list" id="eventDetailReminders"></div>
-        <button type="button" class="quote-line-add" id="eventDetailAddReminderBtn" data-action="open-add-reminder">הוספת תזכורת</button>
-      </div>
-
-      <div class="event-detail-section">
-        <h4>צוות משויך</h4>
-        <div class="staff-toggle-list" id="eventDetailStaffList"></div>
-      </div>
-    </div>
-    <div class="event-detail-foot">
-      <button type="button" class="btn btn-primary btn-full" id="saveArtistsBtn">שמירת שינויים</button>
-    </div>
   </div>
 
   <div class="modal" id="eventWizardModal">

@@ -1,6 +1,6 @@
 // Creating an event in two steps: the producer gives a name, a logo, a flyer and ticket rounds;
 // the flyer is read, and what was found comes back filled in to check. Saving makes the event and
-// its public page together. Also here: the page's box inside "manage event". Loaded after dashboard.js.
+// its public page together. Also here: the box about the site on the event's own page. Loaded after dashboard.js.
 (function () {
   const $ = id => document.getElementById(id);
   const form = $('eventWizardForm');
@@ -127,7 +127,7 @@
       closeModals();
       renderAll();
       showPage('jobs');
-      openEventDetailModal(data.jobId);
+      openProjectPage(data.jobId);
     } catch {
       alert('האירוע לא נוצר. בדקו את החיבור ונסו שוב.');
     } finally {
@@ -135,7 +135,7 @@
     }
   });
 
-  // ---------- The page's box in "manage event" ----------
+  // ---------- The box about the site, on the event's own page ----------
   const box = $('eventPageBox');
   let shown = null; // { jobId, page }
   const pageUrl = page => `${location.origin}/e/${page.slug}`;
@@ -148,7 +148,7 @@
     box.innerHTML = '<h4>דף המכירה</h4><p class="empty-hint">טוענים את הדף</p>';
     const res = await fetch(`/api/event-pages?jobId=${jobId}`).catch(() => null);
     if (shown.jobId !== jobId) return;
-    if (!res?.ok) { box.innerHTML = '<h4>דף המכירה</h4><p class="empty-hint">הדף לא נטען. סגרו ופתחו את האירוע שוב.</p>'; return; }
+    if (!res?.ok) { box.innerHTML = '<h4>דף המכירה</h4><p class="empty-hint">הדף לא נטען. צאו מהאירוע ופתחו אותו שוב.</p>'; return; }
     shown.page = (await res.json()).page;
     render();
   });
@@ -183,6 +183,9 @@
     if (shown.jobId !== jobId) return;
     shown.page = data.page;
     render();
+    // The event's card links to the page from the moment there is one.
+    const job = state.jobs.find(j => j.id === jobId);
+    if (job && job.pageSlug !== data.page.slug) { job.pageSlug = data.page.slug; renderAll(); }
   }
 
   box.addEventListener('click', async e => {

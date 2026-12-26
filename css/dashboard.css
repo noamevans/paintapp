@@ -336,8 +336,7 @@ body.no-edit .needs-edit, body.no-admin .needs-admin { display: none; }
 .row-panel.jobs-list, .modal .jobs-list, #ticketsOrdersList, #ticketsSearchResultsList { gap: 0; }
 
 .job-card { display: flex; flex-direction: column; padding: 16px 16px 0; border: 1px solid var(--panel-edge); border-radius: 22px; background: var(--panel); overflow: hidden; }
-#jobsPage .job-card { cursor: pointer; }
-#jobsPage .job-card:hover { border-color: var(--teal); }
+#jobsPage .job-card { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .job-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .job-card-title { min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 1.15rem; font-weight: 800; line-height: 1.3; text-align: start; overflow-wrap: anywhere; }
 button.job-card-title { cursor: pointer; }
@@ -429,7 +428,7 @@ button.job-card-title { cursor: pointer; }
 #projectFilesBtn { margin: 14px 0 10px; }
 .project-info .dash-section { overflow: hidden; }
 .job-expand-panel { display: grid; gap: 18px; padding: 12px 0; }
-.job-expand-col h4, .project-log h3, .event-detail-section h4, .quote-lines-head h4, .staff-chart-title, #galleryFiles h4, .settings-notifications h4 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+.job-expand-col h4, .project-log h3, .quote-lines-head h4, .staff-chart-title, #galleryFiles h4, .settings-notifications h4 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
 .staff-toggle-list, .staff-check-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .staff-toggle-chip, .staff-check-item { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
 .contact-form .staff-check-item { flex-direction: row; color: var(--ink); }
@@ -438,6 +437,10 @@ button.job-card-title { cursor: pointer; }
 .reminder-list:empty { display: none; }
 
 .project-log { padding-top: 14px; }
+#eventManage .dash-section, #eventManage + .dash-section { padding-block: 14px; }
+#eventManage .event-page-box { margin-bottom: 16px; }
+.save-note { font-size: 0.86rem; font-weight: 600; color: var(--ink-soft); }
+.save-note.is-bad { color: var(--bad); }
 .contact-form.job-update-form { gap: 10px; margin-bottom: 12px; padding: 0; background: none; box-shadow: none; }
 #addFileForm { margin-bottom: 0; }
 .job-update-form-actions { display: flex; gap: 10px; }
@@ -472,11 +475,6 @@ button.job-card-title { cursor: pointer; }
 .modal-head h3 { font-size: 1.3rem; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
 .modal-close { flex-shrink: 0; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--sand); color: var(--ink); font-size: 1rem; cursor: pointer; }
 .modal .contact-form { gap: 14px; padding: 0; background: none; box-shadow: none; }
-.modal-event-detail { padding: 0; overflow: hidden; }
-.modal-event-detail.open { display: flex; flex-direction: column; }
-.modal-event-detail .modal-head { padding-inline: 20px; }
-.modal-event-detail .event-detail-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
-.modal-event-detail .event-detail-foot { padding: 14px 20px; border-top: 1px solid var(--line); }
 .settings-notifications { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .settings-notifications .empty-hint { margin: 0 0 12px; }
 .theme-setting-row { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
@@ -490,7 +488,6 @@ button.job-card-title { cursor: pointer; }
 @media (max-width: 720px) {
   .modal-overlay, .quick-add-overlay { align-items: flex-end; padding: 0; }
   .modal:not(.modal-scan), .quick-add-panel { max-width: none; max-height: 92dvh; border-radius: 28px 28px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); animation: sheet-in 0.42s cubic-bezier(0.2, 1, 0.3, 1); }
-  .modal-event-detail { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
 }
 /* A grip: the sheet can be pulled down to close. */
 @media (max-width: 720px) {
@@ -720,26 +717,13 @@ button.job-card-title { cursor: pointer; }
   .gallery-info { padding-top: 0; }
 }
 
-/* ---------- Event detail modal ---------- */
-.event-detail-body { display: flex; flex-direction: column; gap: 20px; }
-
-.event-detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.event-detail-cover { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
-.event-detail-cover[hidden] { display: none; }
-.event-detail-title { flex: 1 1 auto; min-width: 0; font-size: 1.2rem; font-weight: 800; margin: 0; }
-.event-detail-edit-btn { flex-shrink: 0; }
-.event-detail-edit-btn svg { width: 16px; height: 16px; }
-.event-detail-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 10px; }
-.event-detail-desc { white-space: pre-line; font-size: 0.88rem; color: var(--ink-soft); margin: 0 0 4px; }
-.event-detail-desc[hidden] { display: none; }
-
 /* ---------- Artist lineup (added/removed like quote lines) ---------- */
 .artist-lines { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
 .artist-line-row { background: var(--sand); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .artist-line-row.artist-line-saved { flex-direction: row; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; }
 .artist-line-saved .artist-line-avatar-img,.artist-saved-avatar { width: 38px; height: 38px; border-radius: 50%; flex: 0 0 38px; object-fit: cover; }
 .artist-saved-avatar { display:grid; place-items:center; background:var(--white); color:var(--ink); font-weight:700; }
-.artist-saved-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
+.artist-saved-name { line-height: 1.3; overflow-wrap: anywhere; color: var(--ink); }
 .artist-saved-time { color:var(--ink-soft); font-size:.82rem; }
 .artist-finalize-btn { color:#fff; background:#16834b; }
 .artist-line-top { display: flex; align-items: center; gap: 10px; }
@@ -944,6 +928,9 @@ body.no-edit .home-reminder-actions [data-action="delete-reminder"],
 body.no-edit .job-card-actions [data-action="edit"],
 body.no-edit .job-card-actions [data-action="delete"],
 body.no-edit .job-card-actions [data-action="complete"],
+body.no-edit #artistLines :is(button, input),
+body.no-edit #addArtistLineBtn,
+body.no-money #eventManage :is([data-action="open-add-round"], [data-action="edit-round"], [data-action="delete-round"]),
 body.no-edit .expense-remove { display: none !important; }
 
 /* A full-access manager without edit rights is fully read-only, even for marking off their
@@ -1240,10 +1227,11 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .today { --light: rgba(255, 255, 255, 0.2); }
 .job-card { position: relative; transition: transform 0.4s var(--spring), border-color 0.2s, box-shadow 0.3s; }
 :is(.job-card, .today)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: radial-gradient(220px circle at var(--light-x, 50%) var(--light-y, 50%), var(--light), transparent); transition: opacity 0.35s; }
-:is(.job-card, .today):active::after { opacity: 1; }
+/* Light and outlines follow a mouse only: a finger that scrolls past a card leaves no mark on it. */
 @media (hover: hover) {
+  :is(.job-card, .today):active::after { opacity: 1; }
   :is(.job-card, .today):hover::after { opacity: 1; }
-  #jobsPage .job-card:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -22px #4b2be4; }
+  #jobsPage .job-card:hover { border-color: var(--teal); transform: translateY(-3px); box-shadow: 0 18px 34px -22px #4b2be4; }
 }
 #jobsPage .job-card:active:not(:has(button:active, a:active)) { transform: scale(0.98); }
 

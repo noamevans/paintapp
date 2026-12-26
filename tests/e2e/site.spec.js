@@ -940,8 +940,22 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await review.locator('[name="extraText"]').fill('Food stands');
   await review.locator('[name="rules"]').fill('1. Bring an ID.');
   await page.locator('#reviewSave').click();
+  // The event's own page opens, and everything about the event is managed there.
+  await expect(page.locator('#projectTitle')).toHaveText(title);
   const box = page.locator('#eventPageBox');
+  await expect(page.locator('#eventRounds')).toContainText('Early');
+  await expect(page.locator('#artistLines')).toContainText('DJ One');
+  await page.locator('#addArtistLineBtn').click();
+  await page.locator('#artistLines .artist-line-name').fill('DJ Two');
+  await expect(page.locator('#artistsStatus')).toHaveText('נשמר');
+  expect(await severeA11yViolations(page, 'event management')).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const url = await box.locator('.event-page-link').getAttribute('href');
+
+  // The event's card leads straight to its site.
+  const card = page.locator('.job-card-event').filter({ hasText: title });
+  await expect(card.locator('.card-action', { hasText: 'אתר' })).toHaveAttribute('href', new URL(url, baseURL).pathname);
+  await expect(card.locator('[data-action="open-files"]')).toHaveCount(0);
 
   const buyerContext = await browser.newContext({ baseURL, viewport: page.viewportSize() });
   const buyer = await buyerContext.newPage();
@@ -952,6 +966,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect((await buyer.goto(url)).status()).toBe(200);
   await expect(buyer.locator('h1')).toHaveText(title);
   await expect(buyer.locator('.artist-note')).toHaveText('Label');
+  await expect(buyer.locator('.lineup li')).toHaveCount(2);
   await expect(buyer.locator('.rules')).toContainText('Bring an ID');
   // The flyer is there whole, and on a computer stays beside the text that scrolls.
   const flyerImage = buyer.locator('.flyer img');
@@ -1031,6 +1046,20 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(preview.locator('main > section').nth(1)).toHaveAttribute('id', 'tickets');
   await panel.locator('[data-toggle="extra"]').click();
   await expect(preview.locator('#extra')).toHaveCount(0);
+  // A section of the producer's own, with a picture and a link.
+  await panel.locator('[data-add]').click();
+  await panel.locator('[data-new="beside"]').click();
+  await panel.locator('[data-set="section.text1.heading"]').fill('Parking');
+  await panel.locator('[data-set="section.text1.text"]').fill('Next to the gate');
+  await panel.locator('[data-set="section.text1.link"]').fill('example.com/map');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), panel.locator('[data-image="section:text1"]').click()]);
+  await picker.setFiles('assets/dashboard-icon-512.png');
+  await expect(preview.locator('#text1 img')).toHaveCount(1);
+  await expect(preview.locator('#text1 a')).toHaveAttribute('href', 'https://example.com/map');
+  await tool('sections');
+  await panel.locator('[data-open="brand"]').click();
+  await panel.locator('[data-set="design.stickyTop"]').check();
+  await expect(preview.locator('body')).toHaveClass(/has-sticky-top/);
   await tool('layout');
   await panel.locator('[data-template="top"]').click();
   await expect(preview.locator('body')).toHaveClass(/f-top .*a-center/);
@@ -1052,8 +1081,19 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(buyer.locator('#about h2')).toHaveText('Our story');
   await expect(buyer.locator('#lineup h2')).toHaveClass(/unseen/);
   await expect(buyer.locator('#lineup img')).toHaveCount(1);
+  await expect(buyer.locator('#text1')).toContainText('Next to the gate');
+  await expect.poll(() => buyer.locator('#text1 img').evaluate(img => img.naturalWidth)).toBeGreaterThan(100);
   await expect(buyer.locator('.facts')).not.toContainText('מתי');
+  // The header stays in view, and its menu leads to a section without the header covering it.
+  const menu = buyer.locator('.menu');
+  await menu.locator('summary').click();
   expect(await severeA11yViolations(buyer, 'redesigned event page')).toEqual([]);
+  await menu.locator('a', { hasText: 'Our story' }).click();
+  await expect(menu.locator('nav')).toBeHidden();
+  await expect.poll(() => buyer.evaluate(() => {
+    const top = document.querySelector('.top').getBoundingClientRect(), title = document.querySelector('#about h2').getBoundingClientRect();
+    return top.top === 0 && title.top >= top.bottom && title.bottom <= innerHeight;
+  })).toBe(true);
   expect(errors).toEqual([]);
   await buyerContext.close();
 });
