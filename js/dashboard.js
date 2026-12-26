@@ -947,6 +947,9 @@ const modals = {
   ticketSearch: document.getElementById('ticketSearchModal'),
   coupon: document.getElementById('couponModal'),
   eventDetail: document.getElementById('eventDetailModal'),
+  eventWizard: document.getElementById('eventWizardModal'),
+  eventReview: document.getElementById('eventReviewModal'),
+  orderDetail: document.getElementById('orderDetailModal'),
   addBusiness: document.getElementById('addBusinessModal'),
   scan: document.getElementById('scanModal'),
   addFile: document.getElementById('addFileModal'),
@@ -999,53 +1002,55 @@ confirmCancelBtn.addEventListener('click', () => closeConfirm(false));
 confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirm(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && confirmOverlay.classList.contains('open')) closeConfirm(false); });
 
-function addJobRoundLine(name = '', qty = 100, price = '', salesEnd = '') {
-  const wrap = document.getElementById('jobRoundLines');
-  const row = document.createElement('div');
-  row.className = 'round-line-row';
-  row.innerHTML = `
-    <div class="round-line-top">
-      <input type="text" class="round-line-name" placeholder="לדוגמה: סבב מוקדם" value="${escapeHtml(name)}">
-      <button type="button" class="quote-line-remove" title="הסרת סבב" aria-label="הסרת סבב">✕</button>
-    </div>
-    <div class="round-line-bottom">
-      <label>כמות <input type="number" class="round-line-qty" placeholder="100" min="1" step="1" value="${qty || ''}"></label>
-      <label>מחיר (₪) <input type="number" class="round-line-price" placeholder="0" min="0" step="1" value="${price}"></label>
-      <label>תאריך אחרון <span class="date-field-wrap"><input type="text" class="round-line-date date-field" placeholder="בחרו תאריך" readonly inputmode="none"></span></label>
-    </div>`;
-  wrap.appendChild(row);
-  const dateInput = row.querySelector('.round-line-date');
-  setupDateField(dateInput);
-  dateInput.value = salesEnd || '';
-}
-document.getElementById('addJobRoundLine').addEventListener('click', () => addJobRoundLine());
-document.getElementById('jobRoundLines').addEventListener('click', (e) => {
-  if (!e.target.classList.contains('quote-line-remove')) return;
-  e.target.closest('.round-line-row').remove();
-});
-function getJobRoundLinesFromForm() {
-  return [...document.querySelectorAll('#jobRoundLines .round-line-row')]
-    .map(row => ({
+// Lines of ticket rounds in a form (js/event-wizard.js).
+function setupRoundLines(wrap, addBtn) {
+  function add() {
+    wrap.insertAdjacentHTML('beforeend', `
+      <div class="round-line-row">
+        <div class="round-line-top">
+          <input type="text" class="round-line-name" placeholder="לדוגמה: סבב מוקדם" aria-label="שם הסבב">
+          <button type="button" class="quote-line-remove" title="הסרת סבב" aria-label="הסרת סבב">✕</button>
+        </div>
+        <div class="round-line-bottom">
+          <label>כמות <input type="number" class="round-line-qty" min="1" step="1" value="100"></label>
+          <label>מחיר (₪) <input type="number" class="round-line-price" placeholder="0" min="0" step="1"></label>
+          <label>תאריך אחרון <span class="date-field-wrap"><input type="text" class="round-line-date date-field" placeholder="בחירה" readonly inputmode="none"></span></label>
+        </div>
+      </div>`);
+    setupDateField(wrap.lastElementChild.querySelector('.round-line-date'));
+  }
+  addBtn.addEventListener('click', add);
+  wrap.addEventListener('click', e => e.target.closest('.quote-line-remove')?.closest('.round-line-row').remove());
+  return {
+    add,
+    clear: () => { wrap.innerHTML = ''; },
+    read: () => [...wrap.children].map(row => ({
       name: row.querySelector('.round-line-name').value.trim(),
       quantity: Number(row.querySelector('.round-line-qty').value) || 0,
       priceCents: Math.round((Number(row.querySelector('.round-line-price').value) || 0) * 100),
       salesEnd: row.querySelector('.round-line-date').value || null
-    }))
-    .filter(r => r.name);
+    })).filter(r => r.name)
+  };
 }
 
 function openAddJobModal() {
+  if (isEventBusiness()) { openEventWizard(); return; }
   document.getElementById('jobForm').reset();
   document.getElementById('jobIdField').value = '';
   document.getElementById('jobModalTitle').textContent = `${t('פרויקט')} חדש`;
   document.getElementById('jobSubmitBtn').textContent = `שמירת ${t('פרויקט')}`;
   populateStaffCheckboxes([]);
+  setJobFormFor(false);
   jobCoverDropzone.reset();
-  document.getElementById('jobCoverFieldWrap').hidden = !isEventBusiness();
-  document.getElementById('jobPriceFieldWrap').hidden = isEventBusiness();
-  document.getElementById('jobRoundsSection').hidden = !isEventBusiness();
-  document.getElementById('jobRoundLines').innerHTML = '';
   openModal('job');
+}
+
+// An event has a cover picture instead of a price, and its place and contact can wait.
+function setJobFormFor(event) {
+  const form = document.getElementById('jobForm');
+  document.getElementById('jobCoverFieldWrap').hidden = !event;
+  document.getElementById('jobPriceFieldWrap').hidden = event;
+  for (const name of ['location', 'contactName', 'contactPhone']) form.elements[name].required = !event;
 }
 
 const ACCESS_ROLE_NOTES = {
@@ -1124,14 +1129,9 @@ function openEditJob(id) {
   form.time.value = job.time || '';
   form.price.value = job.price || '';
   populateStaffCheckboxes(job.staffIds || []);
-  document.getElementById('jobCoverFieldWrap').hidden = !isEventBusiness();
-  document.getElementById('jobPriceFieldWrap').hidden = isEventBusiness();
+  setJobFormFor(isEventBusiness());
   if (job.coverImageDataUrl) jobCoverDropzone.showPreview(job.coverImageDataUrl);
   else jobCoverDropzone.reset();
-  // Multiple rounds at once is a creation-time flow only; existing events already manage
-  // their rounds one at a time from the event detail modal ("open-add-round").
-  document.getElementById('jobRoundsSection').hidden = true;
-  document.getElementById('jobRoundLines').innerHTML = '';
   openModal('job');
 }
 
@@ -2448,7 +2448,6 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
       staffIds: fd.getAll('staffIds'),
       coverImageDataUrl: coverFile ? await readImageAsCompressedDataUrl(coverFile, 1600, 0.75) : null
     };
-    let newJobId = null;
     if (id) {
       const res = await fetch(`/api/jobs/${id}`, {
         method: 'PUT',
@@ -2470,17 +2469,6 @@ document.getElementById('jobForm').addEventListener('submit', async (e) => {
       if (!res.ok) {
         alert(errorText(created, 'לא ניתן היה ליצור את הפרויקט. נסו שוב.'));
         return;
-      }
-      newJobId = created.job?.id || null;
-    }
-    if (newJobId && isEventBusiness()) {
-      const rounds = getJobRoundLinesFromForm();
-      for (const round of rounds) {
-        await fetch('/api/ticket-categories', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jobId: newJobId, ...round })
-        });
       }
     }
     await fetchJobs();
@@ -3690,8 +3678,9 @@ function ticketOrderRow(o) {
   const genderClass = GENDER_ROW_CLASS[o.buyerGender] || '';
   const contact = `
         ${o.buyerInstagram ? `<a class="icon-btn icon-btn-xs" href="${escapeHtml(instagramUrl(o.buyerInstagram))}" target="_blank" rel="noopener" title="אינסטגרם" aria-label="אינסטגרם">${ICONS.instagram}</a>` : ''}
+        ${o.fromPage ? `<button type="button" class="icon-btn icon-btn-xs" data-action="order-details" title="פרטי ההזמנה" aria-label="פרטי ההזמנה">${ICONS.list}</button>` : ''}
         ${o.buyerPhone ? `
-          <a class="icon-btn icon-btn-xs" href="tel:${normalizePhone(o.buyerPhone)}" title="חיוג" aria-label="חיוג">${ICONS.phone}</a>
+          <a class="icon-btn icon-btn-xs" ${o.fromPage ? 'hidden' : ''} href="tel:${normalizePhone(o.buyerPhone)}" title="חיוג" aria-label="חיוג">${ICONS.phone}</a>
           <a class="icon-btn icon-btn-xs icon-btn-whatsapp" href="https://wa.me/${toWhatsappPhone(o.buyerPhone)}" target="_blank" rel="noopener" title="וואטסאפ" aria-label="וואטסאפ">${ICONS.chat}</a>` : ''}`;
   const status = o.status === 'confirmed'
     ? `<button type="button" class="icon-btn icon-btn-xs" data-action="view-codes" title="הצגת הקוד" aria-label="הצגת הקוד">${ICONS.ticket}</button>`
@@ -3824,6 +3813,10 @@ function openTicketQrModal(tickets) {
 }
 
 const handleTicketOrderClick = async (e) => {
+  if (e.target.closest('[data-action="order-details"]')) {
+    document.dispatchEvent(new CustomEvent('order:open', { detail: { id: e.target.closest('[data-id]').dataset.id } })); // js/event-wizard.js
+    return;
+  }
   const row = e.target.closest('[data-id]');
   if (!row) return;
   const id = row.dataset.id;
@@ -4162,6 +4155,7 @@ async function openEventDetailModal(jobId) {
   renderEventDetailReminders(job);
   renderEventDetailRounds(job);
   openModal('eventDetail');
+  document.dispatchEvent(new CustomEvent('event-detail:open', { detail: { jobId } })); // js/event-wizard.js
   if (!jobRoundsCache[jobId]) {
     await fetchJobRounds(jobId);
     renderEventDetailRounds(job);
@@ -4265,7 +4259,7 @@ function artistLineRowHtml(artist = {}) {
   const links = artist.links || [];
   if (artist.savedView) return `<div class="artist-line-row artist-line-saved">
     ${artist.photoDataUrl ? `<img class="artist-line-avatar-img" src="${escapeHtml(artist.photoDataUrl)}" alt="">` : `<span class="artist-saved-avatar">${escapeHtml((artist.name || '?').slice(0,1))}</span>`}
-    <strong class="artist-saved-name">${escapeHtml(artist.name || '')}</strong><span class="artist-saved-time">${escapeHtml(artist.startTime || '—')}</span>
+    <span class="artist-saved-who"><strong class="artist-saved-name">${escapeHtml(artist.name || '')}</strong><span class="artist-saved-note">${escapeHtml(artist.note || '')}</span></span><span class="artist-saved-time">${escapeHtml(artist.startTime || '—')}</span>
     <button type="button" class="icon-btn icon-btn-xs" data-action="edit-artist" aria-label="עריכת אמן" title="עריכה">${ICONS.edit}</button>
     <button type="button" class="icon-btn icon-btn-xs icon-btn-danger" data-action="remove-artist" aria-label="הסרת אמן" title="הסרה">${ICONS.trash}</button>
     ${links.map((url, i) => `<a class="icon-btn icon-btn-xs" href="${escapeHtml(url)}" target="_blank" rel="noopener" aria-label="קישור ${i+1}" title="פתיחת קישור">${ICONS.link}</a>`).join('')}
@@ -4279,11 +4273,12 @@ function artistLineRowHtml(artist = {}) {
             : `<span class="artist-line-avatar-placeholder">${ICONS.camera2}</span>`}
           <input type="file" accept="image/*" class="artist-line-photo-input" hidden>
         </label>
-        <input type="text" class="artist-line-name" placeholder="שם האמן/ית" value="${escapeHtml(artist.name || '')}">
+        <input type="text" class="artist-line-name" dir="auto" placeholder="שם האמן/ית" value="${escapeHtml(artist.name || '')}">
         <input type="time" class="artist-line-time" title="שעת הופעה" value="${escapeHtml(artist.startTime || '')}">
         <button type="button" class="quote-line-remove" data-action="remove-artist" title="הסרת אמן" aria-label="הסרת אמן">✕</button>
         <button type="button" class="icon-btn icon-btn-xs artist-finalize-btn" data-action="finalize-artist" title="סיום עריכה" aria-label="סיום עריכה">${ICONS.check}</button>
       </div>
+      <input type="text" class="artist-line-note" dir="auto" aria-label="שורה מתחת לשם" placeholder="שורה מתחת לשם: לייבל, קרו או סוג הסט" maxlength="120" value="${escapeHtml(artist.note || '')}">
       <div class="artist-line-links">${(artist.links || []).map(artistLinkRowHtml).join('')}</div>
       <button type="button" class="artist-line-add-link" data-action="add-artist-link">${ICONS.link} הוספת קישור</button>
     </div>`;
@@ -4302,16 +4297,27 @@ async function loadArtistsIntoModal(jobId) {
   (data.artists || []).forEach(a => addArtistLineRow(a));
 }
 
+// An artist whose row was closed with the check mark: text and links instead of fields.
+function readSavedArtistRow(row) {
+  const time = row.querySelector('.artist-saved-time').textContent;
+  return {
+    name: row.querySelector('.artist-saved-name').textContent,
+    note: row.querySelector('.artist-saved-note').textContent,
+    startTime: /^\d/.test(time) ? time : null,
+    photoDataUrl: row.querySelector('.artist-line-avatar-img')?.getAttribute('src') || null,
+    links: [...row.querySelectorAll('a')].map(a => a.getAttribute('href'))
+  };
+}
+
 function handleArtistLineClick(e) {
   if (e.target.closest('[data-action="edit-artist"]')) {
     const row = e.target.closest('.artist-line-row');
-    const artist = { name: row.querySelector('.artist-saved-name').textContent, startTime: row.querySelector('.artist-saved-time').textContent, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('a')].map(a => a.href) };
-    row.outerHTML = artistLineRowHtml(artist);
+    row.outerHTML = artistLineRowHtml(readSavedArtistRow(row));
     return;
   }
   if (e.target.closest('[data-action="finalize-artist"]')) {
     const row = e.target.closest('.artist-line-row');
-    const artist = { name: row.querySelector('.artist-line-name').value.trim(), startTime: row.querySelector('.artist-line-time').value, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean) };
+    const artist = { name: row.querySelector('.artist-line-name').value.trim(), note: row.querySelector('.artist-line-note').value.trim(), startTime: row.querySelector('.artist-line-time').value, photoDataUrl: row.querySelector('.artist-line-avatar-img')?.src || null, links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean) };
     if (!artist.name) { row.querySelector('.artist-line-name').focus(); return; }
     row.outerHTML = artistLineRowHtml({ ...artist, savedView: true });
     return;
@@ -4347,8 +4353,9 @@ document.getElementById('artistLines').addEventListener('change', async (e) => {
 });
 
 function collectArtistsFromForm() {
-  return [...document.querySelectorAll('#artistLines .artist-line-row')].map(row => ({
+  return [...document.querySelectorAll('#artistLines .artist-line-row')].map(row => row.classList.contains('artist-line-saved') ? readSavedArtistRow(row) : ({
     name: row.querySelector('.artist-line-name').value.trim(),
+    note: row.querySelector('.artist-line-note').value.trim(),
     startTime: row.querySelector('.artist-line-time').value || null,
     photoDataUrl: row.querySelector('.artist-line-avatar-img')?.getAttribute('src') || null,
     links: [...row.querySelectorAll('.artist-link-input')].map(i => i.value.trim()).filter(Boolean)

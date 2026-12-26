@@ -3,19 +3,14 @@ const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib
 const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin, canManageShifts, hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 const { generateTicketCode, qrDataUrl } = require('./_lib/qr');
-const { computePlatformFee } = require('./_lib/billing');
+const { HttpError, findActiveCoupon, reserveOrder } = require('./_lib/ticket-orders');
+const { ticketLinkFor, revealBuyerId } = require('./_lib/buyer-data');
+const eventPages = require('./_lib/event-pages');
 const { withTracing, setRequestIdentity, securityEvent } = require('./_lib/telemetry');
 const { checkImage, isUuid } = require('./_lib/validate');
 
 const SHIFT_FIELDS = `id, staff_id as "staffId", clock_in as "clockIn", clock_out as "clockOut"`;
 const SHIFT_SELECT = `sh.id, sh.staff_id as "staffId", sh.clock_in as "clockIn", sh.clock_out as "clockOut"`;
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 async function assertJobInBusiness(jobId, businessId) {
   if (!isUuid(jobId)) throw new HttpError(404, 'Event not found');
@@ -324,7 +319,7 @@ const ORDER_SELECT = `o.id, o.buyer_name as "buyerName", o.buyer_email as "buyer
   o.coupon_code as "couponCode", o.sold_by_staff_id as "soldByStaffId",
   o.quantity, o.ticket_category_id as "ticketCategoryId", o.status,
   o.gross_amount_cents as "grossAmountCents", o.platform_fee_cents as "platformFeeCents",
-  o.created_at as "createdAt"`;
+  o.created_at as "createdAt", o.access_key is not null as "fromPage"`;
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
@@ -371,43 +366,20 @@ async function handleOrders(req, res, business) {
     let order;
     try {
       order = await withTransaction(async (client) => {
-        const catRes = await client.query(
-          'select id, job_id, price_cents, quantity from ticket_categories where id = $1 and business_id = $2 for update',
-          [ticketCategoryId, business.id]
-        );
-        const category = catRes.rows[0];
-        if (!category) throw new HttpError(404, 'Ticket round not found');
-
-        const reservedRes = await client.query(
-          `select coalesce(sum(quantity), 0)::int as sold from ticket_orders
-           where ticket_category_id = $1 and status in ('pending', 'confirmed')`,
-          [ticketCategoryId]
-        );
-        if (reservedRes.rows[0].sold + quantity > category.quantity) {
-          throw new HttpError(409, 'Not enough tickets available in this round');
-        }
-
-        const grossCents = applyCouponDiscount(category.price_cents * quantity, coupon);
-        const feeCents = computePlatformFee(grossCents, business.platformFeeBps);
         let soldByStaffIdValue = null;
         if (isUuid(soldByStaffId)) {
           const staffRes = await client.query('select id from staff where id = $1 and business_id = $2', [soldByStaffId, business.id]);
           if (staffRes.rows[0]) soldByStaffIdValue = soldByStaffId;
         }
-        const orderRes = await client.query(
-          `insert into ticket_orders as o (business_id, job_id, ticket_category_id, quantity, buyer_name, buyer_email,
-             buyer_phone, buyer_instagram, buyer_age, buyer_gender, buyer_photo_data_url, coupon_code, sold_by_staff_id,
-             status, gross_amount_cents, platform_fee_cents)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending', $14, $15)
-           returning ${ORDER_SELECT}`,
-          [
-            business.id, category.job_id, ticketCategoryId, quantity,
-            (buyerName || '').trim(), (buyerEmail || '').trim(), (buyerPhone || '').trim(), (buyerInstagram || '').trim() || null,
-            buyerAge ? Math.round(Number(buyerAge)) : null, (buyerGender || '').trim() || null,
-            buyerPhotoDataUrl || null, coupon ? coupon.code : null, soldByStaffIdValue, grossCents, feeCents
-          ]
-        );
-        return orderRes.rows[0];
+        const orderId = await reserveOrder(client, {
+          business, ticketCategoryId, quantity, coupon,
+          buyer: {
+            buyer_name: (buyerName || '').trim(), buyer_email: (buyerEmail || '').trim(), buyer_phone: (buyerPhone || '').trim(),
+            buyer_instagram: (buyerInstagram || '').trim() || null, buyer_age: buyerAge ? Math.round(Number(buyerAge)) : null,
+            buyer_gender: buyerGender, buyer_photo_data_url: buyerPhotoDataUrl || null, sold_by_staff_id: soldByStaffIdValue
+          }
+        });
+        return (await client.query(`select ${ORDER_SELECT} from ticket_orders o where o.id = $1`, [orderId])).rows[0];
       });
     } catch (err) {
       if (err instanceof HttpError) { res.status(err.status).json({ error: err.message }); return; }
@@ -423,6 +395,27 @@ async function handleOrders(req, res, business) {
 
 async function handleOrderItem(req, res, business, id) {
   if (!hasFullAccess(business)) { res.status(403).json({ error: 'Not allowed to manage tickets' }); return; }
+
+  // One order with what the list leaves out: the ID number (decrypted only here, and logged) and
+  // the buyer's own link to the ticket.
+  if (req.method === 'GET') {
+    const { rows } = await query(
+      `select ${ORDER_SELECT}, c.name as "categoryName", o.buyer_id_encrypted as "idEncrypted", o.access_key as "accessKey", p.slug
+       from ticket_orders o
+       left join ticket_categories c on c.id = o.ticket_category_id
+       left join event_pages p on p.job_id = o.job_id
+       where o.id = $1 and o.business_id = $2`,
+      [id, business.id]
+    );
+    if (!rows[0]) { res.status(404).json({ error: 'Not found' }); return; }
+    const { idEncrypted, accessKey, slug, ...order } = rows[0];
+    order.buyerIdNumber = revealBuyerId(idEncrypted);
+    order.ticketPath = ticketLinkFor(slug, accessKey);
+    if (order.buyerIdNumber) securityEvent(req, 'order.id_viewed', { 'app.order.id': String(id) });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ order });
+    return;
+  }
 
   if (req.method === 'PATCH') {
     const { status } = req.body || {};
@@ -717,24 +710,6 @@ async function handleCouponItem(req, res, business, id) {
   res.status(405).json({ error: 'Method not allowed' });
 }
 
-async function findActiveCoupon(jobId, code) {
-  if (!code || !code.trim()) return null;
-  const { rows } = await query(
-    `select code, discount_type as "discountType", discount_value as "discountValue"
-     from coupons where job_id = $1 and code = $2 and active = true`,
-    [jobId, code.trim().toUpperCase()]
-  );
-  return rows[0] || null;
-}
-
-function applyCouponDiscount(grossCents, coupon) {
-  if (!coupon) return grossCents;
-  const discounted = coupon.discountType === 'amount'
-    ? grossCents - coupon.discountValue * 100
-    : Math.round(grossCents * (1 - coupon.discountValue / 100));
-  return Math.max(0, discounted);
-}
-
 // ---------- Financial summary ----------
 
 function genderCountsFromRows(rows) {
@@ -864,7 +839,7 @@ async function handleArtists(req, res, business) {
 
   if (req.method === 'GET') {
     const { rows } = await query(
-      `select id, name, photo_data_url as "photoDataUrl", links, start_time as "startTime"
+      `select id, name, note, photo_data_url as "photoDataUrl", links, start_time as "startTime"
        from event_artists where business_id = $1 and job_id = $2 order by sort_order asc, created_at asc`,
       [business.id, jobId]
     );
@@ -887,10 +862,10 @@ async function handleArtists(req, res, business) {
         const a = artists[i];
         if (!a.name || !a.name.trim()) continue;
         const { rows } = await client.query(
-          `insert into event_artists (business_id, job_id, name, photo_data_url, links, sort_order, start_time)
-           values ($1, $2, $3, $4, $5, $6, $7)
-           returning id, name, photo_data_url as "photoDataUrl", links, start_time as "startTime"`,
-          [business.id, jobId, a.name.trim(), a.photoDataUrl || null, JSON.stringify((a.links || []).filter(Boolean)), i, a.startTime || null]
+          `insert into event_artists (business_id, job_id, name, photo_data_url, links, sort_order, start_time, note)
+           values ($1, $2, $3, $4, $5, $6, $7, $8)
+           returning id, name, note, photo_data_url as "photoDataUrl", links, start_time as "startTime"`,
+          [business.id, jobId, a.name.trim(), a.photoDataUrl || null, JSON.stringify((a.links || []).filter(Boolean)), i, a.startTime || null, String(a.note || '').trim().slice(0, 120)]
         );
         inserted.push(rows[0]);
       }
@@ -904,6 +879,12 @@ async function handleArtists(req, res, business) {
 }
 
 module.exports = withTracing('staff', async (req, res) => {
+  // What buyers see and send, without signing in: the event's page, its pictures and ticket orders.
+  if (eventPages.PUBLIC_RESOURCES.includes(req.query.resource)) {
+    await eventPages.handlePublic(req, res);
+    return;
+  }
+
   const userId = getUserIdFromRequest(req);
   if (!userId) {
     res.status(401).json({ error: 'Not signed in' });
@@ -928,6 +909,10 @@ module.exports = withTracing('staff', async (req, res) => {
   if (resource === 'shifts') {
     if (id) return handleShiftsItem(req, res, business, id);
     return handleShiftsCollection(req, res, business);
+  }
+  if (eventPages.TEAM_RESOURCES.includes(resource)) {
+    await eventPages.handleTeam(req, res, business);
+    return;
   }
   if (resource === 'categories' || resource === 'orders' || resource === 'tickets' ||
       resource === 'guests' || resource === 'coupons' || resource === 'summary' || resource === 'artists') {

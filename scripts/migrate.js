@@ -325,6 +325,8 @@ create index if not exists event_artists_job_id_idx on event_artists(job_id);
 
 -- When during the event an artist performs, shown alongside their name/links.
 alter table event_artists add column if not exists start_time text;
+-- The small line under a name on a flyer: a label, a crew, the kind of set.
+alter table event_artists add column if not exists note text not null default '';
 
 -- Dated log of comments and files on a project, so the team can follow its progress. Each row
 -- is a comment, a file, or both. Goes away with its project. RLS with no policies keeps it out
@@ -348,6 +350,43 @@ alter table job_updates enable row level security;
 alter table job_updates add column if not exists thumb_data_url text;
 -- Files that show prices (approved quotes) are only for members who may see money.
 alter table job_updates add column if not exists has_prices boolean not null default false;
+
+-- An event's public page (/e/<slug>), where tickets are ordered. The event's own facts (title, date,
+-- place, artists, rounds) stay in jobs, event_artists and ticket_categories; this holds only what
+-- belongs to the page. Nobody outside the business sees it until it's published.
+create table if not exists event_pages (
+  job_id uuid primary key references jobs(id) on delete cascade,
+  business_id uuid references businesses(id) not null,
+  slug text not null unique,
+  published boolean not null default false,
+  producer_name text not null default '',
+  logo_data_url text,
+  flyer_data_url text,
+  design jsonb not null default '{}',
+  details jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists event_pages_business_id_idx on event_pages(business_id);
+alter table event_pages enable row level security;
+
+-- Orders made on that page. The key is the buyer's private link to their ticket. The ID number is
+-- encrypted (api/_lib/buyer-data.js) and removed 30 days after the event, with its fingerprint,
+-- which stops one person from ordering twice. The source fingerprint slows down a flood of orders.
+alter table ticket_orders add column if not exists access_key text;
+alter table ticket_orders add column if not exists buyer_id_encrypted text;
+alter table ticket_orders add column if not exists buyer_id_fingerprint text;
+alter table ticket_orders add column if not exists source_fingerprint text;
+create unique index if not exists ticket_orders_access_key_idx on ticket_orders(access_key);
+create index if not exists ticket_orders_source_idx on ticket_orders(source_fingerprint, created_at);
+
+-- One row per flyer read by the AI service, which costs money: caps how many a business can do a day.
+create table if not exists flyer_reads (
+  business_id uuid references businesses(id) on delete cascade not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists flyer_reads_idx on flyer_reads(business_id, created_at);
+alter table flyer_reads enable row level security;
 
 -- Customer messaging (api/_lib/messaging). Off for every business until switched on by hand:
 --   update businesses set messaging_enabled = true where id = '...';

@@ -913,3 +913,94 @@ test('every tab can be reached by swiping in both kinds of business, also right 
     for (const name of tabs.slice(0, -1).reverse()) { await swipe(page, [width * 0.8, y], [width * 0.25, y]); await arrived(name); }
   }
 });
+
+test('an event gets its own page, where tickets are ordered, approved and shown', async ({ page, context, baseURL, browser }) => {
+  test.setTimeout(90_000);
+  const errors = [];
+  const title = `E2E night ${Date.now()}`;
+  await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
+  // What the flyer reading service would answer; the tests never call it.
+  await page.route('**/api/flyer-reader', route => route.fulfill({ json: { reading: {
+    title, tagline: 'All night', description: '', date: '2099-09-04', endDate: '2099-09-05', time: '22:00', endTime: '', location: 'Tel Aviv', minAge: 18, slug: 'e2e-night',
+    artists: [{ name: 'DJ One', note: 'Label', startTime: '23:00' }], logoBox: null,
+    design: { font: 'groovy', namesFont: 'poster', theme: 'match', template: 'site', texture: 'glow', align: 'start', shape: 'soft', effect: 'glow', art: { heroBottom: 0.4, footTop: 0.8, margin: 0.1, hasTitle: false }, palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#8ff5ee' } }
+  } } }));
+  await page.goto('/dashboard.html');
+  await page.locator('.bottom-nav-btn[data-page="jobs"]').click();
+  await page.locator('#openAddJobBtn').click();
+  await page.setInputFiles('#wizardFlyerInput', 'assets/dashboard-icon-512.png');
+  await expect(page.locator('#wizardFlyerImg')).toBeVisible();
+  await page.locator('#wizardRounds .round-line-name').fill('Early');
+  await page.locator('#wizardRounds .round-line-price').fill('120');
+  await page.locator('#wizardNext').click();
+  const review = page.locator('#eventReviewForm');
+  await expect(review.locator('[name="title"]')).toHaveValue(title);
+  await expect(review.locator('[name="endDate"]')).toHaveValue('2099-09-05');
+  await review.locator('[name="description"]').fill('First paragraph.\n\nSecond paragraph.');
+  await review.locator('[name="extraText"]').fill('Food stands');
+  await review.locator('[name="rules"]').fill('1. Bring an ID.');
+  await page.locator('#reviewSave').click();
+  const box = page.locator('#eventPageBox');
+  const url = await box.locator('.event-page-link').getAttribute('href');
+
+  const buyerContext = await browser.newContext({ baseURL, viewport: page.viewportSize() });
+  const buyer = await buyerContext.newPage();
+  buyer.on('pageerror', error => errors.push(error.message));
+  expect((await buyer.goto(url)).status()).toBe(404); // still a draft
+  await box.locator('[data-page-action="publish"]').click();
+  await expect(box.locator('[data-page-action="unpublish"]')).toBeVisible();
+  expect((await buyer.goto(url)).status()).toBe(200);
+  await expect(buyer.locator('h1')).toHaveText(title);
+  await expect(buyer.locator('.artist-note')).toHaveText('Label');
+  await expect(buyer.locator('.rules')).toContainText('Bring an ID');
+  expect(await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await severeA11yViolations(buyer, 'event page')).toEqual([]);
+
+  await buyer.locator('[data-round]').click();
+  const form = buyer.locator('.order-form');
+  for (const [name, value] of Object.entries({ buyerName: 'E2E Dana', buyerPhone: '0521234567', buyerAge: '27', buyerEmail: 'dana@example.com', buyerInstagram: '@dana', idNumber: '123456789' })) {
+    await form.locator(`[name="${name}"]`).fill(value);
+  }
+  await form.locator('[name="buyerGender"][value="female"]').check();
+  await form.locator('[type="submit"]').click();
+  await expect(form.locator('.form-error')).toContainText('תעודת הזהות');
+  await form.locator('[name="idNumber"]').fill('123456782');
+  await form.locator('[type="submit"]').click();
+  await expect(form.locator('.form-error')).toContainText('תקנון');
+  await form.locator('[name="rules"]').check();
+  expect(await severeA11yViolations(buyer, 'order form')).toEqual([]);
+  await form.locator('[type="submit"]').click();
+  await expect(buyer.locator('.pass')).toContainText('מחכה לאישור');
+  await expect(buyer.locator('.qr')).toHaveCount(0);
+
+  // The producer sees everything that was filled in, and approves.
+  const jobId = new URL(await box.locator('a[href*="event-editor"]').getAttribute('href'), baseURL).searchParams.get('event');
+  const { orders } = await (await page.request.get(`/api/ticket-orders?jobId=${jobId}`)).json();
+  await page.evaluate(id => document.dispatchEvent(new CustomEvent('order:open', { detail: { id } })), orders[0].id);
+  await expect(page.locator('#orderDetailBody')).toContainText('123456782');
+  expect((await page.request.patch(`/api/ticket-orders/${orders[0].id}`, { data: { status: 'confirmed' } })).ok()).toBe(true);
+  await buyer.reload();
+  await expect(buyer.locator('.qr img')).toBeVisible();
+
+  // The editor shows every change at once, and the page changes when it's saved.
+  await page.goto(`/event-editor.html?event=${jobId}`);
+  const preview = page.frameLocator('#editorPreview');
+  await expect(preview.locator('h1')).toHaveText(title);
+  await page.locator('[data-choice="align"] [data-value="center"]').click();
+  await page.locator('[data-choice="theme"] [data-value="light"]').click();
+  await expect(preview.locator('body')).toHaveClass(/is-light a-center/);
+  await page.locator('#editorSections [data-key="tickets"] [data-move="-1"]').click();
+  await expect(preview.locator('section').first()).toHaveAttribute('id', 'lineup');
+  await expect(preview.locator('section').nth(1)).toHaveAttribute('id', 'tickets');
+  await page.locator('#editorSections [data-key="extra"] input').uncheck();
+  await expect(preview.locator('#extra')).toHaveCount(0);
+  expect(await severeA11yViolations(page, 'event editor')).toEqual([]);
+  await page.locator('#editorSave').click();
+  await expect(page.locator('#editorStatus')).toContainText('נשמר,');
+  await buyer.goto(url);
+  await expect(buyer.locator('body')).toHaveClass(/is-light a-center/);
+  await expect(buyer.locator('main section').nth(1)).toHaveAttribute('id', 'tickets');
+  expect(await severeA11yViolations(buyer, 'light event page')).toEqual([]);
+  expect(errors).toEqual([]);
+  await buyerContext.close();
+});

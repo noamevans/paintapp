@@ -13,6 +13,22 @@ Static Hebrew/RTL site for the painting business, plus an internal team dashboar
   (`vendor-check` in `audit.yml`) fails until you do, so Dependabot bumps can't be merged
   half-done. The Faro bundles are pinned by hand (see Monitoring).
 
+## Event pages
+
+Event businesses create an event in two steps ("הוספת אירוע"): production name, logo, flyer and ticket rounds, then a
+check of what was read from the flyer. Saving makes the event and its public page, `/e/<name>`, as a draft. The page is
+published, shared and edited from "ניהול אירוע"; the design editor is `event-editor.html`.
+
+- `js/event-render.js` draws the page, for buyers (on the server) and in the editor (in the browser).
+- `api/_lib/event-pages.js` has the API, `css/event.css` and `js/event-page.js` the page's own style and ordering form.
+- **Reading flyers** uses the Claude API and is off until `ANTHROPIC_API_KEY` is set in Vercel. Without it, only colors
+  are taken from the flyer. `FLYER_MODEL` overrides the model. Each business can have 30 flyers read a day.
+- **Orders** wait for approval in the app, and the QR ticket then appears at the buyer's private link. No payment company
+  is connected: the place for it is `reserveOrder()` in `api/_lib/ticket-orders.js`.
+- **ID numbers** are encrypted with a key made from `SESSION_SECRET` and deleted 30 days after the event by the nightly
+  run. Replacing `SESSION_SECRET` makes the ones already stored unreadable; tickets keep working.
+- Run `node scripts/migrate.js` before deploying: the tickets and artists screens read the new columns.
+
 ## Local development
 
 No build step. Serve the folder with any static server, e.g.:
@@ -246,6 +262,8 @@ details, ticket codes or coupon codes.
 | `ticket.checked_in` / `ticket.checkin_rejected` | Door check-in | `app.ticket.id`, `app.reason`: `invalid_code`, `already_checked_in` (a copied QR) |
 | `guest.checked_in` / `guest.checkin_rejected` | Guest-list check-in | `app.target.id` |
 | `order.status_changed` | Ticket order confirmed / denied / cancelled / refunded (real transitions only; retries are not logged) | `app.order.status`, `app.order.previous_status`, `app.order.tickets_issued`, `app.order.tickets_voided` |
+| `order.id_viewed` | Someone opened an order that shows the buyer's ID number | `app.order.id` |
+| `event_page.created` / `event_page.published` / `event_page.unpublished` | An event's public page | `app.event.id` |
 | `coupon.created` / `coupon.deleted` / `coupon.rejected` | Coupon made / removed / invalid code on an order | `app.coupon.discount_type`, `app.coupon.discount_value` (100% is WARN) |
 
 Every event also has `app.user.id`, `app.business.id`, `app.role`, `client.address`, `url.path` and
