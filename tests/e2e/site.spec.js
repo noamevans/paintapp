@@ -989,6 +989,8 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await buyer.evaluate(() => history.replaceState(null, '', location.pathname));
 
   await buyer.locator('[data-round]').click();
+  // Nothing in the form reaches outside of it, to either side.
+  expect(await buyer.locator('dialog[open]').evaluate(el => { el.scrollLeft = -500; const x = el.scrollLeft; el.scrollLeft = 0; return [el.scrollWidth <= el.clientWidth, x]; })).toEqual([true, 0]);
   const form = buyer.locator('.order-form');
   for (const [name, value] of Object.entries({ buyerName: 'E2E Dana', buyerPhone: '0521234567', buyerAge: '27', buyerEmail: 'dana@example.com', buyerInstagram: '@dana', idNumber: '123456789' })) {
     await form.locator(`[name="${name}"]`).fill(value);
@@ -1027,7 +1029,6 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await preview.locator('#about h2').click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Our story');
-  await page.keyboard.press('Enter');
   await expect(preview.locator('#about h2')).toHaveText('Our story');
   await page.locator('#editorBar select').selectOption('book');
   await expect(preview.locator('#about h2')).toHaveAttribute('style', /Frank Ruhl Libre/);
@@ -1047,6 +1048,21 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.locator('#editorBar .is-deep').click();
   await expect(preview.locator('h1 span')).toHaveAttribute('style', /text-shadow:0.012em/);
   await expect(preview.locator('h1')).not.toHaveAttribute('style', /text-shadow/);
+  // Two lines in the header's name, each with a color of its own.
+  const brand = preview.locator('.brand-name');
+  await brand.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await brand.click();
+  const brandName = (await brand.textContent()).trim();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Events');
+  expect(await brand.evaluate(el => el.textContent)).toBe(`${brandName}\nEvents`);
+  await page.keyboard.press('Shift+Home');
+  await expect(page.locator('#editorBar .is-on')).toHaveCount(1);
+  await page.locator('#editorBar [aria-label="צבע"]').fill('#00ffcc');
+  await expect(brand.locator('span')).toHaveText('Events');
+  await expect(brand.locator('span')).toHaveAttribute('style', /color:#00ffcc/);
+  await expect(preview.locator('.foot')).toContainText(`${brandName} Events`);
   // Lines and lists, written on the page itself: every Enter is a line, and in a list the next item.
   const about = preview.locator('[data-text="description"]');
   await about.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));

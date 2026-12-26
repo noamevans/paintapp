@@ -126,7 +126,7 @@
   // Parts of a text that look different from the rest of it. A text is named by where it's written: title,
   // heading:about, part:text1, name:<artist>. head is how the part begins, so that a part finds its words
   // again after the text was changed somewhere else, and is dropped when they're gone.
-  const MARKED = /^(title|tagline|when|place|description|extraTitle|extraText|rules|location|(heading|part):\w{1,12}|name:[^]{1,100})$/;
+  const MARKED = /^(title|brand|tagline|when|place|description|extraTitle|extraText|rules|location|(heading|part):\w{1,12}|name:[^]{1,100})$/;
   const sameLook = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cleanStyle(b));
   function cleanMarks(input) {
     const out = {};
@@ -143,6 +143,18 @@
     }
     return out;
   }
+  // The event's name and the one in the header are plain names wherever else they're used, so where their lines break is part of
+  // the design: the name with its breaks, for as long as it's still the same name.
+  const flat = text => String(text || '').replace(/\s+/g, ' ').trim();
+  function cleanLines(input) {
+    const out = {};
+    for (const key of ['title', 'brand']) {
+      const lines = typeof input?.[key] === 'string' ? input[key].split('\n').map(flat).filter(Boolean) : [];
+      if (lines.length > 1 && lines.length <= 6) out[key] = lines.join('\n').slice(0, 160);
+    }
+    return out;
+  }
+  const lined = (design, key, name) => (design.lines[key] && flat(design.lines[key]) === flat(name) ? design.lines[key] : name);
   // The parts that are really in this text, in order.
   function partsIn(marks, text) {
     let end = 0;
@@ -282,7 +294,7 @@
       shape: pick(SHAPES, d.shape, 'soft'),
       brandName: pick(BRANDS, d.brandName, 'producer'),
       hidden: Object.keys(ELEMENTS).filter(key => Array.isArray(d.hidden) && d.hidden.includes(key)),
-      palette, styles: cleanStyles(d.styles), marks: cleanMarks(d.marks), buttons: cleanButtons(d.buttons), strips: cleanStrips(d.strips), cost: Object.fromEntries(Object.keys(COST).map(key => [key, textOf(d.cost?.[key], 40)])), tickets: { date: d.tickets?.date === true, left: pick(LEFT, d.tickets?.left, 'off') }, blocks: cleanBlocks(d.blocks), sections
+      palette, styles: cleanStyles(d.styles), marks: cleanMarks(d.marks), lines: cleanLines(d.lines), buttons: cleanButtons(d.buttons), strips: cleanStrips(d.strips), cost: Object.fromEntries(Object.keys(COST).map(key => [key, textOf(d.cost?.[key], 40)])), tickets: { date: d.tickets?.date === true, left: pick(LEFT, d.tickets?.left, 'off') }, blocks: cleanBlocks(d.blocks), sections
     };
   }
 
@@ -645,14 +657,15 @@
     // ----- The opening
     const when = shows('when') ? [eventDates(e, design.dateFormat), shows('hours') ? hours(e) : ''].filter(Boolean) : [];
     const place = shows('place') ? e.location : '';
-    const brandText = design.brandName === 'event' ? e.title : data.producerName;
-    const brand = data.logoUrl ? `<img class="brand-logo" src="${esc(data.logoUrl)}" alt="${esc(data.producerName)}">` : `<span class="brand-name"${letters('brand', brandText)}><bdi>${esc(brandText)}</bdi></span>`;
+    const brandText = lined(design, 'brand', design.brandName === 'event' ? e.title : data.producerName);
+    const brand = data.logoUrl ? `<img class="brand-logo" src="${esc(data.logoUrl)}" alt="${esc(data.producerName)}">` : `<span class="brand-name"${letters('brand', brandText, 'brand')}${parted('brand')}><bdi>${lettering(design, 'brand', 'brand', brandText)}</bdi></span>`;
     // The longest line the title can't break decides how large it may be.
     const f = FONTS[design.styles.title?.font || design.font];
-    const words = e.title.trim().split(/\s+/);
-    const long = Math.max(3, ...words.map(w => w.length), words.length > 1 ? Math.ceil(e.title.trim().length / 2.6) : 0);
+    const name = lined(design, 'title', e.title), words = e.title.trim().split(/\s+/);
+    // Lines that the producer broke stay whole, unless one is so long that the title would become small.
+    const long = Math.max(3, ...words.map(w => w.length), name.includes('\n') ? Math.min(16, Math.max(...name.split('\n').map(line => line.length))) : words.length > 1 ? Math.ceil(e.title.trim().length / 2.6) : 0);
     const wide = (long * f.wide[isHebrew(e.title) ? 1 : 0] * ((isHebrew(e.title) && f.hebrewScale) || f.scale || 1)).toFixed(2);
-    const title = `<h1${shows('title') ? '' : ' class="unseen"'}${letters('title', e.title, 'title').replace('style="', `style="--wide:${wide};`)}${parted('title')}>${lettering(design, 'title', 'title', e.title)}</h1>`;
+    const title = `<h1${shows('title') ? '' : ' class="unseen"'}${letters('title', e.title, 'title').replace('style="', `style="--wide:${wide};`)}${parted('title')}>${lettering(design, 'title', 'title', name)}</h1>`;
     const intro = `<div class="intro"${mark('section', 'intro')}>${title}
       ${(e.tagline || edit) && shows('tagline') ? `<p class="tagline"${edit ? ' data-hint="שורת משנה"' : ''}${letters('tagline', e.tagline, 'tagline')}${e.tagline ? parted('tagline') : ''}>${e.tagline ? `<bdi>${lettering(design, 'tagline', 'tagline', e.tagline)}</bdi>` : ''}</p>` : ''}
       ${when.length || place ? `<dl class="facts">${when.length ? `<div><dt>מתי</dt><dd class="when"${letters('when', when[0])}${parted('when')}>${when.map((line, i) => `<span class="line">${lettering(design, 'when', 'when', line, { whole: when.join(''), at: i ? when[0].length : 0 })}</span>`).join('')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd class="where"${letters('place', place)}${parted('place')}>${lettering(design, 'place', 'place', place)}</dd></div>` : ''}</dl>` : ''}
@@ -715,5 +728,5 @@ ${live ? `<script id="event-data" type="application/json">${JSON.stringify(paylo
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

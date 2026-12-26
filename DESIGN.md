@@ -44,6 +44,8 @@ page can be made of.
   so it also reads well in the app and in the order form. The steps for Enter, Backspace and the list buttons are in `js/event-text.js`.
 - Alignment, line spacing, width and a color behind the text are in `design.blocks`. Text on a color of its own is kept readable, like the page's.
 - `written()` adds nothing between the letters: the editor finds places in a text by counting them.
+- Every title can run over a few lines, where the producer broke it. The event's name and the header's stay plain names elsewhere, so their breaks
+  are in `design.lines` and hold only while it's still the same name (`lined()`).
 
 ## Tickets and forms
 - The order form and the ticket are the same on every event: neutral system surfaces and the phone's own font. From the event they take

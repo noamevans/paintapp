@@ -49,6 +49,19 @@
     if (kind === 'artist') return [page.artists[rest[0]], rest[1], 'artists'];
     return [page, rest[0], rest[0]];
   }
+  // The event's name and the one in the header, each with its line breaks, which are kept in the design.
+  const NAMES = { 'event.title': 'title', 'brand.text': 'brand' };
+  const nameIn = path => (path === 'event.title' || page.design.brandName === 'event' ? [page.event, 'title', 'title'] : [page, 'producerName', 'producerName']);
+  function setName(path, value, redraw) {
+    const [holder, key, part] = nameIn(path), at = NAMES[path], before = get(path);
+    if (!P.flat(value)) return;
+    holder[key] = P.flat(value);
+    if (/\S\s*\n\s*\S/.test(value)) page.design.lines[at] = value.trim(); else delete page.design.lines[at];
+    const parts = P.follow(page.design.marks[at], before, get(path));
+    if (parts.length) page.design.marks[at] = parts; else delete page.design.marks[at];
+    $('editorTitle').textContent = page.event.title;
+    touch([part, 'design'], redraw);
+  }
   // While words are highlighted, the tools for that text show and change only those words.
   const isMarked = target => marked?.style === target;
   const partAt = () => P.partsIn(page.design.marks[marked.key], marked.text).find(m => m.from <= marked.from && m.to > marked.from) || {};
@@ -59,10 +72,12 @@
   }
   // The name under which a text keeps its highlighted parts, for the fields that hold a text.
   const markKey = path => {
+    if (NAMES[path]) return NAMES[path];
     const [kind, a, b] = path.split('.');
     return kind === 'event' ? a : kind === 'section' && b === 'heading' ? `heading:${a}` : kind === 'section' && b === 'text' ? `part:${a}` : kind === 'artist' && b === 'name' ? `name:${page.artists[a].name}` : '';
   };
   function get(path) {
+    if (NAMES[path]) { const [holder, key] = nameIn(path); return P.lined(page.design, NAMES[path], holder[key]); }
     if (path.startsWith('show.')) return !page.design.hidden.includes(path.slice(5));
     if (path.startsWith('style.')) { const [target, key] = path.slice(6).split(':'); return styleOf(target)[key]; }
     if (path.startsWith('button.')) { const [id, key] = path.slice(7).split(':'); return page.design.buttons[id]?.[key]; }
@@ -73,6 +88,7 @@
   }
   function set(path, value, { redraw = true } = {}) {
     remember(path);
+    if (NAMES[path]) { setName(path, value, redraw); return; }
     if (path.startsWith('strip.') && value === false && !path.endsWith(':bold')) value = undefined;
     let what = 'design';
     if (path.startsWith('show.')) {
@@ -168,7 +184,7 @@
   $('editorRedo').addEventListener('click', redo);
   function shortcuts(e) {
     if (e.key === 'Escape' && !e.target.closest?.('dialog')) { writing?.blur(); pick({}); return; }
-    if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyZ' || (writing && ONE_LINE.test(writing.dataset.text)) || e.target.closest?.('input:not([type="range"], [type="checkbox"], [type="color"])')) return;
+    if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyZ' || e.target.closest?.('input:not([type="range"], [type="checkbox"], [type="color"])')) return;
     e.preventDefault();
     writing?.blur(); // lists aren't in the browser's own history, so texts go back through this one
     (e.shiftKey ? redo : undo)();
@@ -182,7 +198,7 @@
     `<button type="button" data-set="${path}" data-value="${value}" ${pressed((get(path) ?? '') === value)}>${name}</button>`).join('')}</div></div>`;
   const slider = (path, label, min, max, step, unit, value = get(path)) => `<label class="field"><span>${label} <output>${value}${unit}</output></span><input type="range" data-set="${path}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
   const field = (path, label, attrs = '') => `<label class="field">${label}<input data-set="${path}" value="${esc(get(path))}" ${attrs}></label>`;
-  const area = (path, label, rows, max) => `<label class="field">${label}<textarea data-set="${path}" dir="auto" rows="${rows}" maxlength="${max}">${esc(get(path))}</textarea></label>`;
+  const area = (path, label, rows, max, hint = '') => `<label class="field">${label}<textarea data-set="${path}" dir="auto" rows="${rows}" maxlength="${max}" placeholder="${hint}">${esc(get(path))}</textarea></label>`;
   const color = (path, label, value = get(path)) => `<label><input type="color" data-set="${path}" value="${value}"> ${label}</label>`;
   const group = (title, html) => `<section class="group">${title ? `<h3>${title}</h3>` : ''}${html}</section>`;
 
@@ -330,10 +346,10 @@
         + group('עיצוב הפס', toggle('header.bg', 'צבע רקע משלו') + `<div class="colors">${header.bg ? color('header.bg', 'רקע') : ''}${color('header.color', 'תפריט ושם', ink)}</div>${header.color ? '<button type="button" class="link-btn" data-clear="header.color">חזרה לצבע הטקסט של הדף</button>' : ''}`
           + toggle('header.line', 'קו דק מתחת') + slider('header.height', 'גובה', 48, 160, 2, '', header.height ?? (stickyTop ? 68 : 84)) + segments('header.place', P.HEADER_PLACES, 'מיקום הלוגו או השם')
           + (page.logoUrl ? slider('header.logo', 'גודל הלוגו', 24, 130, 2, '', header.logo ?? 52) : ''))
-        + (page.logoUrl ? '' : group('השם למעלה', typeTools('brand'))) + group('לוגו', picture('logo', page.logoUrl)) + buttonGroup('topBuy', 'show.topBuy')];
+        + (page.logoUrl ? '' : group('השם למעלה', area('brand.text', page.design.brandName === 'event' ? 'שם האירוע' : 'שם ההפקה', 2, 100) + typeTools('brand') + MARK_HINT)) + group('לוגו', picture('logo', page.logoUrl)) + buttonGroup('topBuy', 'show.topBuy')];
     },
-    intro: () => ['פתיחה', group('שם האירוע', toggle('show.title', 'להציג את שם האירוע') + field('event.title', 'שם האירוע', 'dir="auto" maxlength="120"') + typeTools('title') + MARK_HINT)
-      + group('שורת משנה', toggle('show.tagline', 'להציג') + field('event.tagline', 'טקסט', 'dir="auto" maxlength="160"') + typeTools('tagline'))
+    intro: () => ['פתיחה', group('שם האירוע', toggle('show.title', 'להציג את שם האירוע') + area('event.title', 'שם האירוע', 2, 120) + typeTools('title') + MARK_HINT)
+      + group('שורת משנה', toggle('show.tagline', 'להציג') + area('event.tagline', 'טקסט', 2, 160) + typeTools('tagline'))
       + group('תאריך ושעה', toggle('show.when', 'להציג') + (get('show.when') ? dateFormats() + (page.event.time ? toggle('show.hours', 'גם שעה') : '') + typeTools('when') : '')) + group('מקום', toggle('show.place', 'להציג') + typeTools('place') + '<p class="hint">תאריך, שעה ומקום משנים בעמוד האירוע באפליקציה.</p>')
       + buttonGroup('heroBuy', 'show.heroBuy')]
   };
@@ -351,7 +367,7 @@
     const s = sectionOf(key);
     const heading = key === 'extra' ? 'event.extraTitle' : `section.${key}.heading`;
     // Whether the title shows comes first, and with it everything about how the title looks.
-    let html = group('כותרת', toggle(`section.${key}.title`, 'להציג את הכותרת') + (s.title ? field(heading, 'טקסט הכותרת', `dir="auto" maxlength="80" placeholder="${P.HEADINGS[key] || 'כותרת'}"`) + typeTools(`${key}.title`) : ''));
+    let html = group('כותרת', toggle(`section.${key}.title`, 'להציג את הכותרת') + (s.title ? area(heading, 'טקסט הכותרת', 2, 80, P.HEADINGS[key] || 'כותרת') + typeTools(`${key}.title`) : ''));
     html += group('תבנית', `<div class="cards" role="group" aria-label="תבנית">${Object.entries(P.layoutsOf(key)).map(([value, label]) => `<button type="button" data-set="section.${key}.layout" data-value="${value}" ${pressed(s.layout === value)}>${sketch(isAdded(key) ? 'added' : key, value)}${label}</button>`).join('')}</div>
       ${key === 'lineup' && s.layout === 'photos' ? slider('section.lineup.columns', 'אמנים בשורה', 2, 6, 1, '') + segments('section.lineup.photo', P.PHOTOS, 'צורת התמונה') : ''}`);
     if (key === 'lineup') html += group('שמות האמנים', typeTools('lineup.text') + '<p class="hint">כדי לצבוע אמן אחד, סמנו את השם שלו בדף עצמו.</p>') + group('אמנים', `${page.artists.map(artistRow).join('')}<button type="button" class="btn btn-ghost btn-sm" data-artist-add>הוספת אמן</button>`)
@@ -414,13 +430,12 @@
     const path = el.dataset.set;
     let value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
     if (path === 'event.minAge') value = Number(value) || null;
-    if (path === 'event.title' && !value.trim()) return; // an event always has a name
+    if (NAMES[path] && !value.trim()) return; // a name is never empty
     if (path === 'page.slug') value = value.trim();
     if (path.endsWith(':font') && !value) value = undefined;
     if (path === 'header.bg' && el.type === 'checkbox') value = el.checked;
     set(path, value);
     if (el.type === 'range') { el.closest('.field').querySelector('output').textContent = value + el.dataset.unit; if (path === 'design.gap') return; }
-    if (path === 'event.title') $('editorTitle').textContent = value;
     // Typing and dragging go on undisturbed; anything else may change which controls are shown.
     if (el.tagName === 'SELECT' || el.type === 'checkbox') showPanel();
   }
@@ -531,7 +546,7 @@
   const noteArea = e => { const el = areaOf(e); if (el) { caret = { path: el.dataset.set, from: el.selectionStart, to: el.selectionEnd }; showLists(); } };
   for (const type of ['keyup', 'click', 'select', 'input']) panel.addEventListener(type, noteArea);
   panel.addEventListener('beforeinput', e => {
-    const el = areaOf(e), step = el && !e.isComposing && typing(e.inputType, el.value, el.selectionStart, el.selectionEnd);
+    const el = areaOf(e), step = el && /\.(description|extraText|rules|text)$/.test(el.dataset.set) && el.dataset.set !== 'brand.text' && !e.isComposing && typing(e.inputType, el.value, el.selectionStart, el.selectionEnd);
     if (step) { e.preventDefault(); makeEdits(el.dataset.set, el.value, step); }
   });
   panel.addEventListener('submit', e => e.preventDefault());
@@ -606,13 +621,14 @@
   new ResizeObserver(fit).observe(stage);
 
   // ---------- Lines and lists ----------
-  const typing = (type, text, from, to) => (type === 'insertLineBreak' || type === 'insertParagraph' ? T.enter(text, from, to) : type === 'deleteContentBackward' ? T.back(text, from, to) : null);
+  // In a title a line is only a line, whatever it starts with.
+  const typing = (type, text, from, to, plain = false) => (type === 'insertLineBreak' || type === 'insertParagraph' ? plain ? { edits: [{ at: from, cut: to - from, put: '\n' }], from: from + 1, to: from + 1 } : T.enter(text, from, to) : type === 'deleteContentBackward' && !plain ? T.back(text, from, to) : null);
   function showLists() {
     for (const el of document.querySelectorAll('[data-list]')) el.setAttribute('aria-pressed', String(caret?.path === el.dataset.path && T.kindAt(caret.text ?? (get(caret.path) || ''), caret.from) === el.dataset.list));
   }
   // Makes the edits in the text as it is on the screen, which may end in lines that nothing was written on yet.
   function makeEdits(path, text, { edits, from, to }) {
-    const after = T.apply(text, edits), max = path === 'event.rules' ? 12000 : 4000;
+    const after = T.apply(text, edits), max = Number(panel.querySelector(`textarea[data-set="${path}"]`)?.maxLength) || (path === 'event.rules' ? 12000 : 4000);
     if (after.length > max && after.length > text.length) return;
     // One at a time from the end, so that words with a look of their own keep it.
     marked = null;
@@ -629,7 +645,8 @@
   }
   function rewrite(el, text, from, to) {
     // A line that ends the text needs something after it to be seen.
-    el.innerHTML = P.written(P.cleanDesign(page.design), el.dataset.style, el.dataset.mark || el.dataset.text, text) + (text.endsWith('\n') ? '<br>' : '');
+    const draw = TITLE.test(el.dataset.text) ? P.lettering : P.written;
+    el.innerHTML = draw(P.cleanDesign(page.design), el.dataset.style, el.dataset.mark || el.dataset.text, text) + (text.endsWith('\n') ? '<br>' : '');
     selectIn(el, from, to);
   }
   // Letters typed right after an item's mark land inside it, and a mark can be typed by hand: the items are then put in order.
@@ -790,8 +807,8 @@
 
   // ---------- Writing on the page ----------
   // Which value a text on the page belongs to: a section's title, an added section's text, or the event's own.
-  const ONE_LINE = /^(title|tagline|extraTitle|heading:)/;
-  const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : text.startsWith('part:') ? `section.${text.slice(5)}.text` : `event.${text}`);
+  const TITLE = /^(title|brand|tagline|extraTitle|heading:)/; // short texts: lines, and no lists
+  const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : text.startsWith('part:') ? `section.${text.slice(5)}.text` : text === 'brand' ? 'brand.text' : `event.${text}`);
   let marking = 0, pressing = false;
   panel.addEventListener('pointerdown', () => { pressing = true; });
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { setTimeout(() => { pressing = false; }); });
@@ -800,7 +817,7 @@
     writing = null;
     el.removeAttribute('contenteditable');
     draw();
-    if (shown !== 'intro' && !isSection(shown)) return;
+    if (shown !== 'intro' && shown !== 'brand' && !isSection(shown)) return;
     // Not under a finger or a cursor that is just now pressing something in the panel: that would lose the press.
     setTimeout(() => { if (!pressing && !writing && !panel.contains(document.activeElement)) showPanel(); });
   }
@@ -818,7 +835,7 @@
       writing = el;
     });
     // Marking words with a mouse, the keyboard or a finger: the tools then apply to them alone.
-    d.addEventListener('selectionchange', () => { clearTimeout(marking); marking = setTimeout(readMarked, 120); if (writing && !ONE_LINE.test(writing.dataset.text)) { const at = placeIn(writing); if (at) { caret = { path: pathOf(writing.dataset.text), ...at, text: typed(writing) }; showLists(); } } });
+    d.addEventListener('selectionchange', () => { clearTimeout(marking); marking = setTimeout(readMarked, 120); if (writing && !TITLE.test(writing.dataset.text)) { const at = placeIn(writing); if (at) { caret = { path: pathOf(writing.dataset.text), ...at, text: typed(writing) }; showLists(); } } });
     d.addEventListener('click', e => {
       e.preventDefault(); // links and buttons do nothing here
       const button = e.target.closest('[data-button]')?.dataset.button;
@@ -832,8 +849,8 @@
     });
     d.addEventListener('focusout', e => { if (e.target === writing) finish(e.target); });
     d.addEventListener('beforeinput', e => {
-      if (!writing || e.isComposing || ONE_LINE.test(writing.dataset.text)) return;
-      const text = typed(writing), at = placeIn(writing), step = at && typing(e.inputType, text, at.from, at.to);
+      if (!writing || e.isComposing) return;
+      const text = typed(writing), at = placeIn(writing), step = at && typing(e.inputType, text, at.from, at.to, TITLE.test(writing.dataset.text));
       if (!step) return;
       e.preventDefault();
       makeEdits(pathOf(writing.dataset.text), text, step);
@@ -841,20 +858,18 @@
     d.addEventListener('input', e => {
       const text = e.target.dataset?.text;
       if (!text) return;
-      const path = pathOf(text), value = typed(e.target).replace(ONE_LINE.test(text) ? /\s*\n\s*/g : /\n+$/, ONE_LINE.test(text) ? ' ' : '');
-      if (text === 'title' && !value.trim()) return;
+      const path = pathOf(text), value = typed(e.target).replace(/\n+$/, '');
+      if (NAMES[path] && !value.trim()) return; // a name is never empty
       marked = null;
       set(path, value, { redraw: false });
-      if (!e.isComposing && !ONE_LINE.test(text)) tidy(e.target);
+      if (!e.isComposing && !TITLE.test(text)) tidy(e.target);
       const same = panel.querySelector(`[data-set="${path}"]`);
       if (same) same.value = value;
-      if (text === 'title') $('editorTitle').textContent = value;
       const el = find(picked);
       if (el) placeBar(el);
     });
-    d.addEventListener('compositionend', e => { if (e.target === writing && !ONE_LINE.test(writing.dataset.text)) tidy(writing); });
+    d.addEventListener('compositionend', e => { if (e.target === writing && !TITLE.test(writing.dataset.text)) tidy(writing); });
     d.addEventListener('keydown', e => {
-      if (writing && e.key === 'Enter' && ONE_LINE.test(writing.dataset.text)) { e.preventDefault(); writing.blur(); return; }
       shortcuts(e);
     });
     d.addEventListener('scroll', () => { const el = page && find(picked); if (el) placeBar(el); }, { passive: true });
