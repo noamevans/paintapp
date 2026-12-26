@@ -11,7 +11,7 @@
     modern: { label: 'מודרני', title: 'Rubik', weight: 800, body: 'Rubik' },
     clean: { label: 'נקי', title: 'Heebo', weight: 800, body: 'Heebo' },
     heavy: { label: 'כבד', title: 'Secular One', weight: 400, body: 'Assistant' },
-    poster: { label: 'פוסטר צר', latin: 'Anton', title: 'Karantina', weight: 700, body: 'Assistant', scale: 1.15 },
+    poster: { label: 'פוסטר צר', latin: 'Anton', title: 'Karantina', weight: 700, body: 'Assistant', scale: 1.15, dateScale: 1.5 },
     groovy: { label: 'פסיכדלי', latin: 'Bagel Fat One', title: 'Fredoka', weight: 700, body: 'Rubik', scale: 1.1 },
     classic: { label: 'קלאסי', title: 'Suez One', weight: 400, body: 'Assistant' },
     elegant: { label: 'אלגנטי', title: 'Bellefair', weight: 400, body: 'Assistant', scale: 1.12 },
@@ -26,14 +26,14 @@
   const THEMES = { match: 'צבעי הפלייר', dark: 'כהה', light: 'בהיר' };
   const ALIGNS = { start: 'ימין', center: 'מרכז', end: 'שמאל' };
   const SHAPES = { sharp: 'ישרות', soft: 'מעוגלות', round: 'עגולות' };
-  const TEXTURES = { none: 'חלק', grain: 'גרעיני', glow: 'זוהר', lines: 'פסים' };
+  const TEXTURES = { none: 'חלק', grain: 'גרעיני', lines: 'פסים' };
   const EFFECTS = { none: 'בלי', glow: 'הילה', shadow: 'צל חד' };
   const BRANDS = { producer: 'שם ההפקה', event: 'שם האירוע' }; // what the top bar says when there's no logo
   // Single things a producer can take off the page. Rules, prices and the minimum age aren't here:
   // buyers have to see those.
   const ELEMENTS = {
     brand: 'לוגו או שם למעלה', topBuy: 'כפתור כרטיסים למעלה', buyBar: 'פס כרטיסים למטה בטלפון', tagline: 'שורת משנה', when: 'תאריך ושעה', place: 'מקום',
-    notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', footer: 'שם ההפקה בתחתית'
+    pieces: 'קישוטים מהפלייר', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', footer: 'שם ההפקה בתחתית'
   };
   const SECTIONS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', extra: 'טקסט נוסף (דוכנים וכו׳)', location: 'איך מגיעים' };
   const PALETTE = { bg: '#1b1230', text: '#ffffff', accent: '#ff5c8a', accent2: '#ffc24b' };
@@ -45,11 +45,18 @@
   // Which parts of the flyer the 'site' template uses, as shares of its height: from the top down to
   // heroBottom, and from footTop to the end (1 = none). ratio is the flyer's height over its width;
   // margin is how much can be cut from each side of the opening on a phone; hasTitle says that the
-  // event's name is already written in it.
+  // event's name is already written in it. Measured and cut out in the browser (js/flyer.js): seam is
+  // the colors along the opening's last row; scene is a mask for the scenery from sceneTop down, and
+  // each piece is a box with a mask. Masks are small PNGs laid over the stored flyer.
+  const isMask = (value, max) => typeof value === 'string' && value.length <= max && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(value);
   function cleanArt(input) {
     const a = input && typeof input === 'object' ? input : {};
     const between = (value, min, max, fallback) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
-    return { ratio: between(a.ratio, 0.3, 4, 1.4), heroBottom: between(a.heroBottom, 0.08, 1, 0.4), footTop: between(a.footTop, 0.3, 1, 1), margin: between(a.margin, 0, 0.2, 0), hasTitle: a.hasTitle === true };
+    const pieces = (Array.isArray(a.pieces) ? a.pieces : []).slice(0, 4).map(p => ({
+      x: between(p?.x, 0, 1, 0), y: between(p?.y, 0, 1, 0), width: between(p?.width, 0.01, 1, 0), height: between(p?.height, 0.01, 1, 0), mask: isMask(p?.mask, 60000) ? p.mask : ''
+    })).filter(p => p.width && p.height);
+    return { ratio: between(a.ratio, 0.3, 4, 1.4), heroBottom: between(a.heroBottom, 0.08, 1, 0.4), footTop: between(a.footTop, 0.3, 1, 1), margin: between(a.margin, 0, 0.2, 0), hasTitle: a.hasTitle === true,
+      sceneTop: between(a.sceneTop, 0.3, 1, 1), scene: isMask(a.scene, 300000) ? a.scene : '', seam: Array.isArray(a.seam) && a.seam.length === 13 && a.seam.every(isHex) ? a.seam : [], pieces };
   }
 
   // Whatever is stored or sent, only known choices and real colors come out: these values end up in CSS.
@@ -107,7 +114,7 @@
     }
     return target;
   }
-  function colorsFor(design, overFlyer = false) {
+  function colorsFor(design) {
     const p = design.palette;
     let bg = p.bg;
     let text = p.text;
@@ -119,9 +126,7 @@
     if (design.theme === 'light') { bg = mix('#ffffff', p.accent, 0.05); text = mix('#000000', p.accent, 0.12); }
     const dark = luminance(bg) < 0.3;
     const panel = mix(bg, inkOn(bg), 0.09);
-    // What else can end up behind text: the glow in the corners, and the blurred flyer on a light
-    // page (on a dark one it only darkens). See .texture and .backdrop in css/event.css.
-    const on = [bg, panel, ...(design.texture === 'glow' ? [mix(bg, p.accent, 0.14), mix(bg, p.accent2, 0.14)] : []), ...(overFlyer && !dark ? [mix(bg, '#000000', 0.14)] : [])];
+    const on = [bg, panel];
     text = readable(text, on, 4.6);
     const accent = readable(p.accent, [bg, panel], 3.4); // buttons and big names only
     const ui = dark ? UI.dark : UI.light;
@@ -199,8 +204,8 @@
   };
 
   const family = font => [font.latin, font.title].filter(Boolean).map(name => `'${name}'`).join(',');
-  function cssVars(design, overFlyer) {
-    const c = colorsFor(design, overFlyer);
+  function cssVars(design) {
+    const c = colorsFor(design);
     const font = FONTS[design.font], names = FONTS[design.namesFont];
     const radius = { sharp: ['4px', '4px'], soft: ['20px', '12px'], round: ['28px', '999px'] }[design.shape];
     return Object.entries({
@@ -208,7 +213,7 @@
       ...Object.fromEntries(Object.entries(c.ui).map(([k, v]) => [`ui-${k === 'onAccent' ? 'on-accent' : k}`, v])),
       radius: radius[0], 'radius-btn': radius[1],
       'title-font': family(font), 'title-weight': font.weight, 'title-scale': font.scale || 1,
-      'names-font': family(names), 'names-weight': names.weight, 'names-scale': names.scale || 1, 'body-font': `'${font.body}'`
+      'names-font': family(names), 'names-weight': names.weight, 'names-scale': names.scale || 1, 'date-font': `'${names.title}'`, 'date-scale': names.dateScale || names.scale || 1, 'body-font': `'${font.body}'`
     }).map(([k, v]) => `--${k}:${v}`).join(';') + `;color-scheme:${c.dark ? 'dark' : 'light'}`;
   }
   function fontHref(design) {
@@ -226,13 +231,20 @@
   // A strip of the flyer, as wide as the page.
   const band = (url, art, from, to, name) => `<div class="band ${name}" aria-hidden="true" style="--shape:${(1 / (art.ratio * (to - from))).toFixed(4)};--up:${(-100 * from / (to - from)).toFixed(3)}%;--zoom:${(1 / (1 - 2 * art.margin)).toFixed(3)}"><img src="${esc(url)}" alt=""></div>`;
 
+  // Below the opening its own colors run on, down into the page's.
+  const seamHtml = art => (art.seam.length ? `<div class="seam" aria-hidden="true" style="--seam:linear-gradient(90deg,${art.seam.join(',')})"></div>` : '');
+  function sceneHtml(url, art) {
+    if (art.scene) return band(url, art, art.sceneTop, 1, 'band-end is-cut').replace('--shape', `--cut:url('${art.scene}');--shape`);
+    return art.footTop < 0.95 ? band(url, art, art.footTop, 1, 'band-end') : '';
+  }
+  const pieceHtml = (url, art, p, i) => `<div class="piece piece-${i}" aria-hidden="true" style="--cut:url('${p.mask}');aspect-ratio:${(p.width / (p.height * art.ratio)).toFixed(4)}"><img src="${esc(url)}" alt="" style="width:${(100 / p.width).toFixed(2)}%;left:${(-100 * p.x / p.width).toFixed(2)}%;top:${(-100 * p.y / p.height).toFixed(2)}%"></div>`;
+
   // data: { slug, published, producerName, logoUrl, flyerUrl, design, event: { title, tagline, description,
   // date, time, endTime, location, minAge, contactPhone, over }, rounds, artists }
   function bodyHtml(data) {
     const design = cleanDesign(data.design);
     const e = data.event;
     const template = data.flyerUrl ? design.template : 'classic';
-    const fromFlyer = template !== 'classic';
     const art = design.art;
     const drawnTitle = template === 'site' && art.hasTitle;
     const open = data.rounds.filter(r => r.state === 'open');
@@ -247,23 +259,24 @@
     const sections = design.sections.filter(s => s.on).map(s => {
       // A hidden title is still read out by screen readers, which need it to tell the parts apart.
       const html = SECTION_HTML[s.key]({ ...data, event: e, shows }).replace('<h2>', s.title ? '<h2>' : '<h2 class="unseen">');
-      return html ? `<section class="part part-${s.key}" id="${s.key}">${html}</section>` : '';
+      const pieces = template === 'site' && shows('pieces') ? art.pieces.filter(p => p.mask).map((p, i) => (['lineup', 'about'][i >> 1] === s.key ? pieceHtml(data.flyerUrl, art, p, i % 2) : '')).join('') : '';
+      return html ? `<section class="part part-${s.key}" id="${s.key}">${pieces}${html}</section>` : '';
     }).join('');
     const phone = (e.contactPhone || '').replace(/[^\d+]/g, '');
-    return `<body class="t-${template} ${colorsFor(design, fromFlyer).dark ? 'is-dark' : 'is-light'} a-${design.align} x-${design.texture} e-${design.effect}" style="${esc(cssVars(design, !!fromFlyer))}">
-${fromFlyer ? `<div class="backdrop" aria-hidden="true"><img src="${esc(data.flyerUrl)}" alt=""></div>` : ''}<div class="texture" aria-hidden="true"></div>
+    return `<body class="t-${template} ${colorsFor(design).dark ? 'is-dark' : 'is-light'} a-${design.align} x-${design.texture} e-${design.effect}" style="${esc(cssVars(design))}">
+<div class="texture" aria-hidden="true"></div>
 ${shows('brand') || (canBuy && shows('topBuy')) ? `<header class="top"><div class="brand">${shows('brand') ? brand : ''}</div>${canBuy && shows('topBuy') ? '<a class="top-buy ui" href="#tickets">לכרטיסים</a>' : ''}</header>` : '<div class="no-top"></div>'}
-${template === 'site' ? band(data.flyerUrl, art, 0, art.heroBottom, 'band-top') : ''}
+${template === 'site' ? band(data.flyerUrl, art, 0, art.heroBottom, 'band-top') + seamHtml(art) : ''}
 <main class="layout">
 ${template === 'poster' ? `<div class="art"><img src="${esc(data.flyerUrl)}" alt="הפלייר של ${esc(e.title)}"></div>` : ''}
 <div class="content">
 <div class="hero"><h1${drawnTitle ? ' class="unseen"' : ''}><bdi>${esc(e.title)}</bdi></h1>${e.tagline && shows('tagline') ? `<p class="tagline"><bdi>${esc(e.tagline)}</bdi></p>` : ''}
-${when.length || place ? '<dl class="facts">' : '<dl class="facts" hidden>'}${when.length ? `<div><dt>מתי</dt><dd>${when.map(esc).join('<br>')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd>${esc(place)}</dd></div>` : ''}</dl></div>
+${when.length || place ? '<dl class="facts">' : '<dl class="facts" hidden>'}${when.length ? `<div><dt>מתי</dt><dd class="when">${when.map(esc).join('<br>')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd class="where">${esc(place)}</dd></div>` : ''}</dl>${canBuy ? '<p class="hero-buy"><a class="buy" href="#tickets">לכרטיסים</a></p>' : ''}</div>
 ${sections}
 ${e.rules ? `<section class="rules" id="rules"><h2>תקנון האירוע</h2><p dir="auto">${esc(e.rules)}</p></section>` : ''}
 ${shows('footer') || phone ? `<footer class="foot">${shows('footer') ? `<p><bdi>${esc(data.producerName)}</bdi></p>` : ''}${phone ? `<p>שאלות? <a href="tel:${esc(phone)}" dir="ltr">${esc(e.contactPhone)}</a></p>` : ''}</footer>` : ''}
 </div></main>
-${template === 'site' && art.footTop < 0.95 ? band(data.flyerUrl, art, art.footTop, 1, 'band-end') : ''}
+${template === 'site' ? sceneHtml(data.flyerUrl, art) : ''}
 ${canBuy && shows('buyBar') ? `<div class="buy-bar ui"><span>${cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets">לכרטיסים</a></div>` : ''}
 <div id="overlay-root"></div>
 </body>`;

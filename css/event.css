@@ -5,9 +5,10 @@
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
 body {
+  --gap: 64px;
   font-synthesis: none; --edge: clamp(20px, 5vw, 56px);
   min-height: 100dvh; overflow-x: clip; background: var(--bg); color: var(--text);
-  font: 400 1.05rem/1.6 var(--body-font), system-ui, sans-serif;
+  font: 400 1.125rem/1.65 var(--body-font), system-ui, sans-serif;
 }
 img { display: block; max-width: 100%; }
 ul { list-style: none; }
@@ -17,17 +18,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 h2:focus { outline: none; }
 h1, h2 { font-family: var(--title-font), var(--body-font), system-ui, sans-serif; font-weight: var(--title-weight); line-height: 1.05; text-wrap: balance; overflow-wrap: anywhere; }
 
-/* The flyer's own colors behind everything: the picture itself, tiny and enlarged, so the blur is cheap. */
-.backdrop { position: fixed; inset: 0; z-index: -2; overflow: hidden; background: var(--bg); }
-.backdrop img { width: 24vw; height: 24vh; max-width: none; object-fit: cover; filter: blur(8px); opacity: 0.45; transform: scale(5); transform-origin: 0 0; margin: -10vh 0 0 -10vw; }
-[dir="rtl"] .backdrop img { transform-origin: 100% 0; margin: -10vh -10vw 0 0; }
-/* On a dark page the picture can only darken what's under it, so text stays as readable as on plain color. */
-.is-dark .backdrop img { mix-blend-mode: multiply; }
-.is-light .backdrop img { filter: blur(8px) saturate(1.4); opacity: 0.14; }
+/* One flat color, with at most a fine pattern over it. The rules behind this file are in DESIGN.md. */
 .texture { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-.x-glow .texture { background: radial-gradient(60vmax 40vmax at 85% -5%, color-mix(in srgb, var(--accent2) 14%, transparent), transparent 70%), radial-gradient(55vmax 45vmax at 5% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%); }
-.x-lines .texture { background: repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in srgb, var(--accent) 13%, transparent) 22px 24px); }
-.x-grain .texture { opacity: 0.16; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 3 -1'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.x-lines .texture { background: repeating-linear-gradient(115deg, transparent 0 28px, color-mix(in srgb, var(--text) 5%, transparent) 28px 29px); }
+.x-grain .texture { opacity: 0.1; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 3 -1'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
 .draft-note { padding: 10px var(--edge); background: var(--text); color: var(--bg); font-size: 0.92rem; font-weight: 600; text-align: center; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 76px; padding: 12px var(--edge); }
@@ -38,19 +32,23 @@ h1, h2 { font-family: var(--title-font), var(--body-font), system-ui, sans-serif
 
 .layout { padding: 0 var(--edge) 64px; }
 .t-classic .layout { max-width: 860px; margin: 0 auto; }
-.hero { padding: 28px 0 8px; }
-h1 { font-size: calc(clamp(2.7rem, 9.5vw, 5.4rem) * var(--title-scale)); }
+.hero { padding: 32px 0 0; }
+h1 { font-size: calc(clamp(3rem, 9vw, 6rem) * var(--title-scale)); }
 .t-classic h1 { color: var(--accent); }
-.tagline { max-width: 36ch; margin-top: 14px; font-size: 1.25rem; line-height: 1.45; color: var(--soft); }
-.facts { display: flex; flex-wrap: wrap; gap: 14px 44px; margin-top: 26px; }
-.facts dt { color: var(--soft); font-size: 0.95rem; }
-.facts dd { font-size: 1.16rem; font-weight: 600; line-height: 1.4; }
-.part { padding-top: 48px; }
-h2 { margin-bottom: 18px; font-size: calc(clamp(1.7rem, 4.4vw, 2.3rem) * var(--title-scale)); }
+.tagline { max-width: 36ch; margin-top: 16px; font-size: 1.375rem; line-height: 1.4; color: var(--text); }
+/* The date is set like the names on a poster. Its label is for screen readers. */
+.facts { display: grid; gap: 8px; margin-top: 24px; }
+.facts dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.facts .when { color: var(--accent); font: var(--names-weight) calc(clamp(2rem, 5vw, 3.25rem) * var(--date-scale))/1.05 var(--date-font), var(--body-font), system-ui, sans-serif; text-wrap: balance; }
+.facts .where { font-size: 1.375rem; line-height: 1.4; }
+.hero-buy { margin-top: 32px; }
+.hero-buy .buy { min-height: 56px; padding-inline: 40px; font-size: 1.125rem; }
+.part { position: relative; padding-top: var(--gap); }
+h2 { margin-bottom: 24px; font-size: calc(clamp(1.9rem, 4.4vw, 2.75rem) * var(--title-scale)); }
 .quiet { color: var(--soft); }
 .about-text { max-width: 62ch; white-space: pre-line; overflow-wrap: anywhere; }
-.about-text + .quiet { margin-top: 12px; }
-.place { font-size: 1.16rem; font-weight: 600; }
+.about-text + .quiet { margin-top: 16px; }
+.place { font-size: 1.375rem; line-height: 1.4; }
 .place-links { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 6px; }
 .place-links a, .foot a { display: inline-flex; align-items: center; min-height: 44px; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: var(--accent); }
 
@@ -74,30 +72,33 @@ h2 { margin-bottom: 18px; font-size: calc(clamp(1.7rem, 4.4vw, 2.3rem) * var(--t
 .buy:disabled { opacity: 0.6; cursor: default; }
 
 /* Names the size a poster would give them. */
-.lineup { display: flex; flex-wrap: wrap; gap: 22px clamp(28px, 5vw, 60px); }
+.lineup { display: flex; flex-wrap: wrap; gap: 28px clamp(32px, 5vw, 72px); }
 .lineup li { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .lineup img { flex-shrink: 0; width: 84px; height: 84px; border-radius: var(--radius-btn); object-fit: cover; }
 .lineup li > div { min-width: 0; }
-.lineup h3 { color: var(--accent); font: var(--names-weight) calc(clamp(1.8rem, 5vw, 2.9rem) * var(--names-scale))/1.08 var(--names-font), var(--body-font), system-ui, sans-serif; overflow-wrap: anywhere; }
+.lineup h3 { color: var(--accent); font: var(--names-weight) calc(clamp(2rem, 5vw, 3.5rem) * var(--names-scale))/1.08 var(--names-font), var(--body-font), system-ui, sans-serif; overflow-wrap: anywhere; }
+.artist-note { margin-top: 4px; font-size: 1rem; line-height: 1.4; color: var(--soft); }
 .artist-time { margin-inline-end: 14px; color: var(--accent2); font-weight: 700; }
 .lineup a { display: inline-flex; align-items: center; min-height: 36px; margin-inline-end: 14px; color: var(--soft); text-underline-offset: 4px; }
 .lineup a:hover { color: var(--text); }
 /* The small print. */
-.rules { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.86rem; line-height: 1.6; }
+.rules { margin-top: var(--gap); padding-top: 24px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.875rem; line-height: 1.6; }
 .rules h2 { margin-bottom: 6px; font: 700 0.95rem/1.5 var(--body-font), system-ui, sans-serif; }
-.rules :is(h2, p) { max-width: 80ch; text-align: start; text-shadow: none; }
+.rules :is(h2, p) { max-width: 640px; text-align: start; text-shadow: none; }
 .rules p { white-space: pre-line; overflow-wrap: anywhere; }
+.a-end .rules :is(h2, p) { margin-inline-start: auto; }
 .a-center .rules :is(h2, p) { margin-inline: auto; }
-.rules + .foot { margin-top: 32px; }
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--soft); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; margin-top: 40px; color: var(--soft); font-size: 1rem; }
 
 /* Where things sit: right, center or left. Tickets keep their own order inside. */
 .a-center .content, .a-center .place { text-align: center; }
-.a-center :is(.facts, .place-links, .foot, .lineup) { justify-content: center; }
+.a-center :is(.place-links, .foot, .lineup) { justify-content: center; }
+.a-center .facts { justify-items: center; }
 .a-center :is(.tagline, .about-text) { margin-inline: auto; }
 .a-center .lineup li { flex-direction: column; gap: 10px; }
 .a-end .content { text-align: end; }
-.a-end :is(.facts, .place-links, .foot, .lineup) { justify-content: flex-end; }
+.a-end :is(.place-links, .foot, .lineup) { justify-content: flex-end; }
+.a-end .facts { justify-items: end; }
 .a-end :is(.tagline, .about-text) { margin-inline-start: auto; }
 .a-end .lineup li { flex-direction: row-reverse; }
 
@@ -106,37 +107,57 @@ h2 { margin-bottom: 18px; font-size: calc(clamp(1.7rem, 4.4vw, 2.3rem) * var(--t
 /* The lettering's effect, on headings and names, never on what people press. */
 /* A halo is close in color to the accent and would blur it, so only headings in the text color get one. */
 .e-glow:not(.t-classic) h1, .e-glow h2:not(.rules h2) { text-shadow: 0 0 0.45em color-mix(in srgb, var(--accent2) 55%, transparent); }
-.e-shadow :is(h1, h2:not(.rules h2), .lineup h3) { text-shadow: 0.05em 0.06em 0 var(--shade); }
-.part:has(> h2.unseen) { padding-top: 36px; }
+.e-shadow :is(h1, h2:not(.rules h2), .lineup h3, .when) { text-shadow: 0.045em 0.055em 0 var(--shade); }
 /* Without a top bar the page still needs some air, except where the flyer opens it. */
 body:not(.t-site) .no-top { height: 32px; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* A page made of the flyer: its opening melts into the page, and its scenery closes it. */
-.t-site .top { position: absolute; inset-inline: 0; z-index: 2; }
-.t-site:has(.draft-note) .top { position: static; }
+/* ---------- A page made of the flyer ----------
+   Its opening, sharp and full width; the opening's own last colors running down into the page's
+   color; and at the end the flyer's scenery, cut out and standing on the page. */
+.t-site .top { position: absolute; inset-inline: 0; z-index: 3; }
 .t-site .brand-logo { filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.55)); }
-.t-site .brand-name { padding: 5px 14px; border-radius: var(--radius-btn); background: var(--bg); }
-.band { position: relative; overflow: hidden; width: 100%; max-width: 1500px; margin: 0 auto; aspect-ratio: var(--shape); }
+.t-site .brand-name { padding: 6px 16px; border-radius: var(--radius-btn); background: var(--bg); }
+.t-site .draft-note { position: relative; z-index: 3; }
+.band { position: relative; overflow: hidden; width: 100%; aspect-ratio: var(--shape); }
 .band img { position: absolute; top: var(--up); left: 0; width: 100%; max-width: none; }
-.band-top { --fade: linear-gradient(#000 88%, transparent); }
-.band-end { --fade: linear-gradient(transparent, #000 45%); margin-top: -40px; }
-.band { -webkit-mask: var(--fade); mask: var(--fade); }
-@media (min-width: 1500px) { .band { -webkit-mask: var(--fade), var(--sides); mask: var(--fade), var(--sides); --sides: linear-gradient(90deg, transparent, #000 12% 88%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; } }
-.t-site .layout { max-width: 1080px; margin: 0 auto; }
+.band-top { z-index: 1; }
+/* The opening's last few pixels give way to the same colors running on underneath, so nothing marks the end. */
+.band-top:has(+ .seam) { -webkit-mask: linear-gradient(#000 calc(100% - 1.4vw), transparent); mask: linear-gradient(#000 calc(100% - 1.4vw), transparent); }
+.seam { --tall: clamp(200px, 26vw, 420px); height: var(--tall); margin-top: -1.4vw; margin-bottom: calc(var(--tall) * -0.66); background: var(--seam); -webkit-mask: linear-gradient(#000 1.4vw, rgba(0, 0, 0, 0.72) 26%, rgba(0, 0, 0, 0.34) 52%, rgba(0, 0, 0, 0.1) 78%, transparent); mask: linear-gradient(#000 1.4vw, rgba(0, 0, 0, 0.72) 26%, rgba(0, 0, 0, 0.34) 52%, rgba(0, 0, 0, 0.1) 78%, transparent); }
+.t-site .layout { position: relative; z-index: 2; max-width: calc(1120px + 2 * var(--edge)); margin: 0 auto; padding-bottom: 48px; }
 .t-site .hero { padding-top: 0; }
-.t-site .hero:has(.unseen) .tagline { margin-top: 0; font: var(--title-weight) calc(clamp(1.7rem, 4.6vw, 2.6rem) * var(--title-scale))/1.15 var(--title-font), var(--body-font), system-ui, sans-serif; color: var(--text); }
-.t-site.a-center .tagline { max-width: none; }
-.t-site .tickets { max-width: 640px; }
-.t-site.a-center .tickets { margin-inline: auto; }
-.t-site.a-end .tickets { margin-inline-start: auto; }
+.band-top + .layout .hero { padding-top: 40px; }
+.band-end { margin-top: 24px; }
+.is-cut { margin-top: -10vw; -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.t-site .hero:has(.unseen) .tagline { max-width: none; margin-top: 0; font: var(--title-weight) calc(clamp(1.75rem, 4.4vw, 2.75rem) * var(--title-scale))/1.15 var(--title-font), var(--body-font), system-ui, sans-serif; }
+.tickets { max-width: 640px; }
+.a-center .tickets { margin-inline: auto; }
+.a-end .tickets { margin-inline-start: auto; }
+
+/* Small objects cut out of the flyer, on both sides of a section's title. */
+.piece { --size: clamp(76px, 9vw, 136px); position: absolute; top: calc(var(--gap) - var(--size) * 0.1); width: var(--size); overflow: hidden; pointer-events: none; -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; animation: drift 9s ease-in-out infinite alternate; }
+.piece img { position: absolute; max-width: none; }
+.piece-0 { left: max(0px, calc(50% - 340px)); }
+.piece-1 { right: max(0px, calc(50% - 340px)); animation-duration: 11s; animation-direction: alternate-reverse; }
+.part:has(.piece) h2 { display: grid; align-items: center; min-height: clamp(96px, 11vw, 168px); }
+.part:has(.piece) h2.unseen + * { padding-top: clamp(120px, 12vw, 190px); }
+.a-start .piece-0 { left: 0; }
+.a-start .piece-1 { right: auto; left: clamp(100px, 13vw, 190px); }
+.a-end .piece-0 { left: auto; right: 0; }
+.a-end .piece-1 { right: clamp(100px, 13vw, 190px); }
+@keyframes drift { from { transform: translateY(-7px) rotate(-3deg); } to { transform: translateY(7px) rotate(3deg); } }
 @media (max-width: 899px) {
   .t-site .top-buy { display: none; }
   .band-top { aspect-ratio: calc(var(--shape) / var(--zoom)); }
   .band-top img { width: calc(100% * var(--zoom)); left: calc(50% - 50% * var(--zoom)); }
+  /* The scenery's sides go past a phone's, so it isn't tiny. */
+  .is-cut { aspect-ratio: calc(var(--shape) / 1.5); margin-top: -22vw; -webkit-mask-size: 150% 100%; mask-size: 150% 100%; -webkit-mask-position: 50% 0; mask-position: 50% 0; }
+  .is-cut img { width: 150%; left: -25%; }
 }
+@media (min-width: 900px) { body { --gap: 112px; } }
 
-/* Phone: the flyer opens the page edge to edge and melts into it. */
+/* Phone: the flyer opens the page edge to edge and runs down to a clean edge. */
 @media (max-width: 899px) {
   .t-poster .top { position: absolute; inset-inline: 0; z-index: 2; }
   .t-poster:has(.draft-note) .top { position: static; }
@@ -144,8 +165,8 @@ body:not(.t-site) .no-top { height: 32px; }
   .t-poster .brand-logo { height: 44px; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.55)); }
   .t-poster .brand-name { padding: 4px 12px; border-radius: var(--radius-btn); background: var(--bg); }
   .art { margin: 0 calc(var(--edge) * -1); }
-  .art img { width: 100%; max-height: 128vw; object-fit: cover; object-position: top; -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); }
-  .t-poster .hero { padding-top: 6px; }
+  .art img { width: 100%; }
+  .t-poster .hero { padding-top: 32px; }
   .ticket { padding: 16px; gap: 12px; }
   .ticket-buy { gap: 12px; }
   .buy { padding-inline: 18px; }
@@ -192,4 +213,4 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 .pass .qr img { width: 220px; height: 220px; image-rendering: pixelated; }
 .my-ticket { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 26px; padding: 12px 18px; border-radius: var(--radius); font-size: 1.02rem; text-align: start; }
 @media (max-width: 560px) { dialog { width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0; border-inline: 0; border-bottom: 0; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }

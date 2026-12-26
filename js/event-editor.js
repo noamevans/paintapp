@@ -77,7 +77,7 @@
     const { art, template } = page.design;
     $('editorArt').hidden = template !== 'site' || !page.flyerUrl;
     form.elements.heroBottom.value = art.heroBottom;
-    form.elements.footTop.value = art.footTop;
+    form.elements.sceneTop.value = art.scene ? art.sceneTop : art.footTop;
     form.elements.hasTitle.checked = art.hasTitle;
   }
   function showAllTitles() {
@@ -143,9 +143,13 @@
       // Dark and light pages have a background and text of their own.
       if ((name === 'bg' || name === 'text') && page.design.theme !== 'match') form.querySelector('[data-value="match"]').click();
       mark('design');
-    } else if (name === 'heroBottom' || name === 'footTop' || name === 'hasTitle') {
-      page.design.art[name] = name === 'hasTitle' ? e.target.checked : Number(value);
+    } else if (name === 'heroBottom' || name === 'sceneTop' || name === 'hasTitle') {
+      const { art } = page.design;
+      art[name] = name === 'hasTitle' ? e.target.checked : Number(value);
+      if (name === 'sceneTop') { art.footTop = art.sceneTop; art.scene = ''; }
+      if (name === 'heroBottom') art.seam = [];
       mark('design');
+      if (name !== 'hasTitle') recut();
     } else if (name === 'font' || name === 'namesFont') {
       page.design[name] = value;
       mark('design');
@@ -190,13 +194,40 @@
   }));
   $('editorLogoRemove').addEventListener('click', () => { page.logoUrl = null; fill(); mark('logo'); });
   $('editorFlyerRemove').addEventListener('click', () => { page.flyerUrl = page.cover = null; page.design.template = 'classic'; fill(); mark('flyer', 'design'); });
-  $('editorFromFlyer').addEventListener('click', async () => {
-    const { palette } = await Flyer.prepare(await (await fetch(page.flyerUrl)).blob());
-    if (!palette) return;
-    page.design.palette = palette;
-    page.design.theme = 'match';
-    fill();
-    mark('design');
+  // Moving a cut shows a plain edge at once, and the exact one when the finger rests.
+  let cutTimer, cutRun = 0;
+  function recut() {
+    clearTimeout(cutTimer);
+    const mine = ++cutRun;
+    cutTimer = setTimeout(async () => {
+      const url = page.flyerUrl, { art } = page.design;
+      // Pieces that are already cut out stay as they are.
+      const built = await Flyer.build(url, { ...page.design, art: { ...art, pieces: [] } }).catch(() => null);
+      if (!built || mine !== cutRun || page.flyerUrl !== url) return;
+      Object.assign(page.design.art, { seam: built.art.seam, scene: built.art.scene });
+      mark('design');
+    }, 350);
+  }
+  // Reads the flyer again and builds the design from the start; sections and what's hidden stay.
+  $('editorFromFlyer').addEventListener('click', async e => {
+    const button = e.currentTarget, url = page.flyerUrl;
+    button.disabled = true;
+    status('קוראים את הפלייר ובונים את העיצוב. זה לוקח עד דקה');
+    try {
+      const flyer = await Flyer.prepare(await (await fetch(url)).blob());
+      const answer = await Flyer.read(flyer);
+      if (page.flyerUrl !== url) return;
+      const { sections, hidden, brandName } = page.design;
+      page.design = answer.reading ? { ...answer.reading.design, sections, hidden, brandName }
+        : await Flyer.build(url, { ...page.design, theme: 'match', palette: flyer.palette || page.design.palette });
+      fill();
+      mark('design');
+      if (!answer.reading) status('לא הצלחנו לקרוא את הפלייר, אז עדכנו רק את הצבעים והחיתוכים');
+    } catch {
+      status('הפלייר לא נטען. נסו שוב.', true);
+    } finally {
+      button.disabled = false;
+    }
   });
 
   $('editorView').addEventListener('click', e => {

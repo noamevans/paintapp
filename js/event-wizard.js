@@ -106,7 +106,7 @@
     const button = $('reviewSave');
     button.disabled = true;
     try {
-      const design = reading ? reading.design : flyer?.palette ? { template: 'poster', theme: 'match', texture: 'glow', palette: flyer.palette, art: { ratio: flyer.ratio } } : { template: 'classic', theme: 'dark', texture: 'glow' };
+      const design = reading ? reading.design : flyer?.palette ? { template: 'poster', theme: 'match', palette: flyer.palette, art: { ratio: flyer.ratio } } : { template: 'classic', theme: 'dark' };
       const res = await fetch('/api/event-pages', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

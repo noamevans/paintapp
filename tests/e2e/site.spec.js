@@ -923,7 +923,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.route('**/api/flyer-reader', route => route.fulfill({ json: { reading: {
     title, tagline: 'All night', description: '', date: '2099-09-04', endDate: '2099-09-05', time: '22:00', endTime: '', location: 'Tel Aviv', minAge: 18, slug: 'e2e-night',
     artists: [{ name: 'DJ One', note: 'Label', startTime: '23:00' }], logoBox: null,
-    design: { font: 'groovy', namesFont: 'poster', theme: 'match', template: 'site', texture: 'glow', align: 'start', shape: 'soft', effect: 'glow', art: { heroBottom: 0.4, footTop: 0.8, margin: 0.1, hasTitle: false }, palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#8ff5ee' } }
+    design: { font: 'groovy', namesFont: 'poster', theme: 'match', template: 'site', texture: 'none', align: 'start', shape: 'soft', effect: 'glow', art: { heroBottom: 0.4, footTop: 0.8, margin: 0.1, hasTitle: false }, palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#8ff5ee' } }
   } } }));
   await page.goto('/dashboard.html');
   await page.locator('.bottom-nav-btn[data-page="jobs"]').click();
@@ -1013,4 +1013,42 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect(await severeA11yViolations(buyer, 'light event page')).toEqual([]);
   expect(errors).toEqual([]);
   await buyerContext.close();
+});
+
+test('the artwork is cut out of a flyer: scenery without its sky and text, small objects, exact colors', async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
+  await page.goto('/dashboard.html');
+  const result = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 600; canvas.height = 900;
+    const ctx = canvas.getContext('2d');
+    const box = (color, ...at) => { ctx.fillStyle = color; ctx.fillRect(...at); };
+    const disc = (color, x, y, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+    box('#17a3a8', 0, 0, 600, 900);
+    box('#0a2f3c', 0, 0, 600, 60);
+    disc('#ff8088', 100, 450, 40);
+    box('#000000', 250, 600, 120, 30); // text in the sky
+    box('#402020', 0, 800, 600, 100);
+    box('#402020', 60, 700, 80, 100);
+    const design = { template: 'site', palette: { bg: '#17a3a8', text: '#ffffff', accent: '#ff8088', accent2: '#ffffff' },
+      art: { heroBottom: 0.3, sceneTop: 0.6, footTop: 0.9, pieces: [{ x: 0.08, y: 0.44, width: 0.17, height: 0.12 }, { x: 0.3, y: 0.75, width: 0.4, height: 0.25 }] } };
+    const built = await Flyer.build(canvas.toDataURL(), design);
+    const alpha = async (mask, x, y) => {
+      const img = new Image();
+      img.src = mask;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      return c.getContext('2d').getImageData(Math.round(x * img.width), Math.round(y * img.height), 1, 1).data[3];
+    };
+    const { scene, pieces, seam } = built.art;
+    const noScene = await Flyer.build(canvas.toDataURL(), { ...design, art: { ...design.art, sceneTop: 0.3, pieces: [] } });
+    return {
+      bg: built.palette.bg, seam: seam[6], pieces: pieces.length,
+      tower: await alpha(scene, 100 / 600, 230 / 360), sky: await alpha(scene, 0.8, 0.2), words: await alpha(scene, 310 / 600, 75 / 360), ground: await alpha(scene, 0.8, 0.9),
+      disc: await alpha(pieces[0].mask, 0.5, 0.5), around: await alpha(pieces[0].mask, 0.04, 0.04), still: noScene.art.scene.length > 0
+    };
+  });
+  expect(result).toEqual({ bg: '#0a2f3c', seam: '#17a3a8', pieces: 1, tower: 255, sky: 0, words: 0, ground: 255, disc: 255, around: 0, still: true });
 });

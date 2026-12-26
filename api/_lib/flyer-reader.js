@@ -27,7 +27,8 @@ const SCHEMA = object({
   }),
   art: object({
     usable: { type: 'boolean', description: 'false if the flyer has no artwork or lettering worth opening a page with, such as plain text on a plain background' },
-    heroBottom: { type: 'number' }, hasTitle: { type: 'boolean' }, margin: { type: 'number' }, footTop: { type: 'number' }
+    heroBottom: { type: 'number' }, hasTitle: { type: 'boolean' }, margin: { type: 'number' }, footTop: { type: 'number' }, sceneTop: { type: 'number' },
+    pieces: { type: 'array', items: object({ x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } }) }
   }),
   design: object({
     font: choice(FONTS), namesFont: choice(FONTS), shape: choice(SHAPES), texture: choice(TEXTURES), align: choice(ALIGNS), effect: choice(EFFECTS),
@@ -45,10 +46,12 @@ art: two full-width strips of the flyer that will open and close the page, as fr
 - hasTitle: true if the event's name can be read in that strip.
 - margin: how much of the strip's width could be cut from each side without touching the title lettering, 0 to 0.2.
 - footTop: where a closing strip of artwork without any text begins, down to the bottom edge. 1 if there is none.
+- sceneTop: if scenery stands on the bottom edge (a landscape, a city, a crowd, a stage) with sky or plain background behind it, a height just above its highest point. Text floating in that sky is fine, but no text may touch the scenery. 1 if there is no such scenery.
+- pieces: up to 4 boxes, as fractions like logoBox, around small separate drawn objects (a creature, a planet, a flower) that lie whole on a plain background and touch no text, line or other object. Not flags, logos, icons or anything with text. The nicest first. Empty if there are none.
 design: what makes a web page feel like this flyer.
-- palette: bg is the flyer's main background color, text the main text color on it, accent the strongest color, accent2 the next one.${swatches.length ? ` Colors measured from the image: ${swatches.join(', ')}. Prefer these exact values.` : ''}
+- palette: bg is the flyer's background color, choosing its deep shade if the flyer's text is light; text the main text color on it, accent the strongest color, accent2 the next one.${swatches.length ? ` Colors measured from the image: ${swatches.join(', ')}. Prefer these exact values.` : ''}
 - font: closest to the flyer's title lettering; namesFont: closest to the artists' names. modern, clean: plain sans. heavy: thick block letters. poster: tall and narrow. classic: heavy serif. elegant, book: thin or bookish serif. rounded: soft. hand: handwritten. groovy: fat, blobby, psychedelic. glitch, paint: distorted or dripping.
-- shape: corners of shapes on the flyer. texture: glow for light and neon, grain for film or print, lines for stripes and geometry, otherwise none.
+- shape: corners of shapes on the flyer. texture: grain for film or print, lines for stripes and geometry, otherwise none.
 - effect: of the title and names: glow for a halo or neon, shadow for a hard drop shadow or 3D letters, otherwise none.
 - align: where the flyer's text sits: start is right, end is left.`;
 

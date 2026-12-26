@@ -25,8 +25,8 @@ describe('event page', () => {
     const palettes = [['#17a3a8', '#ffffff', '#ff8088', '#8ff5ee'], ['#808080', '#808080', '#808080', '#808080'], ['#ffffff', '#ffff00', '#ffffee', '#eeeeee'], ['#ffea00', '#111111', '#ff0000', '#00ff00'], ['#000000', '#000000', '#000033', '#110000']];
     for (const [bg, text, accent, accent2] of palettes) {
       for (const theme of ['match', 'dark', 'light']) {
-        for (const texture of ['none', 'glow']) {
-          const c = colorsFor(cleanDesign({ theme, texture, palette: { bg, text, accent, accent2 } }), true);
+        for (const texture of ['none', 'grain']) {
+          const c = colorsFor(cleanDesign({ theme, texture, palette: { bg, text, accent, accent2 } }));
           for (const under of [c.bg, c.panel]) {
             for (const color of [c.text, c.soft, c.accent2]) expect(contrast(color, under)).toBeGreaterThanOrEqual(4.5);
             expect(contrast(c.accent, under)).toBeGreaterThanOrEqual(3);
@@ -50,6 +50,21 @@ describe('event page', () => {
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('javascript:');
     expect(html.match(/<\/script>/g)).toHaveLength(2);
+  });
+
+  it('takes only small PNG masks and exact colors as cut-out artwork', () => {
+    const mask = 'data:image/png;base64,iVBORw0KGgo=';
+    const box = { x: 0.1, y: 0.1, width: 0.1, height: 0.1 };
+    const seam = Array(13).fill('#17a3a8');
+    const good = cleanDesign({ art: { scene: mask, sceneTop: 0.6, seam, pieces: [{ ...box, mask }, ...Array(9).fill({ ...box, mask })] } }).art;
+    expect([good.scene, good.seam.length, good.pieces.length]).toEqual([mask, 13, 4]);
+    for (const evil of ["data:image/png;base64,AA');background:url(//evil.test", 'https://evil.test/x.png', 'data:image/svg+xml;base64,AAAA', { a: 1 }, `data:image/png;base64,${'A'.repeat(400000)}`]) {
+      const art = cleanDesign({ art: { scene: evil, seam: [...seam.slice(1), 'red;}'], pieces: [{ ...box, mask: evil }, null, { mask }] } }).art;
+      expect([art.scene, art.seam.length, art.pieces.filter(p => p.mask).length]).toEqual(['', 0, 0]);
+    }
+    const html = documentHtml(page({ artists: [{ name: 'A', links: [] }], design: { template: 'site', art: { scene: mask, sceneTop: 0.6, seam, pieces: [{ ...box, mask }] } } }));
+    for (const part of ['class="seam"', 'band-end is-cut', 'piece piece-0']) expect(html).toContain(part);
+    expect(documentHtml(page({ design: { template: 'site' } }))).not.toContain('class="seam"');
   });
 
   it('hides a section title from the eye only, and not the section', () => {
