@@ -981,6 +981,13 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect(await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await severeA11yViolations(buyer, 'event page')).toEqual([]);
 
+  await expect(buyer.locator('.ticket-cost')).toHaveText('מחיר כרטיס 120 ₪ + דמי רכישה אונליין 6 ₪ = 126 ₪');
+  // Sharing gives the page's own address, without the key to a ticket.
+  await buyer.evaluate(() => { history.replaceState(null, '', '#ticket=secret'); navigator.share = async data => { window.shared = data.url; }; });
+  await buyer.locator('[data-share]').click();
+  expect(await buyer.evaluate(() => window.shared)).toBe(new URL(new URL(url, baseURL).pathname, baseURL).href);
+  await buyer.evaluate(() => history.replaceState(null, '', location.pathname));
+
   await buyer.locator('[data-round]').click();
   const form = buyer.locator('.order-form');
   for (const [name, value] of Object.entries({ buyerName: 'E2E Dana', buyerPhone: '0521234567', buyerAge: '27', buyerEmail: 'dana@example.com', buyerInstagram: '@dana', idNumber: '123456789' })) {
@@ -996,6 +1003,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect(await severeA11yViolations(buyer, 'order form')).toEqual([]);
   await form.locator('[type="submit"]').click();
   await expect(buyer.locator('.pass')).toContainText('מחכה לאישור');
+  await expect(buyer.locator('.pass')).toContainText('= 126 ₪');
   await expect(buyer.locator('.qr')).toHaveCount(0);
 
   // The producer sees everything that was filled in, and approves.
@@ -1003,6 +1011,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   const { orders } = await (await page.request.get(`/api/ticket-orders?jobId=${jobId}`)).json();
   await page.evaluate(id => document.dispatchEvent(new CustomEvent('order:open', { detail: { id } })), orders[0].id);
   await expect(page.locator('#orderDetailBody')).toContainText('123456782');
+  await expect(page.locator('#orderDetailBody')).toContainText('דמי רכישה אונליין');
   expect((await page.request.patch(`/api/ticket-orders/${orders[0].id}`, { data: { status: 'confirmed' } })).ok()).toBe(true);
   await buyer.reload();
   await expect(buyer.locator('.qr img')).toBeVisible();
@@ -1038,6 +1047,34 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.locator('#editorBar .is-deep').click();
   await expect(preview.locator('h1 span')).toHaveAttribute('style', /text-shadow:0.012em/);
   await expect(preview.locator('h1')).not.toHaveAttribute('style', /text-shadow/);
+  // Lines and lists, written on the page itself: every Enter is a line, and in a list the next item.
+  const about = preview.locator('[data-text="description"]');
+  await about.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await about.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+  await page.keyboard.type('Bring');
+  await page.keyboard.press('Enter');
+  await page.locator('#editorBar [data-list="•"]').click();
+  await page.keyboard.type('water');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('hat');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Bye');
+  await expect(about).toHaveText(/\n\n\nBring\n• water\n• hat\nBye$/, { useInnerText: false });
+  await expect(about.locator('.item')).toHaveCount(2);
+  await expect(about.locator('.item-mark')).toHaveText(['•', '•']);
+  // The two strips, each from its own click.
+  await preview.locator('.ticket-info').first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await preview.locator('.ticket-info').first().click();
+  await page.locator('#editorBar [aria-label="צבע הרקע"]').fill('#203040');
+  await expect(preview.locator('.tickets')).toHaveAttribute('style', /--ui-surface:#203040/);
+  if (phone) {
+    await preview.locator('.buy-bar-text').click();
+    await page.locator('#editorBar [aria-label="צבע הרקע"]').fill('#402030');
+    await expect(preview.locator('.buy-bar')).toHaveAttribute('style', /--ui-surface:#402030/);
+  }
   // A button of its own, and the way the date is written.
   await preview.locator('.hero-buy .buy').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' })); // clear of the bar
   await preview.locator('.hero-buy .buy').click();

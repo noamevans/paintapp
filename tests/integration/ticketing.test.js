@@ -116,6 +116,7 @@ describe('ticketing integrity with Postgres', () => {
     expect(discountedOrder.statusCode).toBe(200);
     expect(discountedOrder.body.order.couponCode).toBe('SAVE20');
     expect(discountedOrder.body.order.grossAmountCents).toBe(1600);
+    expect(discountedOrder.body.order.platformFeeCents).toBe(0); // no online fee on what the team sells
 
     const invalidCoupon = await ticketResource('orders', {
       method: 'POST',

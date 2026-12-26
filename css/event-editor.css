@@ -59,6 +59,7 @@
 
 /* Font, bold, size and color, together everywhere they appear. */
 .type-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.type-tools.is-row { display: flex; flex-wrap: wrap; }
 .type-tools select { min-height: 42px; padding-block: 6px; }
 .tool { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 8px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .tool:hover { background: var(--sand); }

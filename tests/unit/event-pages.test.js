@@ -1,5 +1,7 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const EventText = require('../../js/event-text.js');
+const { onlineFee } = require('../../api/_lib/billing.js');
 const { cleanReading } = require('../../api/_lib/flyer-reader');
 const { isIsraeliId, hideBuyerId, revealBuyerId, fingerprint } = require('../../api/_lib/buyer-data');
 const { isOver, roundState } = require('../../api/_lib/event-pages');
@@ -94,7 +96,7 @@ describe('event page', () => {
     const marks = { title: restyle([], 'A <b> C', 2, 5, { color: '#ff0000' }), description: restyle([], text, 4, 14, { bold: true }), 'name:DJ/X': restyle([], 'DJ/X', 0, 2, { color: '#00ff00', size: 1.5 }) };
     const html = documentHtml(full({ design: { marks }, artists: [{ name: 'DJ/X', links: [] }], event: { ...full().event, title: 'A <b> C', description: text } }));
     expect(html).toContain('>A <span style="color:#ff0000">&lt;b&gt;</span> C</h1>');
-    expect(html).toMatch(/One <span[^>]*>&lt;two&gt;<\/span><\/p><p[^>]*><span[^>]*>thr<\/span>ee four/);
+    expect(html).toMatch(/One <span[^>]*>&lt;two&gt;<\/span>\n\n<span[^>]*>thr<\/span>ee four/);
     expect(html).toContain('<span style="font-size:1.500em;color:#00ff00">DJ</span>/<wbr>X');
     const bad = cleanDesign({ marks: { title: [{ from: 0, to: 2, head: 'A', color: 'red;}' }, { from: 5, to: 4, head: 'A', bold: true }], 'heading:a"b': [{ from: 0, to: 1, head: 'x', bold: true }], constructor: [], place: 'x' } });
     expect(bad.marks).toEqual({});
@@ -134,6 +136,89 @@ describe('event page', () => {
     expect(worst(color, on)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('says in small print what a ticket costs in all, wherever its price is', () => {
+    const rounds = [{ id: '1', name: 'R', priceCents: 18000, feeCents: 900, state: 'open' }, { id: '2', name: 'S', priceCents: 9900, feeCents: 495, state: 'open' }, { id: '3', name: 'F', priceCents: 0, feeCents: 0, state: 'open' }];
+    const lines = html => [...html.matchAll(/class="ticket-cost">([^<]*)/g)].map(m => m[1]);
+    expect(lines(documentHtml(full({ rounds })))).toEqual(['מחיר כרטיס 180 ₪ + דמי רכישה אונליין 9 ₪ = 189 ₪', 'מחיר כרטיס 99 ₪ + דמי רכישה אונליין 4.95 ₪ = 103.95 ₪']);
+    const hidden = documentHtml(full({ rounds, design: { hidden: ['prices'] } }));
+    expect(lines(hidden)).toEqual([]);
+    expect(JSON.parse(/id="event-data"[^>]*>(.*?)<\/script>/.exec(hidden)[1]).rounds.map(r => r.feeCents)).toEqual([900, 495, 0]);
+    expect([onlineFee(18000, 0), onlineFee(18000, 300), onlineFee(0, 0), onlineFee(9900, null)]).toEqual([900, 540, 0, 495]);
+  });
+
+  it('designs the two strips, and keeps whatever was not chosen readable', () => {
+    const strips = { ticket: { bg: '#fff000', shape: 'sharp', price: '#0000ff', float: true, text: 'x' }, buyBar: { bg: '#101010', float: true, text: '<Now>', size: 9, clear: true }, evil: { bg: '#000000' } };
+    const body = documentHtml(full({ design: { strips } })).split('</head>')[1];
+    expect(body).toMatch(/<ul class="tickets" style="--ui-surface:#fff000;--ui-ink:#000000;[^"]*--price:#0000ff;--radius:0px"/);
+    expect(body).toMatch(/class="buy-bar ui is-floating" style="--ui-surface:#101010;--ui-ink:#ffffff;[^"]*--s:1.5"[^>]*><span class="buy-bar-text">&lt;Now&gt;/);
+    expect(cleanDesign({ strips }).strips).toEqual({ ticket: { bg: '#fff000', shape: 'sharp', price: '#0000ff' }, buyBar: { bg: '#101010', float: true, text: '<Now>', size: 1.5 } });
+    for (const bg of ['#808080', '#ff5c8a', '#ffffff', '#000000', null]) {
+      for (const clear of [true, false]) {
+        const v = stripColors(cleanDesign({ strips: { ticket: { ...(bg ? { bg } : {}), clear } } }), 'ticket');
+        for (const color of [v.ink, v.quiet]) expect(worst(color, v.on)).toBeGreaterThanOrEqual(4.5);
+        expect(worst(v.accent, v.on)).toBeGreaterThanOrEqual(1.6);
+      }
+    }
+    expect(documentHtml(full()).split('</head>')[1]).toContain('<ul class="tickets">');
+  });
+
+  it('has a share button at the top of every page, unless it was hidden', () => {
+    for (const design of [{}, null, { hero: 'print', hidden: ['brand', 'menu', 'topBuy'] }]) expect(documentHtml(full({ design }))).toMatch(/<header class="top"[^]*data-share[^]*<\/header>/);
+    expect(documentHtml(full({ design: { hidden: ['share'] } }))).not.toContain('data-share');
+  });
+
+  it('keeps every line as it was typed, and lays out the items of a list', () => {
+    const description = 'A\n\n\nB <b>\n• one\n12. two\n-3 no';
+    const text = html => /<div class="written[^>]*>([^]*?)<\/div>/.exec(html)[1];
+    const event = { ...full().event, description };
+    const html = text(documentHtml(full({ event })));
+    expect(html).toBe('A\n\n\nB &lt;b&gt;\n<span class="item"><span class="item-mark">• </span>one</span>\n<span class="item"><span class="item-mark">12. </span>two</span>\n-3 no');
+    expect(text(documentHtml(full({ event }), { edit: true }))).toBe(html);
+    // Words with a color of their own are found in the whole text, also inside an item.
+    const marks = { description: restyle([], description, description.indexOf('one'), description.indexOf('one') + 3, { color: '#ff0000' }) };
+    expect(text(documentHtml(full({ event, design: { marks } })))).toMatch(/• <\/span><span style="color:#ff0000">one<\/span><\/span>/);
+  });
+
+  it('lays out a paragraph as it was designed, and nothing else gets into the page', () => {
+    const blocks = { 'about.text': { align: 'left', line: 9, wide: 5, bg: '#FFFFFF', evil: 'x' }, 'title': { align: 'left' }, 'rules.text': { align: 'x;}', line: '2', wide: null, bg: 'red' } };
+    expect(cleanDesign({ blocks }).blocks).toEqual({ 'about.text': { align: 'left', line: 2.6, wide: 30, bg: '#ffffff' } });
+    const html = documentHtml(full({ design: { blocks } }));
+    const [, color] = /class="written is-boxed" dir="auto" style="[^"]*color:(#\w{6});text-align:left;--item:1;--line:2.6;background:#ffffff"/.exec(html);
+    expect(contrast(color, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(html).toContain('<div class="prose" style="width:100%;max-width:max(30%,min(100%,340px));margin-inline:auto 0">');
+  });
+
+  describe('lists', () => {
+    // "|" is the cursor, or the two ends of what's selected.
+    const run = (name, marked, ...rest) => {
+      const from = marked.indexOf('|'), to = Math.max(from, marked.lastIndexOf('|') - 1), text = marked.replace(/\|/g, '');
+      const step = EventText[name](text, from, to, ...rest);
+      if (!step) return null;
+      const out = EventText.apply(text, step.edits);
+      return `${out.slice(0, step.from)}|${step.to > step.from ? `${out.slice(step.from, step.to)}|` : ''}${out.slice(step.to)}`;
+    };
+    it('enters a new line, the next item, or leaves the list', () => {
+      expect(run('enter', 'a|b')).toBe('a\n|b');
+      expect(run('enter', run('enter', run('enter', 'a|')))).toBe('a\n\n\n|');
+      expect(run('enter', '• a|b')).toBe('• a\n• |b');
+      expect(run('enter', '• a\n• |\nb')).toBe('• a\n|\nb');
+      expect(run('enter', '1. a|\n2. b\n3. c\nd\n4. e')).toBe('1. a\n2. |\n3. b\n4. c\nd\n4. e');
+      expect(run('enter', '|• a')).toBe('\n|• a');
+      expect(run('enter', '9) a|\n10) b')).toBe('9) a\n10) |\n11) b');
+      expect(run('enter', 'a|bc|d')).toBe('a\n|d');
+    });
+    it('makes lines a list, changes its kind and takes it off', () => {
+      expect(run('list', 'a\nb|', '•')).toBe('a\n• b|');
+      expect(run('list', '|', '1')).toBe('1. |');
+      expect(run('list', '|a\n\nb\nc|\nd', '1')).toBe('1. |a\n\n2. b\n3. c|\nd');
+      expect(run('list', '|1. a\n2. b|', '✓')).toBe('|✓ a\n✓ b|');
+      expect(run('list', '|✓ a\n✓ b|', '✓')).toBe('|a\nb|');
+      expect(run('list', '1. a\nb|', '1')).toBe('1. a\n2. b|');
+      expect(run('back', '• |a')).toBe('|a');
+      expect([run('back', '• a|'), run('back', 'a|')]).toEqual([null, null]);
+    });
+  });
+
   it('writes the date in every format', () => {
     const plain = (e, format) => eventDates(e, format).replace(/[\u2066\u2069]/g, '');
     const one = DATE_FORMATS.map(f => plain({ date: '2026-09-04' }, f)), two = DATE_FORMATS.map(f => plain({ date: '2026-09-04', endDate: '2026-09-05' }, f));
@@ -169,7 +254,7 @@ describe('event page', () => {
     const design = { font: 'modern', styles: { 'about.title': { font: 'book', color: '#ff0000', bold: false, size: 1.5 }, 'about.text': { bold: true } } };
     const html = documentHtml(full({ design }));
     expect(html).toContain(`<h2 style="font-family:&#39;Frank Ruhl Libre&#39;,system-ui,sans-serif;font-weight:400;color:#ff0000;--k:1.5">על האירוע`);
-    expect(html).toContain('<p dir="auto" style="font-weight:700">Text');
+    expect(html).toContain('dir="auto" style="font-weight:700">Text');
     expect(html).toContain('<h2 style="font-family:&#39;Rubik&#39;,system-ui,sans-serif;font-weight:800">ליינאפ');
     expect(fontHref(cleanDesign(design))).toContain('Frank+Ruhl+Libre:wght@400;700');
     expect(html).not.toContain('data-style');
@@ -186,7 +271,7 @@ describe('event page', () => {
     const data = page({ artists: [{ name: 'A', note: 'Label', startTime: '23:00', links: ['https://instagram.com/a'] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, tagline: 'Line', location: 'Haifa', rules: 'Rules' } });
     const all = documentHtml(data);
     for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>מתי', '<dt>איפה', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(all).toContain(text);
-    const hidden = ['brand', 'menu', 'topBuy', 'heroBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
+    const hidden = ['brand', 'menu', 'share', 'topBuy', 'heroBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
     const bare = documentHtml({ ...data, design: { hidden } }).split('</head>')[1];
     for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(bare).not.toContain(text);
     expect(bare).toContain('class="rules-body"');

@@ -19,3 +19,7 @@
 [data-section]:has([data-button].is-picked) { outline: 2px dashed #3d7bff; }
 /* The words that were marked keep showing their own color. */
 ::selection { background: rgba(61, 123, 255, 0.38); color: inherit; }
+[data-strip] { cursor: pointer; }
+[data-strip]:hover:not(:has([data-button]:hover)) { outline: 2px solid #3d7bff; outline-offset: -3px; }
+[data-strip].is-picked { outline: 3px solid #3d7bff; outline-offset: -3px; }
+[data-section]:has([data-strip].is-picked) { outline: 2px dashed #3d7bff; }

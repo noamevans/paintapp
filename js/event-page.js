@@ -30,6 +30,26 @@
     return [...digits].reduce((sum, d, i) => { const n = d * (i % 2 + 1); return sum + (n > 9 ? n - 9 : n); }, 0) % 10 === 0;
   }
 
+  // What an order costs in all. Kept word for word the same as on the tickets (costLine in event-render.js).
+  const cost = (ticket, fee) => (fee ? `מחיר כרטיס ${price(ticket)} + דמי רכישה אונליין ${price(fee)} = ${price(ticket + fee)}` : '');
+
+  // The phone's own share sheet, or the link copied where there isn't one. Never the part after #, which may
+  // be the key to someone's ticket.
+  document.querySelector('[data-share]')?.addEventListener('click', async event => {
+    const button = event.currentTarget, url = location.origin + location.pathname;
+    const say = text => {
+      button.parentElement.querySelector('.share-done')?.remove();
+      button.insertAdjacentHTML('afterend', `<span class="share-done ui" role="status">${text}</span>`);
+      setTimeout(() => button.parentElement.querySelector('.share-done')?.remove(), 2500);
+    };
+    try {
+      if (navigator.share) await navigator.share({ title: page.title, url });
+      else { await navigator.clipboard.writeText(url); say('הקישור הועתק'); }
+    } catch (err) {
+      if (err.name !== 'AbortError') prompt('העתיקו את הקישור:', url);
+    }
+  });
+
   // The menu closes after a choice, on a press anywhere else, and with Escape.
   const menu = document.querySelector('.menu');
   document.addEventListener('click', event => { if (menu?.open && (event.target.closest('.menu a') || !menu.contains(event.target))) menu.open = false; });
@@ -49,7 +69,8 @@
   function openOrder(round) {
     const dialog = openSheet('הזמנת כרטיס', `
       <form class="order-form" novalidate>
-        <p><strong>${esc(round.name)}, ${price(round.priceCents)}</strong></p>
+        <p><strong>${esc(round.name)}, ${round.feeCents ? `סך הכול ${price(round.priceCents + round.feeCents)}` : price(round.priceCents)}</strong></p>
+        ${round.feeCents ? `<p class="small">${cost(round.priceCents, round.feeCents)}</p>` : ''}
         <p class="small">כל הזמנה היא לאדם אחד. ${page.minAge ? `הכניסה מגיל ${esc(page.minAge)} ומעלה.` : ''}</p>
         <label>שם מלא <input name="buyerName" autocomplete="name" required></label>
         <div class="pair">
@@ -149,7 +170,7 @@
     }
     const [title, text] = STATES[data.status] || STATES.pending;
     const dialog = openSheet(title, `<div class="pass">
-      <strong>${esc(data.buyerName)}</strong><p>${esc(page.title)}, ${esc(data.categoryName)}, ${price(data.grossAmountCents)}</p>
+      <strong>${esc(data.buyerName)}</strong><p>${esc(page.title)}, ${esc(data.categoryName)}, ${price(data.grossAmountCents + data.feeCents)}</p>${data.feeCents ? `<p class="small">${cost(data.grossAmountCents, data.feeCents)}</p>` : ''}
       ${data.tickets.map(t => `<div class="qr"><img src="${esc(t.qrDataUrl)}" alt="קוד כניסה"></div>${t.checkedIn ? '<p>הכרטיס כבר נסרק בכניסה.</p>' : ''}`).join('')}
       <p>${text}</p>
       ${['pending', 'confirmed'].includes(data.status) ? '<button type="button" class="buy" data-keep>שמירת הקישור לכרטיס</button>' : ''}</div>`);

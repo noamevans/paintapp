@@ -57,6 +57,8 @@ project is; this file covers the rules that aren't obvious from the code.
 - `bodyHtml(data, { edit: true })` adds the marks the editor needs (`data-section`, `data-style`, `data-text`). Buyers' pages never have them.
 - Buyers' routes (`PUBLIC_RESOURCES` in `api/_lib/event-pages.js`) have no session. A draft answers 404 to everyone outside the business.
 - The buyer's ticket key travels only in the link's `#fragment` and the `X-Ticket-Key` header, never in a path or query.
+- `ticket_orders.gross_amount_cents` is the producer's income. `platform_fee_cents` is the online fee, which the buyer pays on top of it
+  (`onlineFee()` in `api/_lib/billing.js`). What a buyer owes is the two together. Orders entered by the team have no fee.
 - ID numbers are stored only through `hideBuyerId()`, never listed, logged or put in a span; reading one is a logged event.
 
 ## Privacy and secrets

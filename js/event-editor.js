@@ -3,7 +3,7 @@
 // draws the real page (js/event-render.js); nothing reaches buyers until it's saved.
 (function () {
   const $ = id => document.getElementById(id);
-  const P = EventPage;
+  const P = EventPage, T = EventText;
   const jobId = new URLSearchParams(location.search).get('event') || '';
   const panel = $('editorPanel'), frame = $('editorPreview'), bar = $('editorBar'), stage = $('editorStage');
   const narrow = matchMedia('(max-width: 859px)');
@@ -12,6 +12,7 @@
   let tab = 'layout'; // the open tool
   let picked = {}; // what's chosen on the page: { section, style } or { section, button }
   let marked = null; // the words highlighted in it: { key, style, from, to, text }
+  let caret = null; // the last place in a text of a few lines where the cursor was: { path, from, to }
   let looks = []; // backgrounds measured from the flyer
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const hebrew = (data, fallback) => (/[\u0590-\u05FF]/.test(data?.error || '') ? data.error : fallback);
@@ -63,11 +64,14 @@
     if (path.startsWith('show.')) return !page.design.hidden.includes(path.slice(5));
     if (path.startsWith('style.')) { const [target, key] = path.slice(6).split(':'); return styleOf(target)[key]; }
     if (path.startsWith('button.')) { const [id, key] = path.slice(7).split(':'); return page.design.buttons[id]?.[key]; }
+    if (path.startsWith('strip.')) { const [id, key] = path.slice(6).split(':'); return page.design.strips[id]?.[key]; }
+    if (path.startsWith('block.')) { const [id, key] = path.slice(6).split(':'); return page.design.blocks[id]?.[key]; }
     const [holder, key] = where(path);
     return holder?.[key];
   }
   function set(path, value, { redraw = true } = {}) {
     remember(path);
+    if (path.startsWith('strip.') && value === false && !path.endsWith(':bold')) value = undefined;
     let what = 'design';
     if (path.startsWith('show.')) {
       const key = path.slice(5);
@@ -83,6 +87,19 @@
       const button = { ...page.design.buttons[id] };
       if (value === undefined || value === '') delete button[key]; else button[key] = value;
       page.design.buttons[id] = button;
+    } else if (path.startsWith('block.')) {
+      const [id, key] = path.slice(6).split(':');
+      const block = { ...page.design.blocks[id] };
+      if (value === undefined || value === '') delete block[key]; else block[key] = value;
+      page.design.blocks[id] = block;
+    } else if (path.startsWith('strip.')) {
+      const [id, key] = path.slice(6).split(':');
+      const strip = { ...page.design.strips[id] };
+      if (value === undefined || value === '') delete strip[key]; else strip[key] = value;
+      // A color for the background means there is one.
+      if (key === 'bg') delete strip.clear;
+      if (key === 'line') delete strip.plain;
+      page.design.strips[id] = strip;
     } else if (path === 'header.bg' && typeof value === 'boolean') {
       page.design.header.bg = value ? (page.design.background === 'center' ? page.design.palette.bg2 : page.design.palette.bg) : null;
     } else {
@@ -149,8 +166,9 @@
   $('editorRedo').addEventListener('click', redo);
   function shortcuts(e) {
     if (e.key === 'Escape' && !e.target.closest?.('dialog')) { writing?.blur(); pick({}); return; }
-    if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyZ' || writing || e.target.closest?.('input:not([type="range"], [type="checkbox"], [type="color"]), textarea')) return;
+    if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyZ' || (writing && ONE_LINE.test(writing.dataset.text)) || e.target.closest?.('input:not([type="range"], [type="checkbox"], [type="color"])')) return;
     e.preventDefault();
+    writing?.blur(); // lists aren't in the browser's own history, so texts go back through this one
     (e.shiftKey ? redo : undo)();
   }
   document.addEventListener('keydown', shortcuts);
@@ -175,8 +193,8 @@
   function typeTools(target, onBar = false) {
     const style = styleOf(target), base = ownFont(target), c = P.colorsFor(page.design), only = isMarked(target);
     const bold = style.bold ?? P.startsBold(target), depth = style.depth || 0;
-    const on = target === 'brand' ? P.headerOf(page.design, c).on : c.on;
-    const shown = style.color || (target === 'brand' ? P.headerOf(page.design, c).color : P.STYLES[target] === 'names' ? c.accent : c.text);
+    const behind = page.design.blocks[target]?.bg, on = target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
+    const shown = style.color || (target === 'brand' ? P.headerOf(page.design, c).color : P.startColor(page.design, target));
     const weak = style.color && P.worst(style.color, on) < 3;
     return `${only && !onBar ? '<p class="hint is-on">העיצוב כאן חל רק על המילים שסימנתם בדף.</p>' : ''}<div class="type-tools">
       ${fontPicker(`style.${target}:font`, style.font, base ? `${P.FONTS[base].label} (כמו בדף)` : 'גופן רגיל')}
@@ -190,6 +208,22 @@
       ${weak ? '<p class="hint is-bad">קשה לקרוא את הצבע הזה על הרקע</p>' : ''}</div>`;
   }
   const MARK_HINT = '<p class="hint">רוצים צבע אחר רק לחלק מהמילים? סמנו אותן בדף עצמו.</p>';
+
+  // How a text of a few lines is laid out. The text itself is `path`, and its lists are part of it.
+  const LISTS = { '•': 'רשימה עם נקודות', '✓': 'רשימה עם סימני וי', '–': 'רשימה עם קווים', 1: 'רשימה ממוספרת' };
+  const textPath = target => ({ 'about.text': 'event.description', 'extra.text': 'event.extraText', 'rules.text': 'event.rules' })[target] || `section.${target.replace(/\.text$/, '')}.text`;
+  function listTools(target, kinds = Object.keys(LISTS)) {
+    const path = textPath(target), here = caret?.path === path ? T.kindAt(get(path) || '', caret.from) : '';
+    return kinds.map(kind => `<button type="button" class="tool" data-list="${kind}" data-path="${path}" ${pressed(here === kind)} aria-label="${LISTS[kind]}" title="${LISTS[kind]}">${kind === '1' ? '1.' : kind}</button>`).join('');
+  }
+  function blockTools(target) {
+    const b = page.design.blocks[target] || {};
+    return group('הפסקה', `<div class="field"><span>רשימה</span><div class="type-tools is-row" role="group" aria-label="רשימה">${listTools(target)}</div></div>
+      <p class="hint">הרשימה חלה על השורה שהסמן בה, או על השורות שסימנתם. אנטר מוסיף פריט, ואנטר בפריט ריק מסיים את הרשימה.</p>
+      ${segments(`block.${target}:align`, { '': 'כמו בדף', ...P.LEANS }, 'יישור')}${slider(`block.${target}:line`, 'מרווח בין השורות', 1, 2.6, 0.05, '', b.line ?? 1.65)}${slider(`block.${target}:wide`, 'רוחב', 30, 100, 5, '%', b.wide ?? 100)}
+      <div class="colors"><label>${pickColor(`block.${target}:bg`, b.bg || P.colorsFor(page.design).bg, 'צבע מאחורי הפסקה')} צבע מאחורי הפסקה</label></div>
+      ${b.bg ? `<button type="button" class="link-btn" data-unbox="${target}">בלי צבע מאחורי הפסקה</button>` : ''}${Object.keys(b).length ? `<button type="button" class="link-btn" data-unblock="${target}">חזרה לפסקה רגילה</button>` : ''}`);
+  }
 
   // Each button's own words, colors, corners and size. An added section's words are kept with the section.
   const BUTTON_NAMES = { topBuy: 'הכפתור למעלה', heroBuy: 'הכפתור ליד הכותרת', buyBar: 'הכפתור בפס למטה בטלפון', order: 'כפתורי ההזמנה' };
@@ -208,6 +242,21 @@
       <div class="type-tools">${fontPicker(`button.${id}:font`, b.font, 'גופן רגיל')}<button type="button" class="tool is-bold" data-set="button.${id}:bold" data-value="${!bold}" ${pressed(bold)} aria-label="מודגש" title="מודגש">B</button>${stepper('bsize', id, b.size || 1, 0.7, 1.6)}</div>
       ${weak ? '<p class="hint is-bad">קשה לקרוא את הטקסט על הכפתור הזה</p>' : ''}${Object.keys(b).length ? `<button type="button" class="link-btn" data-bplain="${id}">חזרה לעיצוב הרגיל</button>` : ''}`;
   }
+  // The strips: the bar at the bottom of a phone, and the row of each ticket.
+  function stripTools(id, onBar = false) {
+    const s = page.design.strips[id] || {}, v = P.stripColors(page.design, id), base = v.bg === 'transparent' ? v.on[0] : v.bg;
+    const weak = [s.color, s.price].some(c => c && P.worst(c, v.on) < 3), price = s.price || v.ink, line = s.line || (s.plain ? v.quiet : v.line);
+    if (onBar) return `<div class="type-tools">${pickColor(`strip.${id}:bg`, base, 'צבע הרקע')}${pickColor(`strip.${id}:color`, v.ink, 'צבע הטקסט')}${pickColor(`strip.${id}:price`, price, id === 'buyBar' ? 'צבע המשפט' : 'צבע המחיר')}${stepper('ssize', id, s.size || 1, 0.8, 1.5)}</div>`;
+    return `${id === 'buyBar' ? `<label class="field">מה כתוב בפס<input data-set="strip.buyBar:text" value="${esc(s.text || '')}" dir="auto" maxlength="60" placeholder="המחיר, למשל: כרטיסים מ־180 ₪"></label>` : ''}
+      <div class="colors"><label>${pickColor(`strip.${id}:bg`, base, 'צבע הרקע')} רקע</label>${id === 'ticket' ? `<label>${pickColor('strip.ticket:color', v.ink, 'צבע הטקסט')} טקסט</label>` : ''}<label>${pickColor(`strip.${id}:price`, price, id === 'buyBar' ? 'צבע המשפט' : 'צבע המחיר')} ${id === 'buyBar' ? 'טקסט' : 'מחיר'}</label><label>${pickColor(`strip.${id}:line`, line, 'צבע הקו')} קו</label></div>
+      ${id === 'ticket' ? toggle('strip.ticket:clear', 'בלי רקע') : toggle('strip.buyBar:float', 'צף מעל הדף')}${toggle(`strip.${id}:plain`, 'בלי קו')}
+      ${id === 'ticket' || s.float ? segments(`strip.${id}:shape`, { '': 'כמו בדף', ...P.SHAPES }, 'פינות') : ''}
+      <div class="type-tools">${fontPicker(`strip.${id}:font`, s.font, 'גופן רגיל')}<button type="button" class="tool is-bold" data-set="strip.${id}:bold" data-value="${!(s.bold ?? true)}" ${pressed(s.bold ?? true)} aria-label="מודגש" title="מודגש">B</button>${stepper('ssize', id, s.size || 1, 0.8, 1.5)}</div>
+      ${weak ? '<p class="hint is-bad">קשה לקרוא את הצבע הזה על הרקע של הפס</p>' : ''}${Object.keys(s).length ? `<button type="button" class="link-btn" data-splain="${id}">חזרה לעיצוב הרגיל</button>` : ''}`;
+  }
+  const isPhoneView = () => narrow.matches || stage.classList.contains('is-phone');
+  const buyBarGroup = () => group('הפס למטה בטלפון', toggle('show.buyBar', 'להציג') + (!get('show.buyBar') ? '' : `${isPhoneView() ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-phone>תצוגת טלפון, כדי לראות אותו</button>'}${stripTools('buyBar')}`))
+    + (get('show.buyBar') ? buttonGroup('buyBar') : '');
   const buttonGroup = (id, show) => `<section class="group" data-group="${id}"><h3>${BUTTON_NAMES[id] || 'עיצוב הכפתור'}</h3>${show ? toggle(show, 'להציג') : ''}${!show || get(show) ? buttonTools(id) : ''}</section>`;
 
   // Tiny drawings of the sections' templates: x, y, width, height on a 48 by 28 card. A leading ~ is lighter.
@@ -275,7 +324,7 @@
       + group('מה רואים בדף', Object.entries(P.ELEMENTS).map(([key, label]) => toggle(`show.${key}`, label)).join('') + '<p class="hint">חלקים שלמים מסתירים תחת "חלקים". מחיר, גיל מינימלי ותקנון מופיעים תמיד בטופס ההזמנה, גם כשהם מוסתרים בדף.</p>')],
     brand() {
       const { header, stickyTop } = page.design, ink = P.headerOf(page.design).color;
-      return ['למעלה בדף', group('', toggle('design.stickyTop', 'נשאר למעלה בזמן הגלילה') + toggle('show.menu', 'תפריט לחלקי הדף') + toggle('show.brand', 'לוגו או שם') + (page.logoUrl ? '' : segments('design.brandName', P.BRANDS, 'אין לוגו. מה יופיע?')))
+      return ['למעלה בדף', group('', toggle('design.stickyTop', 'נשאר למעלה בזמן הגלילה') + toggle('show.menu', 'תפריט לחלקי הדף') + toggle('show.share', 'כפתור שיתוף') + toggle('show.brand', 'לוגו או שם') + (page.logoUrl ? '' : segments('design.brandName', P.BRANDS, 'אין לוגו. מה יופיע?')))
         + group('עיצוב הפס', toggle('header.bg', 'צבע רקע משלו') + `<div class="colors">${header.bg ? color('header.bg', 'רקע') : ''}${color('header.color', 'תפריט ושם', ink)}</div>${header.color ? '<button type="button" class="link-btn" data-clear="header.color">חזרה לצבע הטקסט של הדף</button>' : ''}`
           + toggle('header.line', 'קו דק מתחת') + slider('header.height', 'גובה', 48, 160, 2, '', header.height ?? (stickyTop ? 68 : 84)) + segments('header.place', P.HEADER_PLACES, 'מיקום הלוגו או השם')
           + (page.logoUrl ? slider('header.logo', 'גודל הלוגו', 24, 130, 2, '', header.logo ?? 52) : ''))
@@ -306,15 +355,15 @@
     if (key === 'lineup') html += group('שמות האמנים', typeTools('lineup.text') + '<p class="hint">כדי לצבוע אמן אחד, סמנו את השם שלו בדף עצמו.</p>') + group('אמנים', `${page.artists.map(artistRow).join('')}<button type="button" class="btn btn-ghost btn-sm" data-artist-add>הוספת אמן</button>`)
       + group('', toggle('show.photos', 'תמונות') + toggle('show.names', 'שמות') + toggle('show.notes', 'שורה מתחת לשם') + toggle('show.times', 'שעות הופעה') + toggle('show.links', 'קישורים'));
     if (isAdded(key)) {
-      html += group('טקסט', area(`section.${key}.text`, 'מה כתוב בחלק הזה', 6, 4000) + typeTools(`${key}.text`) + (s.layout === 'words' ? '<p class="hint">במילים גדולות מפרידים בין הפריטים בפסיק.</p>' : ''))
+      html += group('טקסט', area(`section.${key}.text`, 'מה כתוב בחלק הזה', 6, 4000) + typeTools(`${key}.text`) + (s.layout === 'words' ? '<p class="hint">במילים גדולות מפרידים בין הפריטים בפסיק.</p>' : '')) + (s.layout === 'words' ? '' : blockTools(`${key}.text`))
         + group('תמונה', picture(`section:${key}`, page.images[key]))
         + group('כפתור לקישור', field(`section.${key}.link`, 'כתובת', 'dir="ltr" maxlength="500" placeholder="instagram.com/..." autocapitalize="none" spellcheck="false"') + field(`section.${key}.linkText`, 'מה כתוב על הכפתור', 'dir="auto" maxlength="60"') + (s.link ? buttonTools(key) : ''));
     }
-    if (key === 'about') html += group('טקסט', area('event.description', 'על האירוע', 8, 4000) + typeTools('about.text') + MARK_HINT);
-    if (key === 'extra') html += group('טקסט', area('event.extraText', 'דוכנים, אוכל, חניה או כל דבר אחר', 6, 4000) + typeTools('extra.text') + (s.layout === 'words' ? '<p class="hint">במילים גדולות מפרידים בין הפריטים בפסיק.</p>' : ''));
-    if (key === 'rules') html += group('טקסט', area('event.rules', 'תקנון', 12, 12000) + typeTools('rules.text'));
+    if (key === 'about') html += group('טקסט', area('event.description', 'על האירוע', 8, 4000) + typeTools('about.text') + MARK_HINT) + blockTools('about.text');
+    if (key === 'extra') html += group('טקסט', area('event.extraText', 'דוכנים, אוכל, חניה או כל דבר אחר', 6, 4000) + typeTools('extra.text') + (s.layout === 'words' ? '<p class="hint">במילים גדולות מפרידים בין הפריטים בפסיק.</p>' : '')) + (s.layout === 'words' ? '' : blockTools('extra.text'));
+    if (key === 'rules') html += group('טקסט', area('event.rules', 'תקנון', 12, 12000) + typeTools('rules.text')) + blockTools('rules.text');
     if (key === 'location') html += group('כתובת', `${toggle('show.maps', 'קישורי ניווט')}${typeTools('location.text')}<p class="hint">את הכתובת משנים בעמוד האירוע באפליקציה.</p>`);
-    if (key === 'tickets') html += buttonGroup('order') + buttonGroup('buyBar', 'show.buyBar') + group('', toggle('show.prices', 'מחירים') + '<p class="hint">סבבים ומחירים משנים בעמוד האירוע באפליקציה.</p>');
+    if (key === 'tickets') html += group('השורה של כל כרטיס', stripTools('ticket')) + buttonGroup('order') + buyBarGroup() + group('', toggle('show.prices', 'מחירים') + '<p class="hint">ליד כל מחיר כתוב בקטן כמה משלמים בסך הכול, עם דמי הרכישה אונליין. סבבים ומחירים משנים בעמוד האירוע באפליקציה.</p>');
     html += group('מיקום ורווח', segments(`section.${key}.align`, { '': 'כמו בדף', ...P.ALIGNS }, 'יישור') + slider(`section.${key}.space`, 'רווח מעל החלק', 0, 240, 4, '', s.space ?? page.design.gap));
     html += group('', `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${key}">${s.on ? 'הסתרת החלק מהדף' : 'הצגת החלק בדף'}</button>${isAdded(key) ? `<button type="button" class="link-btn is-bad" data-delete="${key}">מחיקת החלק</button>` : ''}${key === 'rules' && s.on ? '<p class="hint">גם כשהתקנון מוסתר, הקונים קוראים ומאשרים אותו בטופס ההזמנה.</p>' : ''}`);
     return [name(key), html];
@@ -333,7 +382,7 @@
     const at = shown === tab ? panel.scrollTop : 0, fonts = [...panel.querySelectorAll('.fonts')].map(el => el.scrollTop);
     // Focus stays on the same control when the panel is drawn again around it.
     const f = panel.contains(document.activeElement) ? document.activeElement : null;
-    const focus = f && ['data-set', 'data-value', 'data-size', 'data-bsize', 'data-by', 'data-template', 'data-look', 'data-toggle', 'data-key', 'data-move'].filter(a => f.hasAttribute(a) && !(a === 'data-value' && f.matches('.is-bold, .is-deep'))).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
+    const focus = f && ['data-set', 'data-value', 'data-size', 'data-bsize', 'data-ssize', 'data-by', 'data-list', 'data-template', 'data-look', 'data-toggle', 'data-key', 'data-move'].filter(a => f.hasAttribute(a) && !(a === 'data-value' && f.matches('.is-bold, .is-deep'))).map(a => `[${a}="${CSS.escape(f.getAttribute(a))}"]`).join('');
     panel.innerHTML = `<div class="panel-head">${inSection || ['intro', 'brand', 'add'].includes(tab) ? `<button type="button" class="icon-btn icon-btn-xs" data-open="sections" aria-label="חזרה לכל החלקים" title="חזרה לכל החלקים">${ICONS.back}</button>` : ''}<h2 id="panelTitle">${esc(title)}</h2><button type="button" class="icon-btn icon-btn-xs panel-close" data-close aria-label="סגירה">${ICONS.close}</button></div>${html}`;
     const c = P.colorsFor(page.design);
     panel.style.cssText = `--mini-bg:${P.backgroundCss(page.design)};--mini-ink:${c.text}`;
@@ -379,6 +428,7 @@
     const el = e.target.closest('button');
     if (!el) return;
     const d = el.dataset;
+    if (d.list) { makeList(d.path, d.list); return; } // while writing, it goes on from the same place
     writing?.blur();
     if (d.set !== undefined) {
       const value = d.value === 'true' ? true : d.value === 'false' ? false : d.set.endsWith(':depth') ? Number(d.value) || (isMarked(d.set.slice(6, -6)) ? 0 : undefined) : d.value;
@@ -396,6 +446,14 @@
       showPanel();
     } else if (d.plain) { remember(''); if (isMarked(d.plain)) restyle(null); else delete page.design.styles[d.plain]; touch('design'); showPanel(); }
     else if (d.bplain) { remember(''); delete page.design.buttons[d.bplain]; touch('design'); showPanel(); }
+    else if (d.ssize) {
+      const size = Math.round(Math.min(1.5, Math.max(0.8, (page.design.strips[d.ssize]?.size || 1) + Number(d.by))) * 10) / 10;
+      set(`strip.${d.ssize}:size`, size === 1 ? undefined : size);
+      showPanel();
+    } else if (d.splain) { remember(''); delete page.design.strips[d.splain]; touch('design'); showPanel(); }
+    else if (d.unblock) { remember(''); delete page.design.blocks[d.unblock]; touch('design'); showPanel(); }
+    else if (d.unbox) { set(`block.${d.unbox}:bg`, undefined); showPanel(); }
+    else if (d.phone !== undefined) { $('editorView').querySelector('[data-view="phone"]').click(); showPanel(); }
     else if (d.clear) { set(d.clear, null); showPanel(); }
     else if (d.template) {
       remember('');
@@ -429,6 +487,7 @@
       page.design.sections = page.design.sections.filter(s => s.key !== d.delete);
       for (const target of Object.keys(page.design.styles)) if (target.startsWith(`${d.delete}.`)) delete page.design.styles[target];
       delete page.design.buttons[d.delete];
+      delete page.design.blocks[`${d.delete}.text`];
       for (const key of [`heading:${d.delete}`, `part:${d.delete}`]) delete page.design.marks[key];
       delete page.images[d.delete];
       picked = {};
@@ -462,6 +521,16 @@
     el.addEventListener('input', change);
     el.addEventListener('change', settle);
   }
+  // Pressing a list button leaves the cursor in the text.
+  for (const el of [panel, bar]) el.addEventListener('mousedown', e => { if (e.target.closest('[data-list]')) e.preventDefault(); });
+  // The same lists while typing in the panel.
+  const areaOf = e => (e.target.matches?.('textarea[data-set]') ? e.target : null);
+  const noteArea = e => { const el = areaOf(e); if (el) { caret = { path: el.dataset.set, from: el.selectionStart, to: el.selectionEnd }; showLists(); } };
+  for (const type of ['keyup', 'click', 'select', 'input']) panel.addEventListener(type, noteArea);
+  panel.addEventListener('beforeinput', e => {
+    const el = areaOf(e), step = el && !e.isComposing && typing(e.inputType, el.value, el.selectionStart, el.selectionEnd);
+    if (step) { e.preventDefault(); makeEdits(el.dataset.set, el.value, step); }
+  });
   panel.addEventListener('submit', e => e.preventDefault());
   function closePanel() { $('editorMain').classList.remove('has-panel'); showPanel(); }
 
@@ -533,6 +602,81 @@
   }
   new ResizeObserver(fit).observe(stage);
 
+  // ---------- Lines and lists ----------
+  const typing = (type, text, from, to) => (type === 'insertLineBreak' || type === 'insertParagraph' ? T.enter(text, from, to) : type === 'deleteContentBackward' ? T.back(text, from, to) : null);
+  function showLists() {
+    for (const el of document.querySelectorAll('[data-list]')) el.setAttribute('aria-pressed', String(caret?.path === el.dataset.path && T.kindAt(caret.text ?? (get(caret.path) || ''), caret.from) === el.dataset.list));
+  }
+  // Makes the edits in the text as it is on the screen, which may end in lines that nothing was written on yet.
+  function makeEdits(path, text, { edits, from, to }) {
+    const after = T.apply(text, edits), max = path === 'event.rules' ? 12000 : 4000;
+    if (after.length > max && after.length > text.length) return;
+    // One at a time from the end, so that words with a look of their own keep it.
+    marked = null;
+    let now = text;
+    for (const edit of [...edits].reverse()) { now = T.apply(now, [edit]); set(path, now.replace(/\n+$/, ''), { redraw: false }); }
+    caret = { path, from, to, text: after };
+    const area = panel.querySelector(`textarea[data-set="${path}"]`);
+    if (area) { area.value = after; if (document.activeElement === area) area.setSelectionRange(from, to); }
+    if (writing && pathOf(writing.dataset.text) === path) {
+      rewrite(writing, after, from, to);
+      placeBar(writing);
+    } else draw();
+    showLists();
+  }
+  function rewrite(el, text, from, to) {
+    // A line that ends the text needs something after it to be seen.
+    el.innerHTML = P.written(P.cleanDesign(page.design), el.dataset.style, el.dataset.mark || el.dataset.text, text) + (text.endsWith('\n') ? '<br>' : '');
+    selectIn(el, from, to);
+  }
+  // Letters typed right after an item's mark land inside it, and a mark can be typed by hand: the items are then put in order.
+  function tidy(el) {
+    const text = typed(el), marks = T.linesOf(text).map(l => l.mark).filter(Boolean), now = [...el.querySelectorAll('.item-mark')].map(m => m.textContent);
+    const at = marks.join('\n') === now.join('\n') ? null : placeIn(el);
+    if (at) rewrite(el, text, at.from, at.to);
+  }
+  function makeList(path, kind) {
+    const live = writing && pathOf(writing.dataset.text) === path ? writing : null, text = live ? typed(live) : get(path) || '';
+    const at = live ? placeIn(live) || caret : caret?.path === path && caret.from <= text.length ? caret : { from: 0, to: text.length };
+    makeEdits(path, text, T.list(text, at.from, Math.min(at.to, text.length), kind));
+  }
+  // What's written in a place on the page: its text, with a new line wherever the browser broke one.
+  function typed(el) {
+    let text = '';
+    (function read(node) {
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) text += n.data;
+        else if (n.nodeName === 'BR') text += '\n';
+        else { if (/^(DIV|P)$/.test(n.nodeName) && text && !text.endsWith('\n')) text += '\n'; read(n); }
+      }
+    })(el);
+    return text.replace(/\u00a0/g, ' ').replace(/\n$/, '');
+  }
+  // Where the selection is inside a text on the page, counted in letters.
+  function placeIn(el) {
+    const sel = doc().getSelection();
+    if (!sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+    const range = sel.getRangeAt(0), before = doc().createRange();
+    before.selectNodeContents(el);
+    before.setEnd(range.startContainer, range.startOffset);
+    const from = lengthOf(before.cloneContents());
+    return { from, to: from + lengthOf(range.cloneContents()) };
+  }
+  function selectIn(el, from, to) {
+    const d = doc(), walk = d.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = d.createRange();
+    range.selectNodeContents(el);
+    let at = 0, last = null;
+    const ends = [[from, 'setStart'], [to, 'setEnd']];
+    for (let node; (node = walk.nextNode()); at += node.length) {
+      last = node;
+      // Between two pieces the later one is meant: that's where a new line, or the words after a mark, begin.
+      for (const end of ends) if (end[0] >= at && end[0] <= at + node.length) range[end[1]](node, end[0] - at);
+    }
+    if (!last) range.collapse(true);
+    d.getSelection().removeAllRanges();
+    d.getSelection().addRange(range);
+  }
+
   // ---------- Highlighted words ----------
   const lengthOf = node => node.textContent.length + (node.querySelectorAll ? node.querySelectorAll('br').length : 0);
   function readMarked() {
@@ -550,7 +694,7 @@
     if (to <= from || (marked && marked.key === key && marked.from === from && marked.to === to)) return;
     // A piece of a longer text is counted from the start of all of it.
     const field = el.dataset.at !== '0' || el.closest('.words') ? pathOf(key) : '';
-    marked = { key, style: el.dataset.style, from, to, text: field ? get(field) : writing === el ? el.innerText : el.textContent };
+    marked = { key, style: el.dataset.style, from, to, text: field ? get(field) : writing === el ? typed(el) : el.textContent };
     picked = { section: el.closest('[data-section]')?.dataset.section, style: el.dataset.style };
     if (narrow.matches || panel.contains(document.activeElement)) showBar(); else showPanel();
   }
@@ -571,9 +715,10 @@
     if (!set) marked = null;
   }
 
-  const find = ({ section, style, button }) => {
+  const find = ({ section, style, button, strip }) => {
     const d = doc();
     if (!d?.body) return null;
+    if (strip) { const el = d.querySelector(`[data-strip="${strip}"]`); if (el?.offsetParent) return el; }
     if (button) { const el = d.querySelector(`[data-button="${button}"]`); if (el?.offsetParent) return el; }
     if (style && isMarked(style)) { const el = [...d.querySelectorAll('[data-mark]')].filter(x => x.dataset.mark === marked.key && Number(x.dataset.at) <= marked.from).at(-1); if (el) return el; }
     return (style && [...d.querySelectorAll(`[data-style="${style}"]`)].find(el => !el.classList.contains('unseen'))) || (section && d.querySelector(`[data-section="${section}"]`)) || null;
@@ -593,6 +738,7 @@
       const to = next.section === 'flyer' ? 'layout' : next.section;
       if (narrow.matches && !scroll) { tab = to; showPanel(); } else open(to);
       if (next.style) panel.querySelector(`[data-set^="style.${CSS.escape(next.style)}:"]`)?.closest('.group').scrollIntoView({ block: 'nearest' });
+      if (next.strip) panel.querySelector(`[data-set^="strip.${next.strip}:"]`)?.closest('.group').scrollIntoView({ block: 'start' });
       if (next.button) panel.querySelector(`[data-set^="button.${next.button}:"]`)?.closest('.group').scrollIntoView({ block: 'start' });
     }
     if (scroll) reveal(next.section);
@@ -603,14 +749,16 @@
     const el = page && find(picked);
     bar.hidden = !el || (narrow.matches && $('editorMain').classList.contains('has-panel'));
     if (bar.hidden) return;
-    const { section, style, button } = picked, s = sectionOf(section);
+    const { section, style, button, strip } = picked, s = sectionOf(section);
     let html;
-    if (button) {
+    if (strip) {
+      html = `<strong>${strip === 'buyBar' ? 'הפס למטה' : 'שורת הכרטיס'}</strong>${stripTools(strip, true)}${strip === 'buyBar' ? `<button type="button" class="tool" data-set="show.buyBar" data-value="false" aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
+    } else if (button) {
       const show = { topBuy: 'show.topBuy', heroBuy: 'show.heroBuy', buyBar: 'show.buyBar' }[button];
       html = `<strong>כפתור</strong>${buttonTools(button, true)}${show ? `<button type="button" class="tool" data-set="${show}" data-value="false" aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
     } else if (style) {
       const hide = style === 'title' || style === 'tagline' || style === 'when' || style === 'place' || style === 'brand' ? `data-set="show.${style}" data-value="false"` : style.endsWith('.title') ? `data-set="section.${section}.title" data-value="false"` : '';
-      html = `<strong${isMarked(style) ? ' class="is-on"' : ''}>${isMarked(style) ? 'המילים שסימנתם' : STYLE_NAMES[style] || (style.endsWith('.title') ? 'כותרת' : 'טקסט')}</strong>${typeTools(style, true)}${isMarked(style) ? `<button type="button" class="tool" data-plain="${style}">איפוס</button>` : hide ? `<button type="button" class="tool" ${hide} aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
+      html = `<strong${isMarked(style) ? ' class="is-on"' : ''}>${isMarked(style) ? 'המילים שסימנתם' : STYLE_NAMES[style] || (style.endsWith('.title') ? 'כותרת' : 'טקסט')}</strong>${typeTools(style, true)}${P.BLOCKS.includes(style) && s?.layout !== 'words' ? listTools(style, ['•', '1']) : ''}${isMarked(style) ? `<button type="button" class="tool" data-plain="${style}">איפוס</button>` : hide ? `<button type="button" class="tool" ${hide} aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
     } else if (section === 'flyer') {
       const f = page.design.flyer;
       html = `<strong>פלייר</strong><button type="button" class="tool" data-image="flyer">החלפה</button>${f.place === 'side' ? `<button type="button" class="tool" data-set="flyer.side" data-value="${f.side === 'start' ? 'end' : 'start'}">לצד ${f.side === 'start' ? 'שמאל' : 'ימין'}</button><button type="button" class="tool" data-set="flyer.sticky" data-value="${!f.sticky}" ${pressed(f.sticky)}>נשאר במקום</button>` : ''}<button type="button" class="tool" data-set="show.flyer" data-value="false" aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>`;
@@ -631,7 +779,7 @@
     const w = bar.offsetWidth, h = bar.offsetHeight, y = top + r.top * scale, end = top + r.bottom * scale;
     const limit = stage.clientHeight - h - 8;
     bar.style.visibility = end < 0 || y > stage.clientHeight ? 'hidden' : '';
-    if (narrow.matches) { bar.style.left = `${(stage.clientWidth - w) / 2}px`; bar.style.top = `${limit}px`; return; }
+    if (narrow.matches) { bar.style.left = `${(stage.clientWidth - w) / 2}px`; bar.style.top = `${Math.max(8, limit - (doc().querySelector('.buy-bar')?.offsetHeight || 0))}px`; return; } // above the page's own bar, which can be tapped too
     bar.style.left = `${Math.max(8, Math.min(stage.clientWidth - w - 8, left + (r.left + r.width / 2) * scale - w / 2))}px`;
     bar.style.top = `${Math.max(8, Math.min(limit, y - h - 14 >= 8 ? y - h - 14 : end + 14))}px`;
   }
@@ -640,14 +788,17 @@
   // Which value a text on the page belongs to: a section's title, an added section's text, or the event's own.
   const ONE_LINE = /^(title|tagline|extraTitle|heading:)/;
   const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : text.startsWith('part:') ? `section.${text.slice(5)}.text` : `event.${text}`);
-  let marking = 0;
+  let marking = 0, pressing = false;
+  panel.addEventListener('pointerdown', () => { pressing = true; });
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { setTimeout(() => { pressing = false; }); });
   function finish(el) {
     if (writing !== el) return;
     writing = null;
     el.removeAttribute('contenteditable');
     draw();
     if (shown !== 'intro' && !isSection(shown)) return;
-    if (!panel.contains(document.activeElement)) showPanel();
+    // Not under a finger or a cursor that is just now pressing something in the panel: that would lose the press.
+    setTimeout(() => { if (!pressing && !writing && !panel.contains(document.activeElement)) showPanel(); });
   }
   frame.addEventListener('load', () => {
     const d = doc();
@@ -663,30 +814,41 @@
       writing = el;
     });
     // Marking words with a mouse, the keyboard or a finger: the tools then apply to them alone.
-    d.addEventListener('selectionchange', () => { clearTimeout(marking); marking = setTimeout(readMarked, 120); });
+    d.addEventListener('selectionchange', () => { clearTimeout(marking); marking = setTimeout(readMarked, 120); if (writing && !ONE_LINE.test(writing.dataset.text)) { const at = placeIn(writing); if (at) { caret = { path: pathOf(writing.dataset.text), ...at, text: typed(writing) }; showLists(); } } });
     d.addEventListener('click', e => {
       e.preventDefault(); // links and buttons do nothing here
       const button = e.target.closest('[data-button]')?.dataset.button;
       if (button) { pick({ section: button === 'topBuy' ? 'brand' : button === 'heroBuy' ? 'intro' : button === 'order' || button === 'buyBar' ? 'tickets' : button, button }); return; }
+      const strip = e.target.closest('[data-strip]')?.dataset.strip;
+      if (strip) { pick({ section: 'tickets', strip }); return; }
       const style = e.target.closest('[data-style]'), section = e.target.closest('[data-section]');
       pick(section ? { section: section.dataset.section, style: style?.dataset.style } : {});
       const artist = e.target.closest('[data-artist]');
       if (artist && !narrow.matches) panel.querySelector(`[data-row="${artist.dataset.artist}"]`)?.scrollIntoView({ block: 'nearest' });
     });
     d.addEventListener('focusout', e => { if (e.target === writing) finish(e.target); });
+    d.addEventListener('beforeinput', e => {
+      if (!writing || e.isComposing || ONE_LINE.test(writing.dataset.text)) return;
+      const text = typed(writing), at = placeIn(writing), step = at && typing(e.inputType, text, at.from, at.to);
+      if (!step) return;
+      e.preventDefault();
+      makeEdits(pathOf(writing.dataset.text), text, step);
+    });
     d.addEventListener('input', e => {
       const text = e.target.dataset?.text;
       if (!text) return;
-      const path = pathOf(text), value = e.target.innerText.replace(/\u00a0/g, ' ').replace(ONE_LINE.test(text) ? /\s*\n\s*/g : /\n+$/, ONE_LINE.test(text) ? ' ' : '');
+      const path = pathOf(text), value = typed(e.target).replace(ONE_LINE.test(text) ? /\s*\n\s*/g : /\n+$/, ONE_LINE.test(text) ? ' ' : '');
       if (text === 'title' && !value.trim()) return;
       marked = null;
       set(path, value, { redraw: false });
+      if (!e.isComposing && !ONE_LINE.test(text)) tidy(e.target);
       const same = panel.querySelector(`[data-set="${path}"]`);
       if (same) same.value = value;
       if (text === 'title') $('editorTitle').textContent = value;
       const el = find(picked);
       if (el) placeBar(el);
     });
+    d.addEventListener('compositionend', e => { if (e.target === writing && !ONE_LINE.test(writing.dataset.text)) tidy(writing); });
     d.addEventListener('keydown', e => {
       if (writing && e.key === 'Enter' && ONE_LINE.test(writing.dataset.text)) { e.preventDefault(); writing.blur(); return; }
       shortcuts(e);
