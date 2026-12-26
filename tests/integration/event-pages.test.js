@@ -219,6 +219,9 @@ describe('event pages with Postgres', () => {
     expect(made.body.page.slug).toMatch(/^event-\d{4}$/);
     const read = await call('flyer-reader', { method: 'POST', user: mine.user, body: { flyerDataUrl: PNG } });
     expect(read.body).toEqual({ reading: null, reason: 'off' });
+    // Keywords are enough without a flyer, and one of the two is needed.
+    expect((await call('flyer-reader', { method: 'POST', user: mine.user, body: { keywords: ['techno'] } })).statusCode).toBe(200);
+    expect((await call('flyer-reader', { method: 'POST', user: mine.user, body: { keywords: [' ', 5] } })).statusCode).toBe(400);
     expect((await call('flyer-reader', { method: 'POST', user: worker, body: { flyerDataUrl: PNG } })).statusCode).toBe(403);
     expect((await call('flyer-reader', { method: 'POST', body: { flyerDataUrl: PNG } })).statusCode).toBe(401);
   });

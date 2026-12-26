@@ -1,0 +1,69 @@
+// Movement on an event's public page, the same on every one: names rise into place, sections come in as they're reached, and texts
+// light up with the scroll. Also measures the lines that must fill the page's width. Runs before the page is drawn, so that what is
+// about to come in isn't seen first. Without it, or for people who asked for less movement, everything is simply there.
+(function () {
+  const root = document.documentElement;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const moves = !calm && !('edit' in root.dataset);
+  if (moves) root.classList.add('moves');
+
+  // The size a line needs to fill its column follows from how wide it is at the size it has now (.fit in css/event.css).
+  function fit() {
+    for (const el of document.querySelectorAll('.fit')) {
+      const inner = el.querySelector('.rise') || el, size = parseFloat(getComputedStyle(el).fontSize);
+      const range = document.createRange();
+      range.selectNodeContents(inner);
+      const wide = range.getBoundingClientRect().width;
+      if (wide > 0 && size > 0) el.style.setProperty('--w', (wide / size).toFixed(3));
+    }
+  }
+
+  // Words of a text that light up one after the other while it crosses the screen.
+  const lit = [];
+  function split(el) {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [], words = [];
+    while (walk.nextNode()) nodes.push(walk.currentNode);
+    for (const node of nodes) {
+      const out = document.createDocumentFragment();
+      for (const piece of node.data.split(/(\s+)/)) {
+        if (!piece.trim()) { out.append(piece); continue; }
+        const word = document.createElement('span');
+        word.className = 'word';
+        word.textContent = piece;
+        words.push(word);
+        out.append(word);
+      }
+      node.replaceWith(out);
+    }
+    lit.push({ el, words });
+  }
+  let waiting = false;
+  function scrolled() {
+    waiting = false;
+    const high = innerHeight;
+    root.style.setProperty('--gone', Math.min(1, scrollY / high).toFixed(3));
+    for (const { el, words } of lit) {
+      const box = el.getBoundingClientRect(), share = (high * 0.85 - box.top) / (box.height + high * 0.3), until = share * words.length;
+      words.forEach((word, i) => word.classList.toggle('is-lit', i < until));
+    }
+  }
+
+  function start() {
+    fit();
+    document.fonts?.ready.then(fit);
+    document.fonts?.addEventListener?.('loadingdone', fit);
+    if (!moves) return;
+    document.querySelectorAll('.l-light .written').forEach(split);
+    const watch = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) if (isIntersecting) { target.classList.add('is-in'); watch.unobserve(target); }
+    }, { rootMargin: '0px 0px -12% 0px' });
+    // Each thing comes in on its own, a moment after the one before it in the same row.
+    for (const list of document.querySelectorAll('.part ul:not(.words, .run ul)')) [...list.children].forEach((item, i) => item.style.setProperty('--turn', i % 4));
+    document.querySelectorAll('.part, .strips, .part li').forEach(el => watch.observe(el));
+    addEventListener('scroll', () => { if (!waiting) { waiting = true; requestAnimationFrame(scrolled); } }, { passive: true });
+    scrolled();
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('is-ready')));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  window.EventMotion = { fit };
+})();

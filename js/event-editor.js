@@ -46,6 +46,7 @@
     if (kind === 'palette') return [page.design.palette, rest[0], 'design'];
     if (kind === 'section') return [sectionOf(rest[0]), rest[1], 'design'];
     if (kind === 'event') return [page.event, rest[0], rest[0] === 'title' || rest[0] === 'description' ? rest[0] : 'details'];
+    if (kind === 'item') return [sectionOf(rest[0])?.items[rest[1]], rest[2], 'design'];
     if (kind === 'artist') return [page.artists[rest[0]], rest[1], 'artists'];
     return [page, rest[0], rest[0]];
   }
@@ -91,6 +92,7 @@
     if (NAMES[path]) { setName(path, value, redraw); return; }
     if (path.startsWith('strip.') && value === false && !path.endsWith(':bold')) value = undefined;
     let what = 'design';
+    if (path.startsWith('item.')) sectionOf(path.split('.')[1]).sample = false; // once it's changed it isn't an example any more
     if (path.startsWith('show.')) {
       const key = path.slice(5);
       page.design.hidden = value ? page.design.hidden.filter(k => k !== key) : [...new Set([...page.design.hidden, key])];
@@ -213,15 +215,17 @@
     const bold = style.bold ?? P.startsBold(target), depth = style.depth || 0;
     const behind = page.design.blocks[target]?.bg, on = target === 'ticket.text' ? P.stripColors(page.design, 'ticket', c).on : target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
     const shown = style.color || (target === 'brand' ? P.headerOf(page.design, c).color : P.startColor(page.design, target));
-    const weak = style.color && P.worst(style.color, on) < 3;
+    const weak = style.color && !style.stroke && P.worst(style.color, on) < 3; // a line around the letters separates them from any background
     return `${only && !onBar ? '<p class="hint is-on">העיצוב כאן חל רק על המילים שסימנתם בדף.</p>' : ''}<div class="type-tools">
       ${fontPicker(`style.${target}:font`, style.font, base ? `${P.FONTS[base].label} (כמו בדף)` : 'גופן רגיל')}
       <button type="button" class="tool is-bold" data-set="style.${target}:bold" data-value="${!bold}" ${pressed(bold)} aria-label="מודגש" title="מודגש">B</button>
       ${pickColor(`style.${target}:color`, shown, 'צבע')}
       ${stepper('size', target, style.size || 1, 0.5, 2)}
       <button type="button" class="tool is-deep" data-set="style.${target}:depth" data-value="${depth ? 0 : 5}" ${pressed(depth)} aria-label="אותיות תלת־ממדיות" title="אותיות תלת־ממדיות">3D</button>
+      <button type="button" class="tool" data-set="style.${target}:stroke" data-value="${style.stroke ? 0 : 4}" ${pressed(style.stroke)} aria-label="קו מסביב לאותיות" title="קו מסביב לאותיות">קו</button>
+      ${style.stroke ? pickColor(`style.${target}:strokeColor`, style.strokeColor || (P.contrast('#ffffff', shown) > P.contrast('#000000', shown) ? '#ffffff' : '#000000'), 'צבע הקו מסביב') : ''}
       ${depth ? pickColor(`style.${target}:shade`, style.shade || darker(shown), 'צבע הצד של האותיות') : ''}
-      ${depth && !onBar ? slider(`style.${target}:depth`, 'עומק', 1, 10, 1, '', depth) : ''}
+      ${style.stroke && !onBar ? slider(`style.${target}:stroke`, 'עובי הקו', 1, 10, 1, '', style.stroke) : ''}${depth && !onBar ? slider(`style.${target}:depth`, 'עומק', 1, 10, 1, '', depth) : ''}
       ${only || Object.keys(page.design.styles[target] || {}).length ? `<button type="button" class="link-btn" data-plain="${target}">${only ? 'ביטול העיצוב של המילים האלה' : 'חזרה לעיצוב של הדף'}</button>` : ''}
       ${weak ? '<p class="hint is-bad">קשה לקרוא את הצבע הזה על הרקע</p>' : ''}</div>`;
   }
@@ -279,17 +283,52 @@
 
   // Tiny drawings of the sections' templates: x, y, width, height on a 48 by 28 card. A leading ~ is lighter.
   const SKETCHES = {
-    added: { text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', image: '30 2 14 3,~4 8 40 12,12 23 32 2', beside: '~4 4 18 20,30 6 14 4,26 13 18 2,26 17 18 2', split: '30 5 14 5,4 5 22 2,4 9 22 2,10 13 16 2', words: '32 5 12 6,18 5 11 6,4 5 11 6,26 15 18 6,10 15 13 6', link: '28 4 16 4,12 11 32 2,20 15 24 2,28 20 16 6' },
-    lineup: { photos: '~34 3 10 10,~19 3 10 10,~4 3 10 10,34 15 10 2,19 15 10 2,4 15 10 2,~34 20 10 6,~19 20 10 6,~4 20 10 6', poster: '28 4 16 5,8 4 17 5,32 12 12 5,14 12 15 5,24 20 20 5', tiers: '8 3 36 9,26 15 18 5,8 15 15 5,34 23 10 2,22 23 9 2,10 23 9 2', list: '26 4 18 3,4 9 40 1,30 12 14 3,4 17 40 1,24 20 20 3,4 25 40 1' },
-    about: { text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', split: '30 5 14 5,4 5 22 2,4 9 22 2,10 13 16 2,4 19 22 2' },
+    added: { big: '6 4 38 4,4 11 40 4,14 18 30 4', panel: '~3 3 42 22,20 8 20 3,10 13 30 3,24 18 16 3', text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', image: '30 2 14 3,~4 8 40 12,12 23 32 2', beside: '~4 4 18 20,30 6 14 4,26 13 18 2,26 17 18 2', split: '30 5 14 5,4 5 22 2,4 9 22 2,10 13 16 2', words: '32 5 12 6,18 5 11 6,4 5 11 6,26 15 18 6,10 15 13 6', link: '28 4 16 4,12 11 32 2,20 15 24 2,28 20 16 6' },
+    stands: { tiles: '25 4 19 9,~4 4 19 9,~32 15 12 9,18 15 12 9,~4 15 12 9', stickers: '30 4 14 9,~15 6 13 9,3 3 10 9,~24 16 15 8,8 16 13 9', rows: '26 5 18 4,4 11 40 1,30 14 14 4,4 20 40 1,24 23 20 3', strips: '~0 5 48 8,4 7 12 4,20 7 10 4,34 7 12 4,~0 15 48 8,2 17 9 4,15 17 14 4,33 17 11 4' },
+    rooms: { stack: '~8 3 32 20,~6 7 36 18,4 12 40 15', panels: '~31 4 14 20,~18 4 11 20,~4 4 12 20,33 17 10 3,20 17 7 3,6 17 8 3', giant: '6 4 38 7,14 13 30 6,10 21 34 5', columns: '32 5 12 2,18 5 12 2,4 5 12 2,34 10 10 3,20 10 10 3,6 10 10 3,34 16 10 6,20 16 10 6,6 16 10 6' },
+    lineup: { cards: '~32 3 12 22,~18 3 12 22,~4 3 12 22,34 20 8 3,20 20 8 3,6 20 8 3', giant: '4 3 40 7,16 12 28 6,8 20 36 6', strips: '~0 3 48 7,3 5 14 3,20 5 10 3,33 5 13 3,~0 11 48 7,1 13 9 3,13 13 15 3,31 13 12 3,~0 19 48 7,5 21 12 3,20 21 16 3,39 21 8 3', table: '26 4 18 4,4 5 8 2,4 10 40 1,30 12 14 4,4 13 8 2,4 18 40 1,22 20 22 4,4 21 8 2', photos: '~34 3 10 10,~19 3 10 10,~4 3 10 10,34 15 10 2,19 15 10 2,4 15 10 2,~34 20 10 6,~19 20 10 6,~4 20 10 6', poster: '28 4 16 5,8 4 17 5,32 12 12 5,14 12 15 5,24 20 20 5', tiers: '8 3 36 9,26 15 18 5,8 15 15 5,34 23 10 2,22 23 9 2,10 23 9 2', list: '26 4 18 3,4 9 40 1,30 12 14 3,4 17 40 1,24 20 20 3,4 25 40 1' },
+    about: { big: '6 4 38 4,4 11 40 4,14 18 30 4', light: '6 4 38 4,4 11 40 4,~14 18 30 4', panel: '~3 3 42 22,20 8 20 3,10 13 30 3,24 18 16 3', columns: '30 3 14 4,26 11 18 2,26 15 18 2,30 19 14 2,4 11 18 2,4 15 18 2,8 19 14 2', text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', split: '30 5 14 5,4 5 22 2,4 9 22 2,10 13 16 2,4 19 22 2' },
     tickets: { list: '~4 4 40 9,~4 15 40 9,8 7 8 3,8 18 8 3', cards: '~25 4 19 20,~4 4 19 20,28 18 13 3,7 18 13 3' },
-    extra: { text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', split: '30 7 14 5,4 7 22 2,4 11 22 2,10 15 16 2', words: '32 5 12 6,18 5 11 6,4 5 11 6,26 15 18 6,10 15 13 6' },
-    location: { text: '28 6 16 4,20 14 24 3,30 20 14 2', split: '30 9 14 5,10 9 16 3,14 15 12 2' },
-    rules: { small: '34 5 10 2,22 11 22 1,22 14 22 1,22 17 22 1,22 20 14 1', fold: '34 9 10 2,28 15 16 2' }
+    extra: { big: '6 4 38 4,4 11 40 4,14 18 30 4', panel: '~3 3 42 22,20 8 20 3,10 13 30 3,24 18 16 3', text: '28 4 16 4,12 12 32 2,12 16 32 2,20 20 24 2', split: '30 7 14 5,4 7 22 2,4 11 22 2,10 15 16 2', words: '32 5 12 6,18 5 11 6,4 5 11 6,26 15 18 6,10 15 13 6' },
+    location: { big: '6 4 38 9,30 18 14 6,14 18 14 6', panel: '~3 3 42 22,14 7 26 5,28 16 12 5,14 16 12 5', text: '28 6 16 4,20 14 24 3,30 20 14 2', split: '30 9 14 5,10 9 16 3,14 15 12 2' },
+    rules: { rows: '20 5 24 2,4 9 40 1,24 12 20 2,4 16 40 1,18 19 26 2,4 23 40 1', grid: '~25 3 19 10,~4 3 19 10,~25 15 19 10,~4 15 19 10,29 7 12 2,8 7 12 2,29 19 12 2,8 19 12 2', small: '34 5 10 2,22 11 22 1,22 14 22 1,22 17 22 1,22 20 14 1', fold: '34 9 10 2,28 15 16 2' }
   };
   const sketch = (key, value) => `<svg viewBox="0 0 48 28" aria-hidden="true">${SKETCHES[key][value].split(',').map(r => { const [x, y, w, h] = r.replace('~', '').split(' '); return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(1.5, h / 2)}"${r[0] === '~' ? ' opacity=".35"' : ''}/>`; }).join('')}</svg>`;
 
   // ---------- The panels ----------
+  const flyerColors = () => (page.flyerUrl ? looks[0]?.colors || page.design.colors : null);
+  // A small drawing of each opening, in the page's own colors and lettering and with the event's own name.
+  function art(hero, look = {}) {
+    const d = P.cleanDesign({ ...page.design, styles: {}, flyer: {}, ...(look.ground && flyerColors() ? { colors: flyerColors(), palette: P.arrange(flyerColors(), look.ground), background: 'solid' } : look.palette ? { palette: look.palette, background: 'solid' } : {}), font: look.font || page.design.font, namesFont: look.namesFont || page.design.namesFont });
+    const c = P.colorsFor(d), f = P.FONTS[d.font], [red, two = red] = c.tones, ink = fill => P.inkOf(d.colors, fill);
+    const lines = P.nameLines(P.flat(page.event.title) || 'שם').slice(0, 3).map(l => l.text);
+    const face = `font-family="${[f.latin, f.title].filter(Boolean).join(',')}" font-weight="${f.weights.at(-1)}" text-anchor="middle"`;
+    // The name in a box: x and width, the middle of its height, and the most it may take of it.
+    const words = (x, w, y, h, fill, more = '') => { const size = Math.min(h / lines.length / 0.95, ...lines.map(l => w / P.widthOf(f, l))); return lines.map((l, i) => `<text x="${x + w / 2}" y="${(y + (i - (lines.length - 1) / 2) * size * 0.98 + size * 0.35).toFixed(1)}" font-size="${size.toFixed(1)}" fill="${fill}" ${face} ${more}>${esc(l)}</text>`).join(''); };
+    const bar = (x, y, w, h, fill, o = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" opacity="${o}"/>`;
+    const facts = (x, y) => bar(x, y, 34, 3, c.text) + bar(x + 10, y + 6, 24, 3, c.text);
+    const button = (x, y) => `<rect x="${x}" y="${y}" width="28" height="10" rx="${{ sharp: 0, soft: 3, round: 5 }[look.shape || page.design.shape]}" fill="${c.go}"/>`;
+    const id = `m${hero}${look.motif || ''}`, tint = `stroke="${c.text}" stroke-opacity=".16" fill="none"`;
+    const motif = { grid: `<pattern id="${id}" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 0H16M0 0V16" ${tint}/></pattern>`, dots: `<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1.4" fill="${c.text}" opacity=".16"/></pattern>`, stripes: `<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="${c.text}" opacity=".08"/></pattern>`, checker: `<pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0h10v10H0zM10 10h10v10H10z" fill="${c.text}" opacity=".07"/></pattern>` }[look.motif];
+    const back = motif ? `<defs>${motif}</defs><rect width="160" height="100" fill="url(#${id})"/>` : look.motif === 'rays' ? `<g fill="${c.text}" opacity=".09">${Array.from({ length: 12 }, (_, i) => `<path d="M80 50L200 34V66z" transform="rotate(${i * 30} 80 50)"/>`).join('')}</g>` : look.motif === 'rings' ? [20, 34, 48, 62, 76, 90].map(r => `<circle cx="80" cy="50" r="${r}" ${tint}/>`).join('') : '';
+    // The part under the name is the page's own color, as on the page itself.
+    const scene = look.scene && look.scene !== 'none' && hero !== 'simple' ? EventScene.picture(look.scene, P.sceneColors(d, c, look.scene)) : '', halo = scene ? `stroke="${c.bg}" stroke-width="5" paint-order="stroke" stroke-linejoin="round"` : '';
+    const low = () => (scene ? bar(0, 72, 160, 28, c.bg) : '') + facts(118, 80) + button(8, 80);
+    const front = {
+      trail: () => { const under = [[9, c.tones[2] || red], [6, two], [3, red]].map(([y, color]) => words(10, 140, 34 + y, 44, color)).join(''); return under + words(10, 140, 34, 44, c.text, halo) + low(); },
+      portal: () => `<ellipse cx="80" cy="36" rx="66" ry="32" fill="${c.bg}"/>${words(28, 104, 36, 40, c.text)}${low()}`,
+      flood: () => words(8, 144, 42, 54, c.text, halo) + low(),
+      simple: () => words(35, 90, 32, 26, c.text) + bar(58, 52, 44, 3, c.text) + bar(64, 60, 32, 3, c.accent) + button(66, 72),
+      giant: () => words(8, 144, 43, 62, c.text) + bar(50, 80, 102, 1.5, c.text) + facts(118, 85) + button(8, 84),
+      burst: () => `<circle cx="80" cy="42" r="30" fill="${red}"/><circle cx="80" cy="42" r="35" fill="none" stroke="${red}"/>${words(16, 128, 42, 46, c.text, `stroke="${c.bg}" stroke-width="4" paint-order="stroke" stroke-linejoin="round"`)}${bar(60, 79, 40, 3, c.text)}${button(66, 86)}`,
+      tape: () => `<g transform="rotate(-3 80 16)">${bar(-10, 11, 180, 11, red)}${[4, 44, 84, 124].map(x => bar(x, 15, 26, 3, ink(red))).join('')}</g>${words(16, 128, 47, 36, c.text)}${facts(118, 68)}${button(8, 68)}<g transform="rotate(2 80 90)">${bar(-10, 86, 180, 11, two)}${[14, 54, 94, 134].map(x => bar(x, 90, 26, 3, ink(two))).join('')}</g>`,
+      echo: () => { const one = P.flat(page.event.title) || 'שם', size = 15, w = P.widthOf(f, one) * size + 6; return [9, 24, 71, 86].map((y, row) => Array.from({ length: Math.ceil(200 / w) + 1 }, (_, i) => `<text x="${i * w - row * 9}" y="${y + 5}" font-size="${size}" ${face} fill="none" stroke="${c.text}" stroke-opacity=".6" stroke-width=".5">${esc(one)}</text>`).join('')).join('') + words(20, 120, 48, 28, scene ? c.text : c.accent, halo); },
+      poster: () => `<rect x="7" y="7" width="146" height="86" fill="none" stroke="${c.text}" stroke-width="1.6"/>${bar(114, 13, 34, 3, c.text)}${bar(12, 13, 24, 3, c.text)}${bar(12, 21, 136, 1.4, c.text)}${words(14, 132, 50, 46, c.text)}${bar(108, 83, 40, 3, c.text)}${button(12, 79)}`,
+      date: () => { const n = P.FONTS[d.namesFont], [, m, day] = (page.event.date || '2027-01-01').split('-'); return `<rect x="7" y="7" width="58" height="86" rx="5" fill="${red}"/>${[day, m].map((t, i) => `<text x="36" y="${44 + i * 40}" font-size="${Math.min(38, 48 / P.widthOf(n, t))}" fill="${ink(red)}" font-family="${[n.latin, n.title].filter(Boolean).join(',')}" font-weight="${n.weights.at(-1)}" text-anchor="middle">${t}</text>`).join('')}${words(74, 78, 36, 40, c.text)}${facts(118, 66)}${button(124, 80)}`; },
+      split: () => bar(70, 0, 90, 100, red) + words(76, 78, 50, 60, ink(red)) + bar(16, 38, 40, 5, c.text) + bar(20, 50, 32, 3, c.text) + bar(24, 57, 24, 3, c.text) + button(22, 68)
+    }[hero];
+    return `<svg class="art" viewBox="0 0 160 100" aria-hidden="true" direction="ltr"><rect width="160" height="100" fill="${c.bg}"/>${scene ? `<image href="${scene}" width="160" height="100" preserveAspectRatio="none"/>` : back}${front()}</svg>`;
+  }
   let addAfter = ''; // where the next added section goes
   const isAdded = key => P.ADDED.includes(key), isSection = key => !!sectionOf(key);
   const isTemplate = t => Object.entries(t.flyer).every(([key, value]) => (key === 'side' && t.flyer.place !== 'side') || page.design.flyer[key] === value) && page.design.width === t.width;
@@ -301,13 +340,24 @@
   }
   const PANELS = {
     layout() {
-      const { flyer } = page.design;
-      return ['תבנית', (page.flyerUrl ? group('איך מציגים את הפלייר', `${toggle('show.flyer', 'להציג את הפלייר')}<div class="cards">${Object.entries(P.TEMPLATES).map(([key, t]) => `<button type="button" data-template="${key}" ${pressed(isTemplate(t))}>${miniPage(t)}${t.label}</button>`).join('')}</div>`)
+      const { flyer } = page.design, showing = page.flyerUrl && get('show.flyer');
+      const kits = group('סגנון האתר', `<div class="cards is-art">${Object.entries(P.KITS).map(([key, kit]) => `<button type="button" data-kit="${key}" ${pressed(page.design.kit === key)}>${art(kit.hero, page.flyerUrl ? { motif: kit.motif, scene: kit.scene, shape: kit.shape, ground: kit.ground, palette: kit.palette } : kit)}${kit.label}</button>`).join('')}</div>
+        <p class="hint">סגנון מחליף את הפתיחה, הכותרות והעיצוב של כל החלקים. ${page.flyerUrl ? 'כולם משתמשים רק בצבעים של הפלייר, כל אחד בסידור אחר. הגופנים והטקסטים נשארים.' : 'הטקסטים נשארים.'}</p>`);
+      const use = page.flyerUrl ? group('מה רואים בפתיחה', `<div class="field"><div class="segmented" role="group" aria-label="מה רואים בפתיחה"><button type="button" data-set="show.flyer" data-value="false" ${pressed(!showing)}>אתר בסגנון הפלייר</button><button type="button" data-set="show.flyer" data-value="true" ${pressed(showing)}>הפלייר עצמו</button></div></div>`)
+        : group('יש פלייר?', '<p class="hint">ניקח ממנו צבעים, גופנים וסגנון, או נציג אותו עצמו בדף.</p><button type="button" class="btn btn-ghost btn-sm" data-image="flyer">הוספת פלייר</button>');
+      const looksOfPage = (showing ? '' : group('הפתיחה', `<div class="cards is-art">${Object.entries(P.HEROES).map(([key, label]) => `<button type="button" data-set="design.hero" data-value="${key}" ${pressed(page.design.hero === key)}>${art(key, { motif: page.design.motif, scene: page.design.scene })}${label}</button>`).join('')}</div>`))
+        + group('הכותרות של כל החלקים', `<div class="chips" role="group" aria-label="הכותרות של כל החלקים">${Object.entries(P.TITLES).map(([key, label]) => `<button type="button" class="tool" data-set="design.titles" data-value="${key}" ${pressed(page.design.titles === key)}>${label}</button>`).join('')}</div>`)
+        + (showing ? '' : group('רקע חי', `<div class="scenes" role="group" aria-label="רקע חי">${Object.entries(P.SCENES).map(([key, label]) => `<button type="button" data-set="design.scene" data-value="${key}" ${pressed(page.design.scene === key)}>${key === 'none' ? '<span></span>' : `<img src="${EventScene.picture(key, P.sceneColors(page.design, P.colorsFor(page.design), key), 160, 100)}" alt="">`}${label}</button>`).join('')}</div>
+          <p class="hint">הרקע מאחורי הפתיחה ובין החלקים. הטקסטים תמיד על משטח אחיד, כדי שיהיה קל לקרוא.</p>${page.design.scene === 'none' ? '' : segments('design.edge', P.EDGES, 'איך המשטח נגמר')}${toggle('design.blend', 'מעברי צבע במשבצות')}`))
+        + (page.design.scene !== 'none' && !showing ? '' : group('דוגמה ברקע', `<div class="chips" role="group" aria-label="דוגמה ברקע">${Object.entries(P.MOTIFS).map(([key, label]) => `<button type="button" class="tool" data-set="design.motif" data-value="${key}" ${pressed(page.design.motif === key)}>${label}</button>`).join('')}</div>`));
+      const again = group('עיצוב מחדש', `<label class="field">מילות מפתח, 5 עד 10, עם פסיקים<input data-words value="${esc(page.design.keywords.join(', '))}" dir="auto" maxlength="320" placeholder="טכנו, חוף, זריחה, צעיר, פרוע"></label>
+        <button type="button" class="btn btn-ghost btn-sm" data-read>${page.flyerUrl ? 'עיצוב לפי הפלייר והמילים' : 'עיצוב לפי המילים'}</button><p class="hint">הטקסטים והסדר נשארים. אפשר לחזור אחורה עם "ביטול".</p>`);
+      return ['תבנית', kits + again + use + looksOfPage + (showing ? group('איך מציגים את הפלייר', `<div class="cards">${Object.entries(P.TEMPLATES).map(([key, t]) => `<button type="button" data-template="${key}" ${pressed(isTemplate(t))}>${miniPage(t)}${t.label}</button>`).join('')}</div>`)
         + group('הפלייר', segments('flyer.place', P.PLACES, 'מיקום')
           + (flyer.place === 'side' ? segments('flyer.side', P.SIDES, 'צד') + toggle('flyer.sticky', 'נשאר במקום בזמן הגלילה') : '')
           + slider('flyer.size', 'גודל', 20, 100, 1, '%')
           + (flyer.place === 'side' ? '<p class="hint">בטלפון אין מקום לשניהם, ולכן הפלייר מופיע שלם למעלה והשאר אחריו.</p>' : ''))
-        : group('', '<p class="hint">אחרי שמוסיפים פלייר אפשר לבחור כאן איך להציג אותו.</p><button type="button" class="btn btn-primary btn-sm" data-image="flyer">הוספת פלייר</button>'))
+        : '')
         + group('כל הדף', segments('design.align', P.ALIGNS, 'יישור הטקסט') + slider('design.gap', 'רווח בין החלקים', 16, 200, 4, '') + slider('design.width', 'רוחב הדף', 520, 1320, 20, ''))];
     },
     sections() {
@@ -323,10 +373,11 @@
     },
     design() {
       const d = page.design, gradient = d.background !== 'solid';
-      return ['עיצוב', group('רקע לכל הדף', `${looks.length ? `<div class="looks" role="group" aria-label="רקעים שמתאימים לפלייר">${looks.map((look, i) => { const w = Flyer.wear(d, look), c = P.colorsFor(P.cleanDesign(w)); return `<button type="button" data-look="${i}" ${pressed(d.background === look.background && d.palette.bg === look.bg && (d.background === 'solid' || d.palette.bg2 === look.bg2))} aria-label="רקע ${i + 1} מהפלייר" style="background:${P.backgroundCss(P.cleanDesign(w))};color:${c.accent}">אב</button>`; }).join('')}</div><p class="hint">רקעים שהתאמנו לצבעי הפלייר</p>` : ''}
+      return ['עיצוב', group('רקע לכל הדף', `${looks.length ? `<div class="looks" role="group" aria-label="רקעים שמתאימים לפלייר">${looks.map((look, i) => { const w = Flyer.wear(d, look), c = P.colorsFor(P.cleanDesign(w)); return `<button type="button" data-look="${i}" ${pressed(d.background === look.background && d.palette.bg === look.bg && (d.background === 'solid' || d.palette.bg2 === look.bg2))} aria-label="סידור ${i + 1} של צבעי הפלייר" style="background:linear-gradient(90deg,${c.tones[1] || c.tones[0]} 14%,${c.tones[0]} 14% 28%,${c.bg} 28%);color:${c.accent}">אב</button>`; }).join('')}</div><p class="hint">הצבעים של הפלייר בדיוק כמו שהם, בסידורים שונים</p>` : ''}
+        ${page.flyerUrl ? '' : `<div class="looks" role="group" aria-label="צבעים מוכנים">${Object.entries(P.KITS).map(([key, { palette }]) => { const c = P.colorsFor(P.cleanDesign({ flyer: {}, palette })); return `<button type="button" data-colors="${key}" ${pressed(['bg', 'text', 'accent'].every(k => page.design.palette[k] === palette[k]))} aria-label="צבעים: ${P.KITS[key].label}" style="background:linear-gradient(90deg,${c.tones[1]} 18%,${c.bg} 18%);color:${c.accent}">אב</button>`; }).join('')}</div><p class="hint">סט צבעים מוכן</p>`}
         ${segments('design.background', P.BACKGROUNDS, 'צבע אחד, או מעבר בין שניים')}
         <div class="colors">${color('palette.bg', gradient ? 'צבע ראשון' : 'צבע הרקע')}${gradient ? color('palette.bg2', 'צבע שני') : ''}</div>`)
-        + group('צבעים', `<div class="colors">${color('palette.text', 'טקסט')}${color('palette.accent', 'הדגשה')}</div><p class="hint">צבע ההדגשה הוא של שמות האמנים, התאריך והכפתורים. אם צבע קשה לקריאה על הרקע, הדף מתאים אותו מעט.</p>`)
+        + group('צבעים', `<div class="colors">${color('palette.text', 'טקסט')}${color('palette.accent', 'הדגשה')}${color('palette.second', 'צבע נוסף', page.design.palette.second || page.design.palette.text)}</div><p class="hint">צבע ההדגשה הוא של שמות האמנים, הכפתורים והכותרות הצבועות. הצבע הנוסף מתחלף איתו במשבצות וברצועות. אם צבע קשה לקריאה על הרקע, הדף מתאים אותו מעט.</p>`)
         + group('גופן הכותרות', fontCards('font')) + group('גופן האמנים והתאריך', fontCards('namesFont'))
         + group('', segments('design.shape', P.SHAPES, 'פינות'))];
     },
@@ -335,7 +386,7 @@
       return ['הוספת חלק', group('חלק חדש', room ? `<div class="cards">${Object.entries(NEW_PARTS).map(([key, part]) => `<button type="button" data-new="${key}">${sketch('added', key)}${part.label}</button>`).join('')}</div>` : '<p class="hint">הגעתם למספר המרבי של חלקים חדשים. מחקו אחד כדי להוסיף אחר.</p>')
         + (hidden.length ? group('חלקים מוסתרים', hidden.map(s => `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${s.key}">${esc(name(s.key))}: הצגה</button>`).join('')) : '')];
     },
-    images: () => ['תמונות', group('פלייר', picture('flyer', page.flyerUrl) + (page.flyerUrl ? '<button type="button" class="link-btn" data-read>קריאת הצבעים והגופנים מהפלייר מחדש</button>' : '')) + group('לוגו', picture('logo', page.logoUrl))
+    images: () => ['תמונות', group('פלייר', picture('flyer', page.flyerUrl) + (page.flyerUrl ? '<button type="button" class="link-btn" data-read>עיצוב הדף מחדש לפי הפלייר</button>' : '')) + group('לוגו', picture('logo', page.logoUrl))
       + group('תמונות של אמנים', '<p class="hint">מוסיפים ומחליפים אותן בתוך הליינאפ.</p><button type="button" class="btn btn-ghost btn-sm" data-open="lineup">לליינאפ</button>')],
     settings: () => ['הגדרות', group('כתובת הדף', field('page.slug', 'השם שבקישור', 'dir="ltr" maxlength="60" autocapitalize="none" spellcheck="false"') + '<p class="hint">אותיות באנגלית קטנות, ספרות ומקפים. אחרי שינוי, קישורים ששלחתם קודם יפסיקו לעבוד, גם קישורים לכרטיסים.</p>')
       + group('פרטים', field('page.producerName', 'שם ההפקה', 'dir="auto" maxlength="100"') + field('event.contactPhone', 'טלפון לשאלות (לא חובה)', 'type="tel" dir="ltr" maxlength="30"') + field('event.minAge', 'גיל מינימלי', 'type="number" min="0" max="99" placeholder="ללא הגבלה"'))
@@ -369,7 +420,10 @@
     // Whether the title shows comes first, and with it everything about how the title looks.
     let html = group('כותרת', toggle(`section.${key}.title`, 'להציג את הכותרת') + (s.title ? area(heading, 'טקסט הכותרת', 2, 80, P.HEADINGS[key] || 'כותרת') + typeTools(`${key}.title`) : ''));
     html += group('תבנית', `<div class="cards" role="group" aria-label="תבנית">${Object.entries(P.layoutsOf(key)).map(([value, label]) => `<button type="button" data-set="section.${key}.layout" data-value="${value}" ${pressed(s.layout === value)}>${sketch(isAdded(key) ? 'added' : key, value)}${label}</button>`).join('')}</div>
-      ${key === 'lineup' && s.layout === 'photos' ? slider('section.lineup.columns', 'אמנים בשורה', 2, 6, 1, '') + segments('section.lineup.photo', P.PHOTOS, 'צורת התמונה') : ''}`);
+      ${key === 'lineup' && ['photos', 'cards'].includes(s.layout) ? slider('section.lineup.columns', 'אמנים בשורה', 2, 6, 1, '') + (s.layout === 'photos' ? segments('section.lineup.photo', P.PHOTOS, 'צורת התמונה') : '') : ''}`);
+    if (P.ITEMS.includes(key)) html += (s.sample ? group('', `<p class="hint is-on">אלה דוגמאות שלנו. הקונים יראו את החלק הזה רק אחרי שתשנו אותן או תאשרו שהן נכונות.</p><button type="button" class="btn btn-primary btn-sm" data-approve="${key}">זה נכון, להציג לקונים</button>`) : '')
+      + group(key === 'rooms' ? 'החדרים' : 'הדוכנים', `${s.items.map((item, i) => itemRow(key, item, i)).join('')}${s.items.length < P.MAX_ITEMS ? `<button type="button" class="btn btn-ghost btn-sm" data-item-add="${key}">${key === 'rooms' ? 'הוספת חדר' : 'הוספת דוכן'}</button>` : ''}`)
+      + group('שמות', typeTools(`${key}.text`));
     if (key === 'lineup') html += group('שמות האמנים', typeTools('lineup.text') + '<p class="hint">כדי לצבוע אמן אחד, סמנו את השם שלו בדף עצמו.</p>') + group('אמנים', `${page.artists.map(artistRow).join('')}<button type="button" class="btn btn-ghost btn-sm" data-artist-add>הוספת אמן</button>`)
       + group('', toggle('show.photos', 'תמונות') + toggle('show.names', 'שמות') + toggle('show.notes', 'שורה מתחת לשם') + toggle('show.times', 'שעות הופעה') + toggle('show.links', 'קישורים'));
     if (isAdded(key)) {
@@ -386,6 +440,11 @@
     html += group('', `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${key}">${s.on ? 'הסתרת החלק מהדף' : 'הצגת החלק בדף'}</button>${isAdded(key) ? `<button type="button" class="link-btn is-bad" data-delete="${key}">מחיקת החלק</button>` : ''}${key === 'rules' && s.on ? '<p class="hint">גם כשהתקנון מוסתר, הקונים קוראים ומאשרים אותו בטופס ההזמנה.</p>' : ''}`);
     return [name(key), html];
   }
+  const itemRow = (key, item, i) => `<div class="item-edit" data-row="${key}.${i}">
+    <input data-set="item.${key}.${i}.name" value="${esc(item.name)}" dir="auto" maxlength="80" placeholder="שם" aria-label="שם">
+    <div class="artist-buttons"><button type="button" class="icon-btn icon-btn-xs" data-item-up="${key}.${i}" aria-label="${esc(item.name)}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button><button type="button" class="icon-btn icon-btn-xs" data-item-remove="${key}.${i}" aria-label="${esc(item.name)}: הסרה" title="הסרה">${ICONS.close}</button></div>
+    <input data-set="item.${key}.${i}.note" value="${esc(item.note)}" dir="auto" maxlength="100" placeholder="${key === 'rooms' ? 'סגנון המוזיקה' : 'שורה קטנה'}" aria-label="שורה קטנה">
+    <textarea data-set="item.${key}.${i}.text" dir="auto" rows="2" maxlength="600" placeholder="${key === 'rooms' ? 'מי מנגן שם, או משפט על המקום' : 'משפט (לא חובה)'}" aria-label="משפט">${esc(item.text)}</textarea></div>`;
   const artistRow = (a, i, all) => `<div class="artist-edit" data-row="${i}">
     <button type="button" class="artist-face" data-image="artist" data-index="${i}" aria-label="תמונה של ${esc(a.name || 'האמן')}">${a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : 'הוספת תמונה'}</button>
     <input data-set="artist.${i}.name" value="${esc(a.name)}" dir="auto" maxlength="100" placeholder="שם האמן" aria-label="שם האמן">
@@ -425,6 +484,7 @@
   // One listener for the panel and for the bar on the page: both hold the same controls.
   function change(e) {
     const el = e.target.closest('[data-set]');
+    if (e.target.matches('[data-words]')) { remember('words'); page.design.keywords = P.cleanWords(e.target.value.split(',')); touch('design', false); return; }
     if (!el || el.tagName === 'BUTTON') return;
     writing?.blur();
     const path = el.dataset.set;
@@ -449,6 +509,8 @@
     writing?.blur();
     if (d.set !== undefined) {
       const value = d.value === 'true' ? true : d.value === 'false' ? false : d.set.endsWith(':depth') ? Number(d.value) || (isMarked(d.set.slice(6, -6)) ? 0 : undefined) : d.value;
+      // The simple opening has no room for a scene, so choosing one brings a large opening too.
+      if (d.set === 'design.scene' && value !== 'none' && page.design.hero === 'simple') set('design.hero', 'flood');
       set(d.set, d.set.endsWith('.align') && d.set.startsWith('section.') ? value || null : value);
       showPanel();
     } else if (d.more !== undefined) pick(picked, { more: true }); // all the tools for what's chosen now
@@ -480,10 +542,33 @@
       touch('design');
       showPanel();
       later(() => doc()?.scrollingElement.scrollTo({ top: 0, behavior: 'smooth' }));
+    } else if (d.kit) {
+      remember('');
+      page.design = P.cleanDesign(P.wearKit(page.design, d.kit, { fonts: !page.flyerUrl, palette: !page.flyerUrl, colors: flyerColors() }));
+      touch('design');
+      showPanel();
+      later(() => doc()?.scrollingElement.scrollTo({ top: 0, behavior: 'smooth' }));
+    } else if (d.colors) { remember(''); page.design.palette = { ...page.design.palette, ...P.KITS[d.colors].palette }; page.design.background = 'solid'; page.design.colors = null; touch('design'); showPanel(); }
+    else if (d.approve) { set(`section.${d.approve}.sample`, false); showPanel(); }
+    else if (d.itemAdd) {
+      remember('');
+      const items = sectionOf(d.itemAdd).items;
+      items.push({ name: '', note: '', text: '' });
+      touch('design');
+      showPanel();
+      panel.querySelector(`[data-set="item.${d.itemAdd}.${items.length - 1}.name"]`).focus();
+    } else if (d.itemRemove || d.itemUp) {
+      remember('');
+      const [key, i] = (d.itemRemove || d.itemUp).split('.'), s = sectionOf(key), [item] = s.items.splice(Number(i), 1);
+      if (d.itemUp) s.items.splice(i - 1, 0, item); else s.sample = false;
+      touch('design');
+      showPanel();
     } else if (d.look) { remember(''); page.design = Flyer.wear(page.design, looks[d.look]); touch('design'); showPanel(); }
     else if (d.move) move(d.key, Number(d.move));
     else if (d.toggle) {
       const s = sectionOf(d.toggle);
+      // Rooms and stands that were never filled in start from examples.
+      if (!s.on && P.ITEMS.includes(s.key) && !s.items.length) Object.assign(s, { items: P.SAMPLES[s.key].map(item => ({ ...item })), sample: true });
       set(`section.${d.toggle}.on`, !s.on);
       if (!s.on && tab === d.toggle) { picked = {}; tab = 'sections'; }
       showPanel();
@@ -583,6 +668,12 @@
   const doc = () => frame.contentDocument;
   const later = fn => setTimeout(fn, 60); // after the next drawing
   let drawn = false, waiting = false, scale = 1, writing = null;
+  // Lines are measured again, and strips go on from where they were instead of from their start.
+  function settleMovement() {
+    frame.contentWindow.EventMotion?.fit();
+    frame.contentWindow.EventScene?.mount();
+    for (const movement of doc().getAnimations()) movement.startTime = 0;
+  }
   // Only the body is swapped after the first time, so the page keeps its place and pictures don't blink.
   function draw() {
     if (!drawn) { drawn = true; frame.srcdoc = P.documentHtml(page, { live: false, edit: true }); return; }
@@ -604,6 +695,7 @@
         img.replaceWith(old);
       }
       d.body.replaceWith(body);
+      settleMovement();
       d.scrollingElement.scrollTo({ top: at, behavior: 'instant' });
       highlight();
       paintPicked();
@@ -807,8 +899,8 @@
 
   // ---------- Writing on the page ----------
   // Which value a text on the page belongs to: a section's title, an added section's text, or the event's own.
-  const TITLE = /^(title|brand|tagline|extraTitle|heading:)/; // short texts: lines, and no lists
-  const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : text.startsWith('part:') ? `section.${text.slice(5)}.text` : text === 'brand' ? 'brand.text' : `event.${text}`);
+  const TITLE = /^(title|brand|tagline|extraTitle|heading:|item:)/; // short texts: lines, and no lists
+  const pathOf = text => (text.startsWith('heading:') ? `section.${text.slice(8)}.heading` : text.startsWith('part:') ? `section.${text.slice(5)}.text` : text.startsWith('item:') ? `item.${text.slice(5)}` : text === 'brand' ? 'brand.text' : `event.${text}`);
   let marking = 0, pressing = false;
   panel.addEventListener('pointerdown', () => { pressing = true; });
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { setTimeout(() => { pressing = false; }); });
@@ -844,6 +936,8 @@
       if (strip && !e.target.closest('[data-strip] [data-style]')) { pick({ section: 'tickets', strip }); return; }
       const style = e.target.closest('[data-style]'), section = e.target.closest('[data-section]');
       pick(section ? { section: section.dataset.section, style: style?.dataset.style } : {});
+      const item = e.target.closest('[data-item]');
+      if (item && !narrow.matches) panel.querySelector(`[data-row="${item.dataset.item}"]`)?.scrollIntoView({ block: 'nearest' });
       const artist = e.target.closest('[data-artist]');
       if (artist && !narrow.matches) panel.querySelector(`[data-row="${artist.dataset.artist}"]`)?.scrollIntoView({ block: 'nearest' });
     });
@@ -863,6 +957,7 @@
       marked = null;
       set(path, value, { redraw: false });
       if (!e.isComposing && !TITLE.test(text)) tidy(e.target);
+      frame.contentWindow.EventMotion?.fit();
       const same = panel.querySelector(`[data-set="${path}"]`);
       if (same) same.value = value;
       const el = find(picked);
@@ -904,31 +999,34 @@
         const first = !page.flyerUrl;
         Object.assign(page, { flyerUrl: flyer.flyer, cover: flyer.cover });
         looks = flyer.looks;
-        if (looks[0]) page.design = Flyer.wear(page.design, looks[0]);
-        page.design.flyer = { ...page.design.flyer, ...(first ? P.TEMPLATES.stickyRight.flyer : {}), ratio: flyer.ratio };
-        if (first) page.design.width = P.TEMPLATES.stickyRight.width;
+        redesign(flyer, null);
+        if (first) page.design.hidden = [...new Set([...page.design.hidden, 'flyer'])];
+        page.design.flyer = { ...page.design.flyer, ratio: flyer.ratio };
         touch(['flyer', 'design']);
       }
       showPanel();
     } catch { status('לא ניתן היה לפתוח את התמונה. נסו קובץ JPG או PNG.', true); }
   });
-  // Colors and fonts again from the flyer. Texts, templates and spacing stay as they are.
+  // The whole page in the flyer's style. Sections keep their order, texts, items and whatever was hidden.
+  function redesign(flyer, reading) {
+    const { kit, palette, colors, background, font, namesFont, styles, align } = Flyer.design(flyer, reading, { words: page.design.keywords });
+    const old = page.design, keep = { ...old.styles };
+    for (const target of ['title', 'lineup.text']) { if (styles[target]) keep[target] = styles[target]; else delete keep[target]; }
+    page.design = P.cleanDesign({ ...P.wearKit(old, kit, { fonts: false, palette: false, colors: null }), palette, colors, background, font, namesFont, align, styles: keep });
+  }
   async function readAgain(button) {
     const url = page.flyerUrl;
     button.disabled = true;
-    status('קוראים את הפלייר. זה לוקח עד דקה');
+    status('מעצבים מחדש. זה לוקח עד דקה');
     try {
-      const flyer = await Flyer.prepare(await (await fetch(url)).blob());
-      const { reading } = await Flyer.read(flyer);
+      const flyer = url ? await Flyer.prepare(await (await fetch(url)).blob()) : null;
+      const { reading } = await Flyer.read(flyer, page.design.keywords);
       if (page.flyerUrl !== url) return;
       remember('');
-      looks = flyer.looks;
-      if (reading) {
-        const { palette, background, font, namesFont, shape } = reading.design;
-        Object.assign(page.design, { palette, background, font, namesFont, shape });
-      } else if (looks[0]) page.design = Flyer.wear(page.design, looks[0]);
+      looks = flyer?.looks || [];
+      redesign(flyer, reading);
       touch('design');
-      if (!reading) status('לא הצלחנו לקרוא את הגופנים, אז לקחנו מהפלייר רק את הצבעים');
+      if (!reading) status(flyer ? 'לקחנו מהפלייר את הצבעים, ואת הסגנון בחרנו לפי מילות המפתח' : 'הסגנון נבחר לפי מילות המפתח');
       showPanel();
     } catch { status('הפלייר לא נטען. נסו שוב.', true); } finally { button.disabled = false; }
   }
@@ -981,7 +1079,8 @@
   }
   $('editorSave').addEventListener('click', () => save());
   $('editorPublish').addEventListener('click', () => {
-    $('editorDialogText').textContent = page.rounds.length ? 'כל מי שיש לו את הקישור יראה את הדף ויוכל להזמין כרטיסים.' : 'כל מי שיש לו את הקישור יראה את הדף. עוד אין סבבי כרטיסים, ולכן אי אפשר יהיה להזמין.';
+    const examples = page.design.sections.filter(s => s.on && s.sample).map(s => name(s.key));
+    $('editorDialogText').textContent = (examples.length ? `בחלקים האלה עוד יש דוגמאות שלנו, והקונים לא יראו אותם: ${examples.join(', ')}. ` : '') + (page.rounds.length ? 'כל מי שיש לו את הקישור יראה את הדף ויוכל להזמין כרטיסים.' : 'כל מי שיש לו את הקישור יראה את הדף. עוד אין סבבי כרטיסים, ולכן אי אפשר יהיה להזמין.');
     $('editorDialog').returnValue = '';
     $('editorDialog').showModal();
   });
@@ -1009,6 +1108,6 @@
     const families = [...new Set(Object.values(P.FONTS).flatMap(f => [f.latin, f.title]).filter(Boolean))].map(f => `family=${f.replace(/ /g, '+')}`).join('&');
     document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${esc(families)}&amp;text=${encodeURIComponent('לילהNight ')}&amp;display=swap">`);
     if (page.flyerUrl) looks = await Flyer.looksOf(page.flyerUrl).catch(() => []);
-    if (tab === 'design') showPanel();
+    if (tab === 'design' || tab === 'layout') showPanel();
   })();
 })();

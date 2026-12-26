@@ -78,66 +78,65 @@ const Flyer = (() => {
     if (!found.length) return null;
     const bg = found[0].color;
     // The accent is what jumps out: strong, bright and of another hue than the background.
-    const score = f => strength(f.color) * (Math.max(...f.color) / 255) * f.n ** 0.25 * (0.3 + hueGap(f.color, bg));
+    const score = f => strength(f.color) ** 1.5 * (Math.max(...f.color) / 255) ** 2 * f.n ** 0.2 * (0.3 + hueGap(f.color, bg));
     const vivid = found.slice(1).filter(f => distance(f.color, bg) > 80).sort((a, b) => score(b) - score(a)).map(f => f.color);
     return { bg, vivid };
   }
   function colors(img) {
     const r = ranked(img);
-    return r ? [r.bg, ...r.vivid].slice(0, 6).map(toHex) : [];
+    if (!r) return [];
+    const { light, dark } = colorsIn(img);
+    return [...new Set([...[r.bg, ...r.vivid].slice(0, 6).map(toHex), light, dark])];
   }
-  // The first color, its hue moved up to 60 degrees towards the second's.
-  function turn(color, towards) {
-    const from = hue(color), gap = ((hue(towards) - from + 540) % 360) - 180, h = from + Math.max(-60, Math.min(60, gap));
-    const max = Math.max(...color), min = Math.min(...color);
-    return [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return max - (max - min) * Math.max(0, Math.min(1, k, 4 - k)); });
+  // The colors the flyer is made of, as they are in it.
+  function colorsIn(img) {
+    const found = clusters(img), r = ranked(img);
+    if (!r) return null;
+    const light = ([r, g, b]) => (r * 0.3 + g * 0.59 + b * 0.11) / 255, all = found.reduce((sum, f) => sum + f.n, 0);
+    const seen = found.filter(f => f.n / all > 0.004).map(f => f.color).sort((a, b) => light(a) - light(b));
+    const accent = r.vivid[0] || (light(r.bg) > 0.5 ? seen[0] : seen.at(-1));
+    const second = r.vivid.slice(1).find(c => distance(c, accent) > 90) || (light(accent) > light(r.bg) ? seen[0] : seen.at(-1));
+    return { main: toHex(r.bg), accent: toHex(accent), second: toHex(second), light: toHex(seen.at(-1)), dark: toHex(seen[0]) };
   }
-  // Backgrounds that belong with this flyer, best first. Each is a whole set of colors for the page.
+  // The same colors in every arrangement, each with another of them behind the page. Nothing is mixed, darkened or added.
   function looks(img) {
-    const found = clusters(img);
-    if (!found.length) return [];
-    const light = ([r, g, b]) => (r * 0.3 + g * 0.59 + b * 0.11) / 255;
-    const at = (color, target) => { // the same color, at another lightness
-      const now = light(color) || 0.001;
-      return toHex(now > target ? color.map(v => v * target / now) : color.map(v => v + (255 - v) * (target - now) / (1 - now)));
-    };
-    const main = found[0].color, r = ranked(img);
-    const second = r.vivid.find(c => hueGap(c, main) > 0.12) || r.vivid[0] || main;
-    const accent = toHex(r.vivid[0] || (light(main) > 0.5 ? [17, 17, 17] : [255, 255, 255]));
-    // Colorful but not the usual background: a page in one of its neighbours' deep shades.
-    const deep = strength(main) > 0.12 ? main : second;
-    // Two colors from opposite sides of the wheel turn gray halfway, so the second one is only a step away.
-    const turned = turn(deep, second);
-    const calm = c => { const k = Math.min(1, 96 / Math.max(...c)); return c.map(v => v * k); };
-    const dark = { text: '#ffffff', accent }, pale = { text: '#15151a', accent };
-    const list = [
-      { ...dark, background: 'solid', bg: at(main, Math.min(light(main), 0.15)) },
-      { ...dark, background: 'down', bg: at(deep, 0.18), bg2: at(deep, 0.06) },
-      { ...dark, background: 'diagonal', bg: at(deep, 0.14), bg2: toHex(calm(turned)) },
-      { ...dark, background: 'center', bg: at(deep, 0.07), bg2: at(deep, 0.2) },
-      { ...pale, background: 'solid', bg: at(main, Math.max(light(main), 0.93)) },
-      { ...pale, background: 'down', bg: at(deep, 0.95), bg2: at(turned, 0.86) }
-    ];
-    // A light flyer gets the light ones first.
-    const ordered = light(main) > 0.55 ? [...list.slice(4), ...list.slice(0, 4)] : list;
-    return ordered.map(look => ({ bg2: look.bg, ...look })).filter((look, i, all) => all.findIndex(o => o.background === look.background && o.bg === look.bg && o.bg2 === look.bg2) === i);
+    const colors = colorsIn(img);
+    return colors ? arrangements(colors) : [];
+  }
+  const arrangements = colors => ['main', 'dark', 'light', 'accent', 'second'].map(ground => ({ background: 'solid', colors, ...EventPage.arrange(colors, ground) })).filter((look, i, list) => list.findIndex(o => o.bg === look.bg) === i);
+  // The kit for a flyer that nothing read: the producer's keywords decide, and without them the flyer's background.
+  function kitFor(words, colors) {
+    const said = EventPage.kitFromWords(words);
+    if (said || !colors) return said || 'warehouse';
+    const parts = [1, 3, 5].map(i => parseInt(colors.main.slice(i, i + 2), 16)), vivid = strength(parts) > 0.35;
+    return EventPage.contrast(colors.main, '#ffffff') < 1.6 ? 'gallery' : vivid ? 'trip' : 'warehouse';
+  }
+  // A whole new design: the flyer's colors and lettering, or colors that suit the keywords, on one of the page's kits.
+  function design(prepared, reading, { showFlyer = false, words = [] } = {}) {
+    const colors = prepared?.looks[0]?.colors || null, style = reading?.style || {}, kit = style.kit || kitFor(words, colors), usual = EventPage.KITS[kit];
+    const base = { ...(reading?.design || { font: usual.font, namesFont: usual.namesFont, palette: usual.palette }), keywords: words, colors: colors && reading ? named(colors, prepared.swatches, reading.design.palette) : colors };
+    const page = EventPage.starter({ ...base, flyer: { ...EventPage.TEMPLATES.stickyRight.flyer, ratio: prepared?.ratio } }, { kit, align: style.align, rooms: reading?.rooms, stands: reading?.stands, showFlyer });
+    // The name's own color only if it can still be seen on this background.
+    const title = { ...page.styles.title };
+    if (title.color && !title.stroke && EventPage.worst(title.color, EventPage.colorsFor(page).on) < 2.6) { delete title.color; page.styles = { ...page.styles, title }; }
+    return page;
+  }
+  // The reader says which of the measured colors are the strong ones. What it names is taken from the measured ones only.
+  function named(colors, swatches, { accent, second }) {
+    const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const near = hex => (hex ? swatches.filter(s => distance(parts(s), parts(colors.main)) > 60).sort((a, b) => distance(parts(a), parts(hex)) - distance(parts(b), parts(hex)))[0] : null);
+    const first = near(accent) || colors.accent, next = near(second);
+    return { ...colors, accent: first, second: next && next !== first ? next : colors.second !== first ? colors.second : colors.accent };
   }
   const looksOf = async source => looks(await load(source));
   // A look as part of a design. Accents move to what can be read, which the page does by itself.
-  const wear = (design, { background, ...palette }) => ({ ...design, background, palette: { ...design.palette, ...palette } });
+  const wear = (design, { background, colors, ...palette }) => ({ ...design, background, colors, palette: { ...design.palette, ...palette } });
 
-  // { reading, reason }: reading is null when the flyer wasn't read, and reason says why.
-  async function read(prepared) {
+  // { reading, reason }: reading is null when nothing was read, and reason says why. There may be a flyer, keywords or both.
+  async function read(prepared, words = []) {
     try {
-      const res = await fetch('/api/flyer-reader', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flyerDataUrl: prepared.flyer, swatches: prepared.swatches }) });
-      const answer = res.ok ? await res.json() : { reading: null, reason: 'failed' };
-      if (answer.reading) {
-        const { design } = answer.reading;
-        const [first] = prepared.looks;
-        // The background is measured, not guessed; the reader's strongest color is the accent.
-        answer.reading.design = { ...(first ? wear(design, { ...first, accent: design.palette.accent }) : design), flyer: { ...design.flyer, ratio: prepared.ratio } };
-      }
-      return answer;
+      const res = await fetch('/api/flyer-reader', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flyerDataUrl: prepared?.flyer, swatches: prepared?.swatches, keywords: words }) });
+      return res.ok ? await res.json() : { reading: null, reason: 'failed' };
     } catch {
       return { reading: null, reason: 'failed' };
     }
@@ -147,5 +146,5 @@ const Flyer = (() => {
     limit: 'קראנו היום את מספר הפליירים המרבי לעסק. לקחנו מהפלייר את הצבעים, מלאו את הפרטים.',
     failed: 'לא הצלחנו לקרוא את הפלייר. לקחנו ממנו את הצבעים, מלאו את הפרטים.'
   };
-  return { prepare, logo, photo, read, looksOf, wear, WHY };
+  return { prepare, logo, photo, read, looksOf, wear, design, WHY };
 })();
