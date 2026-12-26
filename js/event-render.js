@@ -69,39 +69,39 @@
   // flyer's; `font`, `namesFont` and `palette` are for a page that has no flyer to take them from.
   const KITS = {
     // The one that's built around the flyer's own picture. Only for pages that have one.
-    graphic: { label: 'הפלייר בפתיחה', ground: 'dark', words: '', hero: 'flyer', titles: 'huge', motif: 'none', scene: 'aurora', edge: 'wave', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
+    graphic: { label: 'הפלייר בפתיחה', footer: 'columns', ground: 'dark', words: '', hero: 'flyer', titles: 'huge', motif: 'none', scene: 'aurora', edge: 'wave', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
       palette: { bg: '#0c0a24', bg2: '#0c0a24', text: '#f3f0ff', accent: '#ff6b9a', second: '#6d7bff' } },
-    echo: { label: 'הד', ground: 'dark', words: 'מועדון האוס דיסקו ריקודים אלקטרוני ניאון מסיבה אנרגטי עתידני צעיר club house disco dance electronic neon party young futuristic', hero: 'echo', titles: 'huge', motif: 'none', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'strips', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
+    echo: { label: 'הד', footer: 'giant', ground: 'dark', words: 'מועדון האוס דיסקו ריקודים אלקטרוני ניאון מסיבה אנרגטי עתידני צעיר club house disco dance electronic neon party young futuristic', hero: 'echo', titles: 'huge', motif: 'none', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'strips', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
       palette: { bg: '#2c1257', bg2: '#2c1257', text: '#f4ecff', accent: '#ff7650', second: '#b89cff' } },
-    liquid: { label: 'נוזל', ground: 'dark', words: 'טראנס פסיכדלי הזוי טבע יער מדבר גואה מסע קסום trance psychedelic psy goa forest nature desert magic', hero: 'trail', titles: 'huge', motif: 'none', scene: 'liquid', edge: 'wave', shape: 'soft', align: 'start', font: 'groovy', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
+    liquid: { label: 'נוזל', footer: 'columns', ground: 'dark', words: 'טראנס פסיכדלי הזוי טבע יער מדבר גואה מסע קסום trance psychedelic psy goa forest nature desert magic', hero: 'trail', titles: 'huge', motif: 'none', scene: 'liquid', edge: 'wave', shape: 'soft', align: 'start', font: 'groovy', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
       palette: { bg: '#12061f', bg2: '#12061f', text: '#fff6e9', accent: '#ff5d3a', second: '#ffc53d' } },
-    tunnel: { label: 'מנהרה', ground: 'dark', words: 'טכנו לילה כהה היפנוטי עמוק techno night dark hypnotic deep', hero: 'portal', titles: 'huge', motif: 'none', scene: 'tunnel', edge: 'round', shape: 'round', align: 'start', font: 'wide', namesFont: 'wide', layouts: { lineup: 'cards', about: 'big', stands: 'strips', rooms: 'stack', location: 'panel', rules: 'grid', extra: 'big' },
+    tunnel: { label: 'מנהרה', footer: 'row', ground: 'dark', words: 'טכנו לילה כהה היפנוטי עמוק techno night dark hypnotic deep', hero: 'portal', titles: 'huge', motif: 'none', scene: 'tunnel', edge: 'round', shape: 'round', align: 'start', font: 'wide', namesFont: 'wide', layouts: { lineup: 'cards', about: 'big', stands: 'strips', rooms: 'stack', location: 'panel', rules: 'grid', extra: 'big' },
       palette: { bg: '#06132e', bg2: '#06132e', text: '#f3f7ff', accent: '#4f8dff', second: '#ff86c8' } },
-    lava: { label: 'לבה', ground: 'dark', words: 'דיסקו גרוב פאנק רטרו שנות שבעים סקסי חם disco groove funk retro seventies hot', hero: 'flood', titles: 'huge', motif: 'none', scene: 'lava', edge: 'drip', shape: 'round', align: 'start', font: 'groovy', namesFont: 'groovy', layouts: { lineup: 'cards', about: 'panel', stands: 'tiles', rooms: 'panels', location: 'big', rules: 'rows', extra: 'panel' },
+    lava: { label: 'לבה', footer: 'giant', ground: 'dark', words: 'דיסקו גרוב פאנק רטרו שנות שבעים סקסי חם disco groove funk retro seventies hot', hero: 'flood', titles: 'huge', motif: 'none', scene: 'lava', edge: 'drip', shape: 'round', align: 'start', font: 'groovy', namesFont: 'groovy', layouts: { lineup: 'cards', about: 'panel', stands: 'tiles', rooms: 'panels', location: 'big', rules: 'rows', extra: 'panel' },
       palette: { bg: '#2a0730', bg2: '#2a0730', text: '#fff1e0', accent: '#ff7a2f', second: '#f7418f' } },
-    optical: { label: 'אופ ארט', ground: 'dark', words: 'אומנות עיצוב מודרני גרפי שחור לבן art design modern graphic', hero: 'flood', titles: 'outline', motif: 'none', scene: 'optical', edge: 'flat', shape: 'sharp', align: 'start', font: 'poster', namesFont: 'poster', layouts: { lineup: 'giant', about: 'big', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'grid', extra: 'big' },
+    optical: { label: 'אופ ארט', footer: 'giant', ground: 'dark', words: 'אומנות עיצוב מודרני גרפי שחור לבן art design modern graphic', hero: 'flood', titles: 'outline', motif: 'none', scene: 'optical', edge: 'flat', shape: 'sharp', align: 'start', font: 'poster', namesFont: 'poster', layouts: { lineup: 'giant', about: 'big', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'grid', extra: 'big' },
       palette: { bg: '#0a0a0a', bg2: '#0a0a0a', text: '#ffffff', accent: '#ffffff', second: '#ff4d2e' } },
-    kaleido: { label: 'קליידוסקופ', ground: 'dark', words: 'פסטיבל צבעוני קרנבל פורים חגיגה festival colorful carnival celebration', hero: 'portal', titles: 'tape', motif: 'none', scene: 'kaleido', edge: 'wave', shape: 'round', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'big', stands: 'stickers', rooms: 'stack', location: 'panel', rules: 'grid', extra: 'big' },
+    kaleido: { label: 'קליידוסקופ', footer: 'center', ground: 'dark', words: 'פסטיבל צבעוני קרנבל פורים חגיגה festival colorful carnival celebration', hero: 'portal', titles: 'tape', motif: 'none', scene: 'kaleido', edge: 'wave', shape: 'round', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'big', stands: 'stickers', rooms: 'stack', location: 'panel', rules: 'grid', extra: 'big' },
       palette: { bg: '#0b2433', bg2: '#0b2433', text: '#fff8ea', accent: '#ff5f7e', second: '#ffd23f' } },
-    waves: { label: 'גלים', ground: 'dark', words: 'חוף ים קיץ גלישה שקיעה beach sea summer surf', hero: 'trail', titles: 'huge', motif: 'none', scene: 'waves', edge: 'wave', shape: 'soft', align: 'start', font: 'rounded', namesFont: 'rounded', layouts: { lineup: 'cards', about: 'big', stands: 'tiles', rooms: 'panels', location: 'big', rules: 'rows', extra: 'big' },
+    waves: { label: 'גלים', footer: 'columns', ground: 'dark', words: 'חוף ים קיץ גלישה שקיעה beach sea summer surf', hero: 'trail', titles: 'huge', motif: 'none', scene: 'waves', edge: 'wave', shape: 'soft', align: 'start', font: 'rounded', namesFont: 'rounded', layouts: { lineup: 'cards', about: 'big', stands: 'tiles', rooms: 'panels', location: 'big', rules: 'rows', extra: 'big' },
       palette: { bg: '#0a2540', bg2: '#0a2540', text: '#fff7ea', accent: '#ff8a3d', second: '#3fc9c0' } },
-    aurora: { label: 'זוהר', ground: 'dark', words: 'מועדון האוס אלקטרוני עתידני צעיר ניאון club house electronic neon young futuristic', hero: 'echo', titles: 'glow', motif: 'none', scene: 'aurora', edge: 'melt', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'strips', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' }, blend: true,
+    aurora: { label: 'זוהר', footer: 'row', ground: 'dark', words: 'מועדון האוס אלקטרוני עתידני צעיר ניאון club house electronic neon young futuristic', hero: 'echo', titles: 'glow', motif: 'none', scene: 'aurora', edge: 'melt', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'strips', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' }, blend: true,
       palette: { bg: '#0c0a24', bg2: '#0c0a24', text: '#f3f0ff', accent: '#ff6b9a', second: '#6d7bff' } },
-    sunset: { label: 'שקיעה', ground: 'dark', words: 'זריחה גג פתוח רומנטי sunrise sunset rooftop open romantic', hero: 'flood', titles: 'glow', motif: 'none', scene: 'sunset', edge: 'flat', shape: 'soft', align: 'start', font: 'clean', namesFont: 'clean', layouts: { lineup: 'cards', about: 'big', stands: 'rows', rooms: 'panels', location: 'big', rules: 'rows', extra: 'big' }, blend: true,
+    sunset: { label: 'שקיעה', footer: 'center', ground: 'dark', words: 'זריחה גג פתוח רומנטי sunrise sunset rooftop open romantic', hero: 'flood', titles: 'glow', motif: 'none', scene: 'sunset', edge: 'flat', shape: 'soft', align: 'start', font: 'clean', namesFont: 'clean', layouts: { lineup: 'cards', about: 'big', stands: 'rows', rooms: 'panels', location: 'big', rules: 'rows', extra: 'big' }, blend: true,
       palette: { bg: '#1c0f33', bg2: '#1c0f33', text: '#fff3e6', accent: '#ff7d4d', second: '#ffc46b' } },
-    haze: { label: 'ערפל', ground: 'dark', words: 'אינטימי רך חלומי אמביינט צ׳יל intimate soft dreamy ambient chill', hero: 'flood', titles: 'huge', motif: 'none', scene: 'haze', edge: 'melt', shape: 'round', align: 'start', font: 'wide', namesFont: 'wide', layouts: { lineup: 'table', about: 'light', stands: 'tiles', rooms: 'stack', location: 'panel', rules: 'grid', extra: 'big' }, blend: true,
+    haze: { label: 'ערפל', footer: 'center', ground: 'dark', words: 'אינטימי רך חלומי אמביינט צ׳יל intimate soft dreamy ambient chill', hero: 'flood', titles: 'huge', motif: 'none', scene: 'haze', edge: 'melt', shape: 'round', align: 'start', font: 'wide', namesFont: 'wide', layouts: { lineup: 'table', about: 'light', stands: 'tiles', rooms: 'stack', location: 'panel', rules: 'grid', extra: 'big' }, blend: true,
       palette: { bg: '#13182b', bg2: '#13182b', text: '#f7f1ea', accent: '#ff9a76', second: '#8fb8ff' } },
-    warehouse: { label: 'מחסן', ground: 'main', words: 'טכנו מחסן אנדרגראונד תעשייתי רייב גדול לילה כהה גולמי techno warehouse underground rave industrial raw', hero: 'giant', titles: 'outline', motif: 'grid', shape: 'sharp', align: 'start', font: 'poster', namesFont: 'poster', layouts: { lineup: 'giant', about: 'big', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'grid', extra: 'big' },
+    warehouse: { label: 'מחסן', footer: 'giant', ground: 'main', words: 'טכנו מחסן אנדרגראונד תעשייתי רייב גדול לילה כהה גולמי techno warehouse underground rave industrial raw', hero: 'giant', titles: 'outline', motif: 'grid', shape: 'sharp', align: 'start', font: 'poster', namesFont: 'poster', layouts: { lineup: 'giant', about: 'big', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'grid', extra: 'big' },
       palette: { bg: '#1f2bd8', bg2: '#1f2bd8', text: '#ffffff', accent: '#ff7a3c', second: '#c8d2ff' } },
-    tape: { label: 'סרט סימון', ground: 'accent', words: 'רחוב היפ הופ ראפ פאנק רועש פרוע מרדני גרפיטי קרנבל street hiphop rap punk loud wild graffiti', hero: 'tape', titles: 'tape', motif: 'stripes', shape: 'sharp', align: 'start', font: 'heavy', namesFont: 'heavy', layouts: { lineup: 'strips', about: 'panel', stands: 'rows', rooms: 'columns', location: 'big', rules: 'grid', extra: 'panel' },
+    tape: { label: 'סרט סימון', footer: 'giant', ground: 'accent', words: 'רחוב היפ הופ ראפ פאנק רועש פרוע מרדני גרפיטי קרנבל street hiphop rap punk loud wild graffiti', hero: 'tape', titles: 'tape', motif: 'stripes', shape: 'sharp', align: 'start', font: 'heavy', namesFont: 'heavy', layouts: { lineup: 'strips', about: 'panel', stands: 'rows', rooms: 'columns', location: 'big', rules: 'grid', extra: 'panel' },
       palette: { bg: '#ffce1f', bg2: '#ffce1f', text: '#16130a', accent: '#d3202f', second: '#16130a' } },
-    gallery: { label: 'גלריה', ground: 'light', words: 'אומנות אמנות תערוכה מינימליסטי נקי עיצוב מוזיאון תרבות מודרני קולנוע art gallery exhibition minimal design culture modern clean', hero: 'poster', titles: 'side', motif: 'none', shape: 'sharp', align: 'start', font: 'clean', namesFont: 'clean', layouts: { lineup: 'table', about: 'columns', stands: 'rows', rooms: 'columns', location: 'text', rules: 'rows', extra: 'text' },
+    gallery: { label: 'גלריה', footer: 'columns', ground: 'light', words: 'אומנות אמנות תערוכה מינימליסטי נקי עיצוב מוזיאון תרבות מודרני קולנוע art gallery exhibition minimal design culture modern clean', hero: 'poster', titles: 'side', motif: 'none', shape: 'sharp', align: 'start', font: 'clean', namesFont: 'clean', layouts: { lineup: 'table', about: 'columns', stands: 'rows', rooms: 'columns', location: 'text', rules: 'rows', extra: 'text' },
       palette: { bg: '#e6e9f0', bg2: '#e6e9f0', text: '#12151f', accent: '#d42a1e', second: '#2f49c9' } },
-    calendar: { label: 'לוח שנה', ground: 'second', words: 'פסטיבל קיץ חוף שמח צבעוני משפחתי ילדים יום אביב פורים כיף festival summer beach happy colorful family kids fun', hero: 'date', titles: 'huge', motif: 'dots', shape: 'soft', align: 'start', font: 'wide', namesFont: 'wide', layouts: { lineup: 'cards', about: 'panel', stands: 'tiles', rooms: 'panels', location: 'panel', rules: 'grid', extra: 'panel' },
+    calendar: { label: 'לוח שנה', footer: 'columns', ground: 'second', words: 'פסטיבל קיץ חוף שמח צבעוני משפחתי ילדים יום אביב פורים כיף festival summer beach happy colorful family kids fun', hero: 'date', titles: 'huge', motif: 'dots', shape: 'soft', align: 'start', font: 'wide', namesFont: 'wide', layouts: { lineup: 'cards', about: 'panel', stands: 'tiles', rooms: 'panels', location: 'panel', rules: 'grid', extra: 'panel' },
       palette: { bg: '#f7b6d2', bg2: '#f7b6d2', text: '#3a0f2c', accent: '#b8133f', second: '#fff0b8' } },
-    evening: { label: 'ערב', ground: 'dark', words: 'יוקרתי אלגנטי ג׳אז יין ארוחה קולינרי אינטימי קלאסי רומנטי גאלה שף luxury elegant jazz wine dinner food intimate classic romantic gala', hero: 'split', titles: 'rule', motif: 'none', shape: 'soft', align: 'center', font: 'elegant', namesFont: 'elegant', layouts: { lineup: 'tiers', about: 'big', stands: 'stickers', rooms: 'giant', location: 'big', rules: 'rows', extra: 'text' },
+    evening: { label: 'ערב', footer: 'center', ground: 'dark', words: 'יוקרתי אלגנטי ג׳אז יין ארוחה קולינרי אינטימי קלאסי רומנטי גאלה שף luxury elegant jazz wine dinner food intimate classic romantic gala', hero: 'split', titles: 'rule', motif: 'none', shape: 'soft', align: 'center', font: 'elegant', namesFont: 'elegant', layouts: { lineup: 'tiers', about: 'big', stands: 'stickers', rooms: 'giant', location: 'big', rules: 'rows', extra: 'text' },
       palette: { bg: '#3a0c18', bg2: '#3a0c18', text: '#f9e6da', accent: '#f2a48c', second: '#d9b45f' } },
-    plain: { label: 'נקי', ground: 'light', words: 'פשוט קהילתי הרצאה כנס סדנה עסקי מפגש simple community talk conference workshop business meetup', hero: 'simple', titles: 'plain', motif: 'none', shape: 'soft', align: 'center', font: 'modern', namesFont: 'modern', layouts: { lineup: 'photos', about: 'text', stands: 'rows', rooms: 'columns', location: 'text', rules: 'small', extra: 'text' },
+    plain: { label: 'נקי', footer: 'row', ground: 'light', words: 'פשוט קהילתי הרצאה כנס סדנה עסקי מפגש simple community talk conference workshop business meetup', hero: 'simple', titles: 'plain', motif: 'none', shape: 'soft', align: 'center', font: 'modern', namesFont: 'modern', layouts: { lineup: 'photos', about: 'text', stands: 'rows', rooms: 'columns', location: 'text', rules: 'small', extra: 'text' },
       palette: { bg: '#f3f4f8', bg2: '#f3f4f8', text: '#15151a', accent: '#4a37d6', second: '#15151a' } }
   };
   // The same colors in another arrangement: `ground` is the one behind the page, and the others take their places on it as they are.
@@ -124,10 +124,22 @@
   }
   const cleanWords = input => (Array.isArray(input) ? input : []).filter(word => typeof word === 'string').map(word => flat(word).slice(0, 30)).filter((word, i, all) => word && all.indexOf(word) === i).slice(0, 10);
   // A design dressed in one of the kits. Order, texts, titles and whatever was hidden stay as they were.
+  // `key` is one of KITS, or a template from the library (js/event-templates.js), which has the same shape and an id.
+  const kitOf = key => (typeof key === 'string' ? KITS[key] : key);
+  // A template can put colors behind whole sections. They're named by their part on the page, so they're always the page's own.
+  function fillFor(kit, key, palette) {
+    const roles = kit.fills && Object.hasOwn(kit.fills, key) ? kit.fills[key].split(',') : [], own = roles.map(role => palette[role]).filter(isHex);
+    if (!own.length || own.length < roles.length || own.every(color => color === palette.bg)) return null;
+    return own.length > 1 && (own[0] === own[1] || worst(inkFor(null, own.join()), own) < 4.6) ? (own.find(color => color !== palette.bg)) : own.join();
+  }
   function wearKit(design, key, { fonts = true, palette = true, colors = design.colors } = {}) {
-    const kit = KITS[key], { font, namesFont, layouts } = kit;
-    return { ...design, kit: key, ...(kit.hero === 'flyer' ? { hidden: [...new Set([...(design.hidden || []), 'flyer'])] } : {}), hero: kit.hero, titles: kit.titles, motif: kit.motif, scene: kit.scene || 'none', edge: kit.edge || 'flat', blend: !!kit.blend, shape: kit.shape, align: kit.align, width: 1200, gap: 120, ...(fonts ? { font, namesFont } : {}), ...(colors ? { background: 'solid', colors, palette: arrange(colors, kit.ground) } : palette ? { background: 'solid', palette: { ...design.palette, ...kit.palette } } : {}),
-      sections: design.sections.map(s => ({ ...s, layout: layouts[s.key] || s.layout, align: null, space: null })) };
+    const kit = kitOf(key), { font, namesFont, layouts } = kit;
+    const worn = { ...design, kit: typeof key === 'string' ? key : key.id || null, footer: { ...design.footer, layout: kit.footer || 'columns' }, ...(kit.hero === 'flyer' ? { hidden: [...new Set([...(design.hidden || []), 'flyer'])] } : {}), hero: kit.hero, titles: kit.titles, motif: kit.motif, scene: kit.scene || 'none', edge: kit.edge || 'flat', blend: !!kit.blend, shape: kit.shape, align: kit.align, width: 1200, gap: 120, ...(fonts ? { font, namesFont } : {}), ...(colors ? { background: 'solid', colors, palette: arrange(colors, kit.ground) } : palette ? { background: 'solid', palette: { ...design.palette, ...kit.palette } } : {}) };
+    // Colors that the last template put behind sections go with it. Those that the producer chose stay.
+    return { ...worn, sections: design.sections.map(({ kitBg, ...s }) => {
+      const mine = s.bg && s.bg !== kitBg, fill = mine ? null : fillFor(kit, s.key, worn.palette);
+      return { ...s, layout: layouts[s.key] || s.layout, align: null, space: null, ...(mine ? {} : { bg: fill, turn: 'diagonal' }), ...(fill ? { kitBg: fill } : {}) };
+    }) };
   }
   // The design of a new page: a kit, every section in its place, and rooms and stands from the flyer or as examples.
   function starter(base, { kit = 'warehouse', rooms = [], stands = [], showFlyer = false, align = null } = {}) {
@@ -148,7 +160,7 @@
   const ELEMENTS = {
     flyer: 'הפלייר', brand: 'לוגו או שם למעלה', share: 'כפתור שיתוף למעלה', menu: 'תפריט חלקים למעלה', topBuy: 'כפתור כרטיסים למעלה', heroBuy: 'כפתור כרטיסים ליד הכותרת', buyBar: 'פס כרטיסים למטה בטלפון', title: 'שם האירוע', tagline: 'שורת משנה',
     when: 'תאריך ושעה', hours: 'שעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', cost: 'פירוט המחיר בקטן', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
-    phone: 'טלפון לשאלות', footer: 'שם ההפקה בתחתית'
+    phone: 'טלפון לשאלות', footer: 'שם ההפקה או הלוגו בתחתית', footMenu: 'חלקי הדף בתחתית', footInfo: 'תאריך ומקום בתחתית', footRights: 'שורת זכויות בתחתית'
   };
   const SECTIONS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', rooms: 'חדרים ורחבות', stands: 'דוכנים', extra: 'טקסט נוסף', location: 'איך מגיעים', rules: 'תקנון' };
   // Sections made of a few items, each with a name, a small line and a sentence.
@@ -176,6 +188,11 @@
   const BUTTONS = { topBuy: 'לכרטיסים', heroBuy: 'לכרטיסים', buyBar: 'לכרטיסים', order: 'הזמנה', ...Object.fromEntries(ADDED.map(key => [key, ''])) };
   // The two strips that hold prices and buttons: the bar at the bottom of a phone, and the row of each ticket.
   const STRIPS = { buyBar: 'הפס למטה בטלפון', ticket: 'השורה של כל כרטיס' };
+  // How the end of the page is laid out.
+  const FOOTERS = { columns: 'עמודות', row: 'שורה אחת', center: 'באמצע', giant: 'שם ענק' }, MAX_LINKS = 6;
+  // The platform's own pages, such as { label: 'תנאי שימוש', url: '/terms.html' }. Shown at the end of every event's page, also where the producer
+  // turned the footer off.
+  const LEGAL = [];
   const FILLS = { fill: 'מלא', outline: 'מסגרת' };
   const HEADER_PLACES = { start: 'בצד', center: 'באמצע' };
   const DATE_FORMATS = ['long', 'noYear', 'day', 'short', 'english', 'englishShort'];
@@ -184,7 +201,7 @@
     brand: 'body', title: 'title', tagline: 'body', when: 'names', place: 'body',
     ...Object.fromEntries([...Object.keys(SECTIONS), ...ADDED].map(key => [`${key}.title`, 'title'])),
     ...Object.fromEntries(ADDED.map(key => [`${key}.text`, 'body'])),
-    'lineup.text': 'names', 'rooms.text': 'names', 'stands.text': 'names', 'about.text': 'body', 'extra.text': 'body', 'location.text': 'body', 'rules.text': 'body', 'ticket.text': 'body'
+    'lineup.text': 'names', 'rooms.text': 'names', 'stands.text': 'names', 'about.text': 'body', 'extra.text': 'body', 'location.text': 'body', 'rules.text': 'body', 'ticket.text': 'body', 'footer.name': 'title', 'footer.text': 'body'
   };
   // Texts of a few lines that can be laid out on their own: which way they lean, how far apart the lines are, how much of the
   // width they take, and a color behind them. Their lines are kept exactly as they were typed.
@@ -388,7 +405,7 @@
       space: Number.isFinite(s.space) && d.flyer ? Math.round(between(s.space, 0, 240)) : null,
       ...(key === 'lineup' ? { columns: Math.round(between(s.columns, 2, 6, 3)), photo: pick(PHOTOS, s.photo, 'round') } : {}),
       // bg: a color behind the whole section; tile: one color for all its cards. Without them both follow from the page's colors.
-      bg: cleanFill(s.bg), tile: cleanFill(s.tile), turn: pick(TURNS, s.turn, 'diagonal'),
+      bg: cleanFill(s.bg), tile: cleanFill(s.tile), turn: pick(TURNS, s.turn, 'diagonal'), ...(cleanFill(s.kitBg) ? { kitBg: cleanFill(s.kitBg) } : {}),
       ...(key === 'lineup' ? { cards: Object.fromEntries(Object.entries(s.cards && typeof s.cards === 'object' ? s.cards : {}).slice(0, 60).filter(([name, color]) => name.length <= 100 && cleanFill(color)).map(([name, color]) => [name, cleanFill(color)])) } : {}),
       ...(ITEMS.includes(key) ? { items: (Array.isArray(s.items) ? s.items : []).slice(0, MAX_ITEMS).map(i => ({ name: textOf(i?.name, 80), note: textOf(i?.note, 100), text: textOf(i?.text, 600), ...(cleanFill(i?.color) ? { color: cleanFill(i.color) } : {}) })), sample: s.sample === true } : {}),
       ...(ADDED.includes(key) ? { text: textOf(s.text, 4000), link: textOf(s.link, 500), linkText: textOf(s.linkText, 60) } : {})
@@ -404,7 +421,7 @@
         place: pick(PLACES, f.place, first.flyer.place), side: pick(SIDES, f.side, first.flyer.side), size: Math.round(between(f.size, 20, 100, first.flyer.size)),
         sticky: typeof f.sticky === 'boolean' ? f.sticky : first.flyer.sticky, ratio: between(f.ratio ?? d.art?.ratio, 0.3, 4, 0)
       },
-      kit: pick(KITS, d.kit, null), hero: pick(HEROES, d.hero, 'simple'), titles: pick(TITLES, d.titles, 'plain'), motif: pick(MOTIFS, d.motif, 'none'), scene: pick(SCENES, d.scene, 'none'), edge: pick(EDGES, d.edge, 'flat'), blend: d.blend === true,
+      kit: pick(KITS, d.kit, null) || (typeof d.kit === 'string' && /^t-[0-9a-f-]{36}$/.test(d.kit) ? d.kit : null), hero: pick(HEROES, d.hero, 'simple'), titles: pick(TITLES, d.titles, 'plain'), motif: pick(MOTIFS, d.motif, 'none'), scene: pick(SCENES, d.scene, 'none'), edge: pick(EDGES, d.edge, 'flat'), blend: d.blend === true,
       colors: FLYER_COLORS.every(key => isHex(d.colors?.[key])) ? Object.fromEntries(FLYER_COLORS.map(key => [key, d.colors[key].toLowerCase()])) : null, keywords: cleanWords(d.keywords),
       stickyTop: d.stickyTop === true, // the header stays in view while the page scrolls
       // bg and color: null is the page's own. height and logo: null is the usual size.
@@ -412,6 +429,12 @@
         bg: isHex(d.header?.bg) ? d.header.bg.toLowerCase() : null, color: isHex(d.header?.color) ? d.header.color.toLowerCase() : null, line: d.header?.line === true,
         height: Number.isFinite(d.header?.height) ? Math.round(between(d.header.height, 48, 160)) : null, logo: Number.isFinite(d.header?.logo) ? Math.round(between(d.header.logo, 24, 130)) : null,
         place: pick(HEADER_PLACES, d.header?.place, 'start')
+      },
+      // Like the header, unless it has colors of its own.
+      footer: {
+        on: d.footer?.on !== false, layout: pick(FOOTERS, d.footer?.layout, 'columns'), bg: cleanFill(d.footer?.bg), turn: pick(TURNS, d.footer?.turn, 'diagonal'), color: isHex(d.footer?.color) ? d.footer.color.toLowerCase() : null, line: d.footer?.line === true,
+        space: Number.isFinite(d.footer?.space) ? Math.round(between(d.footer.space, 12, 160)) : null, text: textOf(d.footer?.text, 600),
+        links: (Array.isArray(d.footer?.links) ? d.footer.links : []).slice(0, MAX_LINKS).map(l => ({ name: textOf(l?.name, 40), url: textOf(l?.url, 500) }))
       },
       dateFormat: DATE_FORMATS.includes(d.dateFormat) ? d.dateFormat : 'long',
       width: Math.round(between(d.width, 520, 1320, first.width)),
@@ -569,6 +592,7 @@
   // The color a piece of lettering has before any choice of its own.
   function startColor(design, target, kind = STYLES[target]) {
     const c = sectionColors(design, design.sections.find(s => s.key === target.split('.')[0])), behind = design.blocks[target]?.bg;
+    if (target.startsWith('footer.')) return footerOf(design, c).color;
     if (target === 'ticket.text') return stripColors(design, 'ticket', c).quiet;
     if (behind) return contrast(c.text, behind) >= 4.6 ? c.text : inkOn(behind);
     return target === 'brand' ? headerOf(design, c).color : target === 'rules.text' ? c.soft : kind === 'names' ? c.accent : c.text;
@@ -595,6 +619,13 @@
   function headerOf(design, c = colorsFor(design)) {
     const { bg, color } = design.header;
     return { on: bg ? [bg] : c.on, color: color || (bg && contrast(c.text, bg) < 5 ? inkOf(design.colors, bg) : c.text) };
+  }
+  // The end of the page is the header's color, and its writing follows from it.
+  function footerOf(design, c = colorsFor(design)) {
+    const { bg, turn, color } = design.footer, head = headerOf(design, c);
+    // Where the header has no color of its own it's the page's background, which on a page with a gradient is seen through it.
+    const fill = bg || design.header.bg || (design.background === 'center' ? c.bg2 : c.bg), on = stops(fill);
+    return { on, fill, paint: paintOf(fill, turn), color: color || (!bg && worst(head.color, on) >= 4.5 ? head.color : inkFor(design.colors, fill)) };
   }
   const scaleOf = (font, text) => (font ? (isHebrew(text) && font.hebrewScale) || font.scale || 1 : 1);
   // One part of a text, on top of the look of the rest of it.
@@ -994,13 +1025,29 @@
       ...(design.header.height ? { 'head-h': `${design.header.height}px` } : {}), ...(design.header.logo ? { logo: `${design.header.logo}px` } : {}), radius: radius[0], 'radius-btn': radius[1], space: `${design.gap}px`, width: `${design.width}px`, flyer: `${size}%`, 'body-font': `'${FONTS[design.font].body}'`, 'title-font': family(FONTS[design.font])
     }).map(([k, v]) => `--${k}:${v}`).join(';');
     const phone = shows('phone') ? (e.contactPhone || '').replace(/[^\d+]/g, '') : '';
+    function footer() {
+      const f = design.footer, fc = footerOf(design, c), list = (html, name, label) => (html ? `<nav class="foot-${name}" aria-label="${label}"><ul>${html}</ul></nav>` : '');
+      const legal = LEGAL.map(l => `<a href="${esc(l.url)}">${esc(l.label)}</a>`).join('');
+      if (!f.on) return legal ? `<footer class="foot is-legal"><p class="foot-end">${legal}</p></footer>` : '';
+      const who = data.producerName, big = f.layout === 'giant' ? wides('footer.name', who, 'title') : '';
+      const name = !shows('footer') || !who ? '' : data.logoUrl && !big ? `<img class="foot-logo" src="${esc(data.logoUrl)}" alt="${esc(who)}">`
+        : `<p class="foot-name${big ? ' fit' : ''}"${letters('footer.name', who, '', big)}><bdi>${esc(who)}</bdi></p>`;
+      const info = shows('footInfo') ? [eventDates(e, design.dateFormat), e.location].filter(Boolean).map(line => `<span class="line">${esc(line)}</span>`).join('') : '';
+      const links = f.links.map(l => ({ ...l, url: typedLink(l.url) })).filter(l => l.url).map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener nofollow">${esc(l.name || linkName(l.url))}</a></li>`).join('');
+      const own = f.text || edit ? `<p class="foot-text"${edit ? ' data-hint="משפט משלכם"' : ''}${letters('footer.text', f.text, 'footText')}>${esc(f.text)}</p>` : '';
+      const lead = `${name}${own}${info ? `<p class="foot-info">${info}</p>` : ''}`, ask = phone ? `<p class="foot-phone">שאלות? <a href="tel:${esc(phone)}" dir="ltr">${esc(e.contactPhone)}</a></p>` : '';
+      const rights = shows('footRights') && who ? `<span>© ${/^\d{4}/.exec(e.date || '')?.[0] || ''} <bdi>${esc(who)}</bdi>. כל הזכויות שמורות.</span>` : '', end = rights || legal ? `<p class="foot-end">${rights}${legal}</p>` : '';
+      const contact = links || ask ? `<div class="foot-contact">${list(links, 'links', 'קישורים')}${ask}</div>` : '', parts = list(shows('footMenu') && menu.length > 1 ? menu.join('') : '', 'menu', 'חלקי הדף, בתחתית');
+      if (!name && !f.text && !info && !contact && !parts && !end && !edit) return '';
+      return `<footer class="foot is-${f.layout}${f.line || fc.fill === c.bg ? ' is-lined' : ''}" style="--foot:${fc.paint};--foot-ink:${fc.color}${f.space === null ? '' : `;--foot-space:${f.space}px`}"${mark('section', 'foot')}><div class="foot-in"><div class="foot-lead">${lead}</div>${parts}${contact}${end}</div></footer>`;
+    }
     return `<body class="${hasFlyer ? `f-${at} on-${side}${at === 'side' && sticky ? ' is-sticky' : ''}` : 'f-none'} a-${design.align} ${c.dark ? 'is-dark' : 'is-light'}${lines ? ' has-hero' : ''}${scene ? ` has-scene e-${design.edge}` : ''}${design.blend ? ' has-blend' : ''}${design.background === 'solid' ? '' : ` g-${design.background}`}${top && design.stickyTop ? ' has-sticky-top' : ''}" style="${esc(`${vars};background:${backgroundCss(design)};color-scheme:${c.dark ? 'dark' : 'light'}`)}">
 ${top ? `<header class="top${design.header.bg ? ' is-filled' : ''}${design.header.line ? ' is-lined' : ''}${design.header.place === 'center' ? ' is-centered' : ''}"${mark('section', 'brand')}>${menuHtml}<div class="brand">${brandHtml}</div>${share || topBuy ? `<div class="top-end">${topBuy}${share}</div>` : ''}</header>` : '<div class="no-top"></div>'}
 ${scene ? `<div class="scene s-${scene}" data-scene="${scene}" data-colors="${sceneColors(design, c, scene).join()}" aria-hidden="true"></div>` : design.motif === 'none' ? '' : `<div class="motif" aria-hidden="true"><i class="m-${design.motif}"></i></div>`}${lines ? intro : ''}
 <div class="page">
 ${page}
 </div>
-${shows('footer') || phone ? `<footer class="foot">${shows('footer') ? `<p><bdi>${esc(data.producerName)}</bdi></p>` : ''}${phone ? `<p>שאלות? <a href="tel:${esc(phone)}" dir="ltr">${esc(e.contactPhone)}</a></p>` : ''}</footer>` : ''}
+${footer()}
 ${canBuy && shows('buyBar') ? `<div class="buy-bar ui${design.strips.buyBar?.float ? ' is-floating' : ''}"${stripLook(design, 'buyBar') ? ` style="${esc(stripLook(design, 'buyBar'))}"` : ''}${mark('strip', 'buyBar')}><span class="buy-bar-text">${design.strips.buyBar?.text ? esc(design.strips.buyBar.text) : !shows('prices') ? '' : cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets"${buttonAttrs('buyBar')}>${esc(buttonText('buyBar'))}</a></div>` : ''}
 <div id="overlay-root"></div>
 </body>`;
@@ -1028,5 +1075,5 @@ ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="i
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { SPOTS, PULLS, TURNS, stops, inkFor, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { kitOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

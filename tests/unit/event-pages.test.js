@@ -1,7 +1,9 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
+const T = require('../../js/event-templates.js');
+const { costOf } = require('../../api/_lib/ai-usage');
 const { cleanReading, KIT_NOTES } = require('../../api/_lib/flyer-reader');
 const { assist, cleanAnswer } = require('../../api/_lib/page-assistant');
 const { apply, guide } = require('../../js/event-changes.js');
@@ -265,7 +267,7 @@ describe('event page', () => {
   });
 
   it('lists in the menu only what is on the page, and keeps the header in view only when asked', () => {
-    const items = html => [...html.matchAll(/<li><a href="#(\w+)">([^<]*)/g)].map(m => m.slice(1).join(' '));
+    const items = html => [...html.split('<footer')[0].matchAll(/<li><a href="#(\w+)">([^<]*)/g)].map(m => m.slice(1).join(' '));
     const design = { stickyTop: true, sections: [{ key: 'about', title: false, heading: '<b>' }, { key: 'extra', on: false }] };
     const html = documentHtml(full({ design, event: { ...full().event, location: '' } }));
     expect(items(html)).toEqual(['about &lt;b&gt;', 'lineup ליינאפ', 'tickets כרטיסים', 'rules תקנון האירוע']);
@@ -476,10 +478,10 @@ describe('event page', () => {
   it('leaves out hidden elements, and can name the event instead of the producer', () => {
     const data = page({ artists: [{ name: 'A', note: 'Label', startTime: '23:00', links: ['https://instagram.com/a'] }], rounds: [{ id: '1', name: 'R', priceCents: 100, state: 'open' }], event: { ...page().event, tagline: 'Line', location: 'Haifa', rules: 'Rules' } });
     const all = documentHtml(data);
-    for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>מתי', '<dt>איפה', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(all).toContain(text);
-    const hidden = ['brand', 'menu', 'share', 'topBuy', 'heroBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'rules'];
+    for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>מתי', '<dt>איפה', '>Label<', '23:00', 'אינסטגרם', 'class="foot ']) expect(all).toContain(text);
+    const hidden = ['brand', 'menu', 'share', 'topBuy', 'heroBuy', 'buyBar', 'tagline', 'when', 'place', 'notes', 'times', 'links', 'footer', 'footMenu', 'footInfo', 'footRights', 'rules'];
     const bare = documentHtml({ ...data, design: { hidden } }).split('</head>')[1];
-    for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>', '>Label<', '23:00', 'אינסטגרם', 'class="foot"']) expect(bare).not.toContain(text);
+    for (const text of ['class="top"', 'buy-bar', 'hero-buy', '<bdi>Line<', '<dt>', '>Label<', '23:00', 'אינסטגרם', 'class="foot ']) expect(bare).not.toContain(text);
     expect(bare).toContain('class="rules-body"');
     expect(bare).toContain('data-round="1"');
     expect(documentHtml({ ...data, design: { hidden } }, { notice: 'Draft' })).toContain('draft-note');
@@ -533,5 +535,76 @@ describe('event page', () => {
     expect(revealBuyerId('AAAA')).toBe(null);
     expect(fingerprint('a', '1')).toBe(fingerprint('a', '1'));
     expect(fingerprint('a', '1')).not.toBe(fingerprint('b', '1'));
+  });
+});
+
+describe('the end of the page', () => {
+  const data = (design = {}, more = {}) => ({ slug: 'a-b', published: true, producerName: '<b>Night</b>', logoUrl: null, flyerUrl: null, images: {}, design: cleanDesign({ flyer: {}, ...design }), artists: [], rounds: [],
+    event: { title: 'A', tagline: '', description: 'x', date: '2027-01-02', time: '', endTime: '', endDate: '', location: 'here', minAge: null, contactPhone: '', extraTitle: '', extraText: '', rules: 'r', over: false }, ...more });
+  const foot = design => /<footer[\s\S]*<\/footer>/.exec(documentHtml(data(design)))?.[0] || '';
+  it('is on every page, in the color of the header until it gets its own', () => {
+    expect(foot()).toContain('© 2027');
+    expect(foot()).not.toContain('<b>');
+    expect(foot({ header: { bg: '#ffc53d' } })).toContain('--foot:#ffc53d');
+    expect(foot({ header: { bg: '#ffc53d' }, footer: { bg: '#102030,#203040' } })).toContain('--foot:linear-gradient(150deg,#102030,#203040)');
+    expect(foot({ footer: { on: false } })).toBe('');
+  });
+  it('can always be read, and lets only links to websites through', () => {
+    for (const bg of ['#ffffff', '#000000', '#808080', '#ff6a1f']) { const f = footerOf(cleanDesign({ flyer: {}, footer: { bg } })); expect(contrast(f.color, bg)).toBeGreaterThan(4.49); }
+    const html = foot({ footer: { links: [{ name: 'a', url: 'javascript:alert(1)' }, { name: 'IG', url: 'instagram.com/x' }], text: '<i>' } });
+    expect(html).not.toContain('javascript:');
+    expect(html).toContain('href="https://instagram.com/x"');
+    expect(html).toContain('&lt;i&gt;');
+  });
+});
+
+describe('templates that the app makes', () => {
+  const random = (seed = 5) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  it('are all different from each other and draw a page on every event', () => {
+    const made = T.mix(24, { random: random() });
+    expect(made.length).toBe(24);
+    made.forEach((t, i) => expect(T.isNew(t, made.filter((_, n) => n !== i))).toBe(true));
+    for (const t of made) for (const key of Object.keys(T.EVENTS)) expect(documentHtml(T.sample(t, key, false))).toContain('</html>');
+  });
+  it('lean towards what was rated well', () => {
+    const seen = T.mix(60, { random: random() }), ratings = seen.map(template => ({ template, rating: template.ground === 'dark' ? 1 : 5, parts: {} }));
+    const dark = list => list.filter(t => t.ground === 'dark').length / list.length;
+    expect(dark(T.mix(60, { random: random(9), scores: T.learn(ratings) }))).toBeLessThan(dark(T.mix(60, { random: random(9) })));
+  });
+  it('a mark on one part decides for that part', () => {
+    const [template] = T.mix(1, { random: random() }), scores = T.learn([{ template, rating: 5, parts: { fonts: -1 } }]);
+    expect(T.scoreOf(scores, `font:${template.font}`)).toBeLessThan(0);
+    expect(T.scoreOf(scores, `hero:${template.hero}`)).toBeGreaterThan(0);
+  });
+  it('published pages teach only choices, and one business counts once', () => {
+    const design = { ...starter({ flyer: {} }, { kit: 'echo' }), hero: 'burst' };
+    design.sections = design.sections.map(s => ({ ...s, heading: 'SECRET' }));
+    const once = T.learn([], [{ owner: 1, design }]), many = T.learn([], Array.from({ length: 9 }, () => ({ owner: 1, design })));
+    expect(JSON.stringify(once)).not.toContain('SECRET');
+    expect(T.scoreOf(once, 'hero:burst')).toBeGreaterThan(0);
+    expect(T.scoreOf(once, 'hero:echo')).toBeLessThan(0);
+    expect(T.scoreOf(many, 'hero:burst')).toBeCloseTo(T.scoreOf(once, 'hero:burst'), 5);
+  });
+  it('whatever comes in, only known choices come out', () => {
+    const t = T.cleanTemplate({ label: 'x'.repeat(99), hero: '<script>', scene: 'nope', colors: { main: 'red' }, fills: { about: 'url(x)', tickets: 'accent' }, layouts: { about: 'toString' }, words: '<b>a</b>' });
+    expect(t.label.length).toBe(30);
+    expect(JSON.stringify(t)).not.toMatch(/[<>]|url|toString|nope/);
+    expect(t.fills).toEqual({ tickets: 'accent' });
+  });
+  it('colors behind sections leave with the template, and the producer\'s own stay', () => {
+    const base = starter({ flyer: {} }, { kit: 'echo' }), template = T.cleanTemplate({ ...KITS.echo, fills: { about: 'accent' } });
+    base.sections.find(s => s.key === 'rooms').bg = '#123456';
+    const worn = cleanDesign(wearKit(base, { ...template, id: `t-${'a'.repeat(36)}` })), bg = (d, key) => d.sections.find(s => s.key === key).bg;
+    expect(bg(worn, 'about')).toBe(worn.palette.accent);
+    const next = cleanDesign(wearKit(worn, 'plain'));
+    expect([bg(next, 'about'), bg(next, 'rooms')]).toEqual([null, '#123456']);
+  });
+});
+
+describe('what the Claude API costs', () => {
+  it('counts every kind of token by the price list', () => {
+    expect(costOf('claude-sonnet-5-6', { input_tokens: 1000, output_tokens: 500 })).toBe(7000);
+    expect(costOf('claude-opus-5-6-20261001', { input_tokens: 10, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100, output_tokens: 0 })).toBe(740);
+    expect(costOf('someone-new', { output_tokens: 1 })).toBe(50);
   });
 });

@@ -79,7 +79,7 @@ function lettersOf(style) {
 }
 
 // What the service answers is data from outside: only values of the expected kind come through.
-function cleanReading(raw) {
+function cleanReading(raw, templates = []) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const box = r.logoBox || {};
   const inside = [box.x, box.y, box.width, box.height].every(v => Number.isFinite(v) && v >= 0 && v <= 1);
@@ -94,20 +94,25 @@ function cleanReading(raw) {
     logoBox: box.found && inside && box.width > 0.02 && box.height > 0.01 ? { x: box.x, y: box.y, width: box.width, height: box.height } : null,
     rooms: (Array.isArray(r.rooms) ? r.rooms : []).slice(0, 8).map(i => ({ name: short(i?.name, 80), note: short(i?.note, 100), text: short(i?.text, 600) })).filter(i => i.name),
     stands: (Array.isArray(r.stands) ? r.stands : []).slice(0, 12).map(i => ({ name: short(i?.name, 80), note: short(i?.note, 100), text: '' })).filter(i => i.name),
-    style: { kit: Object.hasOwn(READ_KITS, String(r.style?.kit)) ? r.style.kit : null, align: ['start', 'center', 'end'].includes(r.style?.align) ? r.style.align : null },
+    style: { kit: Object.hasOwn(READ_KITS, String(r.style?.kit)) || templates.some(t => t.id === r.style?.kit) ? r.style.kit : null, align: ['start', 'center', 'end'].includes(r.style?.align) ? r.style.align : null },
     design: cleanDesign({ ...r.design, styles: lettersOf(r.style), flyer: {} })
   };
 }
 
-async function readFlyer(imageDataUrl, swatches, today, words = []) {
+// The best templates of the library (api/_lib/templates.js) stand beside the kits.
+const withLibrary = templates => ({ ...SCHEMA, properties: { ...SCHEMA.properties, style: { ...SCHEMA.properties.style, properties: { ...SCHEMA.properties.style.properties, kit: { type: 'string', enum: [...Object.keys(READ_KITS), ...templates.map(t => t.id)] } } } } });
+const about = templates => (templates.length ? `\nMore choices for kit, all rated highly. Prefer one of them when it fits as well as the others: ${templates.map(t => `${t.id}: opening ${t.hero}, background ${t.scene === 'none' ? t.motif : t.scene}, titles ${t.titles}, suits ${t.words || 'anything'}`).join('. ')}.` : '');
+
+async function readFlyer(imageDataUrl, swatches, today, words = [], { businessId = null, templates = [] } = {}) {
   const [, mediaType, data] = /^data:(image\/[a-z]+);base64,(.+)$/i.exec(imageDataUrl || '') || [];
-  return cleanReading(await askClaude({
-    what: 'Flyer reading', model: MODEL, schema: SCHEMA,
+  const reading = cleanReading(await askClaude({
+    what: 'Flyer reading', use: 'flyer', businessId, model: MODEL, schema: withLibrary(templates),
     content: [
       ...(data ? [{ type: 'image', source: { type: 'base64', media_type: mediaType, data } }] : []),
-      { type: 'text', text: data ? instructions(today, swatches) + wanted(words) : fromKeywords(words) }
+      { type: 'text', text: (data ? instructions(today, swatches) + wanted(words) : fromKeywords(words)) + about(templates) }
     ]
-  }));
+  }), templates);
+  return reading;
 }
 
 module.exports = { readFlyer, cleanReading, KIT_NOTES };

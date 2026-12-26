@@ -49,10 +49,10 @@ function cleanAnswer(raw) {
   };
 }
 
-async function assist(prompt, page, before = []) {
+async function assist(prompt, page, before = [], businessId = null) {
   const earlier = before.length ? `Earlier in this conversation the producer asked, from first to last:\n${JSON.stringify(before)}\n\n` : '';
   return cleanAnswer(await askClaude({
-    what: 'Page editing', model: MODEL, schema: SCHEMA, system: SYSTEM,
+    what: 'Page editing', use: 'page', businessId, model: MODEL, schema: SCHEMA, system: SYSTEM,
     content: [{ type: 'text', text: `The page now:\n${JSON.stringify(describe(page))}\n\n${earlier}The producer asks:\n${prompt}` }]
   }));
 }

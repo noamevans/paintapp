@@ -1,6 +1,10 @@
 const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
+const { handleTemplates } = require('./_lib/templates');
+const { handleAiUsage } = require('./_lib/ai-usage');
+const { isConfigured } = require('./_lib/claude');
+const { AI_USES_A_DAY } = require('./_lib/event-pages');
 const { withTracing, securityEvent, setRequestIdentity } = require('./_lib/telemetry');
 const { checkImage, isUuid, RASTER_IMAGE_TYPES } = require('./_lib/validate');
 const { requireSuperAdmin } = require('./_lib/admin');
@@ -155,6 +159,8 @@ module.exports = withTracing('business', async (req, res) => {
       await handleAdminGrafana(res);
       return;
     }
+    if (req.query.resource === 'admin-templates') { await handleTemplates(req, res, req.query.id); return; }
+    if (req.query.resource === 'admin-ai') { await handleAiUsage(req, res, { configured: isConfigured(), dailyCap: AI_USES_A_DAY }); return; }
     await handleAdminResource(req, res, req.query.resource, adminUser);
     return;
   }

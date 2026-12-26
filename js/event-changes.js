@@ -51,6 +51,12 @@
       if (kind === 'strip') return has(P.STRIPS, target) && put(design.strips, STRIP);
       if (kind === 'tickets') { if (!['date', 'until', 'left'].includes(rest)) return false; design.tickets[rest] = value; return true; }
       if (kind === 'cost') { if (!has(P.COST, rest)) return false; design.cost[rest] = words(raw); return true; }
+      if (kind === 'footer') {
+        if (!['on', 'layout', 'bg', 'turn', 'color', 'line', 'space', 'text', 'links'].includes(rest)) return false;
+        if (rest === 'links' && !Array.isArray(value)) return false;
+        design.footer[rest] = rest === 'text' ? words(raw) : value === '' ? null : value;
+        return true;
+      }
       if (kind === 'flyer') { if (!['place', 'side', 'size', 'sticky'].includes(rest)) return false; design.flyer[rest] = value; return true; }
       if (kind === 'event') {
         if (!has(TEXTS, rest)) return false;
@@ -133,6 +139,7 @@ block.<text>:align (right, center, left, justify), :line (1 to 2.6), :wide (30 t
 place.<thing>:align (right, center, left), :up, :down (more room above or below it in pixels, -60 to 240): the place of one thing by itself. Things: ${P.SPOTS.filter(key => !/^text\d/.test(key)).join(', ')}, and text1.title, text1.link and so on. facts is the date and address together, heroBuy the opening's button, <section>.cards what's written in its cards. A paragraph is moved with block, and everything in a section with section.<key>.align
 button.<id>:text, :bg (a fill), :color, :fill (outline), :shape, :size (0.7 to 1.6). Ids: ${Object.keys(P.BUTTONS).filter(key => !/^text\d/.test(key)).join(', ')}
 strip.buyBar:bg, :color, :price, :text, :float; strip.ticket:bg, :color, :price, :line, :clear, :plain
+footer.on (true or false), footer.layout: ${names(P.FOOTERS)}, footer.bg (a fill; empty is the header's color), footer.color, footer.line, footer.space (12 to 160), footer.text (a sentence of the producer's own), footer.links: a JSON list of {"name","url"}, only addresses that the producer gave
 tickets.date, tickets.until (true or false: the event's date, and until when a ticket is sold), tickets.left: ${names(P.LEFT)}. cost.ticket, cost.fee: the words beside the parts of the price
 show.flyer true puts the flyer beside the whole page in place of a large opening; then flyer.place: ${names(P.PLACES)}. flyer.side: ${names(P.SIDES)}. flyer.size: 20 to 100. flyer.sticky: true or false
 An empty value takes a style, block, button or strip choice off.`;

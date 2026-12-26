@@ -57,6 +57,9 @@
     { "source": "/api/admin-accounts", "destination": "/api/business?resource=admin-accounts" },
     { "source": "/api/admin-findings", "destination": "/api/business?resource=admin-findings" },
     { "source": "/api/admin-findings/:id", "destination": "/api/business?resource=admin-findings&id=:id" },
+    { "source": "/api/admin-ai", "destination": "/api/business?resource=admin-ai" },
+    { "source": "/api/admin-templates", "destination": "/api/business?resource=admin-templates" },
+    { "source": "/api/admin-templates/:id", "destination": "/api/business?resource=admin-templates&id=:id" },
     { "source": "/api/admin-product", "destination": "/api/business?resource=admin-product" },
     { "source": "/api/admin-product/:id", "destination": "/api/business?resource=admin-product&id=:id" }
   ],

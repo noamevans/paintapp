@@ -177,6 +177,8 @@ const REWRITTEN_ROUTES = {
     'admin-grafana': '/api/admin-grafana',
     'admin-accounts': '/api/admin-accounts',
     'admin-findings': '/api/admin-findings',
+    'admin-ai': '/api/admin-ai',
+    'admin-templates': '/api/admin-templates',
     'admin-product': '/api/admin-product'
   }
 };

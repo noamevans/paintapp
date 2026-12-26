@@ -54,10 +54,16 @@ project is; this file covers the rules that aren't obvious from the code.
   shown, it's always whole: never cropped, masked, redrawn or used as a background. The look and movement rules are in `DESIGN.md`.
 - The editor's AI (`api/_lib/page-assistant.js`) only proposes; `apply()` in `js/event-changes.js` decides what may be changed. A new design option that
   the AI should know about is added there. Phone numbers and anything about buyers are never sent to it.
+- Every page ends with a footer (`footer()` in `event-render.js`). It takes the header's color through `footerOf()` until the producer picks another. The platform's own
+  links, such as terms, go in `LEGAL` there and can't be turned off by producers.
+- Templates: `js/event-templates.js` makes them and learns (pure code), `api/_lib/templates.js` stores them and asks Claude. A template has the shape of a kit; anything stored or
+  proposed goes through `cleanTemplate()`. From published pages only design choices are learned (`choicesOf()`), never texts, and one business counts once. An unrated template never reaches producers.
 - Rooms and stands with `sample: true` are examples and never reach buyers. Producers' keywords go to the flyer reader as data, never as instructions.
 - Colors on the page come from `colorsFor()`, which keeps text readable (by choosing among the flyer's colors when there are any) on the chosen background. The one exception is a color the
   producer picked for a single piece of text (`design.styles`).
 - `bodyHtml(data, { edit: true })` adds the marks the editor needs (`data-section`, `data-style`, `data-text`). Buyers' pages never have them.
+- Every request to Claude goes through `askClaude()` in `api/_lib/claude.js` with a `use`, which counts it and its price in `ai_calls` and stops at the admin's monthly budget.
+  Never store prompts or answers there. A new model needs its price in `PRICES` (`api/_lib/ai-usage.js`).
 - Buyers' routes (`PUBLIC_RESOURCES` in `api/_lib/event-pages.js`) have no session. A draft answers 404 to everyone outside the business.
 - The buyer's ticket key travels only in the link's `#fragment` and the `X-Ticket-Key` header, never in a path or query.
 - `ticket_orders.gross_amount_cents` is the producer's income. `platform_fee_cents` is the online fee, which the buyer pays on top of it

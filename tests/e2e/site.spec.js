@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const jwt = require('jsonwebtoken');
+const { Pool } = require('pg');
 
 test('public site renders in Hebrew RTL on desktop and mobile', async ({ page }) => {
   const pageErrors = [];
@@ -54,10 +55,13 @@ async function prepareForA11yAudit(page) {
 
 // axe measures the inside of a letter and not the line around it. Lettering drawn only as an outline has the background's color inside, and
 // its line is the text color, whose contrast tests/unit/event-pages.test.js checks. The strips' repeats are hidden from screen readers.
-async function severeA11yViolations(page, label) {
+async function severeA11yViolations(page, label, { only, skip } = {}) {
   // What's still fading in is measured only once it's there. Strips and patterns never stop, and don't change any color.
   await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity));
-  const { violations } = await new AxeBuilder({ page })
+  const axe = new AxeBuilder({ page });
+  if (only) axe.include(only);
+  if (skip) axe.exclude(skip);
+  const { violations } = await axe
     .exclude('.t-outline > h2').exclude('.echo-top').exclude('.echo-end').exclude('.window')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -1275,12 +1279,25 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-jump="element"]').selectOption({ label: 'חדר: Main floor' });
   await expect(panel.locator('[data-set="item.rooms.0.name"]')).toBeVisible();
   expect(await severeA11yViolations(page, 'event editor, choosing by name')).toEqual([]);
+  // The end of the page: its own layout, color, words and links.
+  await panel.locator('[data-jump="section"]').selectOption('foot');
+  await panel.locator('[data-set="footer.text"]').fill('Since 2019');
+  await expect(preview.locator('.foot-text')).toHaveText('Since 2019');
+  await panel.locator('[data-link-more]').click();
+  await panel.locator('[data-set="footlink.0.url"]').fill('instagram.com/night');
+  await expect(preview.locator('.foot-links a')).toHaveText('אינסטגרם');
+  await panel.locator('[data-cat-pick="look"]').click();
+  await panel.locator('[data-set="footer.layout"][data-value="giant"]').click();
+  await panel.locator('[data-fill="footer.bg"]').first().fill('#ffce1f');
+  await expect(preview.locator('.foot')).toHaveCSS('background-color', 'rgb(255, 206, 31)');
+  expect(await severeA11yViolations(page, 'event editor, footer')).toEqual([]);
   if (phone) await panel.locator('[data-close]').click();
   await page.locator('#editorSave').click();
   await expect(page.locator('#editorStatus')).toContainText('נשמר,');
   await buyer.goto(url);
   await expect(buyer.locator('h1')).toBeVisible();
   await expect(buyer.locator('#rooms')).toHaveClass(/has-bg/);
+  await expect(buyer.locator('.foot.is-giant .foot-links a')).toHaveAttribute('href', 'https://instagram.com/night');
   await expect(buyer.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(buyer.locator('#stands')).toHaveCount(0); // still an example
   await expect(buyer.locator('.scene.s-lava')).toHaveCount(1);
@@ -1317,4 +1334,34 @@ test('backgrounds are matched to the flyer, unchanged, and every one of them can
     return { counts: Object.values(all).map(l => l.length >= 3), readable: Object.values(all).map(readable), own: Object.values(all).map(own), first: Object.values(all).map(l => l[0].bg), strong: all.teal[0].colors.accent };
   });
   expect(result).toEqual({ counts: [true, true, true, false], readable: [true, true, true, true], own: [true, true, true, true], first: ['#17a3a8', '#faeee1', '#000000', '#ffffff'], strong: '#ff8088' });
+});
+
+test('the platform admin rates templates, and sees what Claude costs', async ({ context, page, baseURL }, testInfo) => {
+  test.setTimeout(90000);
+  const id = testInfo.project.name.startsWith('mobile') ? '30000000-0000-4000-8000-0000000000a1' : '30000000-0000-4000-8000-0000000000a2';
+  const pool = new Pool({ connectionString: process.env.POSTGRES_URL });
+  await pool.query(`insert into users (id, google_sub, email, name, is_super_admin) values ($1, $2, $3, 'Admin', true) on conflict (id) do nothing`, [id, `sub-${id}`, `${id}@example.test`]);
+  await pool.query(`insert into ai_calls (use, model, status, input_tokens, output_tokens, cost_micros, duration_ms) values ('page', 'claude-sonnet-5-6', 'ok', 5000, 900, 19000, 9000)`);
+  await pool.end();
+  await context.addCookies([{ name: 'session', value: jwt.sign({ userId: id }, process.env.SESSION_SECRET), url: baseURL, httpOnly: true, sameSite: 'Lax' }]);
+  await page.goto('/admin.html');
+  await expect(page.locator('#adminContent')).toBeVisible();
+  await page.locator('#aiSection').scrollIntoViewIfNeeded();
+  await expect(page.locator('#aiUsage')).toContainText('הוצאה החודש');
+  await expect(page.locator('#aiUsage .ai-table').first()).toContainText('עריכה עם AI');
+  await page.locator('#templatesSection').scrollIntoViewIfNeeded();
+  const site = page.frameLocator('#templateFrame'), title = page.locator('.tpl-name strong');
+  await expect(site.locator('h1')).toBeVisible({ timeout: 20000 });
+  await expect(site.locator('.foot')).toHaveCount(1);
+  await expect(page.locator('.tpl-form [type="submit"]')).toBeDisabled();
+  await page.locator('.tpl-stars label').nth(3).click();
+  await page.locator('[data-part="titles"]').click();
+  await expect(page.locator('[data-part="titles"]')).toHaveClass('is-good');
+  expect(await severeA11yViolations(page, 'admin, rating templates', { only: '#templatesSection', skip: '#templateFrame' })).toEqual([]);
+  expect(await severeA11yViolations(page, 'admin, Claude usage', { only: '#aiSection' })).toEqual([]);
+  const rated = await title.textContent();
+  await page.locator('.tpl-form [type="submit"]').click();
+  await page.locator('.tpl-more summary').last().click();
+  await expect(page.locator('.tpl-library')).toContainText(rated);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

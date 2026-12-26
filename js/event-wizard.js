@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const form = $('eventWizardForm');
   const reviewForm = $('eventReviewForm');
-  let lastRules = '';
+  let lastRules = '', templates = []; // templates: the library's (js/event-templates.js)
   let flyer = null, logo = null, reading = null, run = 0;
 
   const flyerZone = setupImageDropzone({ inputId: 'wizardFlyerInput', placeholderId: 'wizardFlyerPlaceholder', previewId: 'wizardFlyerPreview', imgId: 'wizardFlyerImg', removeBtnId: 'wizardFlyerRemove' });
@@ -62,7 +62,7 @@
     if (perms.fullAccess) rounds.add();
     setBusy(false);
     // Most producers use the same rules every time.
-    lastRules = fetch('/api/event-pages').then(res => (res.ok ? res.json() : {})).then(data => data.rules || '').catch(() => '');
+    lastRules = fetch('/api/event-pages').then(res => (res.ok ? res.json() : {})).then(data => { templates = data.templates || []; return data.rules || ''; }).catch(() => '');
     openModal('eventWizard');
   };
 
@@ -130,7 +130,7 @@
     button.disabled = true;
     try {
       // In the flyer's style, or with the flyer itself on the page. Without a reading, the page still wears its colors.
-      const design = Flyer.design(flyer, reading, { use: form.flyerUse.value, words: wordsIn() });
+      const design = Flyer.design(flyer, reading, { use: form.flyerUse.value, words: wordsIn(), templates });
       const res = await fetch('/api/event-pages', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
