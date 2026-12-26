@@ -167,3 +167,38 @@
   .editor-bar .tool { min-width: 36px; padding: 0 6px; }
 }
 .editor-panel .group { scroll-margin-top: 58px; }
+
+/* Categories of a long panel, always in reach under its name. */
+.panel-head { flex-wrap: wrap; }
+.panel-cats { display: flex; flex: 1 0 100%; gap: 6px; margin-inline: -4px; padding: 2px 4px 4px; overflow-x: auto; scrollbar-width: none; }
+.panel-cats button { flex: 1 0 auto; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--sand); color: var(--ink); font: inherit; font-size: 0.88rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.panel-cats button[aria-pressed="true"] { background: var(--teal); color: #fff; }
+.editor-panel .group[hidden] { display: none; }
+.editor-panel:has(.panel-cats) .group { scroll-margin-top: 110px; }
+/* Asking for a change in words. */
+.asks { display: grid; gap: 14px; list-style: none; }
+.asks li { display: grid; justify-items: start; gap: 6px; }
+.ask { justify-self: end; max-width: 90%; padding: 9px 14px; border-radius: 16px 16px 16px 4px; background: var(--teal); color: #fff; font-size: 0.92rem; line-height: 1.45; overflow-wrap: anywhere; }
+.answer { max-width: 90%; padding: 9px 14px; border-radius: 16px 16px 4px 16px; background: var(--sand); color: var(--ink); font-size: 0.92rem; line-height: 1.45; overflow-wrap: anywhere; }
+.asks .answer.is-bad { color: var(--bad); font-weight: 600; }
+.editor .chips .tool[data-idea] { height: auto; min-height: 40px; padding: 8px 12px; white-space: normal; text-align: start; }
+.tool.is-ai { color: var(--teal); }
+/* On a phone the bar can be longer than the screen: the way to all the tools and to the AI come first, and the rest can be swiped. */
+@media (max-width: 859px) {
+  .editor-bar { overflow-x: auto; scrollbar-width: none; }
+  .editor-bar [data-more] { order: -2; }
+  .editor-bar .is-ai { order: -1; }
+}
+
+/* One color, or two that run into each other. */
+.fill-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1 / -1; font-size: 0.88rem; font-weight: 600; }
+.fill-picker > span { flex: 1 0 84px; }
+.fill-picker .link-btn { flex: 0 0 auto; min-height: 28px; }
+.type-tools .is-whole { grid-column: 1 / -1; }
+.tool.is-italic { font-family: Georgia, serif; font-style: italic; }
+.tool.is-underline { text-decoration: underline; text-underline-offset: 3px; }
+/* Choosing a section and a thing in it by name. */
+.jump { display: grid; flex: 1 0 100%; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 4px; }
+.editor .jump select { min-height: 42px; padding: 6px 10px; font-size: 0.88rem; font-weight: 600; text-overflow: ellipsis; }
+.editor-panel:has(.jump) .group { scroll-margin-top: 116px; }
+.editor-panel:has(.jump):has(.panel-cats) .group { scroll-margin-top: 164px; }

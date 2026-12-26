@@ -1035,6 +1035,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.goto(`/event-editor.html?event=${jobId}`);
   const preview = page.frameLocator('#editorPreview'), panel = page.locator('#editorPanel');
   const tool = name => page.locator(`#editorRail [data-open="${name}"]`).click();
+  const category = name => panel.locator(`[data-cat-pick="${name}"]`).click();
   const phone = page.viewportSize().width < 860;
   await expect(preview.locator('h1')).toHaveText(title);
   // The simplest kit, with the flyer on the page.
@@ -1119,8 +1120,10 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(preview.locator('#tickets .buy').first()).not.toHaveAttribute('style', /./);
   await tool('sections');
   await panel.locator('[data-open="intro"]').click();
+  await category('button');
   await panel.locator('[data-set="button.heroBuy:text"]').fill('Get tickets');
   await expect(preview.locator('.hero-buy .buy')).toHaveText('Get tickets');
+  await category('details');
   await panel.locator('[data-value="short"]').click();
   await expect(preview.locator('.when .line').first()).toHaveText(/\d+\.\d+\.\d{4}/);
   expect(await severeA11yViolations(page, 'event editor, opening')).toEqual([]);
@@ -1136,6 +1139,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), panel.locator('[data-image="artist"]').first().click()]);
   await chooser.setFiles('assets/dashboard-icon-512.png');
   await expect(preview.locator('#lineup.l-photos img')).toHaveCount(1);
+  await category('place');
   await panel.locator('[data-set="section.lineup.space"]').fill('200');
   await expect(preview.locator('#lineup')).toHaveAttribute('style', '--space:200px');
   expect(await severeA11yViolations(page, 'event editor, a section')).toEqual([]);
@@ -1149,7 +1153,9 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-new="beside"]').click();
   await panel.locator('[data-set="section.text1.heading"]').fill('Parking');
   await panel.locator('[data-set="section.text1.text"]').fill('Next to the gate');
+  await category('button');
   await panel.locator('[data-set="section.text1.link"]').fill('example.com/map');
+  await category('content');
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), panel.locator('[data-image="section:text1"]').click()]);
   await picker.setFiles('assets/dashboard-icon-512.png');
   await expect(preview.locator('#text1 img')).toHaveCount(1);
@@ -1157,11 +1163,13 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await tool('sections');
   await panel.locator('[data-open="brand"]').click();
   await panel.locator('[data-set="design.stickyTop"]').check();
+  await category('look');
   await panel.locator('[data-set="header.bg"][type="checkbox"]').check();
   await panel.locator('[data-set="header.bg"][type="color"]').fill('#e8e0ff');
   await expect(preview.locator('.top')).toHaveClass(/is-filled/);
   await expect(preview.locator('body')).toHaveClass(/has-sticky-top/);
   await tool('layout');
+  await category('opening');
   await panel.locator('[data-template="top"]').click();
   await expect(preview.locator('body')).toHaveClass(/f-top .*a-center/);
   expect(await severeA11yViolations(page, 'event editor, templates')).toEqual([]);
@@ -1169,6 +1177,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-set="design.background"][data-value="down"]').click();
   await expect(preview.locator('body')).toHaveAttribute('style', /linear-gradient/);
   await tool('settings');
+  await category('shown');
   await panel.locator('[data-set="show.when"]').uncheck();
   await expect(preview.locator('.facts')).not.toContainText('מתי');
   expect(await severeA11yViolations(page, 'event editor, settings')).toEqual([]);
@@ -1200,14 +1209,41 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
 
   // The same page as a site in the flyer's style: a large opening, and the rooms once they're approved.
   await tool('layout');
+  await category('style');
   await panel.locator('[data-kit="tape"]').click();
-  await panel.locator('[data-set="show.flyer"][data-value="false"]').click();
+  await category('opening');
+  await panel.locator('[data-use="hero"]').click();
+  await expect(preview.locator('.hero.h-flyer .hero-flyer img')).toHaveCount(1);
+  const inHero = await preview.locator('.hero-flyer img').evaluate(img => [img.width / img.height, img.naturalWidth / img.naturalHeight]);
+  expect(Math.abs(inHero[0] - inHero[1])).toBeLessThan(0.02);
+  await panel.locator('[data-use="style"]').click();
   await expect(preview.locator('.hero.h-tape h1')).toHaveText(title);
   await expect(preview.locator('.flyer')).toHaveCount(0);
   expect(await severeA11yViolations(page, 'event editor, kits')).toEqual([]);
+  // Asking for a change in words. The answer's changes are drawn at once, and can be undone from where they were asked for.
+  await page.route('**/api/page-assistant', route => {
+    const { prompt, page: sent } = route.request().postDataJSON();
+    route.fulfill({ json: prompt === 'fail' ? { answer: null, reason: 'limit' } : { answer: { reply: `Done for ${sent.event.title}`, changes: [{ path: 'design.titles', value: 'glow' }, { path: 'event.tagline', value: 'Until sunrise' }, { path: 'rounds.0.price', value: '1' }] } } });
+  });
+  await tool('ai');
+  await panel.locator('[data-ask]').fill('Make the titles shine');
+  await panel.locator('[data-ask]').press('Enter');
+  await expect(panel.locator('.answer')).toHaveText(`Done for ${title}`);
+  await expect(preview.locator('.tagline')).toHaveText('Until sunrise');
+  await expect(preview.locator('#about')).toHaveClass(/t-glow/);
+  expect(await severeA11yViolations(page, 'event editor, AI')).toEqual([]);
+  await panel.locator('[data-ai-undo]').click();
+  await expect(preview.locator('.tagline')).not.toHaveText('Until sunrise');
+  await panel.locator('[data-ask]').fill('fail');
+  await panel.locator('[data-send]').click();
+  await expect(panel.locator('.answer.is-bad')).toHaveCount(1);
+  await expect(panel.locator('[data-ask]')).toHaveValue('fail'); // still there to try again
+  await tool('layout');
   // A kit with a moving scene: it's drawn behind the opening, and goes on being there while the page is edited.
+  await category('style');
   await panel.locator('[data-kit="liquid"]').click();
   await expect(preview.locator('.scene canvas')).toHaveCount(1);
+  await category('back');
   await panel.locator('[data-set="design.scene"][data-value="lava"]').click();
   await expect(preview.locator('.scene.s-lava canvas')).toHaveCount(1);
   expect(await severeA11yViolations(page, 'event editor, scenes')).toEqual([]);
@@ -1217,11 +1253,34 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-set="item.rooms.0.name"]').fill('Main floor');
   await expect(preview.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(preview.locator('#rooms .sample-note')).toHaveCount(0);
+  // One card in a color of its own, and one behind the whole section.
+  await panel.locator('[data-fill="item.rooms.1.color"]').fill('#ffee00');
+  await expect(preview.locator('#rooms .tile').nth(1)).toHaveAttribute('style', /--fill:#ffee00/);
+  await category('look');
+  await panel.locator('[data-fill="section.rooms.bg"]').fill('#ffffff');
+  await expect(preview.locator('#rooms')).toHaveAttribute('style', /--bg:#ffffff/);
+  await panel.locator('[data-blend="section.rooms.bg"]').click();
+  await expect(preview.locator('#rooms')).toHaveAttribute('style', /--under:linear-gradient/);
+  await panel.locator('[data-blend="section.rooms.bg"]').click();
+  await expect(preview.locator('#rooms')).not.toHaveAttribute('style', /linear-gradient/);
+  // Choosing by name: a section, and then one thing in it, which is marked on the page and has its own place.
+  await panel.locator('[data-jump="section"]').selectOption('intro');
+  await panel.locator('[data-jump="element"]').selectOption('style:tagline');
+  await expect(preview.locator('.tagline')).toHaveClass(/is-picked/);
+  await panel.locator('[data-set="spot.tagline:align"][data-value="left"]').click();
+  await expect(preview.locator('.tagline')).toHaveCSS('text-align', 'left');
+  await panel.locator('[data-jump="element"]').selectOption('button:heroBuy');
+  await expect(panel.locator('[data-set="button.heroBuy:text"]')).toBeVisible();
+  await panel.locator('[data-jump="section"]').selectOption('rooms');
+  await panel.locator('[data-jump="element"]').selectOption({ label: 'חדר: Main floor' });
+  await expect(panel.locator('[data-set="item.rooms.0.name"]')).toBeVisible();
+  expect(await severeA11yViolations(page, 'event editor, choosing by name')).toEqual([]);
   if (phone) await panel.locator('[data-close]').click();
   await page.locator('#editorSave').click();
   await expect(page.locator('#editorStatus')).toContainText('נשמר,');
   await buyer.goto(url);
   await expect(buyer.locator('h1')).toBeVisible();
+  await expect(buyer.locator('#rooms')).toHaveClass(/has-bg/);
   await expect(buyer.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(buyer.locator('#stands')).toHaveCount(0); // still an example
   await expect(buyer.locator('.scene.s-lava')).toHaveCount(1);

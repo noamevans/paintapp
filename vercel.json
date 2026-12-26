@@ -48,6 +48,7 @@
     { "source": "/api/event-artists", "destination": "/api/staff?resource=artists" },
     { "source": "/api/event-pages", "destination": "/api/staff?resource=event-pages" },
     { "source": "/api/flyer-reader", "destination": "/api/staff?resource=flyer-reader" },
+    { "source": "/api/page-assistant", "destination": "/api/staff?resource=page-assistant" },
     { "source": "/api/event-orders", "destination": "/api/staff?resource=event-orders" },
     { "source": "/api/event-image", "destination": "/api/staff?resource=event-image" },
     { "source": "/e/:slug", "destination": "/api/staff?resource=event-site&slug=:slug" },

@@ -109,13 +109,15 @@ const Flyer = (() => {
     const said = EventPage.kitFromWords(words);
     if (said || !colors) return said || 'warehouse';
     const parts = [1, 3, 5].map(i => parseInt(colors.main.slice(i, i + 2), 16)), vivid = strength(parts) > 0.35;
-    return EventPage.contrast(colors.main, '#ffffff') < 1.6 ? 'gallery' : vivid ? 'trip' : 'warehouse';
+    return EventPage.contrast(colors.main, '#ffffff') < 1.6 ? 'gallery' : vivid ? 'liquid' : 'warehouse';
   }
   // A whole new design: the flyer's colors and lettering, or colors that suit the keywords, on one of the page's kits.
-  function design(prepared, reading, { showFlyer = false, words = [] } = {}) {
+  function design(prepared, reading, { use = 'style', words = [] } = {}) {
     const colors = prepared?.looks[0]?.colors || null, style = reading?.style || {}, kit = style.kit || kitFor(words, colors), usual = EventPage.KITS[kit];
     const base = { ...(reading?.design || { font: usual.font, namesFont: usual.namesFont, palette: usual.palette }), keywords: words, colors: colors && reading ? named(colors, prepared.swatches, reading.design.palette) : colors };
-    const page = EventPage.starter({ ...base, flyer: { ...EventPage.TEMPLATES.stickyRight.flyer, ratio: prepared?.ratio } }, { kit, align: style.align, rooms: reading?.rooms, stands: reading?.stands, showFlyer });
+    const page = EventPage.starter({ ...base, flyer: { ...EventPage.TEMPLATES.stickyRight.flyer, ratio: prepared?.ratio } }, { kit, align: style.align, rooms: reading?.rooms, stands: reading?.stands, showFlyer: use === 'show' && !!prepared });
+    // The flyer itself inside the opening of whichever kit was chosen.
+    if (use === 'hero' && prepared) page.hero = 'flyer';
     // The name's own color only if it can still be seen on this background.
     const title = { ...page.styles.title };
     if (title.color && !title.stroke && EventPage.worst(title.color, EventPage.colorsFor(page).on) < 2.6) { delete title.color; page.styles = { ...page.styles, title }; }
