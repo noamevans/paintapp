@@ -23,6 +23,8 @@ page can be made of.
 - A scene is drawn small, about 30 times a second, and only while it's in view. It's still with "reduce motion", and without WebGL a CSS gradient replaces it.
 - `design.blend` lets a tile run into the next color, only when its writing can be read on both.
 - A line marked `.fit` fills its column: `--w` is estimated on the server and measured in the browser.
+- A section can have a color behind it (`bg`), one for all its cards (`tile`), and each card its own. `sectionColors()` then picks which of the page's
+  colors can be read there. These are the producer's choices, so they may be any color.
 - To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
 
 ## Movement

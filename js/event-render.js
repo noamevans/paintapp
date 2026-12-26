@@ -362,7 +362,10 @@
       layout: pick(layoutsOf(key), key === 'lineup' && !d.flyer && s.layout === 'cards' ? null : s.layout, Object.keys(layoutsOf(key))[0]), align: pick(ALIGNS, s.align, null),
       space: Number.isFinite(s.space) && d.flyer ? Math.round(between(s.space, 0, 240)) : null,
       ...(key === 'lineup' ? { columns: Math.round(between(s.columns, 2, 6, 3)), photo: pick(PHOTOS, s.photo, 'round') } : {}),
-      ...(ITEMS.includes(key) ? { items: (Array.isArray(s.items) ? s.items : []).slice(0, MAX_ITEMS).map(i => ({ name: textOf(i?.name, 80), note: textOf(i?.note, 100), text: textOf(i?.text, 600) })), sample: s.sample === true } : {}),
+      // bg: a color behind the whole section; tile: one color for all its cards. Without them both follow from the page's colors.
+      bg: isHex(s.bg) ? s.bg.toLowerCase() : null, tile: isHex(s.tile) ? s.tile.toLowerCase() : null,
+      ...(key === 'lineup' ? { cards: Object.fromEntries(Object.entries(s.cards && typeof s.cards === 'object' ? s.cards : {}).slice(0, 60).filter(([name, color]) => name.length <= 100 && isHex(color)).map(([name, color]) => [name, color.toLowerCase()])) } : {}),
+      ...(ITEMS.includes(key) ? { items: (Array.isArray(s.items) ? s.items : []).slice(0, MAX_ITEMS).map(i => ({ name: textOf(i?.name, 80), note: textOf(i?.note, 100), text: textOf(i?.text, 600), ...(isHex(i?.color) ? { color: i.color.toLowerCase() } : {}) })), sample: s.sample === true } : {}),
       ...(ADDED.includes(key) ? { text: textOf(s.text, 4000), link: textOf(s.link, 500), linkText: textOf(s.linkText, 60) } : {})
     });
     for (const s of Array.isArray(d.sections) ? d.sections : []) {
@@ -539,11 +542,21 @@
   const sideOf = color => (luminance(color) > 0.05 ? mix(color, '#000000', 0.55) : mix(color, '#ffffff', 0.45));
   // The color a piece of lettering has before any choice of its own.
   function startColor(design, target, kind = STYLES[target]) {
-    const c = colorsFor(design), behind = design.blocks[target]?.bg;
+    const c = sectionColors(design, design.sections.find(s => s.key === target.split('.')[0])), behind = design.blocks[target]?.bg;
     if (target === 'ticket.text') return stripColors(design, 'ticket', c).quiet;
     if (behind) return contrast(c.text, behind) >= 4.6 ? c.text : inkOn(behind);
     return target === 'brand' ? headerOf(design, c).color : target === 'rules.text' ? c.soft : kind === 'names' ? c.accent : c.text;
   }
+  // The colors inside a section: the page's own, or when it has a background of its own, the ones of them that can be read on it.
+  function sectionColors(design, s, c = colorsFor(design)) {
+    if (!s?.bg) return { ...c, tones: s?.tile ? [s.tile] : c.tones };
+    const own = design.colors, text = inkOf(own, s.bg), p = design.palette;
+    const far = color => rgb(color).reduce((sum, v, i) => sum + Math.abs(v - rgb(s.bg)[i]), 0) > 70;
+    const strong = [p.accent, p.second, ...c.tones, c.bg].filter((color, i, all) => color && all.indexOf(color) === i);
+    const tones = strong.filter(far).slice(0, 4);
+    return { ...c, on: [s.bg], bg: s.bg, text, soft: text, accent: strong.find(color => contrast(color, s.bg) >= 3) || text, tones: s.tile ? [s.tile] : tones.length ? tones : [text] };
+  }
+  const cardColor = (design, s, i, own, c) => { const { tones } = sectionColors(design, s, c); return own || tones[i % tones.length]; };
   function headerOf(design, c = colorsFor(design)) {
     const { bg, color } = design.header;
     return { on: bg ? [bg] : c.on, color: color || (bg ? readable(c.text, [bg], 4.6) : c.text) };
@@ -749,8 +762,14 @@
     const bigWords = (target, key, text) => `<ul class="words">${wordsOf(text).map(w => `<li style="${esc(look(design, target, w.text, 'names'))}"${mark('style', target)}${parted(key, w.at)}><bdi>${lettering(design, target, key, w.text, { whole: text, at: w.at, kind: 'names' })}</bdi></li>`).join('')}</ul>`;
     const c = colorsFor(design);
     // With `blend`, a tile goes from its color to the next one, when the same writing can be read on both.
-    const tone = i => { const css = flatTone(i); if (!design.blend) return css; const fill = c.tones[i % c.tones.length], next = c.tones[(i + 1) % c.tones.length], ink = inkOf(design.colors, fill); return `${css};--fill-to:${contrast(ink, next) >= 4.5 ? next : fill}`; };
-    const flatTone = i => { const fill = c.tones[i % c.tones.length]; return `--fill:${fill};--ink:${inkOf(design.colors, fill)}`; };
+    const tone = (i, s, own) => { const { tones } = sectionColors(design, s, c), fill = own || tones[i % tones.length], css = `--fill:${fill};--ink:${inkOf(design.colors, fill)}`; if (!design.blend || own) return css; const next = tones[(i + 1) % tones.length], ink = inkOf(design.colors, fill); return `${css};--fill-to:${contrast(ink, next) >= 4.5 ? next : fill}`; };
+    // What a section with colors of its own passes on to everything in it.
+    const sectionLook = s => {
+      const own = sectionColors(design, s, c), css = [];
+      if (s.bg) css.push(`--bg:${own.bg}`, `--text:${own.text}`, `--soft:${own.soft}`, `--accent:${own.accent}`, `--on-text:${inkOf(design.colors, own.text)}`, `--g1:${own.accent}`, `--g2:${own.text}`, `color:${own.text}`);
+      if (s.bg || s.tile) css.push(`--fill:${own.tones[0]}`, `--ink:${inkOf(design.colors, own.tones[0])}`);
+      return css;
+    };
     // The same lettering on a copy that only fills a strip: the editor must find the one that can be written in.
     const copied = (target, text) => ` style="${esc(look(design, target, text))}"`;
     const wides = (target, text, kind = STYLES[target]) => `;--w:${Math.max(...text.split('\n').map(line => widthOf(FONTS[design.styles[target]?.font || (kind === 'title' ? design.font : design.namesFont)], line)))}`;
@@ -779,11 +798,11 @@
           const small = a => `${time(a)}${note(a)}`;
           const first = row.map((a, i) => `<div class="strip-item"${mark('artist', r * size + i)}>${photo(a)}${own(a)}${small(a)}</div>`).join('');
           const copy = row.map(a => `<div class="strip-item" aria-hidden="true">${photo(a)}<span class="name"${copied('lineup.text', a.name)}><bdi>${lettering(design, 'lineup.text', `name:${a.name}`, a.name)}</bdi></span>${small(a)}</div>`).join('');
-          return `<li class="strip" style="${tone(r)}">${running(first, copy, row.reduce((n, a) => n + a.name.length + 6, 0), { back: r % 2 === 1 })}</li>`;
+          return `<li class="strip" style="${tone(r, s)}">${running(first, copy, row.reduce((n, a) => n + a.name.length + 6, 0), { back: r % 2 === 1 })}</li>`;
         }).join('')}</ul>`;
       }
       return `<ul class="lineup" style="--columns:${s.columns}">${data.artists.map((a, i) => (s.layout === 'cards'
-        ? `<li class="tile"${mark('artist', i)} style="${tone(i)}">${photo(a) || (shows('photos') ? `<span class="no-face" aria-hidden="true">${esc([...a.name.trim()][0] || '')}</span>` : '')}<div class="card-text">${own(a)}${note(a)}${time(a)}${links(a)}</div></li>`
+        ? `<li class="tile"${mark('artist', i)} style="${tone(i, s, Object.hasOwn(s.cards, a.name) ? s.cards[a.name] : null)}">${photo(a) || (shows('photos') ? `<span class="no-face" aria-hidden="true">${esc([...a.name.trim()][0] || '')}</span>` : '')}<div class="card-text">${own(a)}${note(a)}${time(a)}${links(a)}</div></li>`
         : s.layout === 'table' ? `<li${mark('artist', i)}>${time(a)}${own(a)}${note(a)}${links(a)}${photo(a)}</li>`
         : `<li${mark('artist', i)}>${own(a, wides('lineup.text', a.name))}<div class="giant-small">${time(a)}${note(a)}${links(a)}</div></li>`)).join('')}</ul>`;
     }
@@ -795,13 +814,13 @@
       const small = ({ i, note, text }) => `${field(key, i, 'note', note)}${field(key, i, 'text', text)}`;
       if (layout === 'strips') {
         const rows = list.length > 3 ? [list.slice(0, Math.ceil(list.length / 2)), list.slice(Math.ceil(list.length / 2))] : [list];
-        return `${sample}<ul class="strips">${rows.map((row, r) => `<li class="strip" style="${tone(r)}">${running(
+        return `${sample}<ul class="strips">${rows.map((row, r) => `<li class="strip" style="${tone(r, s)}">${running(
           row.map(item => `<div class="strip-item"${mark('item', `${key}.${item.i}`)}>${itemName(key, item.i, item.name)}${field(key, item.i, 'note', item.note)}</div>`).join(''),
           row.map(item => `<div class="strip-item" aria-hidden="true"><span class="name"${copied(`${key}.text`, item.name)}>${esc(item.name)}</span>${item.note ? `<p class="item-note">${esc(item.note)}</p>` : ''}</div>`).join(''),
           row.reduce((n, item) => n + item.name.length + 8, 0), { back: r % 2 === 1 })}</li>`).join('')}</ul>`;
       }
       const filled = ['tiles', 'stickers', 'stack', 'panels'].includes(layout);
-      return `${sample}<ul class="${key}-list n-${Math.min(list.length, 9)}" style="--n:${list.length}">${list.map((item, at) => `<li class="${filled ? 'tile' : 'line-item'}"${mark('item', `${key}.${item.i}`)} style="--i:${at};${tone(at)}">${itemName(key, item.i, item.name, layout === 'giant' ? wides(`${key}.text`, item.name || 'שם') : '')}<div class="item-more">${small(item)}</div></li>`).join('')}</ul>`;
+      return `${sample}<ul class="${key}-list n-${Math.min(list.length, 9)}" style="--n:${list.length}">${list.map((item, at) => `<li class="${filled ? 'tile' : 'line-item'}"${mark('item', `${key}.${item.i}`)} style="--i:${at};${tone(at, s, item.color)}">${itemName(key, item.i, item.name, layout === 'giant' ? wides(`${key}.text`, item.name || 'שם') : '')}<div class="item-more">${small(item)}</div></li>`).join('')}</ul>`;
     }
 
     // Each returns what's under the section's title, or nothing when there's nothing to show.
@@ -859,7 +878,7 @@
       const more = ['huge', 'outline', 'glow'].includes(big) ? wides(`${s.key}.title`, heading, 'title') : '';
       const headed = `${heading || (edit && s.title) ? `<h2${s.title ? (more ? ' class="fit"' : '') : ' class="unseen"'}${edit ? ' data-hint="כותרת"' : ''}${letters(`${s.key}.title`, heading, s.key === 'extra' ? 'extraTitle' : `heading:${s.key}`, more)}${heading ? parted(headingKey) : ''}>${lettering(design, `${s.key}.title`, headingKey, heading)}</h2>` : ''}`;
       const titled = big === 'tape' ? `<div class="title-tape">${running(headed, `<span class="again" aria-hidden="true"${copied(`${s.key}.title`, heading)}>${esc(heading)}</span>`, heading.length + 3, { back: menu.length % 2 === 0 })}</div>` : headed;
-      return `<section class="part part-${own ? 'added' : s.key} l-${s.layout}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${big === 'plain' ? '' : ` t-${big}`}${empty ? ' is-empty' : ''}" id="${s.key}"${s.space === null ? '' : ` style="--space:${s.space}px"`}${mark('section', s.key)}>${titled}${big === 'side' ? `<div class="side-body">${html}</div>` : html}</section>`;
+      return `<section class="part part-${own ? 'added' : s.key} l-${s.layout}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${big === 'plain' ? '' : ` t-${big}`}${s.bg ? ' has-bg' : ''}${s.tile ? ' has-tile' : ''}${empty ? ' is-empty' : ''}" id="${s.key}"${s.space === null && !s.bg && !s.tile ? '' : ` style="${[...(s.space === null ? [] : [`--space:${s.space}px`]), ...sectionLook(s)].join(';')}"`}${mark('section', s.key)}>${titled}${big === 'side' ? `<div class="side-body">${html}</div>` : html}</section>`;
     }).filter(Boolean);
 
     // ----- The opening
@@ -959,5 +978,5 @@ ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="i
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

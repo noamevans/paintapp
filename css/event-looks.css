@@ -450,3 +450,11 @@ body:not(.has-blend) :is(.hero-tape, .title-tape, .strip) .run-half { background
 .moves .hero .buy, .moves .added-link .buy { transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1), filter 0.2s; }
 .moves .hero .buy:hover, .moves .added-link .buy:hover { transform: scale(1.05); }
 @media (hover: hover) { .strip:hover .run { animation-play-state: paused; } }
+
+/* ---------- A section in a color of its own ---------- from side to side of the window, or of the column when the flyer is beside it. */
+.part:has(+ .has-bg) { padding-bottom: calc(var(--space) * var(--dense)); }
+.has-bg { padding-bottom: calc(var(--space) * var(--dense)); background: var(--bg); }
+body.f-none .has-bg { box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax); }
+body:not(.f-none) .has-bg { margin-inline: -20px; padding-inline: 20px; border-radius: var(--radius); }
+.has-bg .rules-body, .has-bg .artist-links a { color: var(--soft); }
+.has-tile.l-grid .rule-list li { border-color: transparent; background: var(--fill); color: var(--ink); }

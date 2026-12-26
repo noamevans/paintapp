@@ -189,3 +189,7 @@
   .editor-bar [data-more] { order: -2; }
   .editor-bar .is-ai { order: -1; }
 }
+
+/* The color of one card. */
+.card-color { display: flex; align-items: center; gap: 10px; grid-column: 1 / -1; font-size: 0.86rem; font-weight: 600; }
+.card-color .link-btn { margin-inline-start: auto; }

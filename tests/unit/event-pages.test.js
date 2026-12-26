@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { arrange, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { arrange, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
 const { cleanReading, KIT_NOTES } = require('../../api/_lib/flyer-reader');
@@ -377,12 +377,32 @@ describe('event page', () => {
     expect(apply(start, 'x').done).toBe(0);
   });
 
+  it('colors one section, all of its cards or a single card, with texts that can be read there', () => {
+    const start = { flyerUrl: null, artists: [{ name: 'Dana' }, { name: '__proto__' }], event: { title: 'Night' }, design: starter({ colors: FLYER, flyer: {} }, { kit: 'echo', rooms: [{ name: 'Hall' }, { name: 'Yard' }] }) };
+    const { design, done } = apply(start, [['section.rooms.bg', '#ffffff'], ['section.rooms.tile', '#112233'], ['card.rooms.1', '#ffee00'], ['card.lineup.0', '#00aa55'], ['section.about.bg', '#111111'],
+      ['card.rooms.9', '#ffffff'], ['card.about.0', '#ffffff'], ['card.rooms.0', 'red;}'], ['section.about.bg', 'url(x)']].map(([path, value]) => ({ path, value })));
+    expect(done).toBe(5);
+    expect(design.sections.find(s => s.key === 'rooms').sample).toBe(false); // a color says nothing about whether it's true
+    const html = documentHtml(full({ flyerUrl: null, design, artists: [{ name: 'Dana', links: [] }, { name: '__proto__', links: [] }] }));
+    const rooms = /<section[^>]*id="rooms" style="([^"]*)"[^]*?<\/section>/.exec(html);
+    expect(rooms[1]).toContain('--bg:#ffffff');
+    expect([...rooms[0].matchAll(/<li class="tile"[^>]*--fill:(#\w{6});--ink:(#\w{6})/g)].map(m => m[1])).toEqual(['#112233', '#ffee00']);
+    expect(html).toMatch(/<li class="tile"[^>]*--fill:#00aa55/);
+    for (const bg of ['#ffffff', '#808080', '#09a5a9', '#000000']) {
+      const c = sectionColors(design, { bg });
+      expect(contrast(c.text, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.accent, bg)).toBeGreaterThanOrEqual(3);
+      for (const tone of c.tones) expect(tone).not.toBe(bg);
+    }
+    expect(cleanDesign({ sections: [{ key: 'lineup', bg: 'x', tile: 5, cards: { A: 'red', B: '#FFFFFF' } }] }).sections[0]).toMatchObject({ bg: null, tile: null, cards: { B: '#ffffff' } });
+  });
+
   it('tells the AI about every kit, and sends it the page without personal details', async () => {
     for (const key of Object.keys(KITS)) for (const text of [guide(), KIT_NOTES]) expect(text).toContain(key);
     const sent = [], real = global.fetch;
     global.fetch = async (url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'בוצע', changes: [{ path: 'design.scene', value: 'lava' }, { path: '<x>', value: '1' }] }) }] }) }; };
     try {
-      const answer = await assist('Make it wild', { design: {}, event: { title: 'Night', contactPhone: '052-1234567' }, artists: 2, section: 'about' }, ['Before']);
+      const answer = await assist('Make it wild', { design: {}, event: { title: 'Night', contactPhone: '052-1234567' }, artists: ['A'], section: 'about' }, ['Before']);
       expect(answer).toEqual({ reply: 'בוצע', changes: [{ path: 'design.scene', value: 'lava' }] });
     } finally { global.fetch = real; }
     expect(sent[0].messages[0].content[0].text).toContain('Make it wild');

@@ -17,6 +17,7 @@ const SYSTEM = `You edit the public ticket page of an event in Israel. The produ
 Rules:
 - Change only what was asked for, with as few changes as it takes. When the request is open ("make it cooler"), be bold, and prefer a kit, an opening, a scene or layouts over many small changes.
 - When the page has the flyer's colors, use only those colors, unless the producer names another color.
+- The page's description says what the producer has chosen on it: workingOn is a section, and chosenCard is one card. "this", "זה" or "הכרטיס הזה" mean that one. A color asked for "the section" goes behind it (bg), for "the cards" on all of them (tile), and for one named or chosen card on it alone (card).
 - Text must stay easy to read on what's behind it.
 - Texts you write are in the page's language, warm and simple. Never invent facts: names, prices, dates, places, opening hours, food or promises that the producer didn't give you.
 - Prices, ticket rounds, dates, times and the address are changed on the event's page in the app; artists and pictures in the panels of this editor; publishing with the button above. You can't change them: say so in the reply and leave changes empty.
@@ -28,12 +29,13 @@ ${guide()}`;
 const short = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
 // Only what's needed to understand the page. No phone number, no address of the page, nothing about buyers.
-function describe({ event, design: input, artists, section }) {
+function describe({ event, design: input, artists, section, card }) {
   const design = cleanDesign(input), e = event && typeof event === 'object' ? event : {}, c = colorsFor(design);
   const { marks, lines, keywords, colors, sections, ...rest } = design;
   return {
     event: { title: short(e.title, 120), tagline: short(e.tagline, 160), description: short(e.description, 4000), extraTitle: short(e.extraTitle, 80), extraText: short(e.extraText, 4000), rules: short(e.rules, 6000) },
-    artists: Number.isInteger(artists) ? artists : 0, keywords, flyerColors: colors, shownColors: { background: c.bg, text: c.text, accent: c.accent, tiles: c.tones }, design: rest, sections,
+    artists: (Array.isArray(artists) ? artists : []).slice(0, 60).map(name => short(name, 100)), keywords, flyerColors: colors, shownColors: { background: c.bg, text: c.text, accent: c.accent, tiles: c.tones }, design: rest, sections,
+    ...(card && typeof card === 'object' ? { chosenCard: { path: short(card.path, 40), name: short(card.name, 100) } } : {}),
     freeKeys: ADDED.filter(key => !sections.some(s => s.key === key)), workingOn: short(section, 20) || 'the whole page'
   };
 }

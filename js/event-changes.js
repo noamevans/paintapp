@@ -9,7 +9,7 @@
   const PLAIN = ['hero', 'titles', 'motif', 'scene', 'edge', 'blend', 'font', 'namesFont', 'shape', 'align', 'background', 'gap', 'width', 'dateFormat', 'brandName', 'stickyTop'];
   const STYLE = ['font', 'color', 'bold', 'size', 'depth', 'shade', 'stroke', 'strokeColor'], BLOCK = ['align', 'line', 'wide', 'bg'];
   const BUTTON = ['text', 'bg', 'color', 'fill', 'shape', 'size', 'font', 'bold'], STRIP = ['bg', 'color', 'price', 'line', 'text', 'shape', 'float', 'clear', 'plain', 'size', 'font', 'bold'];
-  const SECTION = ['on', 'title', 'heading', 'layout', 'align', 'space', 'columns', 'photo'], OWN = ['text', 'link', 'linkText'];
+  const SECTION = ['on', 'title', 'heading', 'layout', 'align', 'space', 'columns', 'photo', 'bg', 'tile'], OWN = ['text', 'link', 'linkText'];
   const has = (list, key) => (Array.isArray(list) ? list.includes(key) : Object.hasOwn(list, key));
 
   // Values come as text: "true", "1.4", "null", or plain words.
@@ -60,6 +60,17 @@
         } else event[rest] = text;
         return true;
       }
+      if (kind === 'card') {
+        // One card: card.rooms.0, card.stands.2, card.lineup.4, counted from 0. An empty value gives it back the section's color.
+        const [name, at] = rest.split('.'), s = design.sections.find(x => x.key === name), color = value === '' ? null : value;
+        if (!s || !/^\d+$/.test(at || '') || (color !== null && !/^#[0-9a-f]{6}$/i.test(color))) return false;
+        if (P.ITEMS.includes(name) && s.items[at]) { s.items[at] = { ...s.items[at], color }; return true; }
+        const artist = name === 'lineup' && page.artists?.[at]?.name;
+        if (!artist) return false;
+        s.cards = Object.fromEntries([...Object.entries(s.cards || {}).filter(([n]) => n !== artist), [artist, color]]);
+        if (s.layout !== 'cards') s.layout = 'cards'; // the only design in which each artist has a card
+        return true;
+      }
       if (kind === 'order') {
         const order = (Array.isArray(value) ? value : words(raw).split(',')).map(k => String(k).trim()), at = s => { const i = order.indexOf(s.key); return i < 0 ? 99 : i; };
         design.sections = design.sections.map((s, i) => [s, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([s]) => s);
@@ -85,6 +96,7 @@
           return true;
         }
         if (field === 'on' && value === true && P.ITEMS.includes(name) && !s.items?.length) Object.assign(s, { items: P.SAMPLES[name], sample: true });
+        if ((field === 'bg' || field === 'tile') && value !== null && value !== '' && !/^#[0-9a-f]{6}$/i.test(value)) return false;
         s[field] = ['heading', 'text', 'link', 'linkText'].includes(field) ? words(raw) : value;
         return true;
       }
@@ -107,6 +119,9 @@ palette.bg, palette.text, palette.accent, palette.second: #rrggbb. design.backgr
 show.<element>: true or false: ${names(P.ELEMENTS)}
 section.<key>.on, .title (whether the title shows), .heading (the title's words), .layout, .align, .space (0 to 240). Keys and layouts: ${Object.keys(P.SECTIONS).map(key => `${key}: ${names(P.layoutsOf(key))}`).join('; ')}. section.lineup.columns: 2 to 6
 section.rooms.items, section.stands.items: a JSON list of {"name","note","text"}, replacing all of them
+section.<key>.bg: a color behind that whole section, #rrggbb. section.<key>.tile: one color for all the cards, strips or panel in that section. Texts on both adapt by themselves
+card.<section>.<number>: the color of one card in rooms, stands or lineup, counted from 0 in the order of its items or of the artists. For lineup it also turns on the cards layout
+The row of a ticket is strip.ticket, and a color behind a paragraph is block.<text>:bg
 order: section keys in their new order, separated by commas
 A new section: use a free key out of ${P.ADDED.join(', ')} and set section.<key>.heading, .text, .link, .linkText, .layout (${names(P.LAYOUTS.added)})
 event.title, event.tagline, event.description (the text of "about"), event.extraTitle, event.extraText, event.rules. \\n starts a new line; lines that start with "• " are a list

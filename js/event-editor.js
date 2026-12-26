@@ -46,6 +46,7 @@
     if (kind === 'palette') return [page.design.palette, rest[0], 'design'];
     if (kind === 'section') return [sectionOf(rest[0]), rest[1], 'design'];
     if (kind === 'event') return [page.event, rest[0], rest[0] === 'title' || rest[0] === 'description' ? rest[0] : 'details'];
+    if (kind === 'card') return [sectionOf('lineup').cards, page.artists[rest[0]]?.name, 'design'];
     if (kind === 'item') return [sectionOf(rest[0])?.items[rest[1]], rest[2], 'design'];
     if (kind === 'artist') return [page.artists[rest[0]], rest[1], 'artists'];
     return [page, rest[0], rest[0]];
@@ -87,12 +88,13 @@
     const [holder, key] = where(path);
     return holder?.[key];
   }
+  const kind0 = path => path.split('.')[0];
   function set(path, value, { redraw = true } = {}) {
     remember(path);
     if (NAMES[path]) { setName(path, value, redraw); return; }
     if (path.startsWith('strip.') && value === false && !path.endsWith(':bold')) value = undefined;
     let what = 'design';
-    if (path.startsWith('item.')) sectionOf(path.split('.')[1]).sample = false; // once it's changed it isn't an example any more
+    if (path.startsWith('item.') && !path.endsWith('.color')) sectionOf(path.split('.')[1]).sample = false; // once it's changed it isn't an example any more
     if (path.startsWith('show.')) {
       const key = path.slice(5);
       page.design.hidden = value ? page.design.hidden.filter(k => k !== key) : [...new Set([...page.design.hidden, key])];
@@ -127,6 +129,9 @@
       // Colored words stay on their words while the text around them changes.
       const from = markKey(path), before = holder[key];
       holder[key] = value;
+      // An artist's card keeps its color under the artist's new name.
+      const cards = kind0(path) === 'artist' && key === 'name' ? sectionOf('lineup').cards : null;
+      if (cards && Object.hasOwn(cards, before)) { cards[value] = cards[before]; delete cards[before]; touch('design', false); }
       what = part;
       if (from && page.design.marks[from] && typeof before === 'string') {
         const parts = P.follow(page.design.marks[from], before, value), to = markKey(path);
@@ -233,7 +238,7 @@
   function typeTools(target, onBar = false) {
     const style = styleOf(target), base = ownFont(target), c = P.colorsFor(page.design), only = isMarked(target);
     const bold = style.bold ?? P.startsBold(target), depth = style.depth || 0;
-    const behind = page.design.blocks[target]?.bg, on = target === 'ticket.text' ? P.stripColors(page.design, 'ticket', c).on : target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
+    const inside = sectionOf(target.split('.')[0]), behind = page.design.blocks[target]?.bg || inside?.bg, on = target === 'ticket.text' ? P.stripColors(page.design, 'ticket', c).on : target === 'brand' ? P.headerOf(page.design, c).on : behind ? [behind] : c.on;
     const shown = style.color || (target === 'brand' ? P.headerOf(page.design, c).color : P.startColor(page.design, target));
     const weak = style.color && !style.stroke && P.worst(style.color, on) < 3; // a line around the letters separates them from any background
     return `${only && !onBar ? '<p class="hint is-on">העיצוב כאן חל רק על המילים שסימנתם בדף.</p>' : ''}<div class="type-tools">
@@ -352,11 +357,18 @@
   let addAfter = ''; // where the next added section goes
   const isAdded = key => P.ADDED.includes(key), isSection = key => !!sectionOf(key);
   // Changes asked for in words (api/_lib/page-assistant.js).
-  const IDEAS = ['תעשה את הדף יותר פסיכדלי', 'תכתוב מחדש את הטקסט על האירוע, קצר יותר', 'תסדר את התקנון בנקודות ברורות', 'רקע חי אחר', 'תוסיף חלק על חניה', 'כותרות גדולות יותר'];
+  const IDEAS = ['תעשה את הדף יותר פסיכדלי', 'תכתוב מחדש את הטקסט על האירוע, קצר יותר', 'תסדר את התקנון בנקודות ברורות', 'רקע אחר לחלק של הכרטיסים', 'רקע חי אחר', 'תוסיף חלק על חניה', 'כותרות גדולות יותר'];
   const AI_WHY = {
     off: 'העריכה עם AI עדיין לא מחוברת. צריך להגדיר את ANTHROPIC_API_KEY ב־Vercel.', limit: 'הגעתם למספר הבקשות המרבי להיום. אפשר להמשיך לערוך ידנית, ולנסות שוב מחר.', failed: 'הבקשה לא הצליחה. נסו שוב, אולי במילים אחרות.'
   };
-  let draft = '', asking = false, aiOn = ''; // what's being typed, whether an answer is on its way, and the section it's about
+  let draft = '', asking = false, aiOn = '', aiCard = null; // what's being typed, whether an answer is on its way, and the section and card it's about
+  // The card that was last clicked: { path, name }, with the name that its color goes by.
+  let card = null;
+  const cardAt = el => {
+    const item = el.closest('[data-item]')?.dataset.item, artist = el.closest('[data-artist]')?.dataset.artist;
+    if (item) { const [key, i] = item.split('.'); return { path: `card.${item}`, name: sectionOf(key)?.items[i]?.name || '', section: key }; }
+    return artist !== undefined && page.artists[artist] ? { path: `card.lineup.${artist}`, name: page.artists[artist].name, section: 'lineup' } : null;
+  };
   const asks = []; // { prompt, reply, bad, at }, newest first; at: how long the history was right after the change
   async function ask(prompt) {
     if (!prompt.trim() || asking) return;
@@ -369,7 +381,7 @@
       const { title, tagline, description, extraTitle, extraText, rules } = page.event;
       const res = await fetch('/api/page-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, before: asks.filter(a => !a.bad).slice(0, 6).map(a => a.prompt).reverse(), page: { event: { title, tagline, description, extraTitle, extraText, rules }, design: { ...page.design, colors: flyerColors() || page.design.colors }, artists: page.artists.length, section: aiOn } })
+        body: JSON.stringify({ prompt, before: asks.filter(a => !a.bad).slice(0, 6).map(a => a.prompt).reverse(), page: { event: { title, tagline, description, extraTitle, extraText, rules }, design: { ...page.design, colors: flyerColors() || page.design.colors }, artists: page.artists.map(a => a.name), section: aiOn, card: aiCard } })
       });
       result = res.ok ? await res.json() : null;
     } catch { /* told below */ }
@@ -404,7 +416,7 @@
   const PANELS = {
     ai: () => ['עריכה עם AI', group('', `<label class="field">מה לשנות בדף?<textarea data-ask dir="auto" rows="4" maxlength="1500" placeholder="לדוגמה: תעשה את הפתיחה יותר פרועה, ותוסיף חלק על חניה"${asking ? ' disabled' : ''}>${esc(draft)}</textarea></label>
         <button type="button" class="btn btn-primary btn-sm" data-send${asking ? ' disabled' : ''}>${asking ? 'עובדים על זה' : 'שליחה'}</button>
-        ${aiOn && isSection(aiOn) ? `<p class="hint is-on">הבקשה היא על החלק "${esc(name(aiOn))}". <button type="button" class="link-btn" data-ai-all>על כל הדף</button></p>` : ''}
+        ${aiOn && isSection(aiOn) ? `<p class="hint is-on">הבקשה היא על ${aiCard ? `הכרטיס "${esc(aiCard.name)}"` : `החלק "${esc(name(aiOn))}"`}. <button type="button" class="link-btn" data-ai-all>על כל הדף</button></p>` : ''}
         <p class="hint">השינויים מופיעים מיד בדף ונשמרים רק כשלוחצים על "שמירה".</p>`)
       + (asks.length ? group('', `<ul class="asks" role="log" aria-label="הבקשות שלכם">${asks.map((a, i) => `<li><p class="ask">${esc(a.prompt)}</p><p class="answer${a.bad ? ' is-bad' : ''}">${esc(a.reply)}</p>${a.at && i === 0 && a.at === past.length ? '<button type="button" class="link-btn" data-ai-undo>ביטול השינוי הזה</button>' : ''}</li>`).join('')}</ul>`) : '')
       + group('רעיונות', `<div class="chips">${IDEAS.map(idea => `<button type="button" class="tool" data-idea>${idea}</button>`).join('')}</div>`)],
@@ -505,20 +517,27 @@
     if (key === 'rules') html += inCat('content', group('טקסט', area('event.rules', 'תקנון', 12, 12000) + typeTools('rules.text'))) + inCat('look', blockTools('rules.text'));
     if (key === 'location') html += inCat('content', group('כתובת', `${toggle('show.maps', 'קישורי ניווט')}${typeTools('location.text')}<p class="hint">את הכתובת משנים בעמוד האירוע באפליקציה.</p>`));
     if (key === 'tickets') html += inCat('look', group('השורה של כל כרטיס', stripTools('ticket'))) + inCat('content', group('הטקסט הקטן בכרטיס', toggle('show.cost', 'להציג ממה מורכב המחיר') + (get('show.cost') ? `${field('cost.ticket', 'ליד מחיר הכרטיס', `dir="auto" maxlength="40" placeholder="${P.COST.ticket}"`)}${field('cost.fee', 'ליד העמלה', `dir="auto" maxlength="40" placeholder="${P.COST.fee}"`)}` : '') + toggle('tickets.date', 'להציג את תאריך האירוע') + toggle('tickets.until', 'להציג עד מתי מוכרים') + segments('tickets.left', P.LEFT, 'כמה כרטיסים נשארו') + `<p class="hint">${page.design.tickets.left === 'low' ? `יופיע כשיישארו ${P.FEW} כרטיסים או פחות. ` : ''}את תאריך סיום המכירה קובעים בסבב, בעמוד האירוע באפליקציה.</p>` + typeTools('ticket.text')) + group('', toggle('show.prices', 'מחירים') + '<p class="hint">המחיר בדף הוא מה שמשלמים בסך הכול, כולל דמי הרכישה אונליין. סבבים ומחירים משנים בעמוד האירוע באפליקציה.</p>')) + inCat('button', buttonGroup('order') + buyBarGroup());
+    const own = P.sectionColors(page.design, s), filled = ['rooms', 'stands'].includes(key) || s.layout === 'panel' || (key === 'lineup' && ['cards', 'strips'].includes(s.layout)) || (key === 'rules' && s.layout === 'grid');
+    html += inCat('look', group('צבעים של החלק', `<div class="colors">${color(`section.${key}.bg`, 'רקע החלק', s.bg || own.bg)}${filled ? color(`section.${key}.tile`, 'כל הכרטיסים', s.tile || own.tones[0]) : ''}</div>
+      ${s.bg ? `<button type="button" class="link-btn" data-clear="section.${key}.bg">בלי רקע משלו</button>` : ''}${s.tile ? `<button type="button" class="link-btn" data-clear="section.${key}.tile">חזרה לצבעים של הדף בכרטיסים</button>` : ''}
+      <p class="hint">הטקסט מתאים את עצמו לצבע שבחרתם.${P.ITEMS.includes(key) || (key === 'lineup' && s.layout === 'cards') ? ' לכל כרטיס אפשר לבחור צבע משלו ברשימה, תחת "תוכן".' : ''}</p>`));
     html += inCat('place', group('מיקום ורווח', segments(`section.${key}.align`, { '': 'כמו בדף', ...P.ALIGNS }, 'יישור') + slider(`section.${key}.space`, 'רווח מעל החלק', 0, 240, 4, '', s.space ?? page.design.gap))
       + group('', `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${key}">${s.on ? 'הסתרת החלק מהדף' : 'הצגת החלק בדף'}</button>${isAdded(key) ? `<button type="button" class="link-btn is-bad" data-delete="${key}">מחיקת החלק</button>` : ''}${key === 'rules' && s.on ? '<p class="hint">גם כשהתקנון מוסתר, הקונים קוראים ומאשרים אותו בטופס ההזמנה.</p>' : ''}`));
     return [name(key), html];
   }
+  // The color of one card, beside its name in the list.
+  const cardPicker = (path, chosen, s, i) => `<div class="card-color">${pickColor(path, P.cardColor(page.design, s, i, chosen), 'צבע הכרטיס')}<span>צבע הכרטיס</span>${chosen ? `<button type="button" class="link-btn" data-clear="${path}">כמו השאר</button>` : ''}</div>`;
   const itemRow = (key, item, i) => `<div class="item-edit" data-row="${key}.${i}">
     <input data-set="item.${key}.${i}.name" value="${esc(item.name)}" dir="auto" maxlength="80" placeholder="שם" aria-label="שם">
     <div class="artist-buttons"><button type="button" class="icon-btn icon-btn-xs" data-item-up="${key}.${i}" aria-label="${esc(item.name)}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button><button type="button" class="icon-btn icon-btn-xs" data-item-remove="${key}.${i}" aria-label="${esc(item.name)}: הסרה" title="הסרה">${ICONS.close}</button></div>
     <input data-set="item.${key}.${i}.note" value="${esc(item.note)}" dir="auto" maxlength="100" placeholder="${key === 'rooms' ? 'סגנון המוזיקה' : 'שורה קטנה'}" aria-label="שורה קטנה">
-    <textarea data-set="item.${key}.${i}.text" dir="auto" rows="2" maxlength="600" placeholder="${key === 'rooms' ? 'מי מנגן שם, או משפט על המקום' : 'משפט (לא חובה)'}" aria-label="משפט">${esc(item.text)}</textarea></div>`;
+    <textarea data-set="item.${key}.${i}.text" dir="auto" rows="2" maxlength="600" placeholder="${key === 'rooms' ? 'מי מנגן שם, או משפט על המקום' : 'משפט (לא חובה)'}" aria-label="משפט">${esc(item.text)}</textarea>
+    ${cardPicker(`item.${key}.${i}.color`, item.color, sectionOf(key), i)}</div>`;
   const artistRow = (a, i, all) => `<div class="artist-edit" data-row="${i}">
     <button type="button" class="artist-face" data-image="artist" data-index="${i}" aria-label="תמונה של ${esc(a.name || 'האמן')}">${a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : 'הוספת תמונה'}</button>
     <input data-set="artist.${i}.name" value="${esc(a.name)}" dir="auto" maxlength="100" placeholder="שם האמן" aria-label="שם האמן">
     <div class="artist-buttons"><button type="button" class="icon-btn icon-btn-xs" data-artist-up="${i}" aria-label="${esc(a.name)}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button><button type="button" class="icon-btn icon-btn-xs" data-artist-remove="${i}" aria-label="${esc(a.name)}: הסרה" title="הסרה">${ICONS.close}</button></div>
-    <div class="pair"><input data-set="artist.${i}.note" value="${esc(a.note)}" dir="auto" maxlength="120" placeholder="שורה מתחת לשם" aria-label="שורה מתחת לשם"><input type="time" data-set="artist.${i}.startTime" value="${esc(a.startTime)}" aria-label="שעת הופעה"></div></div>`;
+    <div class="pair"><input data-set="artist.${i}.note" value="${esc(a.note)}" dir="auto" maxlength="120" placeholder="שורה מתחת לשם" aria-label="שורה מתחת לשם"><input type="time" data-set="artist.${i}.startTime" value="${esc(a.startTime)}" aria-label="שעת הופעה"></div>${sectionOf('lineup').layout === 'cards' ? cardPicker(`card.${i}`, sectionOf('lineup').cards[a.name], sectionOf('lineup'), i) : ''}</div>`;
 
   let shown = '';
   function showPanel() {
@@ -580,9 +599,9 @@
     if (d.catPick) { openCat[tab] = d.catPick; showPanel(); panel.scrollTop = 0; panel.querySelector(`[data-cat-pick="${d.catPick}"]`)?.focus({ preventScroll: true }); return; }
     if (d.send !== undefined) { ask(panel.querySelector('[data-ask]').value); return; }
     if (d.idea !== undefined) { ask(el.textContent); return; }
-    if (d.aiAll !== undefined) { aiOn = ''; showPanel(); return; }
+    if (d.aiAll !== undefined) { aiOn = ''; aiCard = null; showPanel(); return; }
     if (d.aiUndo !== undefined) { undo(); return; }
-    if (d.aiOpen !== undefined) { aiOn = d.aiOpen; writing?.blur(); open('ai'); panel.querySelector('[data-ask]')?.focus(); return; } // while writing, it goes on from the same place
+    if (d.aiOpen !== undefined) { aiOn = d.aiOpen; aiCard = card?.section === aiOn ? card : null; writing?.blur(); open('ai'); panel.querySelector('[data-ask]')?.focus(); return; } // while writing, it goes on from the same place
     writing?.blur();
     if (d.set !== undefined) {
       const value = d.value === 'true' ? true : d.value === 'false' ? false : d.set.endsWith(':depth') ? Number(d.value) || (isMarked(d.set.slice(6, -6)) ? 0 : undefined) : d.value;
@@ -1015,6 +1034,7 @@
       if (strip && !e.target.closest('[data-strip] [data-style]')) { pick({ section: 'tickets', strip }); return; }
       const style = e.target.closest('[data-style]'), section = e.target.closest('[data-section]');
       pick(section ? { section: section.dataset.section, style: style?.dataset.style } : {});
+      card = cardAt(e.target);
       const item = e.target.closest('[data-item]');
       if (item && !narrow.matches) panel.querySelector(`[data-row="${item.dataset.item}"]`)?.scrollIntoView({ block: 'nearest' });
       const artist = e.target.closest('[data-artist]');

@@ -1249,11 +1249,18 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-set="item.rooms.0.name"]').fill('Main floor');
   await expect(preview.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(preview.locator('#rooms .sample-note')).toHaveCount(0);
+  // One card in a color of its own, and one behind the whole section.
+  await panel.locator('[data-set="item.rooms.1.color"]').fill('#ffee00');
+  await expect(preview.locator('#rooms .tile').nth(1)).toHaveAttribute('style', /--fill:#ffee00/);
+  await category('look');
+  await panel.locator('[data-set="section.rooms.bg"]').fill('#ffffff');
+  await expect(preview.locator('#rooms')).toHaveAttribute('style', /--bg:#ffffff/);
   if (phone) await panel.locator('[data-close]').click();
   await page.locator('#editorSave').click();
   await expect(page.locator('#editorStatus')).toContainText('נשמר,');
   await buyer.goto(url);
   await expect(buyer.locator('h1')).toBeVisible();
+  await expect(buyer.locator('#rooms')).toHaveClass(/has-bg/);
   await expect(buyer.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(buyer.locator('#stands')).toHaveCount(0); // still an example
   await expect(buyer.locator('.scene.s-lava')).toHaveCount(1);
