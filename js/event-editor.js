@@ -446,7 +446,7 @@
         <button type="button" class="btn btn-primary btn-sm" data-send${asking ? ' disabled' : ''}>${asking ? 'עובדים על זה' : 'שליחה'}</button>
         ${aiOn && (isSection(aiOn) || aiElement) ? `<p class="hint is-on">הבקשה היא על ${aiElement ? `"${esc(elementName(aiElement))}" ב${esc(aiOn === 'intro' ? 'פתיחה' : aiOn === 'brand' ? 'חלק העליון' : name(aiOn))}` : aiCard ? `הכרטיס "${esc(aiCard.name)}"` : `החלק "${esc(name(aiOn))}"`}. <button type="button" class="link-btn" data-ai-all>על כל הדף</button></p>` : ''}
         <p class="hint">השינויים מופיעים מיד בדף ונשמרים רק כשלוחצים על "שמירה".</p>`)
-      + (asks.length ? group('', `<ul class="asks" role="log" aria-label="הבקשות שלכם">${asks.map((a, i) => `<li><p class="ask">${esc(a.prompt)}</p><p class="answer${a.bad ? ' is-bad' : ''}">${esc(a.reply)}</p>${a.at && i === 0 && a.at === past.length ? '<button type="button" class="link-btn" data-ai-undo>ביטול השינוי הזה</button>' : ''}</li>`).join('')}</ul>`) : '')
+      + (asks.length ? group('', `<div role="log" aria-label="הבקשות שלכם"><ul class="asks">${asks.map((a, i) => `<li><p class="ask">${esc(a.prompt)}</p><p class="answer${a.bad ? ' is-bad' : ''}">${esc(a.reply)}</p>${a.at && i === 0 && a.at === past.length ? '<button type="button" class="link-btn" data-ai-undo>ביטול השינוי הזה</button>' : ''}</li>`).join('')}</ul></div>`) : '')
       + group('רעיונות', `<div class="chips">${IDEAS.map(idea => `<button type="button" class="tool" data-idea>${idea}</button>`).join('')}</div>`)],
     layout() {
       const { flyer } = page.design, showing = page.flyerUrl && get('show.flyer');
@@ -1027,7 +1027,10 @@
       <select data-jump="element" aria-label="בחירת אלמנט"${elements.size ? '' : ' disabled'}>${option('', inside ? 'כל החלק' : 'בחירת אלמנט', now)}${[...elements].map(([value, label]) => option(value, label, now)).join('')}</select></div>`;
   }
   function jump(el) {
-    const both = el.closest('.jump').querySelectorAll('select'), section = both[0].value, chosen = el.dataset.jump === 'element' ? both[1].value : '';
+    const both = el.closest('.jump').querySelectorAll('select');
+    // Only names that are really there: what's chosen goes on to be drawn in the controls.
+    const section = ['brand', 'intro', ...page.design.sections.map(s => s.key)].find(key => key === both[0].value) || '';
+    const chosen = el.dataset.jump === 'element' ? [...elementsOf(section).keys()].find(key => key === both[1].value) || '' : '';
     const cut = chosen.indexOf(':'), kind = chosen.slice(0, cut), value = chosen.slice(cut + 1), inAi = tab === 'ai';
     const next = section ? { section, ...(kind === 'card' ? { at: `[data-${value}]` } : kind ? { [kind]: value } : {}) } : {};
     card = kind === 'card' ? cardAt(doc().querySelector(next.at)) : null;
@@ -1051,7 +1054,7 @@
     const el = page && find(picked);
     bar.hidden = !el || (narrow.matches && $('editorMain').classList.contains('has-panel'));
     if (bar.hidden) return;
-    const { section, style, button, strip } = picked, s = sectionOf(section);
+    const [section, style, button, strip] = [picked.section, picked.style, picked.button, picked.strip].map(key => key && esc(key)), s = sectionOf(section);
     let html;
     if (strip) {
       html = `<strong>${strip === 'buyBar' ? 'הפס למטה' : 'שורת הכרטיס'}</strong>${stripTools(strip, true)}${strip === 'buyBar' ? `<button type="button" class="tool" data-set="show.buyBar" data-value="false" aria-label="הסתרה" title="הסתרה">${ICONS.eyeOff}</button>` : ''}`;
