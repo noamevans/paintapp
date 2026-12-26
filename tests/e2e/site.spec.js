@@ -992,6 +992,13 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.locator('#editorSections [data-key="tickets"] [data-move="-1"]').click();
   await expect(preview.locator('section').first()).toHaveAttribute('id', 'lineup');
   await expect(preview.locator('section').nth(1)).toHaveAttribute('id', 'tickets');
+  await page.locator('#editorSections [data-key="lineup"] [data-title]').click();
+  await expect(preview.locator('#lineup h2')).toHaveClass('unseen');
+  await expect(preview.locator('#tickets h2')).not.toHaveClass('unseen');
+  await page.locator('[data-choice="brandName"] [data-value="event"]').click();
+  await expect(preview.locator('.brand-name')).toHaveText(title);
+  await page.locator('[data-element="when"]').uncheck();
+  await expect(preview.locator('.facts')).not.toContainText('מתי');
   await page.locator('#editorSections [data-key="extra"] input').uncheck();
   await expect(preview.locator('#extra')).toHaveCount(0);
   expect(await severeA11yViolations(page, 'event editor')).toEqual([]);
@@ -1000,6 +1007,9 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await buyer.goto(url);
   await expect(buyer.locator('body')).toHaveClass(/is-light a-center/);
   await expect(buyer.locator('main section').nth(1)).toHaveAttribute('id', 'tickets');
+  await expect(buyer.locator('#lineup h2')).toHaveClass('unseen');
+  await expect(buyer.locator('.brand-name')).toHaveText(title);
+  await expect(buyer.locator('.facts')).not.toContainText('מתי');
   expect(await severeA11yViolations(buyer, 'light event page')).toEqual([]);
   expect(errors).toEqual([]);
   await buyerContext.close();

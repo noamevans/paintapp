@@ -28,6 +28,13 @@
   const SHAPES = { sharp: 'ישרות', soft: 'מעוגלות', round: 'עגולות' };
   const TEXTURES = { none: 'חלק', grain: 'גרעיני', glow: 'זוהר', lines: 'פסים' };
   const EFFECTS = { none: 'בלי', glow: 'הילה', shadow: 'צל חד' };
+  const BRANDS = { producer: 'שם ההפקה', event: 'שם האירוע' }; // what the top bar says when there's no logo
+  // Single things a producer can take off the page. Rules, prices and the minimum age aren't here:
+  // buyers have to see those.
+  const ELEMENTS = {
+    brand: 'לוגו או שם למעלה', topBuy: 'כפתור כרטיסים למעלה', buyBar: 'פס כרטיסים למטה בטלפון', tagline: 'שורת משנה', when: 'תאריך ושעה', place: 'מקום',
+    notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', footer: 'שם ההפקה בתחתית'
+  };
   const SECTIONS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', extra: 'טקסט נוסף (דוכנים וכו׳)', location: 'איך מגיעים' };
   const PALETTE = { bg: '#1b1230', text: '#ffffff', accent: '#ff5c8a', accent2: '#ffc24b' };
 
@@ -52,9 +59,9 @@
     for (const key of Object.keys(PALETTE)) palette[key] = isHex(d.palette?.[key]) ? d.palette[key].toLowerCase() : PALETTE[key];
     const sections = [];
     for (const s of Array.isArray(d.sections) ? d.sections : []) {
-      if (s && Object.hasOwn(SECTIONS, s.key) && !sections.some(x => x.key === s.key)) sections.push({ key: s.key, on: s.on !== false });
+      if (s && Object.hasOwn(SECTIONS, s.key) && !sections.some(x => x.key === s.key)) sections.push({ key: s.key, on: s.on !== false, title: s.title !== false });
     }
-    for (const key of Object.keys(SECTIONS)) if (!sections.some(x => x.key === key)) sections.push({ key, on: true });
+    for (const key of Object.keys(SECTIONS)) if (!sections.some(x => x.key === key)) sections.push({ key, on: true, title: true });
     return {
       template: pick(TEMPLATES, d.template, 'poster'),
       theme: pick(THEMES, d.theme, 'match'),
@@ -64,6 +71,8 @@
       shape: pick(SHAPES, d.shape, 'soft'),
       texture: pick(TEXTURES, d.texture, 'none'),
       effect: pick(EFFECTS, d.effect, 'none'),
+      brandName: pick(BRANDS, d.brandName, 'producer'),
+      hidden: Object.keys(ELEMENTS).filter(key => Array.isArray(d.hidden) && d.hidden.includes(key)),
       art: cleanArt(d.art),
       palette,
       sections
@@ -174,10 +183,10 @@
     tickets: ({ rounds, event }) => `<h2>כרטיסים</h2>${event.over
       ? '<p class="quiet">האירוע כבר התקיים.</p>'
       : rounds.length ? `<ul class="tickets ui">${rounds.map(ticketRow).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'}`,
-    lineup: ({ artists }) => (artists.length ? `<h2>ליינאפ</h2><ul class="lineup">${artists.map(a => {
-      const links = (a.links || []).map(webLink).filter(Boolean);
-      return `<li>${a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : ''}<div><h3><bdi>${esc(a.name)}</bdi></h3>${a.note ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
-        ${a.startTime ? `<span class="artist-time">${esc(a.startTime)}</span>` : ''}
+    lineup: ({ artists, shows }) => (artists.length ? `<h2>ליינאפ</h2><ul class="lineup">${artists.map(a => {
+      const links = (shows('links') && a.links || []).map(webLink).filter(Boolean);
+      return `<li>${a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : ''}<div><h3><bdi>${esc(a.name)}</bdi></h3>${a.note && shows('notes') ? `<p class="artist-note"><bdi>${esc(a.note)}</bdi></p>` : ''}
+        ${a.startTime && shows('times') ? `<span class="artist-time">${esc(a.startTime)}</span>` : ''}
         ${links.map(url => `<a href="${esc(url)}" target="_blank" rel="noopener nofollow">${esc(linkName(url))}</a>`).join('')}</div></li>`;
     }).join('')}</ul>` : ''),
     about: ({ event }) => (event.description || event.minAge ? `<h2>על האירוע</h2>
@@ -230,28 +239,32 @@
     const cheapest = open.length ? Math.min(...open.map(r => r.priceCents)) : null;
     const showsTickets = design.sections.some(s => s.key === 'tickets' && s.on);
     const canBuy = !e.over && open.length > 0 && showsTickets;
-    const when = [eventDates(e), hours(e)].filter(Boolean);
-    const brand = data.logoUrl ? `<img class="brand-logo" src="${esc(data.logoUrl)}" alt="${esc(data.producerName)}">` : `<span class="brand-name">${esc(data.producerName)}</span>`;
+    const shows = key => !design.hidden.includes(key);
+    const when = shows('when') ? [eventDates(e), hours(e)].filter(Boolean) : [];
+    const place = shows('place') ? e.location : '';
+    const name = design.brandName === 'event' ? e.title : data.producerName;
+    const brand = data.logoUrl ? `<img class="brand-logo" src="${esc(data.logoUrl)}" alt="${esc(data.producerName)}">` : `<span class="brand-name"><bdi>${esc(name)}</bdi></span>`;
     const sections = design.sections.filter(s => s.on).map(s => {
-      const html = SECTION_HTML[s.key]({ ...data, event: e });
+      // A hidden title is still read out by screen readers, which need it to tell the parts apart.
+      const html = SECTION_HTML[s.key]({ ...data, event: e, shows }).replace('<h2>', s.title ? '<h2>' : '<h2 class="unseen">');
       return html ? `<section class="part part-${s.key}" id="${s.key}">${html}</section>` : '';
     }).join('');
     const phone = (e.contactPhone || '').replace(/[^\d+]/g, '');
     return `<body class="t-${template} ${colorsFor(design, fromFlyer).dark ? 'is-dark' : 'is-light'} a-${design.align} x-${design.texture} e-${design.effect}" style="${esc(cssVars(design, !!fromFlyer))}">
 ${fromFlyer ? `<div class="backdrop" aria-hidden="true"><img src="${esc(data.flyerUrl)}" alt=""></div>` : ''}<div class="texture" aria-hidden="true"></div>
-<header class="top"><div class="brand">${brand}</div>${canBuy ? '<a class="top-buy ui" href="#tickets">לכרטיסים</a>' : ''}</header>
+${shows('brand') || (canBuy && shows('topBuy')) ? `<header class="top"><div class="brand">${shows('brand') ? brand : ''}</div>${canBuy && shows('topBuy') ? '<a class="top-buy ui" href="#tickets">לכרטיסים</a>' : ''}</header>` : '<div class="no-top"></div>'}
 ${template === 'site' ? band(data.flyerUrl, art, 0, art.heroBottom, 'band-top') : ''}
 <main class="layout">
 ${template === 'poster' ? `<div class="art"><img src="${esc(data.flyerUrl)}" alt="הפלייר של ${esc(e.title)}"></div>` : ''}
 <div class="content">
-<div class="hero"><h1${drawnTitle ? ' class="unseen"' : ''}><bdi>${esc(e.title)}</bdi></h1>${e.tagline ? `<p class="tagline"><bdi>${esc(e.tagline)}</bdi></p>` : ''}
-<dl class="facts">${when.length ? `<div><dt>מתי</dt><dd>${when.map(esc).join('<br>')}</dd></div>` : ''}${e.location ? `<div><dt>איפה</dt><dd>${esc(e.location)}</dd></div>` : ''}</dl></div>
+<div class="hero"><h1${drawnTitle ? ' class="unseen"' : ''}><bdi>${esc(e.title)}</bdi></h1>${e.tagline && shows('tagline') ? `<p class="tagline"><bdi>${esc(e.tagline)}</bdi></p>` : ''}
+${when.length || place ? '<dl class="facts">' : '<dl class="facts" hidden>'}${when.length ? `<div><dt>מתי</dt><dd>${when.map(esc).join('<br>')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd>${esc(place)}</dd></div>` : ''}</dl></div>
 ${sections}
 ${e.rules ? `<section class="rules" id="rules"><h2>תקנון האירוע</h2><p dir="auto">${esc(e.rules)}</p></section>` : ''}
-<footer class="foot"><p>${esc(data.producerName)}</p>${phone ? `<p>שאלות? <a href="tel:${esc(phone)}" dir="ltr">${esc(e.contactPhone)}</a></p>` : ''}</footer>
+${shows('footer') || phone ? `<footer class="foot">${shows('footer') ? `<p><bdi>${esc(data.producerName)}</bdi></p>` : ''}${phone ? `<p>שאלות? <a href="tel:${esc(phone)}" dir="ltr">${esc(e.contactPhone)}</a></p>` : ''}</footer>` : ''}
 </div></main>
 ${template === 'site' && art.footTop < 0.95 ? band(data.flyerUrl, art, art.footTop, 1, 'band-end') : ''}
-${canBuy ? `<div class="buy-bar ui"><span>${cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets">לכרטיסים</a></div>` : ''}
+${canBuy && shows('buyBar') ? `<div class="buy-bar ui"><span>${cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets">לכרטיסים</a></div>` : ''}
 <div id="overlay-root"></div>
 </body>`;
   }
@@ -273,8 +286,8 @@ ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="i
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="event-font" rel="stylesheet" href="${esc(fontHref(design))}"><link rel="stylesheet" href="/css/event.css">
 ${live ? `<script id="event-data" type="application/json">${JSON.stringify(payload).replace(/</g, '\\u003c')}</script><script src="/js/event-page.js" defer></script>` : ''}</head>
-${notice ? bodyHtml(data).replace('<header class="top">', () => `<p class="draft-note">${esc(notice)}</p>\n<header class="top">`) : bodyHtml(data)}</html>`;
+${notice ? bodyHtml(data).replace(/<header class="top">|<div class="no-top">/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data)}</html>`;
   }
 
-  return { cleanDesign, colorsFor, contrast, bodyHtml, documentHtml, fontHref, longDate, eventDates, FONTS, TEMPLATES, THEMES, ALIGNS, SHAPES, TEXTURES, EFFECTS, SECTIONS, PALETTE };
+  return { cleanDesign, colorsFor, contrast, bodyHtml, documentHtml, fontHref, longDate, eventDates, FONTS, TEMPLATES, THEMES, ALIGNS, SHAPES, TEXTURES, EFFECTS, BRANDS, ELEMENTS, SECTIONS, PALETTE };
 });

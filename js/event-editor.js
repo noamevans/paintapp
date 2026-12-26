@@ -8,7 +8,7 @@
   let page = null; // what's on the screen now, in the shape js/event-render.js draws
   const changed = {}; // what a save has to send
 
-  const CHOICES = { template: EventPage.TEMPLATES, theme: EventPage.THEMES, align: EventPage.ALIGNS, shape: EventPage.SHAPES, texture: EventPage.TEXTURES, effect: EventPage.EFFECTS };
+  const CHOICES = { template: EventPage.TEMPLATES, theme: EventPage.THEMES, align: EventPage.ALIGNS, shape: EventPage.SHAPES, texture: EventPage.TEXTURES, effect: EventPage.EFFECTS, brandName: EventPage.BRANDS };
   const FIELDS = ['title', 'tagline', 'description', 'contactPhone', 'minAge', 'extraTitle', 'extraText', 'rules'];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const hebrew = (data, fallback) => (/[\u0590-\u05FF]/.test(data?.error || '') ? data.error : fallback);
@@ -61,6 +61,8 @@
     for (const key of ['font', 'namesFont']) form.elements[key].innerHTML = Object.entries(EventPage.FONTS).map(([value, f]) => `<option value="${value}"${d[key] === value ? ' selected' : ''}>${f.label}</option>`).join('');
     for (const key of Object.keys(EventPage.PALETTE)) form.elements[key].value = d.palette[key];
     showArt();
+    $('editorBrand').hidden = !!page.logoUrl;
+    $('editorElements').innerHTML = Object.entries(EventPage.ELEMENTS).map(([key, label]) => `<label class="art-check"><input type="checkbox" data-element="${key}"${d.hidden.includes(key) ? '' : ' checked'}> ${label}</label>`).join('');
     $('editorFromFlyer').hidden = !page.flyerUrl;
     for (const key of FIELDS) form.elements[key].value = page.event[key] || '';
     form.elements.producerName.value = page.producerName;
@@ -78,12 +80,17 @@
     form.elements.footTop.value = art.footTop;
     form.elements.hasTitle.checked = art.hasTitle;
   }
+  function showAllTitles() {
+    $('editorAllTitles').textContent = page.design.sections.some(s => s.title) ? 'הסתרת כל הכותרות' : 'הצגת כל הכותרות';
+  }
   function fillSections() {
     const list = page.design.sections;
     $('editorSections').innerHTML = list.map((s, i) => `<li data-key="${s.key}">
       <label><input type="checkbox"${s.on ? ' checked' : ''}> ${EventPage.SECTIONS[s.key]}</label>
+      <button type="button" class="title-toggle" data-title aria-pressed="${s.title}" aria-label="${EventPage.SECTIONS[s.key]}: הצגת הכותרת">כותרת</button>
       <button type="button" class="icon-btn icon-btn-xs" data-move="-1" aria-label="${EventPage.SECTIONS[s.key]}: הזזה למעלה" title="למעלה"${i === 0 ? ' disabled' : ''}>↑</button>
       <button type="button" class="icon-btn icon-btn-xs" data-move="1" aria-label="${EventPage.SECTIONS[s.key]}: הזזה למטה" title="למטה"${i === list.length - 1 ? ' disabled' : ''}>↓</button></li>`).join('');
+    showAllTitles();
   }
 
   form.addEventListener('submit', e => e.preventDefault());
@@ -94,6 +101,20 @@
       page.design[group.dataset.choice] = choice.dataset.value;
       group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === choice)));
       showArt();
+      mark('design');
+    }
+    const titled = e.target.closest('[data-title]');
+    if (titled) {
+      const section = page.design.sections.find(s => s.key === titled.closest('li').dataset.key);
+      section.title = !section.title;
+      titled.setAttribute('aria-pressed', String(section.title));
+      showAllTitles();
+      mark('design');
+    }
+    if (e.target.closest('#editorAllTitles')) {
+      const show = page.design.sections.every(s => !s.title);
+      page.design.sections.forEach(s => { s.title = show; });
+      fillSections();
       mark('design');
     }
     const move = e.target.closest('[data-move]');
@@ -110,7 +131,11 @@
   form.addEventListener('input', e => {
     const { name, value } = e.target;
     const part = e.target.closest('#editorSections li');
-    if (part) {
+    if (e.target.dataset.element) {
+      const key = e.target.dataset.element;
+      page.design.hidden = e.target.checked ? page.design.hidden.filter(k => k !== key) : [...page.design.hidden, key];
+      mark('design');
+    } else if (part) {
       page.design.sections.find(s => s.key === part.dataset.key).on = e.target.checked;
       mark('design');
     } else if (Object.hasOwn(EventPage.PALETTE, name)) {
@@ -158,7 +183,7 @@
     status('קוראים את העיצוב של הפלייר');
     const answer = await Flyer.read(flyer);
     if (page.flyerUrl !== flyer.flyer) return;
-    if (answer.reading) page.design = { ...answer.reading.design, sections: page.design.sections };
+    if (answer.reading) page.design = { ...answer.reading.design, sections: page.design.sections, hidden: page.design.hidden, brandName: page.design.brandName };
     fill();
     mark('design');
     if (!answer.reading) status('לקחנו מהפלייר את הצבעים. יש שינויים שלא נשמרו');

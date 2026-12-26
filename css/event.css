@@ -107,6 +107,9 @@ h2 { margin-bottom: 18px; font-size: calc(clamp(1.7rem, 4.4vw, 2.3rem) * var(--t
 /* A halo is close in color to the accent and would blur it, so only headings in the text color get one. */
 .e-glow:not(.t-classic) h1, .e-glow h2:not(.rules h2) { text-shadow: 0 0 0.45em color-mix(in srgb, var(--accent2) 55%, transparent); }
 .e-shadow :is(h1, h2:not(.rules h2), .lineup h3) { text-shadow: 0.05em 0.06em 0 var(--shade); }
+.part:has(> h2.unseen) { padding-top: 36px; }
+/* Without a top bar the page still needs some air, except where the flyer opens it. */
+body:not(.t-site) .no-top { height: 32px; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* A page made of the flyer: its opening melts into the page, and its scenery closes it. */
