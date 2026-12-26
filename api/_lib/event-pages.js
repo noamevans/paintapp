@@ -85,8 +85,8 @@ async function pageData(row) {
     images: Object.fromEntries(row.imageKeys.filter(key => ADDED.includes(key)).map(key => [key, image(`section-${key}`)])), // pictures of added sections
     shareImageUrl: row.hasFlyer ? image('share') : null,
     event: { title: row.title, description: row.description || '', date: row.date, time: row.time || '', location: row.location || '', ...details, over },
-    // How many are left stays with the producer: buyers get only whether they can order.
-    rounds: rounds.map(({ soldCount, quantity, ...round }) => ({ ...round, feeCents: onlineFee(round.priceCents, row.platformFeeBps), state: roundState({ ...round, soldCount, quantity }, over, now) })),
+    // `left` is for the producer's editor. Buyers get only what's drawn, and it's drawn only if the producer chose to show it.
+    rounds: rounds.map(({ soldCount, quantity, ...round }) => ({ ...round, feeCents: onlineFee(round.priceCents, row.platformFeeBps), left: Math.max(0, quantity - soldCount), state: roundState({ ...round, soldCount, quantity }, over, now) })),
     artists
   };
 }

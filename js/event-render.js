@@ -60,7 +60,7 @@
   // minimum age and rules are always in the order form, so buyers see them there whatever is hidden here.
   const ELEMENTS = {
     flyer: 'הפלייר', brand: 'לוגו או שם למעלה', share: 'כפתור שיתוף למעלה', menu: 'תפריט חלקים למעלה', topBuy: 'כפתור כרטיסים למעלה', heroBuy: 'כפתור כרטיסים ליד הכותרת', buyBar: 'פס כרטיסים למטה בטלפון', title: 'שם האירוע', tagline: 'שורת משנה',
-    when: 'תאריך ושעה', hours: 'שעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
+    when: 'תאריך ושעה', hours: 'שעה', place: 'מקום', photos: 'תמונות של אמנים', names: 'שמות של אמנים', notes: 'שורה מתחת לשם האמן', times: 'שעות הופעה', links: 'קישורים של אמנים', prices: 'מחירי כרטיסים', cost: 'פירוט המחיר בקטן', saleEnd: 'עד מתי מוכרים כל כרטיס', minAge: 'גיל מינימלי', maps: 'קישורי ניווט',
     phone: 'טלפון לשאלות', footer: 'שם ההפקה בתחתית'
   };
   const SECTIONS = { lineup: 'ליינאפ', about: 'על האירוע', tickets: 'כרטיסים', extra: 'טקסט נוסף', location: 'איך מגיעים', rules: 'תקנון' };
@@ -72,6 +72,10 @@
   const PALETTE = { bg: '#1b1230', bg2: '#3a1a4d', text: '#ffffff', accent: '#ff5c8a' };
   // Buttons that can each have their own words and look: the header's, the opening's, the bar on phones, the
   // one beside every ticket, and an added section's link (whose words are kept with the section).
+  // Whether buyers see how many tickets are left. FEW: from how many on it's "few".
+  const LEFT = { off: 'לא', low: 'כשנשארו מעט', always: 'תמיד' }, FEW = 20;
+  // The two parts of a ticket's price, in small print. The sums beside the words are always the real ones.
+  const COST = { ticket: 'מחיר כרטיס', fee: 'דמי רכישה אונליין' };
   const BUTTONS = { topBuy: 'לכרטיסים', heroBuy: 'לכרטיסים', buyBar: 'לכרטיסים', order: 'הזמנה', ...Object.fromEntries(ADDED.map(key => [key, ''])) };
   // The two strips that hold prices and buttons: the bar at the bottom of a phone, and the row of each ticket.
   const STRIPS = { buyBar: 'הפס למטה בטלפון', ticket: 'השורה של כל כרטיס' };
@@ -83,7 +87,7 @@
     brand: 'body', title: 'title', tagline: 'body', when: 'names', place: 'body',
     ...Object.fromEntries([...Object.keys(SECTIONS), ...ADDED].map(key => [`${key}.title`, 'title'])),
     ...Object.fromEntries(ADDED.map(key => [`${key}.text`, 'body'])),
-    'lineup.text': 'names', 'about.text': 'body', 'extra.text': 'body', 'location.text': 'body', 'rules.text': 'body'
+    'lineup.text': 'names', 'about.text': 'body', 'extra.text': 'body', 'location.text': 'body', 'rules.text': 'body', 'ticket.text': 'body'
   };
   // Texts of a few lines that can be laid out on their own: which way they lean, how far apart the lines are, how much of the
   // width they take, and a color behind them. Their lines are kept exactly as they were typed.
@@ -278,7 +282,7 @@
       shape: pick(SHAPES, d.shape, 'soft'),
       brandName: pick(BRANDS, d.brandName, 'producer'),
       hidden: Object.keys(ELEMENTS).filter(key => Array.isArray(d.hidden) && d.hidden.includes(key)),
-      palette, styles: cleanStyles(d.styles), marks: cleanMarks(d.marks), buttons: cleanButtons(d.buttons), strips: cleanStrips(d.strips), blocks: cleanBlocks(d.blocks), sections
+      palette, styles: cleanStyles(d.styles), marks: cleanMarks(d.marks), buttons: cleanButtons(d.buttons), strips: cleanStrips(d.strips), cost: Object.fromEntries(Object.keys(COST).map(key => [key, textOf(d.cost?.[key], 40)])), tickets: { date: d.tickets?.date === true, left: pick(LEFT, d.tickets?.left, 'off') }, blocks: cleanBlocks(d.blocks), sections
     };
   }
 
@@ -397,6 +401,7 @@
   // The color a piece of lettering has before any choice of its own.
   function startColor(design, target, kind = STYLES[target]) {
     const c = colorsFor(design), behind = design.blocks[target]?.bg;
+    if (target === 'ticket.text') return stripColors(design, 'ticket', c).quiet;
     if (behind) return contrast(c.text, behind) >= 4.6 ? c.text : inkOn(behind);
     return target === 'brand' ? headerOf(design, c).color : target === 'rules.text' ? c.soft : kind === 'names' ? c.accent : c.text;
   }
@@ -531,15 +536,18 @@
   // ---------- Sections ----------
   // state: 'open' | 'soon' | 'ended' | 'soldout', worked out by the server for each round.
   const ROUND_STATE = { soon: r => (r.salesStart ? `נפתח ב${longDate(r.salesStart)}` : 'ייפתח בקרוב'), ended: () => 'המכירה הסתיימה', soldout: () => 'אזל' };
-  // What the buyer pays in all, in small print: the ticket, the fee for ordering online, and the two together.
-  const costLine = round => (round.priceCents && round.feeCents ? `מחיר כרטיס ${price(round.priceCents)} + דמי רכישה אונליין ${price(round.feeCents)} = ${price(round.priceCents + round.feeCents)}` : '');
-  function ticketRow(round, prices, order) {
+  // The price beside a ticket is all that the buyer pays. In small print, what it's made of: the ticket and the fee for ordering online.
+  const total = round => round.priceCents + (round.feeCents || 0);
+  const costWords = design => Object.fromEntries(Object.entries(COST).map(([key, usual]) => [key, design.cost[key] || usual]));
+  const costLine = (round, words) => (round.priceCents && round.feeCents ? `${price(round.priceCents)} ${words.ticket} + ${price(round.feeCents)} ${words.fee}` : '');
+  const leftLine = (round, mode) => (!Number.isInteger(round.left) || round.left < 1 || mode === 'off' || (mode === 'low' && round.left > FEW) ? '' : round.left === 1 ? 'נשאר כרטיס אחרון' : `נשארו ${round.left} כרטיסים`);
+  function ticketRow(round, { prices, words, date, until, left, small, order }) {
     const open = round.state === 'open';
-    const note = open && round.salesEnd ? `עד ${longDate(round.salesEnd)}` : '';
-    const cost = prices ? costLine(round) : '';
+    const notes = [date, open && until && round.salesEnd ? `במכירה עד ${longDate(round.salesEnd)}` : '', open ? leftLine(round, left) : ''].filter(Boolean);
+    const cost = prices && words ? costLine(round, words) : '';
     return `<li class="ticket${open ? '' : ' is-closed'}"${order.mark}>
-      <div class="ticket-info"><h3>${esc(round.name)}</h3>${cost ? `<p class="ticket-cost">${cost}</p>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</div>
-      <div class="ticket-buy">${prices ? `<span class="ticket-price">${price(round.priceCents)}</span>` : ''}
+      <div class="ticket-info"><h3>${esc(round.name)}</h3>${cost ? `<p class="ticket-cost"${small(cost)}>${esc(cost)}</p>` : ''}${notes.map(note => `<p class="ticket-note"${small(note)}>${esc(note)}</p>`).join('')}</div>
+      <div class="ticket-buy">${prices ? `<span class="ticket-price">${price(total(round))}</span>` : ''}
       ${open
         ? `<button type="button" class="buy" data-round="${esc(round.id)}" aria-label="${esc(order.text)}: ${esc(round.name)}"${order.attrs}>${esc(order.text)}</button>`
         : `<span class="ticket-state">${esc(ROUND_STATE[round.state](round))}</span>`}</div>
@@ -581,13 +589,13 @@
     const buttonAttrs = key => { const css = buttonLook(design, key); return `${css ? ` style="${esc(css)}"` : ''}${mark('button', key)}`; };
 
     const open = data.rounds.filter(r => r.state === 'open');
-    const cheapest = open.length ? Math.min(...open.map(r => r.priceCents)) : null;
+    const cheapest = open.length ? Math.min(...open.map(total)) : null;
     const canBuy = !e.over && open.length > 0 && design.sections.some(s => s.key === 'tickets' && s.on);
 
     // Each returns what's under the section's title, or nothing when there's nothing to show.
     const CONTENT = {
       tickets: () => (e.over ? '<p class="quiet">האירוע כבר התקיים.</p>'
-        : data.rounds.length ? `<ul class="tickets"${stripLook(design, 'ticket') ? ` style="${esc(stripLook(design, 'ticket'))}"` : ''}>${data.rounds.map(r => ticketRow(r, shows('prices'), { text: buttonText('order'), attrs: buttonAttrs('order'), mark: mark('strip', 'ticket') })).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
+        : data.rounds.length ? `<ul class="tickets"${stripLook(design, 'ticket') ? ` style="${esc(stripLook(design, 'ticket'))}"` : ''}>${data.rounds.map(r => ticketRow(r, { prices: shows('prices'), words: shows('cost') && costWords(design), date: design.tickets.date ? eventDates(e, design.dateFormat) : '', until: shows('saleEnd'), left: design.tickets.left, small: text => letters('ticket.text', text), order: { text: buttonText('order'), attrs: buttonAttrs('order'), mark: mark('strip', 'ticket') } })).join('')}</ul>` : '<p class="quiet">הכרטיסים יעלו למכירה בקרוב.</p>'),
       lineup: s => (data.artists.length ? `<ul class="lineup photo-${s.photo}" style="--columns:${s.columns}">${data.artists.map((a, i) => {
         const links = (shows('links') && a.links || []).map(webLink).filter(Boolean);
         const photo = !shows('photos') ? '' : a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : s.layout === 'photos' ? `<span class="no-photo" aria-hidden="true">${esc([...a.name.trim()][0] || '')}</span>` : '';
@@ -690,7 +698,7 @@ ${canBuy && shows('buyBar') ? `<div class="buy-bar ui${design.strips.buyBar?.flo
     const design = cleanDesign(data.design);
     const e = data.event;
     const summary = [eventDates(e), hours(e), e.location].filter(Boolean).join(', ');
-    const payload = { slug: data.slug, title: e.title, producerName: data.producerName, minAge: e.minAge || null, hasRules: !!e.rules,
+    const payload = { slug: data.slug, title: e.title, producerName: data.producerName, minAge: e.minAge || null, cost: costWords(design), hasRules: !!e.rules,
       // The order form shows the rules from the page itself, unless they aren't on it.
       rules: e.rules && !design.sections.some(s => s.key === 'rules' && s.on) ? e.rules : undefined, rounds: data.rounds.map(({ id, name, priceCents, feeCents = 0 }) => ({ id, name, priceCents, feeCents })) };
     return `<!DOCTYPE html>
@@ -707,5 +715,5 @@ ${live ? `<script id="event-data" type="application/json">${JSON.stringify(paylo
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, FONTS, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

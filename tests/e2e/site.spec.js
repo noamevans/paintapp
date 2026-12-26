@@ -981,7 +981,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect(await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await severeA11yViolations(buyer, 'event page')).toEqual([]);
 
-  await expect(buyer.locator('.ticket-cost')).toHaveText('מחיר כרטיס 120 ₪ + דמי רכישה אונליין 6 ₪ = 126 ₪');
+  await expect(buyer.locator('.ticket-cost')).toHaveText('120 ₪ מחיר כרטיס + 6 ₪ דמי רכישה אונליין');
   // Sharing gives the page's own address, without the key to a ticket.
   await buyer.evaluate(() => { history.replaceState(null, '', '#ticket=secret'); navigator.share = async data => { window.shared = data.url; }; });
   await buyer.locator('[data-share]').click();
@@ -1003,7 +1003,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   expect(await severeA11yViolations(buyer, 'order form')).toEqual([]);
   await form.locator('[type="submit"]').click();
   await expect(buyer.locator('.pass')).toContainText('מחכה לאישור');
-  await expect(buyer.locator('.pass')).toContainText('= 126 ₪');
+  await expect(buyer.locator('.pass')).toContainText('126 ₪');
   await expect(buyer.locator('.qr')).toHaveCount(0);
 
   // The producer sees everything that was filled in, and approves.
@@ -1067,9 +1067,12 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(about.locator('.item-mark')).toHaveText(['•', '•']);
   // The two strips, each from its own click.
   await preview.locator('.ticket-info').first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await preview.locator('.ticket-info').first().click();
+  await preview.locator('.ticket-info h3').first().click();
   await page.locator('#editorBar [aria-label="צבע הרקע"]').fill('#203040');
   await expect(preview.locator('.tickets')).toHaveAttribute('style', /--ui-surface:#203040/);
+  await preview.locator('.ticket-cost').first().click();
+  await page.locator('#editorBar [aria-label="צבע"]').fill('#ffcc00');
+  await expect(preview.locator('.ticket-cost').first()).toHaveAttribute('style', /color:#ffcc00/);
   if (phone) {
     await preview.locator('.buy-bar-text').click();
     await page.locator('#editorBar [aria-label="צבע הרקע"]').fill('#402030');

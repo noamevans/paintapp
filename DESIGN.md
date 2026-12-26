@@ -50,8 +50,12 @@ page can be made of.
   the button color and the corners.
 - The row of each ticket and the bar at the bottom of a phone can be designed (`design.strips`). `stripColors()` fills in whatever wasn't
   chosen so that it can be read, and keeps the button from sinking into the strip.
-- Beside every price, in small print: ticket + online fee = total (`costLine`). The order form and the ticket say the same. The rate is in
+- The price beside a ticket is the total the buyer pays. In small print, what it's made of: ticket + online fee (`costLine`), whose words and look
+  the producer can change but not its sums. The order form and the ticket say the same. The rate is in
   `api/_lib/billing.js`; the server works the fee out again when an order is placed.
+- Under a ticket's name the producer can also show the event's date, when its sale ends, and how many are left (never, always, or from
+  `FEW` down). It's off to begin with, and then the number isn't in the page at all.
+- On an iPhone's home screen a page is drawn under the clock: `--safe` (0 in a browser) keeps headers and sheets below it.
 - Every page has a share button in its header unless the producer hid it. It shares the page's address without the `#` part, which may hold
   the key to a ticket.
 

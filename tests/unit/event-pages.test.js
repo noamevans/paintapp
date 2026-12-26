@@ -138,12 +138,31 @@ describe('event page', () => {
 
   it('says in small print what a ticket costs in all, wherever its price is', () => {
     const rounds = [{ id: '1', name: 'R', priceCents: 18000, feeCents: 900, state: 'open' }, { id: '2', name: 'S', priceCents: 9900, feeCents: 495, state: 'open' }, { id: '3', name: 'F', priceCents: 0, feeCents: 0, state: 'open' }];
-    const lines = html => [...html.matchAll(/class="ticket-cost">([^<]*)/g)].map(m => m[1]);
-    expect(lines(documentHtml(full({ rounds })))).toEqual(['מחיר כרטיס 180 ₪ + דמי רכישה אונליין 9 ₪ = 189 ₪', 'מחיר כרטיס 99 ₪ + דמי רכישה אונליין 4.95 ₪ = 103.95 ₪']);
+    const lines = html => [...html.matchAll(/class="ticket-cost"[^>]*>([^<]*)/g)].map(m => m[1]);
+    expect(lines(documentHtml(full({ rounds })))).toEqual(['180 ₪ מחיר כרטיס + 9 ₪ דמי רכישה אונליין', '99 ₪ מחיר כרטיס + 4.95 ₪ דמי רכישה אונליין']);
+    // The price itself is the total, on the row and in the bar at the bottom.
+    const prices = documentHtml(full({ rounds }));
+    expect([...prices.matchAll(/class="ticket-price">([^<]*)/g)].map(m => m[1])).toEqual(['189 ₪', '103.95 ₪', 'חינם']);
+    expect(documentHtml(full({ rounds: [rounds[0]] }))).toContain('כרטיס ב־189 ₪');
+    // Its words and look can be changed, or it can be taken off.
+    const own = documentHtml(full({ rounds, design: { cost: { ticket: '<b>', fee: 7 }, styles: { 'ticket.text': { color: '#ff0000', size: 1.2 } } } }));
+    expect(own).toContain('style="font-weight:400;color:#ff0000;--k:1.2">180 ₪ &lt;b&gt; + 9 ₪ דמי רכישה אונליין</p>');
+    expect(lines(documentHtml(full({ rounds, design: { hidden: ['cost'] } })))).toEqual([]);
     const hidden = documentHtml(full({ rounds, design: { hidden: ['prices'] } }));
     expect(lines(hidden)).toEqual([]);
     expect(JSON.parse(/id="event-data"[^>]*>(.*?)<\/script>/.exec(hidden)[1]).rounds.map(r => r.feeCents)).toEqual([900, 495, 0]);
     expect([onlineFee(18000, 0), onlineFee(18000, 300), onlineFee(0, 0), onlineFee(9900, null)]).toEqual([900, 540, 0, 495]);
+  });
+
+  it('says when a ticket is sold until, the date and how many are left, as the producer chose', () => {
+    const rounds = [{ id: '1', name: 'R', priceCents: 0, state: 'open', salesEnd: '2027-08-01', left: 21 }, { id: '2', name: 'S', priceCents: 0, state: 'open', left: 20 }, { id: '3', name: 'F', priceCents: 0, state: 'open', left: 1 }, { id: '4', name: 'X', priceCents: 0, state: 'soldout', left: 0 }];
+    const notes = design => [...documentHtml(full({ rounds, design })).matchAll(/class="ticket-note"[^>]*>([^<]*)/g)].map(m => m[1]);
+    expect(notes({})).toEqual(['במכירה עד יום ראשון, 1 באוגוסט 2027']);
+    expect(documentHtml(full({ rounds }))).not.toContain('"left"');
+    expect(notes({ hidden: ['saleEnd'], tickets: { left: 'low' } })).toEqual(['נשארו 20 כרטיסים', 'נשאר כרטיס אחרון']);
+    expect(notes({ hidden: ['saleEnd'], tickets: { left: 'always' } })).toEqual(['נשארו 21 כרטיסים', 'נשארו 20 כרטיסים', 'נשאר כרטיס אחרון']);
+    expect(notes({ hidden: ['saleEnd'], tickets: { date: true } })).toHaveLength(4);
+    expect(cleanDesign({ tickets: { date: 'yes', left: '<b>' } }).tickets).toEqual({ date: false, left: 'off' });
   });
 
   it('designs the two strips, and keeps whatever was not chosen readable', () => {
