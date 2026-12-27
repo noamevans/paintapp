@@ -40,20 +40,51 @@ describe('templates and AI usage for the platform admin', () => {
     const { rows: [{ n }] } = await pool.query('select count(*)::int as n from page_templates');
     expect(n).toBe(10);
     const { body: { waiting } } = await templates(), [good, bad] = waiting, uuid = t => t.id.slice(2);
-    expect((await templates({ method: 'PATCH', query: { id: uuid(good) }, body: { rating: 5, parts: { opening: 1, nothing: 1, fonts: 7 }, note: ' yes ' } })).body.template).toMatchObject({ rating: 5, parts: { opening: 1 }, note: 'yes', inLibrary: true });
+    const offered = async () => (await invoke(staffHandler, { user: producer, query: { resource: 'event-pages' } })).body.templates;
+    expect((await offered()).length).toBe(10); // right away
+    expect((await templates({ method: 'PATCH', query: { id: uuid(good) }, body: { rating: 5, parts: { opening: 1, nothing: 1, fonts: 7 }, partNotes: { opening: ' big ', nothing: 'x', fonts: 3 }, note: ' yes ' } })).body.template).toMatchObject({ rating: 5, parts: { opening: 1 }, partNotes: { opening: 'big' }, note: 'yes', inLibrary: true });
     expect((await templates({ method: 'PATCH', query: { id: uuid(bad) }, body: { rating: 2 } })).body.template.inLibrary).toBe(false);
     for (const rating of [0, 6, 2.5, '5']) expect((await templates({ method: 'PATCH', query: { id: uuid(bad) }, body: { rating } })).statusCode).toBe(400);
     for (const id of ['x', '', ids(9)]) expect((await templates({ method: 'PATCH', query: { id }, body: { rating: 4 } })).statusCode).toBe(404);
     const after = (await templates()).body;
     expect([after.waiting.length, after.rated.length, after.learned.ratings]).toEqual([8, 2, 2]);
     // What producers get says nothing about how it was rated by hand.
-    const { body } = await invoke(staffHandler, { user: producer, query: { resource: 'event-pages' } });
-    expect(body.templates.map(t => t.id)).toEqual([good.id]);
-    expect(body.templates[0].note).toBe(undefined);
+    const list = await offered();
+    expect(list[0].id).toBe(good.id);
+    expect(list.length).toBe(9);
+    expect(list.some(t => t.id === bad.id)).toBe(false);
+    expect(Object.keys(list[0]).filter(key => ['note', 'partNotes', 'parts', 'madeBy'].includes(key))).toEqual([]);
     await templates({ method: 'PATCH', query: { id: uuid(good) }, body: { inLibrary: false } });
-    expect((await invoke(staffHandler, { user: producer, query: { resource: 'event-pages' } })).body.templates).toEqual([]);
+    expect((await offered()).some(t => t.id === good.id)).toBe(false);
     await templates({ method: 'POST' });
     expect((await templates()).body.waiting.length).toBe(10);
+    expect((await templates({ method: 'POST', body: { now: true, wishes: ' more nature ' } })).body).toMatchObject({ wishes: 'more nature' });
+    expect((await templates()).body.waiting.length).toBe(14);
+  });
+  it('edits and deletes a template, and learns from what was deleted', async () => {
+    const [t, other] = (await templates()).body.waiting, id = t.id.slice(2);
+    const edited = (await templates({ method: 'PATCH', query: { id }, body: { template: { ...t, label: 'שם חדש', hero: 'drawn', footer: '<b>', drawing: { place: 'behind', ground: 'url(x)', shapes: [{ kind: 'star', size: 1e9, color: 'red' }, { kind: 'script' }] } } } })).body.template;
+    expect(edited).toMatchObject({ label: 'שם חדש', hero: 'drawn', footer: 'columns', drawing: { place: 'behind', ground: 'bg' } });
+    expect(edited.drawing.shapes.map(s => [s.kind, s.size, s.color])).toEqual([['star', 140, 'accent']]);
+    const before = (await templates()).body.learned.deleted;
+    for (const user of [producer, undefined]) expect((await templates({ method: 'DELETE', user, query: { id } })).statusCode).toBe(403);
+    expect((await templates({ method: 'DELETE', query: { id } })).statusCode).toBe(200);
+    for (const again of [id, ids(9), 'x', '']) expect((await templates({ method: 'DELETE', query: { id: again } })).statusCode).toBe(404);
+    for (const body of [{ rating: 5 }, { inLibrary: true }, { template: t }]) expect((await templates({ method: 'PATCH', query: { id }, body })).statusCode).toBe(404);
+    const { body } = await templates();
+    expect(body.learned.deleted).toBe(before + 1);
+    expect([...body.waiting, ...body.rated].some(x => x.id === t.id)).toBe(false);
+    expect(body.waiting.some(x => x.id === other.id)).toBe(true);
+    expect((await invoke(staffHandler, { user: producer, query: { resource: 'event-pages' } })).body.templates.some(x => x.id === t.id)).toBe(false);
+  });
+  it('a part that was marked as bad gets one corrected version', async () => {
+    const [t] = (await templates()).body.waiting;
+    await pool.query('update page_templates set fixed = true');
+    await templates({ method: 'PATCH', query: { id: t.id.slice(2) }, body: { rating: 2, parts: { titles: -1 } } });
+    const known = new Set((await templates()).body.waiting.map(x => x.id)), fresh = async () => (await templates({ method: 'POST', body: { now: true } })).body.waiting.filter(x => !known.has(x.id));
+    const [first, ...rest] = await fresh(), same = x => x.hero === t.hero && x.font === t.font && x.colors.main === t.colors.main && JSON.stringify(x.layouts) === JSON.stringify(t.layouts) && x.titles !== t.titles;
+    expect([same(first), rest.some(same)]).toEqual([true, false]);
+    expect((await pool.query('select fixed from page_templates where id = $1', [t.id.slice(2)])).rows[0].fixed).toBe(true);
   });
   it('counts requests and money, and a used up budget stops the next request', async () => {
     const real = global.fetch, asked = [];
@@ -87,13 +118,24 @@ describe('templates and AI usage for the platform admin', () => {
     const real = global.fetch, sent = [];
     process.env.ANTHROPIC_API_KEY = 'test';
     await pool.query('truncate page_templates');
-    const { KITS } = require('../../js/event-render.js'), { mix } = require('../../js/event-templates.js'), made = mix(3).map(t => ({ ...t, label: 'של קלוד', fills: [{ section: 'about', fill: 'accent' }] }));
+    const { KITS } = require('../../js/event-render.js'), { mix } = require('../../js/event-templates.js'), made = mix(3).map(t => ({ ...t, label: 'של קלוד', fills: [{ section: 'about', fill: 'accent' }], tiles: [] }));
     global.fetch = async (url, options) => { sent.push(options.body); return { status: 200, ok: true, headers: new Map(), json: async () => ({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ templates: [...made, { ...KITS.echo, fills: [] }, null] }) }] }) }; };
     try {
-      const { body } = await templates({ method: 'POST' });
+      await pool.query(`insert into page_templates (template, rating, note, part_notes, rated_at) values ($1, 3, 'NOTE ONE', '{"titles":"NOTE TWO"}', now())`, [JSON.stringify(made[0])]);
+      const { body } = await templates({ method: 'POST', body: { wishes: 'WISH' } });
       expect(body.waiting.length).toBe(10);
+      for (const text of ['NOTE ONE', 'NOTE TWO', 'WISH', 'corrects']) expect(sent[0]).toContain(text);
       expect(body.waiting.filter(t => t.madeBy === 'ai').length).toBeGreaterThan(0);
       expect(sent.length).toBe(1);
+      // A change in words is only proposed.
+      const rows = JSON.stringify((await pool.query('select template from page_templates order by id')).rows), real2 = global.fetch;
+      global.fetch = async () => ({ status: 200, ok: true, headers: new Map(), json: async () => ({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify({ ...made[1], titles: 'tag', tiles: [{ section: 'rooms', fill: 'accent' }] }) }] }) });
+      const proposed = (await templates({ method: 'POST', body: { ask: 'tags', template: made[1] } })).body.template;
+      expect(proposed).toMatchObject({ titles: 'tag', tiles: { rooms: 'accent' } });
+      global.fetch = async () => { throw new Error('down'); };
+      expect((await templates({ method: 'POST', body: { ask: 'tags', template: made[1] } })).body).toEqual({ template: null, reason: 'failed' });
+      global.fetch = real2;
+      expect(JSON.stringify((await pool.query('select template from page_templates order by id')).rows)).toBe(rows);
     } finally { global.fetch = real; delete process.env.ANTHROPIC_API_KEY; }
   });
 });

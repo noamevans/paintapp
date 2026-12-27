@@ -57,7 +57,9 @@ project is; this file covers the rules that aren't obvious from the code.
 - Every page ends with a footer (`footer()` in `event-render.js`). It takes the header's color through `footerOf()` until the producer picks another. The platform's own
   links, such as terms, go in `LEGAL` there and can't be turned off by producers.
 - Templates: `js/event-templates.js` makes them and learns (pure code), `api/_lib/templates.js` stores them and asks Claude. A template has the shape of a kit; anything stored or
-  proposed goes through `cleanTemplate()`. From published pages only design choices are learned (`choicesOf()`), never texts, and one business counts once. An unrated template never reaches producers.
+  proposed goes through `cleanTemplate()`. From published pages only design choices are learned (`choicesOf()`), never texts, and one business counts once. A new template is offered to producers right away; one or two stars, or the admin, take it out. A deleted one keeps its row
+  (`deleted_at`), so that it's learned from and not made again. Pages keep a copy of the design, so editing or deleting a template never changes them.
+- Drawings in openings (`js/event-drawing.js`) are numbers and names that `clean()` checks, never SVG that somebody or the AI wrote.
 - Rooms and stands with `sample: true` are examples and never reach buyers. Producers' keywords go to the flyer reader as data, never as instructions.
 - Colors on the page come from `colorsFor()`, which keeps text readable (by choosing among the flyer's colors when there are any) on the chosen background. The one exception is a color the
   producer picked for a single piece of text (`design.styles`).

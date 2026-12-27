@@ -429,6 +429,18 @@ create table if not exists page_templates (
 );
 create index if not exists page_templates_waiting_idx on page_templates(created_at) where rating is null;
 alter table page_templates enable row level security;
+-- part_notes: what the admin wrote about single parts, by part. fixed: a corrected version was already made from those notes.
+-- A deleted template stays here unseen, so that nothing like it is made again.
+alter table page_templates add column if not exists part_notes jsonb not null default '{}';
+alter table page_templates add column if not exists fixed boolean not null default false;
+alter table page_templates add column if not exists deleted_at timestamptz;
+-- New templates are offered to producers right away. Those that already waited join them, once: when the default is changed.
+do $$ begin
+  if (select column_default from information_schema.columns where table_schema = current_schema() and table_name = 'page_templates' and column_name = 'in_library') = 'false' then
+    alter table page_templates alter column in_library set default true;
+    update page_templates set in_library = true where rating is null;
+  end if;
+end $$;
 
 -- Customer messaging (api/_lib/messaging). Off for every business until switched on by hand:
 --   update businesses set messaging_enabled = true where id = '...';

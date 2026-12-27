@@ -40,6 +40,7 @@
   const sectionOf = key => page.design.sections.find(s => s.key === key);
   function where(path) {
     const [kind, ...rest] = path.split('.');
+    if (kind === 'drawing') return [page.design.drawing, rest[0], 'design'];
     if (kind === 'design') return [page.design, rest[0], 'design'];
     if (kind === 'flyer') return [page.design.flyer, rest[0], 'design'];
     if (kind === 'header') return [page.design.header, rest[0], 'design'];
@@ -382,6 +383,7 @@
       echo: () => { const one = P.flat(page.event.title) || 'שם', size = 15, w = P.widthOf(f, one) * size + 6; return [9, 24, 71, 86].map((y, row) => Array.from({ length: Math.ceil(200 / w) + 1 }, (_, i) => `<text x="${i * w - row * 9}" y="${y + 5}" font-size="${size}" ${face} fill="none" stroke="${c.text}" stroke-opacity=".6" stroke-width=".5">${esc(one)}</text>`).join('')).join('') + words(20, 120, 48, 28, scene ? c.text : c.accent, halo); },
       poster: () => `<rect x="7" y="7" width="146" height="86" fill="none" stroke="${c.text}" stroke-width="1.6"/>${bar(114, 13, 34, 3, c.text)}${bar(12, 13, 24, 3, c.text)}${bar(12, 21, 136, 1.4, c.text)}${words(14, 132, 50, 46, c.text)}${bar(108, 83, 40, 3, c.text)}${button(12, 79)}`,
       date: () => { const n = P.FONTS[d.namesFont], [, m, day] = (page.event.date || '2027-01-01').split('-'); return `<rect x="7" y="7" width="58" height="86" rx="5" fill="${red}"/>${[day, m].map((t, i) => `<text x="36" y="${44 + i * 40}" font-size="${Math.min(38, 48 / P.widthOf(n, t))}" fill="${ink(red)}" font-family="${[n.latin, n.title].filter(Boolean).join(',')}" font-weight="${n.weights.at(-1)}" text-anchor="middle">${t}</text>`).join('')}${words(74, 78, 36, 40, c.text)}${facts(118, 66)}${button(124, 80)}`; },
+      drawn: () => { const drawing = look.drawing || page.design.drawing || EventDrawing.FIRST, box = { side: [0, 0, 78, 100], top: [0, 0, 160, 50], behind: [0, 0, 160, 74] }[drawing.place], colors = { accent: d.palette.accent, second: d.palette.second || c.text, text: c.text, bg: c.bg }; return EventDrawing.svg(drawing, colors).replace('<svg ', `<svg x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" `).replace(/ class="d-\w+"/g, '') + ({ side: () => words(84, 70, 40, 44, c.text) + facts(118, 68) + button(124, 80), top: () => words(8, 144, 64, 22, c.text) + facts(118, 82) + button(8, 82), behind: () => words(12, 136, 38, 42, c.text, `stroke="${c.bg}" stroke-width="5" paint-order="stroke" stroke-linejoin="round"`) + facts(118, 82) + button(8, 82) })[drawing.place](); },
       split: () => bar(70, 0, 90, 100, red) + words(76, 78, 50, 60, ink(red)) + bar(16, 38, 40, 5, c.text) + bar(20, 50, 32, 3, c.text) + bar(24, 57, 24, 3, c.text) + button(22, 68)
     }[hero];
     return `<svg class="art" viewBox="0 0 160 100" aria-hidden="true" direction="ltr"><rect width="160" height="100" fill="${c.bg}"/>${scene ? `<image href="${scene}" width="160" height="100" preserveAspectRatio="none"/>${hero === 'flyer' ? bar(0, 0, 80, 100, c.bg) : ''}` : back}${front()}</svg>`;
@@ -454,12 +456,12 @@
       + group('רעיונות', `<div class="chips">${IDEAS.map(idea => `<button type="button" class="tool" data-idea>${idea}</button>`).join('')}</div>`)],
     layout() {
       const { flyer } = page.design, showing = page.flyerUrl && get('show.flyer');
-      const more = templates.length ? group('עוד סגנונות', `<div class="cards is-art">${templates.map(t => `<button type="button" data-kit="${t.id}" ${pressed(page.design.kit === t.id)}>${art(t.hero, page.flyerUrl ? { motif: t.motif, scene: t.scene, shape: t.shape, ground: t.ground, palette: t.palette } : t)}${esc(t.label)}</button>`).join('')}</div>`) : '';
+      const more = templates.length ? group('עוד סגנונות', `<div class="cards is-art">${templates.map(t => `<button type="button" data-kit="${t.id}" ${pressed(page.design.kit === t.id)}>${art(t.hero, page.flyerUrl ? { motif: t.motif, scene: t.scene, shape: t.shape, ground: t.ground, palette: t.palette, drawing: t.drawing } : t)}${esc(t.label)}</button>`).join('')}</div>`) : '';
       const kits = group('סגנון האתר', `<div class="cards is-art">${Object.entries(P.KITS).filter(([, kit]) => kit.hero !== 'flyer' || page.flyerUrl).map(([key, kit]) => `<button type="button" data-kit="${key}" ${pressed(page.design.kit === key)}>${art(kit.hero, page.flyerUrl ? { motif: kit.motif, scene: kit.scene, shape: kit.shape, ground: kit.ground, palette: kit.palette } : kit)}${kit.label}</button>`).join('')}</div>
         <p class="hint">סגנון מחליף את הפתיחה, הכותרות והעיצוב של כל החלקים. ${page.flyerUrl ? 'כולם משתמשים רק בצבעים של הפלייר, כל אחד בסידור אחר. הגופנים והטקסטים נשארים.' : 'הטקסטים נשארים.'}</p>`);
       const use = page.flyerUrl ? group('הפלייר עצמו', `<div class="field"><div class="segmented" role="group" aria-label="איפה מופיע הפלייר"><button type="button" data-use="style" ${pressed(!showing && page.design.hero !== 'flyer')}>בלי הפלייר</button><button type="button" data-use="hero" ${pressed(!showing && page.design.hero === 'flyer')}>בתוך הפתיחה</button><button type="button" data-use="show" ${pressed(showing)}>לצד כל הדף</button></div></div>${!showing && page.design.hero === 'flyer' ? segments('flyer.side', P.SIDES, 'צד במחשב') : ''}`)
         : group('יש פלייר?', '<p class="hint">ניקח ממנו צבעים, גופנים וסגנון, או נציג אותו עצמו בדף.</p><button type="button" class="btn btn-ghost btn-sm" data-image="flyer">הוספת פלייר</button>');
-      const looksOfPage = inCat('opening', showing ? '' : group('הפתיחה', `<div class="cards is-art">${Object.entries(P.HEROES).filter(([key]) => key !== 'flyer' || page.flyerUrl).map(([key, label]) => `<button type="button" data-set="design.hero" data-value="${key}" ${pressed(page.design.hero === key)}>${art(key, { motif: page.design.motif, scene: page.design.scene })}${label}</button>`).join('')}</div>`))
+      const looksOfPage = inCat('opening', showing ? '' : group('הפתיחה', `<div class="cards is-art">${Object.entries(P.HEROES).filter(([key]) => key !== 'flyer' || page.flyerUrl).map(([key, label]) => `<button type="button" data-set="design.hero" data-value="${key}" ${pressed(page.design.hero === key)}>${art(key, { motif: page.design.motif, scene: page.design.scene })}${label}</button>`).join('')}</div>`) + (page.design.hero === 'drawn' && page.design.drawing ? group('הציור', segments('drawing.place', EventDrawing.PLACES, 'איפה הציור') + '<button type="button" class="btn btn-ghost btn-sm" data-draw>ציור אחר</button><p class="hint">כל לחיצה ממציאה ציור חדש בצבעים של הדף.</p>') : ''))
         + inCat('titles', group('הכותרות של כל החלקים', `<div class="chips" role="group" aria-label="הכותרות של כל החלקים">${Object.entries(P.TITLES).map(([key, label]) => `<button type="button" class="tool" data-set="design.titles" data-value="${key}" ${pressed(page.design.titles === key)}>${label}</button>`).join('')}</div>`))
         + inCat('back', (showing ? '' : group('רקע חי', `<div class="scenes" role="group" aria-label="רקע חי">${Object.entries(P.SCENES).map(([key, label]) => `<button type="button" data-set="design.scene" data-value="${key}" ${pressed(page.design.scene === key)}>${key === 'none' ? '<span></span>' : `<img src="${EventScene.picture(key, P.sceneColors(page.design, P.colorsFor(page.design), key), 160, 100)}" alt="">`}${label}</button>`).join('')}</div>
           <p class="hint">הרקע מאחורי הפתיחה ובין החלקים. הטקסטים תמיד על משטח אחיד, כדי שיהיה קל לקרוא.</p>${page.design.scene === 'none' ? '' : segments('design.edge', P.EDGES, 'איך המשטח נגמר')}${toggle('design.blend', 'מעברי צבע במשבצות')}`))
@@ -669,6 +671,7 @@
     if (d.set !== undefined) {
       const value = d.value === 'true' ? true : d.value === 'false' ? false : d.set.endsWith(':depth') ? Number(d.value) || (isMarked(d.set.slice(6, -6)) ? 0 : undefined) : d.value;
       // The simple opening has no room for a scene, so choosing one brings a large opening too.
+      if (d.set === 'design.hero' && value === 'drawn' && !page.design.drawing) page.design.drawing = EventDrawing.invent();
       if (d.set === 'design.scene' && value !== 'none' && page.design.hero === 'simple') set('design.hero', 'flood');
       set(d.set, d.set.endsWith('.align') && d.set.startsWith('section.') ? value || null : value);
       showPanel();
@@ -716,6 +719,7 @@
       touch('design');
       showPanel();
       if (!d.unlink) panel.querySelector(`[data-set="footlink.${links.length - 1}.name"]`)?.focus();
+    } else if ('draw' in d) { remember(''); page.design.drawing = { ...EventDrawing.invent(), place: page.design.drawing.place }; touch('design'); showPanel();
     } else if ('footPlain' in d) { remember(''); Object.assign(page.design.footer, { bg: null, color: null }); touch('design'); showPanel(); }
     else if (d.itemAdd) {
       remember('');

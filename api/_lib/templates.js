@@ -1,31 +1,34 @@
-// The library of page templates: new ones are made here, rated by the platform's admin (admin.html), and the good ones are offered to
-// producers in the page editor. What was rated and what producers published decide what's made next (js/event-templates.js).
+// The library of page templates: new ones are made here and offered to producers in the page editor right away. The platform's admin rates,
+// edits and deletes them (admin.html), and a low rating takes a template out of the library. What was rated and what producers published decide what's made next (js/event-templates.js).
 const { query } = require('./db');
 const { askClaude, isConfigured } = require('./claude');
 const P = require('../../js/event-render.js');
+const D = require('../../js/event-drawing.js');
 const T = require('../../js/event-templates.js');
 
 const WAITING = 10; // how many are ready to be rated
-const FROM_AI = 6, AI_RUNS_A_DAY = 20;
+const NOW = 4, MOST = 40; // how many are made when the admin asks, and how many may wait altogether
+const FROM_AI = 4, AI_RUNS_A_DAY = 20;
 const MODEL = process.env.TEMPLATES_MODEL || process.env.EDITOR_MODEL || 'claude-sonnet-5-6';
 
-const SELECT = 'id, template, made_by as "madeBy", rating, parts, note, in_library as "inLibrary", rated_at as "ratedAt"';
-const shown = row => ({ ...T.cleanTemplate(row.template), id: `t-${row.id}`, madeBy: row.madeBy, rating: row.rating, parts: row.parts, note: row.note, inLibrary: row.inLibrary });
+const SELECT = 'id, template, made_by as "madeBy", rating, parts, note, part_notes as "partNotes", in_library as "inLibrary", rated_at as "ratedAt"';
+const shown = row => ({ ...T.cleanTemplate(row.template), id: `t-${row.id}`, madeBy: row.madeBy, rating: row.rating, parts: row.parts, note: row.note, partNotes: row.partNotes, inLibrary: row.inLibrary });
 
 // The templates that producers can choose. Empty before the table exists, so that the editor works without it.
 async function library() {
   try {
-    const { rows } = await query(`select ${SELECT} from page_templates where in_library order by rating desc, rated_at desc limit 60`);
-    return rows.map(row => { const { note, parts, madeBy, inLibrary, ...template } = shown(row); return template; });
+    const { rows } = await query(`select ${SELECT} from page_templates where in_library and deleted_at is null order by rating desc nulls last, created_at desc limit 80`);
+    return rows.map(row => { const { note, partNotes, parts, madeBy, inLibrary, ...template } = shown(row); return template; });
   } catch (err) {
-    if (err.code === '42P01') return [];
+    if (['42P01', '42703'].includes(err.code)) return [];
     throw err;
   }
 }
 
 async function learned() {
   const [{ rows: rated }, { rows: pages }] = await Promise.all([
-    query(`select ${SELECT} from page_templates where rating is not null order by rated_at desc limit 400`),
+    // Deleting a template says that it wasn't good, whatever its rating was.
+    query(`select ${SELECT.replace('rating,', 'case when deleted_at is null then rating else least(coalesce(rating, 2), 2) end as rating,')}, fixed, deleted_at is not null as deleted from page_templates where rating is not null or deleted_at is not null order by coalesce(rated_at, deleted_at) desc limit 400`),
     // Only the choices in a design are used (choicesOf). Nothing that a producer wrote goes any further than this process.
     query(`select business_id as owner, design - 'print' - 'images' - 'lines' - 'marks' as design from event_pages where published order by updated_at desc limit 300`)
   ]);
@@ -34,96 +37,153 @@ async function learned() {
 
 const list = options => ({ type: 'string', enum: Object.keys(options) });
 const object = properties => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+const whole = description => ({ type: 'integer', description });
 const color = { type: 'string', description: '#rrggbb' };
-const SCHEMA = object({ templates: { type: 'array', items: object({
+const TEMPLATE = object({
   label: { type: 'string', description: 'A short name in Hebrew, one or two words' }, words: { type: 'string', description: '6 to 12 single words for events that it suits, in Hebrew and English, with spaces between them' },
   colors: object({ main: color, accent: color, second: color, light: color, dark: color }), ground: list(T.GROUNDS), hero: list(T.HEROES), titles: list(P.TITLES), scene: list(P.SCENES), motif: list(P.MOTIFS), edge: list(P.EDGES),
   blend: { type: 'boolean' }, shape: list(P.SHAPES), align: list(T.ALIGNS), font: list(P.FONTS), namesFont: list(P.FONTS), footer: list(P.FOOTERS),
   layouts: object(Object.fromEntries(T.SECTIONS.map(key => [key, list(P.layoutsOf(key))]))),
-  fills: { type: 'array', items: object({ section: { type: 'string', enum: [...T.SECTIONS, 'tickets'] }, fill: { type: 'string', enum: T.FILLS } }) }
-}) } });
+  fills: { type: 'array', items: object({ section: { type: 'string', enum: [...T.SECTIONS, 'tickets'] }, fill: { type: 'string', enum: T.FILLS } }) },
+  tiles: { type: 'array', items: object({ section: { type: 'string', enum: T.TILED }, fill: { type: 'string', enum: T.FILLS } }) },
+  order: list(P.ORDERS), gap: { type: 'integer', enum: Object.keys(T.PACES).map(Number) }, backdrop: list(T.BACKDROPS), photo: list(P.PHOTOS), columns: { type: 'integer', enum: [2, 3, 4, 5] },
+  drawing: object({ place: list(D.PLACES), ground: { type: 'string', enum: D.ROLES }, shapes: { type: 'array', description: 'Empty unless hero is drawn', items: object({
+    kind: list(D.KINDS), x: whole('-60 to 60'), y: whole('-60 to 60'), size: whole('4 to 140, the width'), turn: whole('degrees'), color: { type: 'string', enum: D.ROLES }, other: { type: 'string', enum: D.ROLES },
+    repeat: list(D.REPEATS), count: whole('2 to 24, up to 6 in a grid'), gap: whole('0 to 60'), line: whole('0 is filled, 1 to 6 is only a line'), move: list(D.MOVES) }) } })
+});
+const SCHEMA = object({ templates: { type: 'array', items: object({ ...TEMPLATE.properties, corrects: { type: 'boolean', description: 'True only for the corrected version that was asked for' } }) } });
 
 const names = options => Object.entries(options).map(([key, value]) => `${key} (${value.label || value})`).join(', ');
 const SYSTEM = `You design templates for the ticket pages of events in Israel: clubs, trance parties, festivals, concerts, dinners, exhibitions. Producers have no eye for design, so each template must look finished, striking and professional by itself. The person you work for rates every template, and you learn from it.
 
 A template is a set of choices:
 - colors: like those of a good flyer. main is the background, accent and second are two strong ones that stand out from it and from each other, light and dark are its lightest and darkest. Text is written in light or dark. ground says which of them is behind the page.
-- hero, the opening: ${names(T.HEROES)}. poster, date and split have no scene.
-- scene, a living background behind the opening and between groups of sections: ${names(P.SCENES)}. With none, motif is a quiet pattern: ${names(P.MOTIFS)}. edge is how the sections' sheets end over a scene: ${names(P.EDGES)}
+- hero, the opening: ${names(T.HEROES)}. poster, date, split and drawn have no scene.
+- scene, a living background behind the opening and between groups of sections: ${names(P.SCENES)}. What they look like, after psychedelic posters that the person likes: contour is glowing height lines; thermal is a grainy heat map whose fields flow into each other; cells is a net of strands with grainy stones between them; laser is white-hot beams that cross in the dark; ripple is rings running through a cloth of dots; spray is soft spray-paint stars and rings; horizon is a sun over water printed in dots; leak is light burnt into dark paper; streaks is rushing upwards between trees; melt is a picture stretched until it melts. They look best with vivid colors that are far apart, on a dark ground, with solid heavy lettering. With none, motif is a quiet pattern: ${names(P.MOTIFS)}. edge is how the sections' sheets end over a scene: ${names(P.EDGES)}
 - titles of the sections: ${names(P.TITLES)}
 - font (titles), namesFont (artists, dates): ${names(P.FONTS)}
 - layouts: ${T.SECTIONS.map(key => `${key}: ${names(P.layoutsOf(key))}`).join('; ')}
 - fills: at most two sections with a color or a gradient behind them. text turns the section's colors around.
+- tiles: the same for the cards inside at most two sections. order: ${names(P.ORDERS)}. gap: the room between sections in pixels. backdrop: a gradient behind the page, without a scene. photo and columns: the artists' pictures.
+- drawing, for hero drawn: your own illustration, made of up to ${D.MAX} shapes (${names(D.KINDS)}). This is where you invent. It's 100 by 100 around 0,0 with y going down, it's cut at its edges, and the first shapes are at the back. ground is the color behind it. repeat: ${names(D.REPEATS)}; every second one is in the color "other", and gap is the distance between them (in a ring, from the middle to them). move: ${names(D.MOVES)}. place: ${names(D.PLACES)}; above the name it's wide and low, so use it for waves, rows and boards. Think of one clear picture that suits a kind of event: a sun over waves, an eye with rays, nested gates, a flower of leaves, a board of shapes. Few large shapes beat many small ones, and neighbors must differ in color.
 - footer: ${names(P.FOOTERS)}. shape: corners. blend: gradients in tiles. align: start is the right side.
 
-What makes one good: one strong idea that everything follows, high contrast between text and background, large solid titles, a lively opening and calm readable sections. Choices that all shout cancel each other out. The templates in one answer must differ clearly from each other and from the ones listed as existing.`;
+What makes one good: one strong idea that everything follows, high contrast between text and background, large solid titles, a lively opening and calm readable sections. Choices that all shout cancel each other out. The templates in one answer must differ clearly from each other and from the ones listed as existing.
 
-const summary = t => ({ label: t.label, hero: t.hero, titles: t.titles, scene: t.scene, motif: t.motif, ground: t.ground, font: t.font, namesFont: t.namesFont, shape: t.shape, align: t.align, blend: t.blend, footer: t.footer, layouts: t.layouts, fills: t.fills, colors: t.colors });
-function brief({ rated, pages, scores }, others, count) {
+The notes are what matters most. They're about exactly what they name: a note on the titles changes titles and nothing else, and it holds for every template from now on, not only for the one it was written on.`;
+
+const summary = t => ({ label: t.label, hero: t.hero, titles: t.titles, scene: t.scene, motif: t.motif, ground: t.ground, font: t.font, namesFont: t.namesFont, shape: t.shape, align: t.align, blend: t.blend, footer: t.footer, layouts: t.layouts, fills: t.fills, tiles: t.tiles, order: t.order, gap: t.gap, backdrop: t.backdrop, ...(t.drawing ? { drawing: t.drawing } : {}), colors: t.colors });
+// What was written about a template, by part.
+const notesOf = r => ({ ...(r.note ? { everything: r.note } : {}), ...(r.partNotes || {}) });
+const hasNotes = r => Object.keys(notesOf(r)).length > 0;
+function brief({ rated, pages, scores, wishes, broken }, others, count) {
   const { liked, disliked } = T.opinions(scores, 14), byRating = [...rated].sort((a, b) => b.rating - a.rating);
-  const told = r => ({ stars: r.rating, ...(Object.keys(r.parts || {}).length ? { parts: Object.fromEntries(Object.entries(r.parts).map(([part, mark]) => [part, mark > 0 ? 'good' : 'bad'])) } : {}), ...(r.note ? { note: r.note } : {}), template: summary(T.cleanTemplate(r.template)) });
-  return `Make ${count} new templates.
+  const told = r => ({ stars: r.rating, ...(Object.keys(r.parts || {}).length ? { parts: Object.fromEntries(Object.entries(r.parts).map(([part, mark]) => [part, mark > 0 ? 'good' : 'bad'])) } : {}), ...(hasNotes(r) ? { notes: notesOf(r) } : {}), template: summary(T.cleanTemplate(r.template)) });
+  return `Make ${count} new templates.${wishes ? `\nWhat the person asks for now. Follow it in all of them:\n${JSON.stringify(wishes)}` : ''}${broken ? `\nThe first of them is a corrected version of this one (corrects: true). Change what the notes ask for and keep the rest as it is:\n${JSON.stringify(told(broken))}` : ''}
 ${rated.length ? `The best rated so far:\n${JSON.stringify(byRating.slice(0, 6).filter(r => r.rating >= 4).map(told))}\nThe worst rated:\n${JSON.stringify(byRating.slice(-5).filter(r => r.rating <= 2).map(told))}
-What they said most recently:\n${JSON.stringify(rated.filter(r => r.note).slice(0, 12).map(r => ({ stars: r.rating, note: r.note })))}` : 'Nothing was rated yet, so make them as different from each other as you can.'}
+Everything they wrote lately, newest first:\n${JSON.stringify(rated.filter(hasNotes).slice(0, 25).map(r => ({ stars: r.rating, about: r.template.label, notes: notesOf(r) })))}` : 'Nothing was rated yet, so make them as different from each other as you can.'}
 Choices that do well, from ratings and from ${pages.length} pages that producers published, with a score from -1 to 1:\n${JSON.stringify(liked)}\nChoices that do badly:\n${JSON.stringify(disliked)}
-Lean on what does well, keep away from what does badly, and let about a third of them try something that wasn't tried yet.
-Existing, not to repeat:\n${JSON.stringify(others.slice(0, 40).map(t => [t.hero, t.scene, t.motif, t.titles, t.ground, t.font, t.layouts.lineup].join(' ')))}`;
+Keep away from what does badly. In at least half of them try an idea that isn't in any existing template, mostly with a drawing of your own, and lean on what does well for the rest.
+Existing, not to repeat:\n${JSON.stringify(others.slice(0, 40).map(t => [t.hero, ...D.kindsOf(t.drawing), t.scene, t.motif, t.titles, t.ground, t.font, t.layouts.lineup].join(' ')))}`;
 }
 async function fromAi(state, others, count) {
   const answer = await askClaude({ what: 'Template making', use: 'templates', model: MODEL, schema: SCHEMA, system: SYSTEM, content: [{ type: 'text', text: brief(state, others, count) }] });
-  const made = [];
+  const made = [], pairs = list => Object.fromEntries((Array.isArray(list) ? list : []).map(f => [f?.section, f?.fill]));
   for (const t of Array.isArray(answer?.templates) ? answer.templates.slice(0, count) : []) {
-    const template = T.cleanTemplate({ ...t, fills: Object.fromEntries((Array.isArray(t?.fills) ? t.fills : []).map(f => [f?.section, f?.fill])) });
-    if (T.isNew(template, [...others, ...made])) made.push(template);
+    const template = T.cleanTemplate({ ...t, fills: pairs(t?.fills), tiles: pairs(t?.tiles) }), corrects = t?.corrects === true && !!state.broken && !made.some(m => m.corrects);
+    // A corrected version is close to the first one, on purpose.
+    if (corrects || T.isNew(template, [...others, ...made.map(m => m.template)])) made.push({ template, corrects });
   }
   return made;
 }
 
-// Fills the list of templates that wait to be rated. One run at a time: two tabs mustn't pay twice.
-async function make() {
-  const { rows: [{ waiting }] } = await query('select count(*)::int as waiting from page_templates where rating is null');
-  if (waiting >= WAITING) return;
+// Fills the list of templates that wait to be rated, or makes a few more when the admin asks for them. One run at a time: two tabs mustn't pay twice.
+async function make({ now = false } = {}) {
+  const { rows: [{ waiting }] } = await query('select count(*)::int as waiting from page_templates where rating is null and deleted_at is null');
+  if (waiting >= (now ? MOST : WAITING)) return;
   const { rowCount } = await query(`insert into app_settings (key, value) values ('making-templates', '{}') on conflict (key) do update set updated_at = now() where app_settings.updated_at < now() - interval '80 seconds'`);
   if (!rowCount) return;
   try {
-    const state = await learned(), { rows } = await query('select template from page_templates order by created_at desc limit 200');
+    const state = { ...await learned(), wishes: await wishes() }, { rows } = await query('select template from page_templates order by created_at desc limit 200');
     const kits = Object.entries(P.KITS).filter(([, kit]) => Object.hasOwn(T.HEROES, kit.hero)).map(([, kit]) => kit), others = [...rows.map(r => T.cleanTemplate(r.template)), ...kits];
-    let fresh = [], wanted = WAITING - waiting;
+    let fresh = [], wanted = now ? NOW : WAITING - waiting;
+    // The latest template that got notes and has no corrected version yet.
+    state.broken = state.rated.find(r => !r.deleted && !r.fixed && r.rating < 5 && (hasNotes(r) || Object.values(r.parts || {}).includes(-1)));
     const { rows: [{ runs }] } = await query(`select count(*)::int as runs from ai_calls where use = 'templates' and created_at > now() - interval '1 day'`);
     if (isConfigured() && runs < AI_RUNS_A_DAY) {
-      try { fresh = (await fromAi(state, others, Math.min(FROM_AI, wanted))).map(template => ({ template, by: 'ai' })); } catch (err) { console.error('Template making failed:', err.name, /^Template making/.test(err.message) ? err.message : ''); }
+      try { fresh = (await fromAi(state, others, Math.min(FROM_AI, wanted))).map(m => ({ ...m, by: 'ai' })); } catch (err) { console.error('Template making failed:', err.name, /^Template making/.test(err.message) ? err.message : ''); }
     }
-    const good = state.rated.filter(r => r.rating >= 4).slice(0, 40).map(r => T.cleanTemplate(r.template));
-    fresh.push(...T.mix(wanted - fresh.length, { scores: state.scores, others: [...others, ...fresh.map(f => f.template)], good }).map(template => ({ template, by: 'mix' })));
+    if (state.broken) {
+      if (!fresh.some(f => f.corrects) && Object.values(state.broken.parts || {}).includes(-1)) fresh.unshift({ template: T.fix(T.cleanTemplate(state.broken.template), state.broken.parts, { scores: state.scores }), by: 'mix', corrects: true });
+      if (fresh.some(f => f.corrects)) await query('update page_templates set fixed = true where id = $1', [state.broken.id]);
+    }
+    const good = state.rated.filter(r => !r.deleted && r.rating >= 4).slice(0, 40).map(r => T.cleanTemplate(r.template));
+    fresh.push(...T.mix(Math.max(0, wanted - fresh.length), { scores: state.scores, others: [...others, ...fresh.map(f => f.template)], good }).map(template => ({ template, by: 'mix' })));
     for (const { template, by } of fresh) await query('insert into page_templates (template, made_by, created_at) values ($1, $2, clock_timestamp())', [JSON.stringify(template), by]);
   } finally {
     await query(`update app_settings set updated_at = 'epoch' where key = 'making-templates'`);
   }
 }
 
+// What the admin asked for in the next templates, in words. It stays until it's changed.
+async function wishes() {
+  const { rows } = await query(`select value->>'text' as text from app_settings where key = 'template-wishes'`);
+  return rows[0]?.text || '';
+}
+// One template changed by a request in words. It's only proposed: the admin sees it and decides.
+async function change(template, ask) {
+  const answer = await askClaude({ what: 'Template change', use: 'templates', model: MODEL, maxTokens: 3000, schema: TEMPLATE, system: SYSTEM,
+    content: [{ type: 'text', text: `Here is a template:\n${JSON.stringify(summary(template))}\nChange it by this request, and keep everything that it doesn't touch exactly as it is:\n${JSON.stringify(ask)}` }] });
+  const pairs = list => Object.fromEntries((Array.isArray(list) ? list : []).map(f => [f?.section, f?.fill]));
+  return T.cleanTemplate({ ...answer, fills: pairs(answer?.fills), tiles: pairs(answer?.tiles) });
+}
+
 async function sendAll(res) {
-  const [{ rows: waiting }, { rows: rated }, state] = await Promise.all([
-    query(`select ${SELECT} from page_templates where rating is null order by created_at, id limit ${WAITING + 5}`), query(`select ${SELECT} from page_templates where rating is not null order by rated_at desc limit 200`), learned()
+  const [{ rows: waiting }, { rows: rated }, state, wanted] = await Promise.all([
+    query(`select ${SELECT} from page_templates where rating is null and deleted_at is null order by created_at, id limit ${MOST}`), query(`select ${SELECT} from page_templates where rating is not null and deleted_at is null order by rated_at desc limit 300`), learned(), wishes()
   ]);
   const { liked, disliked } = T.opinions(Object.fromEntries(Object.entries(state.scores).filter(([name]) => !name.includes('+'))), 8), named = t => ({ name: T.nameOf(t.name), score: t.score });
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json({ waiting: waiting.map(shown), rated: rated.map(shown), ai: isConfigured(), learned: { ratings: state.rated.length, pages: state.pages.length, producers: new Set(state.pages.map(p => p.owner)).size, liked: liked.map(named), disliked: disliked.map(named) } });
+  res.status(200).json({ waiting: waiting.map(shown), rated: rated.map(shown), ai: isConfigured(), wishes: wanted, learned: { ratings: state.rated.filter(r => !r.deleted).length, deleted: state.rated.filter(r => r.deleted).length, pages: state.pages.length, producers: new Set(state.pages.map(p => p.owner)).size, liked: liked.map(named), disliked: disliked.map(named) } });
 }
 
-// GET: everything. POST: make more. PATCH with an id: a rating, or whether producers see the template.
+const words = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '');
+// GET: everything. POST: make more, or with `ask` propose a change to one template. PATCH with an id: a rating, an edit, or whether producers
+// see the template. DELETE with an id.
 async function handleTemplates(req, res, id) {
   if (req.method === 'GET') { await sendAll(res); return; }
-  if (req.method === 'POST') { await make(); await sendAll(res); return; }
+  if (req.method === 'POST') {
+    const body = req.body || {}, ask = words(body.ask, 600);
+    if (ask) {
+      let template = null, reason = isConfigured() ? 'failed' : 'off';
+      if (isConfigured()) try { template = await change(T.cleanTemplate(body.template), ask); } catch (err) { console.error('Template change failed:', err.name); }
+      res.status(200).json({ template, ...(template ? {} : { reason }) });
+      return;
+    }
+    if (typeof body.wishes === 'string') await query(`insert into app_settings (key, value) values ('template-wishes', $1) on conflict (key) do update set value = excluded.value, updated_at = now()`, [JSON.stringify({ text: words(body.wishes, 1000) })]);
+    await make({ now: body.now === true });
+    await sendAll(res);
+    return;
+  }
+  if (req.method === 'DELETE' && id) {
+    // Pages that already wear it keep their design: it was copied into them.
+    const { rowCount } = await query('update page_templates set deleted_at = now(), in_library = false where id = $1 and deleted_at is null', [id]);
+    res.status(rowCount ? 200 : 404).json(rowCount ? { deleted: true } : { error: 'Not found' });
+    return;
+  }
   if (req.method !== 'PATCH' || !id) { res.status(405).json({ error: 'Method not allowed' }); return; }
-  const { rating, parts, note, inLibrary } = req.body || {};
+  const { rating, parts, note, partNotes, inLibrary, template } = req.body || {};
   let row;
   if (rating !== undefined) {
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) { res.status(400).json({ error: 'הדירוג הוא מ־1 עד 5.' }); return; }
     const marks = Object.fromEntries(Object.keys(T.PARTS).filter(key => parts?.[key] === 1 || parts?.[key] === -1).map(key => [key, parts[key]]));
-    // From four stars a template is good enough for producers.
-    ({ rows: [row] } = await query(`update page_templates set rating = $2::int, parts = $3, note = $4, in_library = $2::int >= 4, rated_at = now() where id = $1 returning ${SELECT}`, [id, rating, JSON.stringify(marks), typeof note === 'string' ? note.trim().slice(0, 500) : '']));
+    const about = Object.fromEntries(Object.keys(T.PARTS).map(key => [key, words(partNotes?.[key], 300)]).filter(([, text]) => text));
+    // One or two stars take it away from producers, four or five bring it back, and three leave it where it is. New notes get a new corrected version.
+    ({ rows: [row] } = await query(`update page_templates set rating = $2::int, parts = $3, note = $4, part_notes = $5, in_library = case when $2::int <= 2 then false when $2::int >= 4 then true else in_library end, fixed = fixed and note = $4 and part_notes = $5::jsonb and parts = $3::jsonb, rated_at = now() where id = $1 and deleted_at is null returning ${SELECT}`, [id, rating, JSON.stringify(marks), words(note, 500), JSON.stringify(about)]));
   } else if (typeof inLibrary === 'boolean') {
-    ({ rows: [row] } = await query(`update page_templates set in_library = $2 where id = $1 and rating is not null returning ${SELECT}`, [id, inLibrary]));
+    ({ rows: [row] } = await query(`update page_templates set in_library = $2 where id = $1 and deleted_at is null returning ${SELECT}`, [id, inLibrary]));
+  } else if (template && typeof template === 'object') {
+    ({ rows: [row] } = await query(`update page_templates set template = $2 where id = $1 and deleted_at is null returning ${SELECT}`, [id, JSON.stringify(T.cleanTemplate(template))]));
   } else { res.status(400).json({ error: 'Nothing to change' }); return; }
   if (!row) { res.status(404).json({ error: 'Not found' }); return; }
   res.status(200).json({ template: shown(row) });

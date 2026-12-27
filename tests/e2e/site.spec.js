@@ -927,6 +927,8 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   test.setTimeout(240_000); // the longest test: GitHub's machines have no graphics card and draw the live backgrounds slowly. Each step still has its own limit
   const errors = [];
   const title = `E2E night ${Date.now()}`;
+  // Without templates of the admin's test, which runs beside this one: a new page could be built from one of them.
+  await page.route('**/api/event-pages', async route => { if (route.request().method() !== 'GET') return route.fallback(); const response = await route.fetch(), body = await response.json(); return route.fulfill({ response, json: { ...body, templates: [] } }); });
   await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
   // What the flyer reading service would answer; the tests never call it.
   await page.route('**/api/flyer-reader', route => route.fulfill({ json: { reading: {
@@ -1357,11 +1359,31 @@ test('the platform admin rates templates, and sees what Claude costs', async ({ 
   await page.locator('.tpl-stars label').nth(3).click();
   await page.locator('[data-part="titles"]').click();
   await expect(page.locator('[data-part="titles"]')).toHaveClass('is-good');
+  await page.locator('[data-about="titles"]').fill('גדולות וברורות');
   expect(await severeA11yViolations(page, 'admin, rating templates', { only: '#templatesSection', skip: '#templateFrame' })).toEqual([]);
   expect(await severeA11yViolations(page, 'admin, Claude usage', { only: '#aiSection' })).toEqual([]);
   const rated = await title.textContent();
   await page.locator('.tpl-form [type="submit"]').click();
-  await page.locator('.tpl-more summary').last().click();
-  await expect(page.locator('.tpl-library')).toContainText(rated);
+  // The library: found by name, edited with a preview, and deleted after another question.
+  await page.locator('#librarySection').scrollIntoViewIfNeeded();
+  await page.locator('#librarySearch').fill(rated);
+  const card = page.locator('.lib-card').filter({ has: page.getByText(rated, { exact: true }) }).filter({ hasText: '4 מתוך 5' }).first();
+  await expect(card).toBeVisible();
+  await card.locator('.lib-tools [data-edit]').click();
+  const editor = page.locator('.tpl-editor'), name = `Edited ${testInfo.project.name}`;
+  await editor.locator('[data-to="label"]').fill(name);
+  await editor.locator('[data-group="opening"] > summary').click();
+  await editor.locator('[data-to="hero"]').selectOption('drawn');
+  await expect(page.frameLocator('.tpl-editor iframe').locator('.h-drawn .drawing svg')).toBeVisible();
+  await editor.locator('[data-invent]').click();
+  expect(await severeA11yViolations(page, 'admin, template editor', { only: '.tpl-editor', skip: '.tpl-stage' })).toEqual([]);
+  await editor.locator('[data-save]').click();
+  await expect(editor).toHaveCount(0);
+  await page.locator('#librarySearch').fill(name);
+  await expect(page.locator('.lib-card')).toHaveCount(1);
+  expect(await severeA11yViolations(page, 'admin, library', { only: '#librarySection', skip: '.lib-shot' })).toEqual([]);
+  await page.locator('[data-ask]').click();
+  await page.locator('[data-delete]').click();
+  await expect(page.locator('.lib-card')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
