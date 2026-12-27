@@ -372,6 +372,8 @@
     const scene = look.scene && look.scene !== 'none' && hero !== 'simple' ? EventScene.picture(look.scene, P.sceneColors(d, c, look.scene)) : '', halo = scene ? `stroke="${c.bg}" stroke-width="5" paint-order="stroke" stroke-linejoin="round"` : '';
     const low = () => (scene ? bar(0, 72, 160, 28, c.bg) : '') + facts(118, 80) + button(8, 80);
     const front = {
+      // The flyer whole at the side, on a gradient, under a dark strip.
+      beside: () => { const { palette, buttons } = P.lookOf(d.colors, true), paint = palette.text || c.text; return `<defs><linearGradient id="m-beside" x2="0" y2="1"><stop stop-color="${palette.bg || c.bg}"/><stop offset="1" stop-color="${palette.bg2 || c.bg2}"/></linearGradient></defs><rect width="160" height="100" fill="url(#m-beside)"/><image href="${esc(page.flyerUrl || '')}" x="88" y="18" width="64" height="76"/>` + bar(0, 0, 160, 11, '#000000') + bar(132, 4, 20, 3, '#ffffff') + bar(48, 22, 32, 4, paint) + [30, 35, 40].map(y => bar(18, y, 62, 2, paint, 0.7)).join('') + bar(26, 50, 54, 7, paint) + bar(38, 60, 42, 7, paint) + bar(18, 75, 62, 17, '#000000') + `<rect x="22" y="79" width="20" height="9" rx="4.5" fill="${buttons.order.bg}"/>`; },
       flyer: () => `${words(8, 64, 38, 36, c.text)}${bar(38, 62, 34, 3, c.text)}${button(44, 72)}<image href="${esc(page.flyerUrl || '')}" x="84" y="6" width="70" height="88"/>`,
       trail: () => { const under = [[9, c.tones[2] || red], [6, two], [3, red]].map(([y, color]) => words(10, 140, 34 + y, 44, color)).join(''); return under + words(10, 140, 34, 44, c.text, halo) + low(); },
       portal: () => `<ellipse cx="80" cy="36" rx="66" ry="32" fill="${c.bg}"/>${words(28, 104, 36, 40, c.text)}${low()}`,
@@ -459,7 +461,7 @@
     layout() {
       const { flyer } = page.design, showing = page.flyerUrl && get('show.flyer');
       const more = templates.length ? group('עוד סגנונות', `<div class="cards is-art">${templates.map(t => `<button type="button" data-kit="${t.id}" ${pressed(page.design.kit === t.id)}>${art(t.hero, page.flyerUrl ? { motif: t.motif, scene: t.scene, shape: t.shape, ground: t.ground, palette: t.palette, drawing: t.drawing } : t)}${esc(t.label)}</button>`).join('')}</div>`) : '';
-      const kits = group('סגנון האתר', `<div class="cards is-art">${Object.entries(P.KITS).filter(([, kit]) => kit.hero !== 'flyer' || page.flyerUrl).map(([key, kit]) => `<button type="button" data-kit="${key}" ${pressed(page.design.kit === key)}>${art(kit.hero, page.flyerUrl ? { motif: kit.motif, scene: kit.scene, shape: kit.shape, ground: kit.ground, palette: kit.palette } : kit)}${kit.label}</button>`).join('')}</div>
+      const kits = group('סגנון האתר', `<div class="cards is-art">${Object.entries(P.KITS).filter(([, kit]) => kit.hero !== 'flyer' || page.flyerUrl).map(([key, kit]) => `<button type="button" data-kit="${key}" ${pressed(page.design.kit === key)}>${art(kit.look && page.flyerUrl ? 'beside' : kit.hero, page.flyerUrl ? { motif: kit.motif, scene: kit.scene, shape: kit.shape, ground: kit.ground, palette: kit.palette } : kit)}${kit.label}</button>`).join('')}</div>
         <p class="hint">סגנון מחליף את הפתיחה, הכותרות והעיצוב של כל החלקים. ${page.flyerUrl ? 'כולם משתמשים רק בצבעים של הפלייר, כל אחד בסידור אחר. הגופנים והטקסטים נשארים.' : 'הטקסטים נשארים.'}</p>`);
       const use = page.flyerUrl ? group('הפלייר עצמו', `<div class="field"><div class="segmented" role="group" aria-label="איפה מופיע הפלייר"><button type="button" data-use="style" ${pressed(!showing && page.design.hero !== 'flyer')}>בלי הפלייר</button><button type="button" data-use="hero" ${pressed(!showing && page.design.hero === 'flyer')}>בתוך הפתיחה</button><button type="button" data-use="show" ${pressed(showing)}>לצד כל הדף</button></div></div>${!showing && page.design.hero === 'flyer' ? segments('flyer.side', P.SIDES, 'צד במחשב') : ''}`)
         : group('יש פלייר?', '<p class="hint">ניקח ממנו צבעים, גופנים וסגנון, או נציג אותו עצמו בדף.</p><button type="button" class="btn btn-ghost btn-sm" data-image="flyer">הוספת פלייר</button>');
@@ -656,7 +658,7 @@
       // Out of the opening, it goes back to the kit's own.
       const usual = P.kitOf(kitNamed(page.design.kit))?.hero;
       if (d.use === 'hero') page.design.hero = 'flyer'; else if (page.design.hero === 'flyer') page.design.hero = usual && usual !== 'flyer' ? usual : 'flood';
-      page.design.hidden = d.use === 'show' ? page.design.hidden.filter(k => k !== 'flyer') : [...new Set([...page.design.hidden, 'flyer'])];
+      page.design.hidden = d.use === 'show' ? page.design.hidden.filter(k => k !== 'flyer') : [...new Set([...page.design.hidden.filter(k => !P.kitOf(kitNamed(page.design.kit))?.look || k !== 'title'), 'flyer'])];
       touch('design');
       showPanel();
       later(() => doc()?.scrollingElement.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -1242,9 +1244,9 @@
   // The whole page in the flyer's style. Sections keep their order, texts, items and whatever was hidden.
   function redesign(flyer, reading) {
     const { kit, palette, colors, background, font, namesFont, styles, align } = Flyer.design(flyer, reading, { words: page.design.keywords, templates });
-    const old = page.design, keep = { ...old.styles };
+    const worn = P.wearKit(page.design, kitNamed(kit), { fonts: false, palette: false, colors: null }), keep = { ...worn.styles };
     for (const target of ['title', 'lineup.text']) { if (styles[target]) keep[target] = styles[target]; else delete keep[target]; }
-    page.design = P.cleanDesign({ ...P.wearKit(old, kitNamed(kit), { fonts: false, palette: false, colors: null }), palette, colors, background, font, namesFont, align, styles: keep });
+    page.design = P.cleanDesign({ ...worn, palette, colors, background, font, namesFont, align, styles: keep });
   }
   async function readAgain(button) {
     const url = page.flyerUrl;

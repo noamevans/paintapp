@@ -297,7 +297,8 @@ describe('event page', () => {
       for (const key of Object.keys(KITS)) {
         const design = cleanDesign(wearKit(cleanDesign({ flyer: {}, colors }), key)), c = colorsFor(design);
         grounds.add(c.bg);
-        for (const color of [c.bg, c.text, c.soft, c.accent, c.go, c.onGo, ...c.tones, ...c.tones.map(tone => inkOf(colors, tone))]) expect(own).toContain(color);
+        // The one kit with a look of its own stands on a deeper shade of the flyer's strongest color.
+        if (!KITS[key].look) for (const color of [c.bg, c.text, c.soft, c.accent, c.go, c.onGo, ...c.tones, ...c.tones.map(tone => inkOf(colors, tone))]) expect(own).toContain(color);
         for (const color of [c.text, c.soft]) expect(worst(color, c.on)).toBeGreaterThanOrEqual(4.5);
         for (const [ink, under] of [[c.onGo, c.go], [c.ui.onAccent, c.ui.accent], ...c.tones.map(tone => [inkOf(colors, tone), tone])]) expect(contrast(ink, under)).toBeGreaterThanOrEqual(4.5);
       }
@@ -309,7 +310,7 @@ describe('event page', () => {
 
   it('can show the flyer itself, whole, in the opening of any kit', () => {
     for (const key of Object.keys(KITS)) {
-      const design = cleanDesign({ ...wearKit(starter({ colors: FLYER, flyer: { ratio: 1.4 } }), key), hero: 'flyer' }), html = documentHtml(full({ design })).split('</head>')[1];
+      const design = cleanDesign({ ...wearKit(starter({ colors: FLYER, flyer: { ratio: 1.4 } }), key), hero: 'flyer', hidden: ['flyer'] }), html = documentHtml(full({ design })).split('</head>')[1];
       expect(html.match(/<div class="hero-flyer">/g)).toHaveLength(1);
       expect(html).toContain('aspect-ratio:0.7143');
       expect(html).not.toContain('<div class="flyer">');
@@ -319,6 +320,25 @@ describe('event page', () => {
     expect(wearKit(cleanDesign({}), 'graphic').hidden).toContain('flyer');
     const ask = (flyerUrl, path, value) => apply({ flyerUrl, design: {}, event: {} }, [{ path, value }]);
     expect([ask(null, 'kit', 'graphic').done, ask(null, 'design.hero', 'flyer').done, ask('/f', 'design.hero', 'flyer').design.hidden]).toEqual([0, 0, ['flyer']]);
+  });
+
+  it('offers the page with the flyer beside it first, and takes its look off again with another kit', () => {
+    expect(Object.keys(KITS)[0]).toBe('beside');
+    const before = cleanDesign({ ...starter({ colors: FLYER, flyer: { ratio: 1.2 } }, { kit: 'echo' }), styles: { 'rules.text': { size: 1.4 } }, footer: { layout: 'giant', text: 'שלום' } });
+    const on = cleanDesign(wearKit(before, 'beside')), html = documentHtml(full({ design: on })).split('</head>')[1], c = colorsFor(on);
+    expect(html).toContain('<div class="flyer">');
+    expect([on.background, on.stickyTop, on.header.bg, on.strips.ticket.bg, on.flyer.place]).toEqual(['down', true, '#000000', '#000000', 'side']);
+    expect(on.hidden).toEqual(expect.arrayContaining(['title', 'heroBuy']));
+    expect(on.hidden).not.toContain('flyer');
+    for (const under of [c.bg, c.bg2]) expect(contrast(c.text, under)).toBeGreaterThanOrEqual(4.5);
+    // Something that the producer changed afterwards is theirs and stays; the rest of the look goes.
+    const mine = cleanDesign({ ...on, buttons: { ...on.buttons, order: { bg: '#123456' } } }), off = cleanDesign(wearKit(mine, 'echo'));
+    expect(off.buttons).toEqual({ order: { bg: '#123456' } });
+    expect({ ...off, buttons: {} }).toEqual({ ...before, buttons: {}, kit: 'echo' });
+    // Without a flyer the name is in the opening, and nothing is hidden.
+    const plain = cleanDesign(wearKit(cleanDesign({ flyer: {} }), 'beside'));
+    expect(plain.hidden).toEqual([]);
+    expect(documentHtml(full({ flyerUrl: null, design: plain }))).toContain('hero h-flood');
   });
 
   it('starts a new page as a finished site, and keeps examples away from buyers', () => {
@@ -444,7 +464,7 @@ describe('event page', () => {
   });
 
   it('tells the AI about every kit, and sends it the page without personal details', async () => {
-    for (const key of Object.keys(KITS)) for (const text of [guide(), ...(key === 'graphic' ? [] : [KIT_NOTES])]) expect(text).toContain(key);
+    for (const key of Object.keys(KITS)) for (const text of [guide(), ...(['beside', 'graphic'].includes(key) ? [] : [KIT_NOTES])]) expect(text).toContain(key);
     const sent = [], real = global.fetch;
     global.fetch = async (url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'בוצע', changes: [{ path: 'design.scene', value: 'lava' }, { path: '<x>', value: '1' }] }) }] }) }; };
     try {

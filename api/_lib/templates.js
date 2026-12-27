@@ -106,7 +106,7 @@ async function make({ now = false } = {}) {
   if (!rowCount) return;
   try {
     const state = { ...await learned(), wishes: await wishes() }, { rows } = await query('select template from page_templates order by created_at desc limit 200');
-    const kits = Object.entries(P.KITS).filter(([, kit]) => Object.hasOwn(T.HEROES, kit.hero)).map(([, kit]) => kit), others = [...rows.map(r => T.cleanTemplate(r.template)), ...kits];
+    const kits = Object.entries(P.KITS).filter(([, kit]) => !kit.look && Object.hasOwn(T.HEROES, kit.hero)).map(([, kit]) => kit), others = [...rows.map(r => T.cleanTemplate(r.template)), ...kits];
     let fresh = [], wanted = now ? NOW : WAITING - waiting;
     // The latest template that got notes and has no corrected version yet.
     state.broken = state.rated.find(r => !r.deleted && !r.fixed && r.rating < 5 && (hasNotes(r) || Object.values(r.parts || {}).includes(-1)));
