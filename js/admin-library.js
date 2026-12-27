@@ -25,14 +25,14 @@ const TemplateLibrary = (() => {
     panel.querySelector('[data-pick]').textContent = picking ? 'סיום בחירה' : 'בחירת כמה';
     if (!picking) { box.replaceChildren(); return; }
     box.innerHTML = sure ? `<strong>למחוק ${n === 1 ? 'תבנית אחת' : `${n} תבניות`} לתמיד?</strong><button type="button" class="btn btn-sm is-danger" data-many="delete">כן, למחוק</button><button type="button" class="btn btn-ghost btn-sm" data-many="keep">לא</button>`
-      : `<strong>${n ? (n === 1 ? 'נבחרה אחת' : `נבחרו ${n}`) : 'בחרו תבניות'}</strong><button type="button" class="btn btn-ghost btn-sm" data-many="${every ? 'none' : 'every'}">${every ? 'ניקוי הבחירה' : `בחירת כל ה־${some.length}`}</button><button type="button" class="btn btn-ghost btn-sm" data-many="low">שקיבלו 1 או 2 כוכבים</button>
+      : `<strong>${n ? (n === 1 ? 'נבחרה אחת' : `נבחרו ${n}`) : 'בחרו תבניות'}</strong><button type="button" class="btn btn-ghost btn-sm" data-many="${every ? 'none' : 'every'}">${every ? 'ניקוי הבחירה' : `בחירת כל ה־${some.length}`}</button><button type="button" class="btn btn-ghost btn-sm" data-many="low">שקיבלו פחות מ־5 כוכבים</button>
         <span class="lib-do"><button type="button" class="btn btn-ghost btn-sm" data-many="show"${none}>להציג למפיקים</button><button type="button" class="btn btn-ghost btn-sm" data-many="hide"${none}>להסתיר</button><button type="button" class="btn btn-sm is-danger" data-many="ask"${none}>מחיקה</button></span>`;
   }
   async function many(what) {
     const ids = [...picked];
     if (what === 'every') found().forEach(t => picked.add(t.id));
     else if (what === 'none') found().forEach(t => picked.delete(t.id));
-    else if (what === 'low') found().filter(t => t.rating && t.rating <= 2).forEach(t => picked.add(t.id));
+    else if (what === 'low') found().filter(t => t.rating && t.rating < 5).forEach(t => picked.add(t.id));
     else if (what === 'ask' || what === 'keep') sure = what === 'ask';
     else {
       panel.querySelectorAll('.lib-many button').forEach(b => { b.disabled = true; });
@@ -48,7 +48,7 @@ const TemplateLibrary = (() => {
       V.changed.tell('library');
       return;
     }
-    if (what === 'low' && !picked.size) said = 'אין כאן תבניות שקיבלו כוכב או שניים.'; else said = '';
+    if (what === 'low' && !picked.size) said = 'אין כאן תבניות שדורגו בפחות מ־5 כוכבים.'; else said = '';
     list();
     panel.querySelector(sure ? '[data-many="keep"]' : `[data-many="${{ every: 'none', none: 'every', keep: 'ask' }[what] || what}"]`)?.focus();
   }

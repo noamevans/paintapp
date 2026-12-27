@@ -282,6 +282,36 @@ void main() {
       c = mix(c, color(1.), smoothstep(-.3, .12, d));
       c = mix(c, mix(color(1.), color(3.), .55), smoothstep(.2, .62, d));
       paint.rgb = mix(c, mix(paper, color(3.), .35), smoothstep(.8, 1.7, d)) + grain() * .13;`,
+    // Rough asphalt under a low light: grit, pits and cracks. In the page's darkest color and its lightest.
+    asphalt: `
+      vec2 q = p * 1.15 + vec2(3.1, 1.7); float lit = smoothstep(1.7, -1.5, p.x + p.y * .35 + .5 * cloud(p * .6)), rough = 0., a = .5;
+      vec2 r = q * 7.; for (int i = 0; i < 5; i++) { rough += a * abs(noise(r) * 2. - 1.); r = r * 2.07 + 9.3; a *= .56; }
+      vec2 r2 = (q + vec2(.012, .012)) * 7.; float other = 0.; a = .5; for (int i = 0; i < 5; i++) { other += a * abs(noise(r2) * 2. - 1.); r2 = r2 * 2.07 + 9.3; a *= .56; }
+      float relief = (rough - other) * 2.6, pits = smoothstep(.36, .2, cloud(q * 3.4 + 5.)), v = .2 + .32 * lit + relief * (.5 + lit) + .5 * grain();
+      vec3 dark = dot(colors[0], vec3(.3, .59, .11)) < dot(color(3.), vec3(.3, .59, .11)) ? colors[0] : color(3.); dark = mix(dark, vec3(0.02), .75);
+      paint.rgb = mix(dark, vec3(.86, .85, .83), clamp(v * (1. - .8 * pits), 0., 1.) * .8);`,
+    // Color that was sprayed softly on grainy printing paper. Pale enough to be written on.
+    wash: `
+      vec2 q = p * .42 + vec2(0., t * .012); float one = smoothstep(.46, .72, cloud(q + vec2(1.4, 3.))), two = smoothstep(.5, .74, cloud(q * 1.1 + vec2(6.2, .4)));
+      vec3 c = mix(colors[0], color(1.), one * .42); c = mix(c, color(2.), two * .38);
+      paint.rgb = c + grain() * .17;`,
+    // One strong light from the side, with a soft body standing in it.
+    flare: `
+      float side = smoothstep(-1.5, 1.5, p.x * -1. + .25 * p.y), breath = .5 + .5 * sin(t * .11);
+      vec2 b = p - vec2(.1 + .05 * sin(t * .07), -.25); b.x += .13 * sin(b.y * 2.1 + t * .09);
+      float body = smoothstep(1.02, .2, length(b * vec2(1.25, .74))), rim = exp(-7. * abs(length(b * vec2(1.25, .74)) - .62)), hair = noise(vec2(atan(b.y, b.x) * 9., length(b) * 2.2 - t * .05));
+      vec3 c = mix(colors[0], color(1.), .16 + .84 * smoothstep(.1, .95, side + .25 * cloud(p * .8 + t * .02)));
+      c = mix(c, mix(colors[0], color(1.), .1), body * .92);
+      c += (mix(color(1.), color(3.), .62) - c) * rim * (.25 + .6 * hair) * smoothstep(-.7, .7, p.x * -1. + p.y * .8 + .2);
+      // White letters stand on this one, so the light of a pale color is dimmer.
+      c *= min(1., .3 / max(dot(color(1.), vec3(.3, .59, .11)), .01));
+      paint.rgb = c * (1. - .35 * smoothstep(.6, 1.9, length(p * vec2(.6, .9)))) + grain() * .1;`,
+    // A glowing ball half out of the frame, hottest in its middle, in a dark room.
+    halo: `
+      vec2 c1 = vec2(-1.15 + .08 * sin(t * .09), .28 + .06 * cos(t * .07)); float d = length((p - c1) * vec2(1., .92)), edge = smoothstep(1.12, .32, d);
+      vec3 c = mix(colors[0], color(1.), pow(edge, 1.35)); c = mix(c, color(2.), pow(smoothstep(.74, .0, length(p - c1 - vec2(-.2, -.22))), 1.5) * .95);
+      float low = smoothstep(.9, .0, length((p - vec2(1.5, -1.25)) * vec2(.8, 1.2))); c = mix(c, color(1.), low * .4);
+      paint.rgb = c + grain() * .085;`,
     // Poured metal in the page's colors, over a sheet of small dots.
     chrome: `
       vec2 q = p * .72 + vec2(t * .018, -t * .012), w = vec2(noise(q * 1.15 + 1.4), noise(q * 1.15 + 8.2));

@@ -44,6 +44,16 @@ page can be made of.
   In boxes, sheets and side to side each section is in a `.cell`, which has its color and is what `cqw` measures there. On a phone all of them are one column. `planOf()` says what's really drawn: beside a flyer that's shown whole it's always one column.
 - To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
 
+## Art directions
+- `ART` are whole pages where one hand decided everything, each after one website that Noam chose as the benchmark. `design.art` puts `k-<name>` on the body, and `css/event-art.css` (loaded last, only
+  on these pages) decides the header, small letters, lines, the shape of every section and the footer. Compare a change with its reference side by side, on a computer and on a phone.
+- What's taken from a reference is its structure, proportions, lettering and rhythm. Never its pictures, logo, name or words, nor the one object that is its signature: `duet` has rings of its own.
+- They're the kits that producers are offered. Kits with `old: true` stay only for pages that already wear them, so never delete one.
+- `portrait`, `gazette`, `cover` and `halo` can show a picture of the producer's (`images.opening`), or else the first photo of the line-up. Each must also look finished without any picture.
+- `duet`: panels on asphalt, words at the ends of their line, thick lines. `binary`: two colors and nothing else. `portrait`: one picture, one wide name, a lot of air. `gazette`: cells between thin lines on
+  paper that was sprayed with color. `cover`: a narrow name with a figure before it. `halo`: light letters, a glowing ball, numbered rows.
+- Titles have their number in `data-no`, for the directions that show it. A line of the name is never sized alone there: all are of one size (`--longest`, or `--total` for one row).
+
 ## Movement
 - `js/event-motion.js` and the end of `css/event-looks.css`, the same on every page. Names rise, sections come in once, strips run, rooms stack.
 - Everything must be there without it: hidden starting states exist only under `.moves`, which the script turns on.

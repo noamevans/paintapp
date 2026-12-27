@@ -54,7 +54,7 @@
     form.querySelector('[type="submit"]').disabled = !stars;
   }
 
-  // Makes more in the background while the last ones are still being rated.
+  // Only when the admin asks: templates aren't made by themselves.
   async function more(body = {}) {
     if (making) return;
     making = true; problem = '';
@@ -69,7 +69,6 @@
   async function load() {
     try { data = await fetchJson('/api/admin-templates'); } catch { panel.innerHTML = '<p class="admin-panel-hint">התבניות לא נטענו. ייתכן שצריך להריץ את עדכון מסד הנתונים. <button type="button" class="btn btn-ghost btn-sm" data-reload>ניסיון נוסף</button></p>'; return; }
     show(data.waiting[0] || null);
-    if (data.waiting.length < 4) more();
   }
 
   panel.addEventListener('submit', async e => {
@@ -86,7 +85,7 @@
     show(data.waiting[0] || null);
     V.changed.tell('rating');
     panel.querySelector('.tpl-count').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    if (data.waiting.length < 4) more(); else fetchJson('/api/admin-templates').then(fresh => { data = fresh; }).catch(() => {}); // what was learned from this rating
+    fetchJson('/api/admin-templates').then(fresh => { data = fresh; }).catch(() => {}); // what was learned from this rating
   });
   panel.addEventListener('change', e => {
     if (e.target.name === 'stars') { stars = Number(e.target.value); redraw(); } else if ('event' in e.target.dataset) { event = e.target.value; paint(); }

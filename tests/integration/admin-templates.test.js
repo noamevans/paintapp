@@ -41,17 +41,19 @@ describe('templates and AI usage for the platform admin', () => {
     expect(n).toBe(10);
     const { body: { waiting } } = await templates(), [good, bad] = waiting, uuid = t => t.id.slice(2);
     const offered = async () => (await invoke(staffHandler, { user: producer, query: { resource: 'event-pages' } })).body.templates;
-    expect((await offered()).length).toBe(10); // right away
+    expect((await offered()).length).toBe(0); // not before they got five stars
+    expect((await templates({ method: 'PATCH', query: { id: uuid(waiting[2]) }, body: { inLibrary: true } })).body.template.inLibrary).toBe(true); // or the admin showed them
+    expect((await templates({ method: 'PATCH', query: { id: uuid(waiting[3]) }, body: { rating: 4 } })).body.template.inLibrary).toBe(false);
     expect((await templates({ method: 'PATCH', query: { id: uuid(good) }, body: { rating: 5, parts: { opening: 1, nothing: 1, fonts: 7 }, partNotes: { opening: ' big ', nothing: 'x', fonts: 3 }, note: ' yes ' } })).body.template).toMatchObject({ rating: 5, parts: { opening: 1 }, partNotes: { opening: 'big' }, note: 'yes', inLibrary: true });
     expect((await templates({ method: 'PATCH', query: { id: uuid(bad) }, body: { rating: 2 } })).body.template.inLibrary).toBe(false);
     for (const rating of [0, 6, 2.5, '5']) expect((await templates({ method: 'PATCH', query: { id: uuid(bad) }, body: { rating } })).statusCode).toBe(400);
     for (const id of ['x', '', ids(9)]) expect((await templates({ method: 'PATCH', query: { id }, body: { rating: 4 } })).statusCode).toBe(404);
     const after = (await templates()).body;
-    expect([after.waiting.length, after.rated.length, after.learned.ratings]).toEqual([8, 2, 2]);
+    expect([after.waiting.length, after.rated.length, after.learned.ratings]).toEqual([7, 3, 3]);
     // What producers get says nothing about how it was rated by hand.
     const list = await offered();
     expect(list[0].id).toBe(good.id);
-    expect(list.length).toBe(9);
+    expect(list.length).toBe(2);
     expect(list.some(t => t.id === bad.id)).toBe(false);
     expect(Object.keys(list[0]).filter(key => ['note', 'partNotes', 'parts', 'madeBy'].includes(key))).toEqual([]);
     await templates({ method: 'PATCH', query: { id: uuid(good) }, body: { inLibrary: false } });
@@ -80,6 +82,7 @@ describe('templates and AI usage for the platform admin', () => {
   it('hides, shows and deletes several templates in one request', async () => {
     const [a, b, untouched] = (await templates()).body.waiting, list = [a, b].map(t => t.id.slice(2)), many = (body, user) => templates({ method: 'PATCH', body, ...(user === undefined ? {} : { user }) });
     const state = async () => (await pool.query('select in_library, deleted_at is not null as deleted from page_templates where id = any($1::uuid[]) order by id', [list])).rows;
+    await many({ ids: list, inLibrary: true });
     expect((await many({ ids: list, inLibrary: false }, producer)).statusCode).toBe(403);
     expect((await state()).every(t => t.in_library && !t.deleted)).toBe(true);
     expect((await many({ ids: [...list, list[0]], inLibrary: false })).body.ids.sort()).toEqual([a.id, b.id].sort());

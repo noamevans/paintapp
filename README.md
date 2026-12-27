@@ -22,7 +22,7 @@ published, shared and edited from the event's own page in the app; the design ed
 
 - `js/event-render.js` draws the page, for buyers (on the server) and in the editor (in the browser). `js/flyer.js`
   measures the flyer's colors. The design rules are in `DESIGN.md`.
-- `api/_lib/event-pages.js` has the API, `css/event.css`, `css/event-looks.css` and `css/event-plans.css` (page structures) the page's style, `js/event-page.js` its ordering form and `js/event-motion.js` its movement.
+- `api/_lib/event-pages.js` has the API, `css/event.css`, `css/event-looks.css` and `css/event-plans.css` (page structures) and `css/event-art.css` (whole art directions) the page's style, `js/event-page.js` its ordering form and `js/event-motion.js` its movement.
 - **Reading flyers** uses the Claude API and is off until `ANTHROPIC_API_KEY` is set in Vercel. Without it, the page
   still gets a background and accent color measured from the flyer. `FLYER_MODEL` overrides the model. The editor's AI box uses the same key (`EDITOR_MODEL` overrides its model). Flyers and requests together are limited to 80 a day for each business.
 - **Templates** (`admin.html` → תבניות לאתרים): the app makes page templates, and they're offered to producers right away. The admin rates them with notes, edits and deletes them. They appear

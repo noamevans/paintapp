@@ -132,7 +132,11 @@ describe('event pages with Postgres', () => {
     expect((await save({ design: { ...design, gap: 40 }, published: true })).body.page.images.text1).toBeTruthy(); // still there
     expect((await call('event-image', { query: image })).headers['Content-Type']).toBe('image/png');
     expect((await call('event-image', { query: { ...image, kind: 'section-text2' } })).statusCode).toBe(404);
-    for (const images of [{ text1: 'data:image/svg+xml;base64,AAAA' }, { evil: PNG }, 'x']) expect((await save({ images })).statusCode).toBe(400);
+    // The picture of the opening belongs to the page and not to a section, so it stays whatever sections there are.
+    expect(Object.keys((await save({ images: { opening: PNG } })).body.page.images).sort()).toEqual(['opening', 'text1']);
+    expect((await call('event-image', { query: { ...image, kind: 'section-opening' } })).headers['Content-Type']).toBe('image/png');
+    expect(Object.keys((await save({ design, images: { opening: null } })).body.page.images)).toEqual(['text1']);
+    for (const images of [{ opening: 'data:image/svg+xml;base64,AAAA' }, { text1: 'data:image/svg+xml;base64,AAAA' }, { evil: PNG }, 'x']) expect((await save({ images })).statusCode).toBe(400);
     expect((await call('event-pages', { method: 'PUT', user: other.user, query, body: { images: { text1: null } } })).statusCode).toBe(404);
     expect((await save({ design: { sections: [] } })).body.page.images).toEqual({});
   });

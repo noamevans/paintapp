@@ -929,6 +929,8 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   const title = `E2E night ${Date.now()}`;
   // Without templates of the admin's test, which runs beside this one: a new page could be built from one of them.
   await page.route('**/api/event-pages', async route => { if (route.request().method() !== 'GET') return route.fallback(); const response = await route.fetch(), body = await response.json(); return route.fulfill({ response, json: { ...body, templates: [] } }); });
+  // Three of the styles that are no longer offered are offered here, because pages that wear them must keep working in the editor.
+  await context.route('**/js/event-render.js*', async route => { const response = await route.fetch(); return route.fulfill({ response, body: (await response.text()).replace(/(\n    (?:plain|tape|liquid): \{) old: true,/g, '$1') }); });
   await signIn(context, baseURL, '30000000-0000-4000-8000-000000000002');
   // What the flyer reading service would answer; the tests never call it.
   await page.route('**/api/flyer-reader', route => route.fulfill({ json: { reading: {
@@ -1247,6 +1249,12 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await tool('layout');
   // A kit with a moving scene: it's drawn behind the opening, and goes on being there while the page is edited.
   await category('style');
+  // A whole art direction, and an ordinary style after it.
+  await panel.locator('[data-kit="cover"]').click();
+  await expect(preview.locator('body.is-art.k-cover .ticker')).toHaveCount(1);
+  await expect(preview.locator('.ticker')).toHaveCSS('overflow', 'hidden'); // its own stylesheet is there as well
+  await expect(preview.locator('.hero h1')).toHaveText(title);
+  expect(await preview.locator('body').evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await panel.locator('[data-kit="liquid"]').click();
   await expect(preview.locator('.scene canvas')).toHaveCount(1);
   await category('back');
@@ -1353,6 +1361,9 @@ test('the platform admin rates templates, and sees what Claude costs', async ({ 
   await expect(page.locator('#aiUsage .ai-table').first()).toContainText('עריכה עם AI');
   await page.locator('#templatesSection').scrollIntoViewIfNeeded();
   const site = page.frameLocator('#templateFrame'), title = page.locator('.tpl-name strong');
+  // Templates are made only when they're asked for.
+  await expect(page.locator('#templateWishForm')).toBeVisible();
+  await page.locator('#templateWishForm [type="submit"]').click();
   await expect(site.locator('h1')).toBeVisible({ timeout: 20000 });
   await expect(site.locator('.foot')).toHaveCount(1);
   await expect(page.locator('.tpl-form [type="submit"]')).toBeDisabled();
