@@ -8,6 +8,7 @@
   const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 size, touch;
+uniform vec3 tap;
 uniform float t;
 uniform int kind, count;
 uniform vec3 colors[5];
@@ -20,12 +21,15 @@ vec3 bands(float v) {
 }
 vec3 blend(float v) { float x = clamp(v, 0., 1.) * float(count - 1), i = min(floor(x), float(count - 2)); return mix(color(i), color(i + 1.), smoothstep(0., 1., x - i)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// A ring that runs out from where somebody tapped: its strength here, and how far it moves what it passes. tap.z is how long ago it was.
+float ring(vec2 at) { float d = length(at - tap.xy) - tap.z * 1.5; return tap.z < 0. ? 0. : exp(-d * d * 26.) * smoothstep(2.6, .4, tap.z) * smoothstep(0., .12, tap.z); }
+vec2 push(vec2 at) { vec2 d = at - tap.xy; return d / max(length(d), .05) * ring(at) * -.17; }
 vec2 swirl(vec2 p, float time) {
   for (float i = 1.; i < 5.; i++) { p.x += .62 / i * sin(i * 1.35 * p.y + time * .55 + i * 1.7); p.y += .62 / i * cos(i * 1.25 * p.x + time * .42 + i * .9); }
   return p;
 }
 void main() {
-  vec2 uv = gl_FragCoord.xy / size, p = (gl_FragCoord.xy * 2. - size) / min(size.x, size.y) + touch * .16;
+  vec2 uv = gl_FragCoord.xy / size, p = (gl_FragCoord.xy * 2. - size) / min(size.x, size.y); p += push(p) + touch * .16;
   float far = length(p), angle = atan(p.y, p.x);
   if (kind == 0) { vec2 q = swirl(p * 1.25, t); paint.rgb = bands(.21 * (q.x + q.y) + .1 * sin(q.x * 2.2) + t * .012); }
   else if (kind == 1) paint.rgb = bands(far * .62 - t * .07 + .055 * sin(angle * 6. + t * .4) + .05 * sin(angle * 3. - far * 3.4 + t * .6));
@@ -84,7 +88,7 @@ float cloud(vec2 p) { return noise(p) * .57 + noise(p * 2.03 + 7.1) * .29 + nois
 vec3 ramp(float v) { float x = fract(v) * float(count), i = floor(x); return mix(color(i), color(i + 1.), smoothstep(.12, .88, x - i)); }
 vec3 climb(float v) { float x = clamp(v, 0., .999) * float(count - 1), i = floor(x); return mix(color(i), color(i + 1.), smoothstep(0., 1., x - i)); }
 void main() {
-  vec2 uv = gl_FragCoord.xy / size, p = (gl_FragCoord.xy * 2. - size) / min(size.x, size.y) + touch * .1;
+  vec2 uv = gl_FragCoord.xy / size, p = (gl_FragCoord.xy * 2. - size) / min(size.x, size.y), still = p; p += push(p) + touch * .1;
   float far = length(p), angle = atan(p.y, p.x), px = 2. / min(size.x, size.y);
 `;
   const MORE = {
@@ -180,7 +184,88 @@ void main() {
       vec2 a = vec2(p.x * .75, p.y * 4.6 + .7 * sin(p.x * 2.4 + s * 3.)), b = vec2(p.x * 4.2 + .6 * sin(p.y * 2. - s * 2.), p.y * .62);
       float v = cloud(mix(a, b, which) + vec2(s, -s) + 5.) * 2.6, x = v + grain() * .11, i = floor(x * 1.6), f = fract(x * 1.6);
       vec3 one = color(1. + mod(i, float(count - 1))), two = color(1. + mod(i + 1., float(count - 1)));
-      paint.rgb = mix(mix(one, two, smoothstep(.1, .6, f)), colors[0], smoothstep(.62, .76, f) * (1. - smoothstep(.9, 1., f)));`
+      paint.rgb = mix(mix(one, two, smoothstep(.1, .6, f)), colors[0], smoothstep(.62, .76, f) * (1. - smoothstep(.9, 1., f)));`,
+    // Colored light on hammered foil.
+    foil: `
+      vec2 q = p * .52 + vec2(t * .02, -t * .014), w = vec2(cloud(q + 1.7), cloud(q + 8.3));
+      float a = smoothstep(.4, .62, cloud(q + w * 1.3)), b = smoothstep(.47, .66, cloud(q * 1.1 + w.yx * 1.5 + 4.4));
+      vec3 light = mix(colors[0], color(2.), a);
+      light = mix(light, color(1.), b);
+      vec2 bump = p * 34.;
+      float rise = noise(bump) + .5 * noise(bump * 2.1) - noise(bump + vec2(.38, .3)) - .5 * noise(bump * 2.1 + vec2(.6, .5));
+      paint.rgb = light + rise * .17 + grain() * .13;`,
+    // Flat inks that were torn, or printed a little beside each other.
+    torn: `
+      vec2 q = p * vec2(.62, 1.25) + vec2(t * .012, 0.), w = vec2(cloud(q + 2.), cloud(q + 6.));
+      float v = cloud(q + w * 1.1) * 7.2 + uv.y * 1.6 + (noise(p * 38.) - .5) * .32 * noise(p * 3.) + grain() * .24 * smoothstep(.35, .75, noise(p * 2.2 + 9.));
+      paint.rgb = color(floor(v)) * (1. + grain() * .1);`,
+    // A mirror ball that turns, with its light around it.
+    disco: `
+      vec2 c = vec2(.0, .06), d = (p - c) / .84; float r = length(d);
+      float beam = pow(noise(p / max(far, .001) * 3.4 + vec2(40. + t * .05, 7. - t * .04)), 3.) * smoothstep(2.4, .7, far) * 1.5;
+      paint.rgb = mix(colors[0], color(2.), clamp(beam + grain() * .1, 0., .9));
+      if (r < 1.) {
+        vec3 n = vec3(d, sqrt(1. - r * r)); float lat = asin(n.y), rows = 13., row = floor(lat * rows), n2 = max(4., floor(cos((row + .5) / rows) * 42.)), lon = (atan(n.x, n.z) + t * .1) / (2. * PI) * n2;
+        vec2 cell = vec2(floor(lon), row), f = vec2(fract(lon), fract(lat * rows));
+        float spark = hash(cell + 3.), lit = clamp(dot(n, normalize(vec3(-.5, .65, .6))), 0., 1.), v = lit * .75 + (spark - .5) * .55 + .16 * sin(t * .8 + spark * 40.);
+        vec3 glass = mix(mix(colors[0], color(2.), smoothstep(-.1, .4, v)), color(1.), smoothstep(.35, .72, v));
+        glass = mix(glass, color(3.), smoothstep(.88, 1.02, v));
+        float gap = min(min(f.x, 1. - f.x) * 1.1, min(f.y, 1. - f.y));
+        paint.rgb = mix(paint.rgb, mix(colors[0], glass, smoothstep(.02, .1, gap)) * (1. + grain() * .16), 1. - smoothstep(1. - px * 2., 1., r));
+      }`,
+    // Rings of glass inside each other over a net of thin lines.
+    orb: `
+      vec2 g = vec2(p.x, p.y + 1.25); float net = min(abs(fract(atan(g.x, g.y) * 4.) - .5) * length(g) / 4., abs(fract(length(g * vec2(.8, 1.)) * 2.4) - .5) / 2.4);
+      float heat = .1 * (1. - uv.y) + .34 * (1. - smoothstep(px * .6, px * 2.2, net));
+      for (float i = 0.; i < 5.; i++) {
+        float size2 = .84 - i * .15, sway = .03 * sin(t * .3 + i * .8);
+        vec2 d = (p - vec2(sway * i, .16 - i * .135)) * vec2(1., .86 + i * .13); float r = length(d) - size2, side = atan(d.x, d.y) + .5 * sin(t * .13 + i);
+        float moon = pow(.5 + .5 * cos(side - (mod(i, 2.) * 2.4)), 1.5);
+        heat = mix(heat, heat * .25, 1. - smoothstep(-.02, .0, r));
+        heat += moon * (r < 0. ? exp(r * (7. + i * 3.)) : exp(-r * (15. + i * 8.))) * 1.1;
+      }
+      paint.rgb = climb((heat + grain() * .16) * .68);`,
+    // Dye that burst from the middle of a cloth.
+    tiedye: `
+      vec2 way = p / max(far, .001); float open2 = smoothstep(.02, .9, far);
+      float finger = noise(way * 4.6 + 20.) * .62 + noise(way * 11. + far * .7 + 3.) * .3 + noise(way * 21. + far * 2.) * .12, v = far * 1.35 - finger * .95 * open2 - t * .018 + .1 * cloud(p * 2.4 + t * .03);
+      float x = v * float(count) * .82 + 8., i = floor(x), f = fract(x);
+      paint.rgb = mix(color(i), color(i + 1.), smoothstep(.62, .97, f));
+      paint.rgb = mix(paint.rgb, color(i + 1.), .3 * step(.5, fract(f * 4.)) * smoothstep(.1, .5, f));
+      paint.rgb = mix(paint.rgb, color(3.), step(.9965, hash(floor(gl_FragCoord.xy / 2.))) * .7);`,
+    // Slime on the glass of an old screen.
+    slime: `
+      float shift = (hash(vec2(floor(uv.y * 120.), floor(t * 3.))) - .5) * .012;
+      vec2 q = p * .85 + vec2(shift, 0.), w = vec2(cloud(q + t * .025), cloud(q + 4. - t * .02));
+      float one = abs(noise(q * 1.5 + w * 1.6) - .5), two = abs(noise(q * 1.25 + w.yx * 1.8 + 11.) - .5);
+      float a = smoothstep(.13, .045, one), b = smoothstep(.12, .05, two);
+      vec3 goo = mix(colors[0], color(1.) * (.62 + .38 * smoothstep(.1, .0, one)), a);
+      goo = mix(goo, mix(color(2.), color(3.), .35 * smoothstep(.04, .0, two)), b * (1. - a * .55));
+      goo = mix(goo, color(2.), smoothstep(.055, .0, abs(a - .5) - .1) * .28 * (1. - b));
+      vec2 dots = gl_FragCoord.xy;
+      paint.rgb = goo * (.8 + .2 * sin(dots.y * 2.1)) * (.92 + .08 * sin(dots.x * 2.1)) * 1.12 + grain() * .05;`,
+    // A forest at a strange hour, taped over many times.
+    forest: `
+      float line = floor(gl_FragCoord.y / 2.), low = smoothstep(.2, .0, uv.y), slip = (hash(vec2(line, floor(t * 5.))) - .5) * (.012 + low * .16);
+      vec2 q = vec2(p.x + slip, p.y);
+      vec3 sky = mix(color(1.), color(2.), smoothstep(.95, .1, uv.y + .16 * noise(q * 1.5 + t * .04) + grain() * .2));
+      sky = mix(sky, color(3.), .75 * smoothstep(.34, .3, length(q - vec2(.42, .52)) + grain() * .03));
+      for (float k = 0.; k < 3.; k++) {
+        float wide = .17 + k * .1, id = floor(q.x / wide + k * .37), x = (fract(q.x / wide + k * .37) - .5) * wide, rnd = hash(vec2(id, k + 3.)), top = -.34 + k * -.16 + (.3 + .85 * rnd) * (1. - k * .12), down = top - q.y;
+        float step2 = fract(down * 9. + rnd), branch = down * .17 * (.55 + .75 * step2) + .012 * (noise(q * 40.) - .5), tree = down > 0. ? 1. - smoothstep(branch - px, branch + px * 2., abs(x + .01 * sin(q.y * 9. + rnd * 9.))) : 0.;
+        sky = mix(sky, mix(colors[0], color(2.), .42 - k * .2), tree);
+      }
+      sky = mix(sky, colors[0], smoothstep(-.6, -.72, q.y + .05 * noise(q * 6.)));
+      paint.rgb = sky * (.84 + .16 * sin(gl_FragCoord.y * 1.9)) * 1.08 + low * step(.86, hash(vec2(line, floor(t * 6. + gl_FragCoord.x / 90.)))) * color(3.) * .5 + grain() * .09;`,
+    // Two signs that share a field. Each cell holds one of them and is taken over from its middle, and a tap sends a wave of changes out.
+    signs: `
+      float cell = max(size.x, size.y) / 36.; vec2 g = gl_FragCoord.xy / cell, id = floor(g), f = fract(g) - .5, q = id * vec2(.085, .1);
+      vec2 mid = ((id + .5) * cell * 2. - size) / min(size.x, size.y);
+      float v = cloud(q + vec2(t * .07, t * .03)) + .1 * noise(id * .7 + t * .35) + ring(mid) * .34 * (hash(id) > .5 ? 1. : -1.), edge = max(abs(f.x), abs(f.y)), aa = 1. / cell;
+      float on = smoothstep(-.035, .035, v - .54), third = step(.67, v), box = 1. - smoothstep(-aa, aa, edge - on * .52);
+      vec3 full = mix(color(1.), color(2.), third);
+      float cross2 = (1. - smoothstep(-aa, aa, abs(abs(f.x) - abs(f.y)) * .707 - .045)) * (1. - smoothstep(-aa, aa, edge - .2)), round2 = 1. - smoothstep(-aa, aa, abs(length(f) - .17) - .05);
+      paint.rgb = mix(mix(colors[0], color(1.), cross2 * .85), mix(full, colors[0], round2 * step(.6, on)), box);`
   };
   const STILL = ['sunset', 'haze'];
   const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -199,13 +284,13 @@ void main() {
     }
     gl.bindAttribLocation(program, 0, 'p');
     gl.linkProgram(program);
-    return gl.getProgramParameter(program, gl.LINK_STATUS) ? { program, u: Object.fromEntries(['size', 'touch', 't', 'kind', 'count', 'colors'].map(name => [name, gl.getUniformLocation(program, name)])) } : null;
+    return gl.getProgramParameter(program, gl.LINK_STATUS) ? { program, u: Object.fromEntries(['size', 'touch', 'tap', 't', 'kind', 'count', 'colors'].map(name => [name, gl.getUniformLocation(program, name)])) } : null;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    return ({ kind, colors, t, touch = [0, 0] }) => {
+    return ({ kind, colors, t, touch = [0, 0], tap = null }) => {
       if (gl.isContextLost()) return false;
       const which = Object.hasOwn(MORE, kind) ? kind : '', ready = which in programs ? programs[which] : programs[which] = prepare(which);
       if (!ready) return false;
@@ -214,6 +299,8 @@ void main() {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(u.size, canvas.width, canvas.height);
       gl.uniform2f(u.touch, ...touch);
+      const least = Math.min(canvas.width, canvas.height);
+      gl.uniform3f(u.tap, ...(tap ? [(tap.x * 2 - 1) * canvas.width / least, (tap.y * 2 - 1) * canvas.height / least, tap.age] : [0, 0, -1]));
       gl.uniform1f(u.t, t);
       gl.uniform1i(u.kind, KINDS.indexOf(kind));
       const list = colors.slice(0, 5);
@@ -263,7 +350,7 @@ void main() {
         if (now - live.last > 30 && (still || seen())) {
           live.last = now;
           live.touch = live.touch.map((v, i) => v + (live.to[i] - v) * 0.05);
-          paint({ kind: at.dataset.scene, colors: at.dataset.colors.split(','), t: still ? 9 : 9 + now / 1000, touch: still ? [0, 0] : live.touch });
+          paint({ kind: at.dataset.scene, colors: at.dataset.colors.split(','), t: still ? 9 : 9 + now / 1000, touch: still ? [0, 0] : live.touch, tap: still || !live.tap ? null : { ...live.tap, age: (now - live.tap.at) / 1000 } });
         }
         if (!still) ask();
       };
@@ -273,6 +360,12 @@ void main() {
       addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(live.ask, 150); });
       document.addEventListener('visibilitychange', ask);
       addEventListener('pointermove', e => { live.to = [e.clientX / innerWidth * -2 + 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
+      // A tap on the scene sends a ring through it. A swipe doesn't: a click comes only when the finger stayed.
+      addEventListener('click', e => {
+        const at = document.querySelector('.scene');
+        if (!at || !e.target.closest?.('.hero, .window') || e.target.closest('a, button, summary')) return;
+        live.tap = { x: e.clientX / innerWidth, y: 1 - e.clientY / (at.clientHeight || innerHeight), at: performance.now() };
+      });
       canvas.addEventListener('webglcontextlost', () => canvas.remove());
     }
     if (!live.paint) return;
