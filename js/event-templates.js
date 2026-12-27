@@ -11,7 +11,7 @@
   const SECTIONS = ['lineup', 'about', 'stands', 'rooms', 'tickets', 'location', 'rules', 'extra'];
   // Openings that fill themselves, so there's no room for a scene in them.
   const STILL = ['poster', 'date', 'split', 'drawn', 'board', 'wall'];
-  const { flyer, simple, ...HEROES } = P.HEROES; // an opening that needs a flyer, and one that isn't an opening of its own
+  const HEROES = Object.fromEntries(Object.entries(P.HEROES).filter(([key]) => !['flyer', 'simple'].includes(key) && !Object.hasOwn(P.ART, key))); // without those of the art directions, and // an opening that needs a flyer, and one that isn't an opening of its own
   const SHAPES = P.SHAPES, ALIGNS = { start: 1, center: 1 }, GROUNDS = { dark: 1, main: 1, accent: 1, second: 1, light: 1 };
   const PACES = { 80: 'צפוף', 120: 'רגיל', 170: 'אוורירי' }, BACKDROPS = { solid: 'צבע אחד', down: 'מעבר למטה', diagonal: 'מעבר באלכסון', center: 'מעבר מהמרכז' }, TILED = ['lineup', 'rooms', 'stands', 'tickets'];
   const FILLS = ['accent', 'second', 'text', 'accent,second', 'bg,accent', 'bg,second'];
@@ -143,13 +143,13 @@
     let at = random() * sum;
     return options[weights.findIndex(w => (at -= w) <= 0)] ?? options.at(-1);
   }
-  const NOUNS = { liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', contour: 'קווים', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'אור', streaks: 'יער', melt: 'התכה', foil: 'כסף', torn: 'קרע', disco: 'דיסקו', orb: 'זכוכית', tiedye: 'טאי דאי', slime: 'ריר', forest: 'יער לילי', signs: 'סימנים', silk: 'משי', rims: 'הילה', chrome: 'כרום', paper: 'מחברת', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
+  const NOUNS = { liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', contour: 'קווים', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'אור', streaks: 'יער', melt: 'התכה', foil: 'כסף', torn: 'קרע', disco: 'דיסקו', orb: 'זכוכית', tiedye: 'טאי דאי', slime: 'ריר', forest: 'יער לילי', signs: 'סימנים', silk: 'משי', rims: 'הילה', chrome: 'כרום', asphalt: 'אספלט', wash: 'נייר', flare: 'אור', halo: 'הילה', paper: 'מחברת', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
   const nameFor = (t, hue) => `${t.hero === 'drawn' ? D.KINDS[D.kindsOf(t.drawing).find(kind => !['ray', 'bar', 'wave', 'square'].includes(kind)) || D.kindsOf(t.drawing)[0]] : NOUNS[t.scene === 'none' ? t.motif : t.scene]} ${hue}`;
   const HUES = { grape: 'ענבים', cobalt: 'קובלט', cherry: 'דובדבן', pool: 'בריכה', sunny: 'שמש', candy: 'סוכר', forest: 'יער', night: 'לילה', paper: 'נייר', rust: 'חלודה', mint: 'מנטה', plum: 'שזיף', steel: 'פלדה', orange: 'תפוז', lilac: 'לילך', olive: 'זית' };
   // New templates without the AI: two good ones are crossed, and a few things are changed by what's liked. Every third one is an experiment:
   // most of it is chosen anew, and what was never rated comes first.
   function mix(count, { scores = {}, others = [], good = [], random = Math.random } = {}) {
-    const parents = [...good, ...Object.entries(P.KITS).filter(([, kit]) => !kit.look && !['flyer', 'simple'].includes(kit.hero)).map(([, kit]) => kit)], made = [];
+    const parents = [...good, ...Object.entries(P.KITS).filter(([, kit]) => !kit.look && !kit.art && !['flyer', 'simple'].includes(kit.hero)).map(([, kit]) => kit)], made = [];
     const liked = kind => value => scoreOf(scores, `${kind}:${value}`), untried = kind => value => (Object.hasOwn(scores, `${kind}:${value}`) ? scoreOf(scores, `${kind}:${value}`) : 0.3);
     // What was used a lot lately gives way to what wasn't, so that a row of new templates isn't the same page in other colors.
     const lately = others.slice(0, 16), usedIn = of => { const seen = {}; for (const t of [...lately, ...made, ...made]) seen[of(t)] = (seen[of(t)] || 0) + 1; return seen; };

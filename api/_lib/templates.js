@@ -125,7 +125,7 @@ async function make({ now = false } = {}) {
     }
     const good = state.rated.filter(r => !r.deleted && r.rating >= 4).slice(0, 40).map(r => T.cleanTemplate(r.template));
     fresh.push(...T.mix(Math.max(0, wanted - fresh.length), { scores: state.scores, others: [...fresh.map(f => f.template), ...others], good }).map(template => ({ template, by: 'mix' })));
-    for (const { template, by } of fresh) await query('insert into page_templates (template, made_by, created_at) values ($1, $2, clock_timestamp())', [JSON.stringify(template), by]);
+    for (const { template, by } of fresh) await query('insert into page_templates (template, made_by, in_library, created_at) values ($1, $2, false, clock_timestamp())', [JSON.stringify(template), by]);
   } finally {
     await query(`update app_settings set updated_at = 'epoch' where key = 'making-templates'`);
   }
@@ -193,8 +193,8 @@ async function handleTemplates(req, res, id) {
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) { res.status(400).json({ error: 'הדירוג הוא מ־1 עד 5.' }); return; }
     const marks = Object.fromEntries(Object.keys(T.PARTS).filter(key => parts?.[key] === 1 || parts?.[key] === -1).map(key => [key, parts[key]]));
     const about = Object.fromEntries(Object.keys(T.PARTS).map(key => [key, words(partNotes?.[key], 300)]).filter(([, text]) => text));
-    // One or two stars take it away from producers, four or five bring it back, and three leave it where it is. New notes get a new corrected version.
-    ({ rows: [row] } = await query(`update page_templates set rating = $2::int, parts = $3, note = $4, part_notes = $5, in_library = case when $2::int <= 2 then false when $2::int >= 4 then true else in_library end, fixed = fixed and note = $4 and part_notes = $5::jsonb and parts = $3::jsonb, rated_at = now() where id = $1 and deleted_at is null returning ${SELECT}`, [id, rating, JSON.stringify(marks), words(note, 500), JSON.stringify(about)]));
+    // Producers are offered only what got five stars. New notes get a new corrected version.
+    ({ rows: [row] } = await query(`update page_templates set rating = $2::int, parts = $3, note = $4, part_notes = $5, in_library = $2::int = 5, fixed = fixed and note = $4 and part_notes = $5::jsonb and parts = $3::jsonb, rated_at = now() where id = $1 and deleted_at is null returning ${SELECT}`, [id, rating, JSON.stringify(marks), words(note, 500), JSON.stringify(about)]));
   } else if (typeof inLibrary === 'boolean') {
     ({ rows: [row] } = await query(`update page_templates set in_library = $2 where id = $1 and deleted_at is null returning ${SELECT}`, [id, inLibrary]));
   } else if (template && typeof template === 'object') {

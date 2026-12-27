@@ -16,6 +16,9 @@
       const box = range.getBoundingClientRect(), wide = getComputedStyle(el).writingMode === 'horizontal-tb' ? box.width : box.height;
       if (wide > 0 && size > 0) el.style.setProperty('--w', (wide / size).toFixed(3));
     }
+    // In an art direction all lines of the name are of one size, which the longest of them decides.
+    const hero = document.querySelector('.is-art .hero'), lines = hero ? [...hero.querySelectorAll('h1 .fit')].map(el => { const word = el.querySelector('.rise') || el, was = el.style.cssText; el.style.cssText += ';width:max-content;text-align-last:auto;letter-spacing:inherit'; word.style.whiteSpace = 'pre'; const wide = word.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize); el.style.cssText = was; word.style.whiteSpace = ''; return wide; }) : [];
+    if (lines.length && Math.max(...lines) > 0) { hero.style.setProperty('--longest', (Math.max(...lines) * 1.01).toFixed(3)); hero.style.setProperty('--total', (lines.reduce((sum, w) => sum + w, 0) + 0.25 * (lines.length - 1)).toFixed(3)); }
   }
 
   // Words of a text that light up one after the other while it crosses the screen.

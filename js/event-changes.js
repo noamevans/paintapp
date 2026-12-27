@@ -116,7 +116,7 @@
 
   // What can be changed and to what, written for the AI. Built from the page's own lists, so that it never falls behind them.
   const names = options => Object.entries(options).map(([key, value]) => `${key} (${typeof value === 'string' ? value : value.label})`).join(', ');
-  const guide = () => `kit: a whole look at once, replacing the opening, titles, background and all section layouts: ${names(P.KITS)}
+  const guide = () => `kit: a whole look at once, replacing the opening, titles, background and all section layouts: ${names(Object.fromEntries(Object.entries(P.KITS).filter(([, kit]) => !kit.old)))}
 ground: which of the flyer's own colors is behind the page: main, accent, second, light, dark. Only when the page has flyer colors.
 design.hero: the opening: ${names(P.HEROES)}. flyer is the flyer's own picture inside the opening, only when hasFlyer. design.titles: section titles: ${names(P.TITLES)}
 design.plan: how the whole page is built: ${names(P.PLANS)}. halves pins the opening on a computer while the rest runs beside it. Not when the flyer stands beside the page

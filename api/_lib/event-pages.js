@@ -15,6 +15,7 @@ const { isConfigured } = require('./claude');
 const { library } = require('./templates');
 const { onlineFee } = require('./billing');
 const { cleanDesign, cleanWords, documentHtml, starter, ADDED, KITS } = require('../../js/event-render.js');
+const PICTURED = ['opening', ...ADDED]; // what can have a picture of its own beside the design
 
 const PUBLIC_RESOURCES = ['event-site', 'event-image', 'event-orders'];
 const TEAM_RESOURCES = ['event-pages', 'flyer-reader', 'page-assistant'];
@@ -85,7 +86,7 @@ async function pageData(row) {
     slug: row.slug, published: row.published, producerName: row.producerName, design: cleanDesign(row.design),
     logoUrl: row.hasLogo ? image('logo') : null,
     flyerUrl: row.hasFlyer ? image('flyer') : null,
-    images: Object.fromEntries(row.imageKeys.filter(key => ADDED.includes(key)).map(key => [key, image(`section-${key}`)])), // pictures of added sections
+    images: Object.fromEntries(row.imageKeys.filter(key => PICTURED.includes(key)).map(key => [key, image(`section-${key}`)])), // pictures of added sections
     shareImageUrl: row.hasFlyer ? image('share') : null,
     event: { title: row.title, description: row.description || '', date: row.date, time: row.time || '', location: row.location || '', ...details, over },
     // `left` is for the producer's editor. Buyers get only what's drawn, and it's drawn only if the producer chose to show it.
@@ -129,7 +130,7 @@ async function handleSite(req, res) {
 
 const IMAGE_COLUMNS = { logo: 'p.logo_data_url', flyer: 'p.flyer_data_url', share: 'coalesce(j.cover_image_data_url, p.flyer_data_url)' };
 async function handleImage(req, res) {
-  const kind = String(req.query.kind), section = ADDED.find(key => kind === `section-${key}`);
+  const kind = String(req.query.kind), section = PICTURED.find(key => kind === `section-${key}`);
   const page = section || Object.hasOwn(IMAGE_COLUMNS, kind) ? await findPage(req.query.slug) : null;
   if (!page || !(await canSee(req, page))) { res.status(404).end(); return; }
   const { rows } = section ? await query("select design->'images'->>$2 as image from event_pages where slug = $1", [page.slug, section])
@@ -251,7 +252,7 @@ function checkImages(body) {
   if (body.images === undefined) return;
   if (!body.images || typeof body.images !== 'object') throw new HttpError(400, 'Images are not valid');
   for (const [key, image] of Object.entries(body.images)) {
-    const problem = ADDED.includes(key) ? checkImage(image, MAX_LOGO, 'Section image') : 'Images are not valid';
+    const problem = PICTURED.includes(key) ? checkImage(image, MAX_LOGO, 'Section image') : 'Images are not valid';
     if (problem) throw new HttpError(400, problem);
   }
 }
@@ -343,7 +344,7 @@ async function savePage(req, res, business, jobId) {
       if (body.design !== undefined || body.images !== undefined) {
         const { rows: [current] } = await client.query('select design from event_pages where job_id = $1', [jobId]);
         const design = cleanDesign(body.design ?? current.design), images = { ...current.design.images, ...body.images };
-        for (const key of Object.keys(images)) if (!images[key] || !design.sections.some(s => s.key === key)) delete images[key];
+        for (const key of Object.keys(images)) if (!images[key] || (key !== 'opening' && !design.sections.some(s => s.key === key))) delete images[key];
         set('design', JSON.stringify({ ...design, images }));
       }
       if (body.details !== undefined) set('details', JSON.stringify(cleanDetails(body.details)));

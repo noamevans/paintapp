@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { PLANS, planOf, SCENES, layoutsOf, footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { ART, PICTURES, PLANS, planOf, SCENES, layoutsOf, footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
 const T = require('../../js/event-templates.js');
@@ -419,6 +419,30 @@ describe('event page', () => {
     expect(numbers(page({ event: { ...full().event, date: '2027-06-17', endDate: '2027-06-19', time: '22:00', endTime: '06:00' } }))).toContain('3 ימים');
   });
 
+  it('dresses a page in a whole art direction, and takes it off again', () => {
+    const offered = Object.entries(KITS).filter(([, kit]) => !kit.old).map(([key]) => key), dress = (key, more = {}) => documentHtml(full({ flyerUrl: null, artists: [{ name: 'Dana', links: [], photoDataUrl: 'data:image/png;base64,AAAA' }], design: wearKit(starter({ flyer: {} }), key), ...more }));
+    expect(offered).toEqual(['beside', 'graphic', ...Object.keys(ART)]);
+    for (const key of Object.keys(ART)) {
+      const html = dress(key), body = html.split('</head>')[1];
+      expect(html).toContain('/css/event-art.css');
+      expect(body).toContain(`<body class="is-art k-${key} `);
+      expect(body).toContain('class="top-nav"');
+      expect(body).toMatch(/data-no="01"[^]*data-no="02"/);
+      expect(body.match(/<h1/g).length).toBe(1);
+      // The producer's own picture goes before the first photo of the line-up, and only where the opening shows one.
+      const own = dress(key, { images: { opening: '/e/x/section-opening?"><u>' } }).split('</head>')[1];
+      expect(own.includes('section-opening?&quot;&gt;&lt;u&gt;')).toBe(!!PICTURES[key]);
+      expect(own).not.toContain('"><u>');
+    }
+    const worn = cleanDesign(wearKit(starter({ flyer: {} }), 'halo'));
+    expect([worn.art, worn.font, worn.hidden.includes('flyer')]).toEqual(['halo', KITS.halo.font, true]);
+    expect(cleanDesign(wearKit(worn, 'beside')).art).toBe(null);
+    expect(cleanDesign({ ...worn, art: 'x" onload="', hero: 'giant' }).art).toBe(null); // the opening decides it
+    // Beside a flyer that's shown whole there's an ordinary page.
+    expect(documentHtml(full({ flyerUrl: '/f', design: { ...worn, hidden: [] } }))).not.toMatch(/is-art|event-art/);
+    expect(documentHtml(full({ design: cleanDesign(wearKit(worn, 'graphic')) }))).not.toContain('event-art.css');
+  });
+
   it('gives each line of the name a block, and each name of a cloud a color it can be read on', () => {
     const design = { ...wearKit(cleanDesign({ flyer: {} }), 'sketchbook'), hero: 'blocks' }, html = documentHtml(full({ flyerUrl: null, design })).split('</head>')[1];
     expect(html).toMatch(/hero h-blocks" style="--rows:\d+;--fill:#\w{6};--ink:#\w{6}"/);
@@ -512,7 +536,7 @@ describe('event page', () => {
   });
 
   it('tells the AI about every kit, and sends it the page without personal details', async () => {
-    for (const key of Object.keys(KITS)) for (const text of [guide(), ...(['beside', 'graphic'].includes(key) ? [] : [KIT_NOTES])]) expect(text).toContain(key);
+    for (const [key, kit] of Object.entries(KITS)) for (const text of [guide(), ...(['beside', 'graphic'].includes(key) ? [] : [KIT_NOTES])]) if (kit.old) expect(text.split('\n')[0]).not.toContain(`${key} (${kit.label})`); else expect(text).toContain(key);
     const sent = [], real = global.fetch;
     global.fetch = async (url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'בוצע', changes: [{ path: 'design.scene', value: 'lava' }, { path: '<x>', value: '1' }] }) }] }) }; };
     try {
@@ -533,7 +557,7 @@ describe('event page', () => {
   it('reads keywords as plain words and picks a kit by them', () => {
     expect(cleanWords([' טכנו ', 'טכנו', '', 5, 'x'.repeat(99), ...'abcdefghijk'])).toHaveLength(10);
     expect(cleanDesign({ keywords: 'x' }).keywords).toEqual([]);
-    expect([kitFromWords(['טכנו', 'מחסן']), kitFromWords(['ג׳אז', 'יין', 'ארוחה']), kitFromWords(['משהו']), kitFromWords([])]).toEqual(['warehouse', 'evening', null, null]);
+    expect([kitFromWords(['טכנו', 'מחסן']), kitFromWords(['ג׳אז', 'יין', 'ארוחה']), kitFromWords(['משהו']), kitFromWords([])]).toEqual(['binary', 'halo', null, null]);
   });
 
   it('gives a piece of text its own font, color, weight and size, and leaves the rest alone', () => {
@@ -695,7 +719,7 @@ describe('templates that the app makes', () => {
   it('every live background, line-up and opening that can be chosen is also drawn', () => {
     const file = name => require('fs').readFileSync(require('path').join(__dirname, '../..', name), 'utf8'), scenes = file('js/event-scene.js'), css = file('css/event-looks.css') + file('css/event-plans.css') + file('css/event.css'), editor = file('js/event-editor.js');
     for (const key of Object.keys(SCENES).filter(k => k !== 'none')) expect(new RegExp(`'${key}'[,\\]]|\\n    ${key}: \``).test(scenes)).toBe(true);
-    for (const key of Object.keys(HEROES).filter(k => k !== 'simple')) expect(css.includes(`.h-${key}`) && editor.includes(`${key}: () =>`)).toBe(true);
+    for (const key of Object.keys(HEROES).filter(k => k !== 'simple')) expect((css.includes(`.h-${key}`) || file('css/event-art.css').includes(`.k-${key} .hero {`)) && editor.includes(`${key}: () =>`)).toBe(true);
     for (const section of ['rooms', 'stands', 'tickets']) for (const key of Object.keys(layoutsOf(section))) expect([key, key === 'strips' || css.includes(`.l-${key}`), new RegExp(`\\n    ${section}: \\{[^\\n]*\\b${key}: '`).test(editor)]).toEqual([key, true, true]);
     for (const key of Object.keys(PLANS)) expect([key, key === 'column' || css.includes(`.p-${key}`), new RegExp(`\\n    plan: \\{[^\\n]*\\b${key}: '`).test(editor)]).toEqual([key, true, true]);
     for (const key of Object.keys(layoutsOf('lineup'))) {
