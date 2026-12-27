@@ -58,8 +58,10 @@ project is; this file covers the rules that aren't obvious from the code.
   links, such as terms, go in `LEGAL` there and can't be turned off by producers.
 - Templates: `js/event-templates.js` makes them and learns (pure code), `api/_lib/templates.js` stores them and asks Claude. A template has the shape of a kit; anything stored or
   proposed goes through `cleanTemplate()`. From published pages only design choices are learned (`choicesOf()`), never texts, and one business counts once. Templates are made only when the admin asks, and offered to producers only after five stars (or when the admin shows one). A deleted one keeps its row
-  (`deleted_at`), so that it's learned from and not made again. New templates must differ in their bones (`bones()`: structure, opening, stages, line-up), and what was used lately is chosen less. Pages keep a copy of the design, so editing or deleting a template never changes them.
+  (`deleted_at`), so that it's learned from and not made again. They're put together from the art directions (`mix()`), and must differ in their bones (`bones()`: frame, opening, stages, line-up), and what was used lately is chosen less. Pages keep a copy of the design, so editing or deleting a template never changes them.
 - The styles that producers are offered are art directions (`ART`, `css/event-art.css`, DESIGN.md → Art directions). Kits with `old: true` are only for pages that already wear them.
+- A direction comes apart: the page's frame (`design.art`), the opening (`design.hero`, only through `openWith()`) and each section's design (`section.skin`, only through `dressSection()`).
+  Each works with the others from any direction, so check a CSS change in `event-art.css` on a mixed page as well.
 - Drawings in openings (`js/event-drawing.js`) are numbers and names that `clean()` checks, never SVG that somebody or the AI wrote.
 - Rooms and stands with `sample: true` are examples and never reach buyers. Producers' keywords go to the flyer reader as data, never as instructions.
 - Colors on the page come from `colorsFor()`, which keeps text readable (by choosing among the flyer's colors when there are any) on the chosen background. The one exception is a color the

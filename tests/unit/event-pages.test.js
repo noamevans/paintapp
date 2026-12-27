@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { ART, PICTURES, PLANS, planOf, SCENES, layoutsOf, footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { ART, openWith, dressSection, pieceHtml, PICTURES, PLANS, planOf, SCENES, layoutsOf, footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
 const T = require('../../js/event-templates.js');
@@ -439,8 +439,48 @@ describe('event page', () => {
     expect(cleanDesign(wearKit(worn, 'beside')).art).toBe(null);
     expect(cleanDesign({ ...worn, art: 'x" onload="', hero: 'giant' }).art).toBe(null); // the opening decides it
     // Beside a flyer that's shown whole there's an ordinary page.
-    expect(documentHtml(full({ flyerUrl: '/f', design: { ...worn, hidden: [] } }))).not.toMatch(/is-art|event-art/);
+    expect(documentHtml(full({ flyerUrl: '/f', design: { ...worn, hidden: [] } }))).not.toMatch(/<body class="is-art|hero h-halo/);
     expect(documentHtml(full({ design: cleanDesign(wearKit(worn, 'graphic')) }))).not.toContain('event-art.css');
+  });
+
+  it('puts parts of different directions together: another opening, and another design for one section', () => {
+    const base = cleanDesign(wearKit(starter({ flyer: {} }), 'index')), html = design => documentHtml(full({ flyerUrl: null, design })).split('</head>')[1];
+    const mixed = { ...openWith(base, 'agency'), sections: base.sections.map(s => (s.key === 'rooms' ? { ...dressSection(s, 'parade'), sample: false } : s.key === 'about' ? dressSection(s, null, 'text') : s)) };
+    expect(html(mixed)).toMatch(/<body class="is-art k-agency z-index /);
+    expect(mixed.scene).toBe(KITS.agency.scene);
+    expect(html(mixed)).toMatch(/part-rooms l-checker is-set s-parade/);
+    expect(html(mixed)).toMatch(/part-about l-text"/);
+    // An ordinary opening in a direction's frame, and one that keeps the background that the frame shows all the way down.
+    expect(html(openWith(base, 'ticket'))).toMatch(/<body class="is-art k-index z-index is-flat /);
+    expect(openWith(cleanDesign(wearKit(base, 'duet')), 'halo').scene).toBe('asphalt');
+    // Only names of directions come out, wherever they were written.
+    const bad = cleanDesign({ ...base, art: '"><i>', sections: base.sections.map(s => ({ ...s, skin: '"><i>' })) });
+    expect([bad.art, ...new Set(bad.sections.map(s => s.skin))]).toEqual([null, null]);
+    expect(dressSection(base.sections[0], 'constructor', 'toString')).toMatchObject({ skin: null, layout: base.sections[0].layout });
+    // A page from before sections could be dressed one by one keeps looking as it did.
+    const old = { ...base, sections: base.sections.map(({ skin, ...s }) => s) };
+    delete old.art; old.hero = 'halo';
+    expect([cleanDesign(old).art, cleanDesign(old).sections.find(s => s.key === 'rooms').skin]).toEqual(['halo', 'halo']);
+  });
+
+  it('lets the AI choose another opening and another design for a section, and nothing that is not one', () => {
+    const page = { ...full({ flyerUrl: null }), design: cleanDesign(wearKit(starter({ flyer: {} }), 'index')) }, of = (d, key) => d.sections.find(s => s.key === key);
+    const { design, done } = apply(page, [['design.hero', 'halo'], ['section.lineup.skin', 'cover'], ['section.rooms.layout', 'stack'], ['section.about.skin', 'constructor'], ['section.tickets.layout', 'x']].map(([path, value]) => ({ path, value })));
+    expect(done).toBe(3);
+    expect([design.hero, design.scene, design.art]).toEqual(['halo', 'halo', 'index']);
+    expect([of(design, 'lineup'), of(design, 'rooms'), of(design, 'about')].map(s => [s.skin, s.layout])).toEqual([['cover', KITS.cover.layouts.lineup], [null, 'stack'], ['index', KITS.index.layouts.about]]);
+  });
+
+  it('draws one part of a page by itself, for choosing its design', () => {
+    const design = cleanDesign(wearKit(starter({ flyer: {} }), 'agency')), draw = (piece, still) => pieceHtml(full({ flyerUrl: null, published: true, design }), piece, still);
+    expect(draw('rooms')).toMatch(/data-edit/);
+    expect([...draw('rooms').matchAll(/<section class="part part-(\w+)/g)].map(m => m[1])).toEqual(['rooms']);
+    // Beside a flyer the sections are inside the row that it's in, so that row isn't what's hidden.
+    expect(pieceHtml(full({ flyerUrl: '/f', design: { ...design, hidden: [] } }), 'rooms')).not.toMatch(/\.beside[^{]*\{ display: none/);
+    expect(draw('intro')).toContain('hero h-agency');
+    expect(draw('intro')).not.toMatch(/event-scene\.js|event-page\.js|data-section/);
+    expect(draw('intro', 'data:image/jpeg;base64,AAAA')).toContain('url("data:image/jpeg;base64,AAAA")');
+    expect(draw('intro', 'data:image/jpeg;base64,A")}</style><script>')).not.toContain('</style><script>');
   });
 
   it('gives each line of the name a block, and each name of a cloud a color it can be read on', () => {
@@ -719,7 +759,7 @@ describe('templates that the app makes', () => {
   it('every live background, line-up and opening that can be chosen is also drawn', () => {
     const file = name => require('fs').readFileSync(require('path').join(__dirname, '../..', name), 'utf8'), scenes = file('js/event-scene.js'), css = file('css/event-looks.css') + file('css/event-plans.css') + file('css/event.css'), editor = file('js/event-editor.js');
     for (const key of Object.keys(SCENES).filter(k => k !== 'none')) expect(new RegExp(`'${key}'[,\\]]|\\n    ${key}: \``).test(scenes)).toBe(true);
-    for (const key of Object.keys(HEROES).filter(k => k !== 'simple')) expect((css.includes(`.h-${key}`) || file('css/event-art.css').includes(`.k-${key} .hero {`)) && editor.includes(`${key}: () =>`)).toBe(true);
+    for (const key of Object.keys(HEROES).filter(k => k !== 'simple')) expect((css.includes(`.h-${key}`) || file('css/event-art.css').includes(`.hero.h-${key} {`)) && editor.includes(`${key}: () =>`)).toBe(true);
     for (const section of ['rooms', 'stands', 'tickets']) for (const key of Object.keys(layoutsOf(section))) expect([key, key === 'strips' || css.includes(`.l-${key}`), new RegExp(`\\n    ${section}: \\{[^\\n]*\\b${key}: '`).test(editor)]).toEqual([key, true, true]);
     for (const key of Object.keys(PLANS)) expect([key, key === 'column' || css.includes(`.p-${key}`), new RegExp(`\\n    plan: \\{[^\\n]*\\b${key}: '`).test(editor)]).toEqual([key, true, true]);
     for (const key of Object.keys(layoutsOf('lineup'))) {
@@ -733,18 +773,26 @@ describe('templates that the app makes', () => {
   it('makes templates whose bones differ, and takes notes on the structure alone', () => {
     const made = T.mix(18, { random: random(5), others: Object.values(KITS) }), kinds = of => new Set(made.map(of)).size;
     expect(made.length).toBe(18);
-    expect([kinds(t => t.plan) >= 5, kinds(t => t.hero) >= 9, kinds(t => t.layouts.rooms) >= 7]).toEqual([true, true, true]);
+    expect([kinds(t => t.art) >= 8, kinds(t => t.hero) >= 9, kinds(t => T.wornBy(t, 'rooms')) >= 7, kinds(t => T.wornBy(t, 'lineup')) >= 7]).toEqual([true, true, true, true]);
     for (const t of made) for (const other of made) if (t !== other) expect(T.bones(t).filter((bone, i) => bone === T.bones(other)[i]).length).toBeLessThan(3);
-    for (const t of made) expect([T.fix(t, { plan: -1 }, { random: random(6) }).plan === t.plan, T.cleanTemplate(t).plan]).toEqual([false, t.plan]);
-    expect(T.learn([{ template: made[0], rating: 5, parts: { plan: -1 } }])[`plan:${made[0].plan}`].sum).toBeLessThan(0);
+    for (const t of made) expect([T.fix(t, { plan: -1 }, { random: random(6) }).art === t.art, T.cleanTemplate(t)]).toEqual([false, t]);
+    expect(T.learn([{ template: made[0], rating: 5, parts: { plan: -1 } }])[`art:${made[0].art}`].sum).toBeLessThan(0);
   });
   it('a corrected template never keeps what was marked as bad', () => {
     const next = random(17);
-    for (const t of T.mix(40, { random: next })) for (const [part, key] of [['titles', 'titles'], ['fonts', 'font'], ['footer', 'footer']]) expect(T.fix(t, { [part]: -1 }, { random: next })[key]).not.toBe(t[key]);
+    for (const t of T.mix(40, { random: next })) for (const [part, of] of [['titles', x => x.skins], ['sections', x => x.skins], ['fonts', x => x.font], ['footer', x => x.footer], ['opening', x => x.hero]]) expect(of(T.fix(t, { [part]: -1 }, { random: next }))).not.toEqual(of(t));
+    // Those that were made before there were directions are corrected as they always were.
+    const old = T.cleanTemplate(KITS.echo);
+    expect(T.fix(old, { titles: -1, footer: -1 }, { random: next })).toMatchObject({ art: null, hero: 'echo' });
+    expect(T.fix(old, { titles: -1 }, { random: next }).titles).not.toBe(old.titles);
   });
-  it('every third template is an experiment, and many have a drawing', () => {
+  it('templates are put together from the art directions, a few in each', () => {
     const next = random(8), rounds = Array.from({ length: 5 }, () => T.mix(30, { random: next }));
-    expect(rounds.flat().filter(t => t.hero === 'drawn').length).toBeGreaterThan(20); // of 150, so that one unlucky round doesn't decide
+    for (const t of rounds.flat()) {
+      const from = T.SECTIONS.map(key => t.skins[key]).filter(Boolean);
+      expect([!!t.art, from.length >= 5, new Set(from).size >= 3]).toEqual([true, true, true]);
+      for (const key of T.SECTIONS) if (t.skins[key]) expect(t.layouts[key]).toBe(KITS[t.skins[key]].layouts[key] || 'list');
+    }
     for (const made of rounds) expect(new Set(made.map(t => t.label)).size).toBe(30);
   });
   it('colors behind sections leave with the template, and the producer\'s own stay', () => {

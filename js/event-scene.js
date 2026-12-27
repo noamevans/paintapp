@@ -306,6 +306,13 @@ void main() {
       // White letters stand on this one, so the light of a pale color is dimmer.
       c *= min(1., .3 / max(dot(color(1.), vec3(.3, .59, .11)), .01));
       paint.rgb = c * (1. - .35 * smoothstep(.6, 1.9, length(p * vec2(.6, .9)))) + grain() * .1;`,
+    // A large soft lens of color, seen through ribbed glass: bright in its body, with dark rims on both sides.
+    lens: `
+      vec2 q = p; q.x += .06 * sin(p.y * 1.7 + t * .13); float sway = .1 * sin(t * .08), rib = sin((q.x - sway) * 5.2 + .7 * cloud(p * .7 + t * .02));
+      float body = smoothstep(1.15, .0, length((q - vec2(sway, .32)) * vec2(1.05, .74))), rims = smoothstep(.55, .95, abs(q.x - sway) * 1.05 + .16 * rib) * smoothstep(1.75, .9, abs(q.x - sway));
+      vec3 c = mix(colors[0], color(1.), smoothstep(.12, .62, body + .05 * rib)); c = mix(c, color(2.), rims * smoothstep(-1.1, .7, p.y) * .72);
+      c = mix(c, colors[0], smoothstep(.35, 1., .5 + .5 * sin((q.x - sway) * 9. + p.y * 1.4)) * smoothstep(.75, .3, body) * .5);
+      paint.rgb = mix(c, colors[0], smoothstep(.1, -.95, p.y)) + grain() * .045;`,
     // A glowing ball half out of the frame, hottest in its middle, in a dark room.
     halo: `
       vec2 c1 = vec2(-1.15 + .08 * sin(t * .09), .28 + .06 * cos(t * .07)); float d = length((p - c1) * vec2(1., .92)), edge = smoothstep(1.12, .32, d);
@@ -383,51 +390,74 @@ void main() {
   }
 
   // The scene of the page itself. mount() can be called again after the page was drawn again: the same canvas moves to its new place.
-  let live = null;
+  let live = null, lost = 0, listening = false;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), sceneNow = () => document.querySelector('.scene');
+  const ask = () => { if (live?.paint && !live.asked) live.asked = requestAnimationFrame(frame); };
+  // Changing the size of a canvas empties it, so that's done only when the size is really another one. Safari on an iPhone says that the
+  // window was resized each time its bar slides away, which is in the middle of every scroll.
+  function measure() {
+    const at = sceneNow(), wide = at?.clientWidth || innerWidth, high = at?.clientHeight || innerHeight;
+    // Enough for soft shapes and clean edges, and no more: a phone's own resolution would only make it warm.
+    const scale = Math.min(1.25, Math.min(1, Math.sqrt(900000 / (wide * high))) * Math.min(devicePixelRatio || 1, 1.5)), width = Math.max(1, Math.round(wide * scale)), height = Math.max(1, Math.round(high * scale));
+    if (live.canvas.width === width && live.canvas.height === height) return;
+    Object.assign(live.canvas, { width, height });
+    live.empty = true;
+  }
+  // Where the scene shows: at the opening and the windows, and in some structures all along the page.
+  const open = () => document.body.matches('.p-boxes, .p-sides, .z-duet, .z-gazette');
+  const seen = () => [...document.querySelectorAll('.hero, .window')].some(el => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < innerHeight; });
+  function frame(now) {
+    live.asked = 0;
+    const at = sceneNow();
+    if (!at || document.hidden) return;
+    const still = calm.matches || STILL.includes(at.dataset.scene), shows = still || seen(), wait = shows ? 30 : 90;
+    // An empty canvas is always filled, also when nobody seems to be looking.
+    if (live.empty || (now - live.last > wait && (shows || open()))) {
+      live.last = now;
+      live.touch = live.touch.map((v, i) => v + (live.to[i] - v) * 0.05);
+      live.empty = !live.paint({ kind: at.dataset.scene, colors: at.dataset.colors.split(','), t: still ? 9 : 9 + now / 1000, touch: still ? [0, 0] : live.touch, tap: still || !live.tap ? null : { ...live.tap, age: (now - live.tap.at) / 1000 } });
+    }
+    if (!still) ask();
+  }
+  function listen() {
+    if (listening) return;
+    listening = true;
+    let resizing = 0;
+    addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { if (live?.paint) { measure(); if (live.empty) ask(); } }, 150); });
+    // Coming back to the page, also by the browser's back button: what was drawn may be gone.
+    const back = () => { if (document.hidden) return; if (live?.paint) { live.empty = true; ask(); } else mount(); };
+    document.addEventListener('visibilitychange', back);
+    addEventListener('pageshow', back);
+    addEventListener('pointermove', e => { if (live) live.to = [e.clientX / innerWidth * -2 + 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
+    // A tap on the scene sends a ring through it. A swipe doesn't: a click comes only when the finger stayed.
+    addEventListener('click', e => {
+      const at = sceneNow();
+      if (!live || !at || !e.target.closest?.('.hero, .window') || e.target.closest('a, button, summary')) return;
+      live.tap = { x: e.clientX / innerWidth, y: 1 - e.clientY / (at.clientHeight || innerHeight), at: performance.now() };
+    });
+  }
   function mount() {
-    const place = document.querySelector('.scene');
+    const place = sceneNow();
     if (!place) { live?.canvas.remove(); return; }
     if (!live) {
       const canvas = document.createElement('canvas'), paint = painter(canvas);
-      live = { canvas, paint, touch: [0, 0], to: [0, 0], last: 0, asked: 0 };
+      live = { canvas, paint, touch: [0, 0], to: [0, 0], last: 0, asked: 0, empty: true };
       if (!paint) return;
-      const calm = matchMedia('(prefers-reduced-motion: reduce)');
-      const measure = () => {
-        // Enough for soft shapes and clean edges, and no more: a phone's own resolution would only make it warm.
-        const scale = Math.min(1, Math.sqrt(900000 / (innerWidth * innerHeight)), 1.5) * Math.min(devicePixelRatio || 1, 1.5);
-        canvas.width = Math.max(1, Math.round(innerWidth * Math.min(scale, 1.25)));
-        canvas.height = Math.max(1, Math.round((document.querySelector('.scene')?.clientHeight || innerHeight) * Math.min(scale, 1.25)));
-      };
-      const seen = () => [...document.querySelectorAll('.hero, .window')].some(el => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < innerHeight; });
-      const frame = now => {
-        live.asked = 0;
-        const at = document.querySelector('.scene');
-        if (!at || document.hidden) return;
-        const still = calm.matches || STILL.includes(at.dataset.scene);
-        if (now - live.last > 30 && (still || seen())) {
-          live.last = now;
-          live.touch = live.touch.map((v, i) => v + (live.to[i] - v) * 0.05);
-          paint({ kind: at.dataset.scene, colors: at.dataset.colors.split(','), t: still ? 9 : 9 + now / 1000, touch: still ? [0, 0] : live.touch, tap: still || !live.tap ? null : { ...live.tap, age: (now - live.tap.at) / 1000 } });
-        }
-        if (!still) ask();
-      };
-      const ask = () => { if (!live.asked) live.asked = requestAnimationFrame(frame); };
-      live.ask = () => { live.last = 0; measure(); ask(); };
-      let resizing = 0;
-      addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(live.ask, 150); });
-      document.addEventListener('visibilitychange', ask);
-      addEventListener('pointermove', e => { live.to = [e.clientX / innerWidth * -2 + 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
-      // A tap on the scene sends a ring through it. A swipe doesn't: a click comes only when the finger stayed.
-      addEventListener('click', e => {
-        const at = document.querySelector('.scene');
-        if (!at || !e.target.closest?.('.hero, .window') || e.target.closest('a, button, summary')) return;
-        live.tap = { x: e.clientX / innerWidth, y: 1 - e.clientY / (at.clientHeight || innerHeight), at: performance.now() };
+      listen();
+      // A phone that needs its memory takes the drawing away. The gradient behind it is there meanwhile, and a new one is made.
+      canvas.addEventListener('webglcontextlost', () => {
+        canvas.remove();
+        if (live?.canvas !== canvas) return;
+        cancelAnimationFrame(live.asked);
+        live = null;
+        if (lost++ < 4) setTimeout(() => { if (!live && !document.hidden) mount(); }, 600);
       });
-      canvas.addEventListener('webglcontextlost', () => canvas.remove());
     }
     if (!live.paint) return;
     place.append(live.canvas);
-    live.ask();
+    measure();
+    live.empty = true;
+    ask();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   window.EventScene = { mount, picture };

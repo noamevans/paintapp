@@ -71,9 +71,17 @@
     // Each thing comes in on its own, a moment after the one before it in the same row.
     for (const list of document.querySelectorAll('.part ul:not(.words, .run ul)')) [...list.children].forEach((item, i) => item.style.setProperty('--turn', i % 4));
     document.querySelectorAll('.part, .cell, .strips, .part li').forEach(el => watch.observe(el));
+    // A row that's pulled aside is there with all of its cards, or each would appear only once it was pulled in.
+    document.querySelectorAll('.l-reel ul').forEach(row => new IntersectionObserver((seen, me) => { if (seen.some(s => s.isIntersecting)) { [...row.children].forEach(li => li.classList.add('is-in')); me.disconnect(); } }).observe(row));
     addEventListener('scroll', () => { if (!waiting) { waiting = true; requestAnimationFrame(scrolled); } }, { passive: true });
     scrolled();
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('is-ready')));
+    setTimeout(() => root.classList.add('is-done'), 2200);
+    // Whatever was passed is there, also when the phone skipped over it: a jump by a link, or coming back to the middle of the page.
+    const sweep = () => document.querySelectorAll('.part:not(.is-in), .cell:not(.is-in), .strips:not(.is-in), .part li:not(.is-in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * 0.9) el.classList.add('is-in'); });
+    addEventListener('pageshow', sweep);
+    addEventListener('scrollend', sweep);
+    addEventListener('hashchange', () => setTimeout(sweep, 700));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.EventMotion = { fit };

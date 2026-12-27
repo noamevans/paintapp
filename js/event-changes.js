@@ -9,7 +9,7 @@
   const PLAIN = ['plan', 'hero', 'titles', 'motif', 'scene', 'edge', 'blend', 'font', 'namesFont', 'shape', 'align', 'background', 'gap', 'width', 'dateFormat', 'brandName', 'stickyTop'];
   const STYLE = ['font', 'color', 'bold', 'size', 'depth', 'shade', 'stroke', 'strokeColor', 'italic', 'underline', 'spacing', 'line'], BLOCK = ['align', 'line', 'wide', 'bg'];
   const BUTTON = ['text', 'bg', 'color', 'fill', 'shape', 'size', 'font', 'bold'], STRIP = ['bg', 'color', 'price', 'line', 'text', 'shape', 'float', 'clear', 'plain', 'size', 'font', 'bold'];
-  const SECTION = ['on', 'title', 'heading', 'layout', 'align', 'space', 'columns', 'photo', 'bg', 'tile', 'turn'], OWN = ['text', 'link', 'linkText'];
+  const SECTION = ['on', 'title', 'heading', 'layout', 'align', 'space', 'columns', 'photo', 'bg', 'tile', 'turn', 'skin'], OWN = ['text', 'link', 'linkText'];
   const FILL = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i; // a color, or two that run into each other
   const has = (list, key) => (Array.isArray(list) ? list.includes(key) : Object.hasOwn(list, key));
 
@@ -41,7 +41,7 @@
         Object.assign(design, { colors, background: 'solid', palette: P.arrange(colors, value) });
         return true;
       }
-      if (kind === 'design') { if (!has(PLAIN, rest) || (rest === 'hero' && value === 'flyer' && !page.flyerUrl)) return false; design[rest] = value; if (value === 'flyer') design.hidden = [...new Set([...design.hidden, 'flyer'])]; if (rest === 'scene' && value !== 'none' && design.hero === 'simple') design.hero = 'flood'; return true; }
+      if (kind === 'design') { if (!has(PLAIN, rest) || (rest === 'hero' && value === 'flyer' && !page.flyerUrl)) return false; if (rest === 'hero' && has(P.HEROES, value)) design = P.openWith(design, value); else design[rest] = value; if (rest === 'titles') design.allTitles = true; if (value === 'flyer' || (rest === 'hero' && has(P.ART, value))) design.hidden = [...new Set([...design.hidden, 'flyer'])]; if (rest === 'scene' && value !== 'none' && design.hero === 'simple') design.hero = 'flood'; return true; }
       if (kind === 'palette') { if (!has(P.PALETTE, rest) || !/^#[0-9a-f]{6}$/i.test(value)) return false; design.palette[rest] = value; return true; }
       if (kind === 'show') { if (!has(P.ELEMENTS, rest) || typeof value !== 'boolean') return false; design.hidden = design.hidden.filter(k => k !== rest).concat(value ? [] : [rest]); return true; }
       if (kind === 'style') return has(P.STYLES, target) && put(design.styles, STYLE);
@@ -105,6 +105,13 @@
         }
         if (field === 'on' && value === true && P.ITEMS.includes(name) && !s.items?.length) Object.assign(s, { items: P.SAMPLES[name], sample: true });
         if ((field === 'bg' || field === 'tile') && value !== null && value !== '' && !FILL.test(value)) return false;
+        if (field === 'skin' || field === 'layout') {
+          const skin = field === 'skin' ? value || null : s.skin;
+          if (field === 'skin' ? skin !== null && !has(P.ART, skin) : !has(P.layoutsOf(name), value)) return false;
+          // A direction's design comes with its own layout, and another layout is a plain one.
+          Object.assign(s, field === 'skin' ? P.dressSection(s, skin) : P.dressSection(s, skin && P.KITS[skin].layouts[name] === value ? skin : null, value));
+          return true;
+        }
         s[field] = ['heading', 'text', 'link', 'linkText'].includes(field) ? words(raw) : value;
         return true;
       }
@@ -127,6 +134,7 @@ design.shape (corners): ${names(P.SHAPES)}. design.align: ${names(P.ALIGNS)}. de
 palette.bg, palette.text, palette.accent, palette.second: #rrggbb. design.background: ${names(P.BACKGROUNDS)}, with palette.bg2 as the second color
 show.<element>: true or false: ${names(P.ELEMENTS)}
 section.<key>.on, .title (whether the title shows), .heading (the title's words), .layout, .align, .space (0 to 240). Keys and layouts: ${Object.keys(P.SECTIONS).map(key => `${key}: ${names(P.layoutsOf(key))}`).join('; ')}. section.lineup.columns: 2 to 6
+section.<key>.skin: a finished design for that one section, taken from one of the kits with everything in it, its title and its layout: ${names(P.ART)}. An empty value makes it plain again, and so does setting .layout. For "another design for the line-up" this is usually the best answer
 section.rooms.items, section.stands.items: a JSON list of {"name","note","text"}, replacing all of them
 A fill is one color (#rrggbb), or a gradient: two with a comma (#rrggbb,#rrggbb). section.<key>.turn: which way gradients in that section run: ${names(P.TURNS)}
 section.<key>.bg: a fill behind that whole section. section.<key>.tile: one fill for all the cards, strips or panel in that section. Texts on both adapt by themselves

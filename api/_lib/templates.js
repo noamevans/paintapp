@@ -5,6 +5,7 @@ const { askClaude, isConfigured } = require('./claude');
 const P = require('../../js/event-render.js');
 const D = require('../../js/event-drawing.js');
 const T = require('../../js/event-templates.js');
+const { KIT_NOTES } = require('./flyer-reader');
 const { isUuid } = require('./validate');
 
 const WAITING = 10; // how many are ready to be rated
@@ -43,8 +44,9 @@ const whole = description => ({ type: 'integer', description });
 const color = { type: 'string', description: '#rrggbb' };
 const TEMPLATE = object({
   label: { type: 'string', description: 'A short name in Hebrew, one or two words' }, words: { type: 'string', description: '6 to 12 single words for events that it suits, in Hebrew and English, with spaces between them' },
-  colors: object({ main: color, accent: color, second: color, light: color, dark: color }), ground: list(T.GROUNDS), plan: { ...list(P.PLANS), description: 'How the whole page is built. Different in every template' }, hero: list(T.HEROES), titles: list(P.TITLES), scene: list(P.SCENES), motif: list(P.MOTIFS), edge: list(P.EDGES),
+  colors: object({ main: color, accent: color, second: color, light: color, dark: color }), ground: list(T.GROUNDS), art: { type: 'string', enum: [...T.ART, 'none'], description: 'The frame of the page, a direction. Different in every template' }, plan: { ...list(P.PLANS), description: 'How the whole page is built. Different in every template' }, hero: list(T.HEROES), titles: list(P.TITLES), scene: list(P.SCENES), motif: list(P.MOTIFS), edge: list(P.EDGES),
   blend: { type: 'boolean' }, shape: list(P.SHAPES), align: list(T.ALIGNS), font: list(P.FONTS), namesFont: list(P.FONTS), footer: list(P.FOOTERS),
+  skins: object(Object.fromEntries(T.SECTIONS.map(key => [key, { type: 'string', enum: [...T.ART, 'none'] }]))),
   layouts: object(Object.fromEntries(T.SECTIONS.map(key => [key, list(P.layoutsOf(key))]))),
   fills: { type: 'array', items: object({ section: { type: 'string', enum: T.SECTIONS }, fill: { type: 'string', enum: T.FILLS } }) },
   tiles: { type: 'array', items: object({ section: { type: 'string', enum: T.TILED }, fill: { type: 'string', enum: T.FILLS } }) },
@@ -58,7 +60,14 @@ const SCHEMA = object({ templates: { type: 'array', items: object({ ...TEMPLATE.
 const names = options => Object.entries(options).map(([key, value]) => `${key} (${value.label || value})`).join(', ');
 const SYSTEM = `You design templates for the ticket pages of events in Israel: clubs, trance parties, festivals, concerts, dinners, exhibitions. Producers have no eye for design, so each template must look finished, striking and professional by itself. The person you work for rates every template, and you learn from it.
 
-A template is a set of choices:
+Most of all, the person wants templates to look like the references that they collected: sites and posters by good designers. ${T.ART.length} directions were drawn after them, and each is a finished design for everything on a page: ${names(P.ART)}.
+What each looks like: ${KIT_NOTES}
+So a template is put together from directions:
+- art: whose frame the page has: its header, its panels or paper and its footer. Use none only when it was asked for.
+- hero: the opening. Each direction's key is also an opening, and an opening of one can stand in the frame of another.
+- skins: whose design each section wears, with its title and its layout. Sections are where templates felt repetitive, so about, lineup, rooms and stands should come from at least three directions, never the same one twice in a row, and tickets, location and rules from one main direction that holds the page together. none is a plain section, for which layouts and titles below count. Where a direction is chosen they're ignored.
+
+The rest of the choices, some of which count only where there's no direction:
 - colors: like those of a good flyer. main is the background, accent and second are two strong ones that stand out from it and from each other, light and dark are its lightest and darkest. Text is written in light or dark. ground says which of them is behind the page.
 - plan, how the whole page is built: ${names(P.PLANS)}. column is one section under the other from edge to edge, and it's what everybody does. halves pins the opening to one half of the screen while the rest runs beside it (only with the openings trail, portal, flood, giant, burst, blocks, ring, arch, upright and drawn). boxes puts sections side by side in boxes of different sizes, with the scene seen between them. sheets covers each section with the next one, in changing colors. sides moves sections from side to side with large plain shapes opposite them. rail runs the event's name along the whole edge of the page.
 - hero, the opening: ${names(T.HEROES)}. ${T.STILL.join(', ')} have no scene. upright turns the name on its side at full height; ring runs it around a circle; arch is a gate with the scene seen through it; ticket is one giant ticket with a stub; board gives every detail a row of its own from edge to edge; wall is leaning rows of the name; corners keeps the name small and sure, with the first artists under it and a detail in each corner; cut has a picture cross the end of the name, which changes its color there; warp stretches the letters into waves; trio puts three facts in a row under a glowing name; plate is a ruled frame with cells for the name, the time, the place and the artists around an open picture. plate and cut need a scene. apart pushes the words to opposite edges of a colored panel with a flower turning between them; steps is a calm name whose lines step aside, with a piece of glass drifting over the picture; banner has the name across the page, a row of details in brackets and one large number on a card.
@@ -72,13 +81,13 @@ A template is a set of choices:
 - drawing, for hero drawn: your own illustration, made of up to ${D.MAX} shapes (${names(D.KINDS)}). This is where you invent. It's 100 by 100 around 0,0 with y going down, it's cut at its edges, and the first shapes are at the back. ground is the color behind it. repeat: ${names(D.REPEATS)}; every second one is in the color "other", and gap is the distance between them (in a ring, from the middle to them). move: ${names(D.MOVES)}. place: ${names(D.PLACES)}; above the name it's wide and low, so use it for waves, rows and boards. Think of one clear picture that suits a kind of event: a sun over waves, an eye with rays, nested gates, a flower of leaves, a board of shapes. Few large shapes beat many small ones, and neighbors must differ in color.
 - footer: ${names(P.FOOTERS)}. shape: corners. blend: gradients in tiles. align: start is the right side.
 
-The person's strongest complaint is that templates feel like the same page in other colors. So plan, hero and layouts.rooms come first: decide on the bones of the page, and only then on its colors. In one answer never use the same plan twice, the same hero twice or the same rooms layout twice, and don't use column more than once.
+The person's strongest complaint is that templates, and above all their sections, feel like the same page in other colors. So art, hero and skins come first: decide on the bones of the page, and only then on its colors. In one answer never use the same art twice, the same hero twice, or the same design twice for the line-up or for the rooms.
 
 What makes one good: one strong idea that everything follows, high contrast between text and background, large solid titles, a lively opening and calm readable sections. Choices that all shout cancel each other out. The templates in one answer must differ clearly from each other and from the ones listed as existing.
 
 The notes are what matters most. They're about exactly what they name: a note on the titles changes titles and nothing else, and it holds for every template from now on, not only for the one it was written on.`;
 
-const summary = t => ({ label: t.label, plan: t.plan, hero: t.hero, titles: t.titles, scene: t.scene, motif: t.motif, ground: t.ground, font: t.font, namesFont: t.namesFont, shape: t.shape, align: t.align, blend: t.blend, footer: t.footer, layouts: t.layouts, fills: t.fills, tiles: t.tiles, order: t.order, gap: t.gap, backdrop: t.backdrop, ...(t.drawing ? { drawing: t.drawing } : {}), colors: t.colors });
+const summary = t => ({ label: t.label, art: t.art || 'none', skins: Object.fromEntries(T.SECTIONS.map(key => [key, t.skins[key] || 'none'])), plan: t.plan, hero: t.hero, titles: t.titles, scene: t.scene, motif: t.motif, ground: t.ground, font: t.font, namesFont: t.namesFont, shape: t.shape, align: t.align, blend: t.blend, footer: t.footer, layouts: t.layouts, fills: t.fills, tiles: t.tiles, order: t.order, gap: t.gap, backdrop: t.backdrop, ...(t.drawing ? { drawing: t.drawing } : {}), colors: t.colors });
 // What was written about a template, by part.
 const notesOf = r => ({ ...(r.note ? { everything: r.note } : {}), ...(r.partNotes || {}) });
 const hasNotes = r => Object.keys(notesOf(r)).length > 0;
@@ -89,8 +98,8 @@ function brief({ rated, pages, scores, wishes, broken }, others, count) {
 ${rated.length ? `The best rated so far:\n${JSON.stringify(byRating.slice(0, 6).filter(r => r.rating >= 4).map(told))}\nThe worst rated:\n${JSON.stringify(byRating.slice(-5).filter(r => r.rating <= 2).map(told))}
 Everything they wrote lately, newest first:\n${JSON.stringify(rated.filter(hasNotes).slice(0, 25).map(r => ({ stars: r.rating, about: r.template.label, notes: notesOf(r) })))}` : 'Nothing was rated yet, so make them as different from each other as you can.'}
 Choices that do well, from ratings and from ${pages.length} pages that producers published, with a score from -1 to 1:\n${JSON.stringify(liked)}\nChoices that do badly:\n${JSON.stringify(disliked)}
-Keep away from what does badly. In at least half of them try an idea that isn't in any existing template, mostly with a drawing of your own, and lean on what does well for the rest.
-Existing, not to repeat:\n${JSON.stringify(others.slice(0, 40).map(t => [t.plan || 'column', t.hero, t.layouts.rooms, ...D.kindsOf(t.drawing), t.scene, t.motif, t.titles, t.ground, t.font, t.layouts.lineup].join(' ')))}`;
+Keep away from what does badly. In at least half of them try a combination of directions that isn't in any existing template, and lean on what does well for the rest.
+Existing, not to repeat:\n${JSON.stringify(others.slice(0, 40).map(t => [t.art || t.plan || 'column', t.hero, T.wornBy(t, 'rooms'), ...D.kindsOf(t.drawing), t.scene, t.motif, t.titles, t.ground, t.font, T.wornBy(t, 'lineup')].join(' ')))}`;
 }
 async function fromAi(state, others, count) {
   const answer = await askClaude({ what: 'Template making', use: 'templates', model: MODEL, schema: SCHEMA, system: SYSTEM, content: [{ type: 'text', text: brief(state, others, count) }] });
@@ -123,8 +132,7 @@ async function make({ now = false } = {}) {
       if (!fresh.some(f => f.corrects) && Object.values(state.broken.parts || {}).includes(-1)) fresh.unshift({ template: T.fix(T.cleanTemplate(state.broken.template), state.broken.parts, { scores: state.scores }), by: 'mix', corrects: true });
       if (fresh.some(f => f.corrects)) await query('update page_templates set fixed = true where id = $1', [state.broken.id]);
     }
-    const good = state.rated.filter(r => !r.deleted && r.rating >= 4).slice(0, 40).map(r => T.cleanTemplate(r.template));
-    fresh.push(...T.mix(Math.max(0, wanted - fresh.length), { scores: state.scores, others: [...fresh.map(f => f.template), ...others], good }).map(template => ({ template, by: 'mix' })));
+    fresh.push(...T.mix(Math.max(0, wanted - fresh.length), { scores: state.scores, others: [...fresh.map(f => f.template), ...others] }).map(template => ({ template, by: 'mix' })));
     for (const { template, by } of fresh) await query('insert into page_templates (template, made_by, in_library, created_at) values ($1, $2, false, clock_timestamp())', [JSON.stringify(template), by]);
   } finally {
     await query(`update app_settings set updated_at = 'epoch' where key = 'making-templates'`);

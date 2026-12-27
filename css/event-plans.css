@@ -41,6 +41,10 @@
 .stacks .p-sheets .cell { display: flow-root; min-height: 58svh; position: sticky; top: min(var(--head, 0px), calc(100svh - var(--tall, 100svh))); }
 /* Rooms that slide over each other inside a sheet that does the same would be too much of it. */
 .p-sheets .l-stack .tile { position: static; }
+/* On a small screen, or a phone on its side, a part that's under the next one looks as if it had vanished. */
+@media (max-width: 859px), (max-height: 560px) {
+  .stacks .p-sheets .cell, .l-stack .tile { position: relative; top: auto; }
+}
 
 /* ---------- From side to side ---------- */
 .p-sides .cell { --bleed: 0px; width: 100%; padding-top: calc(var(--space) * var(--dense)); }
@@ -112,7 +116,7 @@
 /* The name runs up the whole height of the window. */
 .h-upright { --cap: 40cqw; grid-template: 'name .' 1fr 'name line' auto 'name facts' auto 'name buy' auto / auto minmax(0, 1fr); gap: 20px clamp(20px, 4cqw, 72px); }
 .h-upright h1 { grid-area: name; align-self: stretch; height: calc(100svh - 84px - var(--safe) - 2 * clamp(28px, 4vw, 56px)); white-space: nowrap; }
-.h-upright h1 .fit { display: inline-block; writing-mode: vertical-rl; vertical-align: top; width: auto; max-width: none; max-height: 100%; padding: 0; font-size: calc(min((100svh - 84px - 2 * clamp(28px, 4vw, 56px)) * 0.98 / var(--w), var(--cap) / var(--rows, 1)) * var(--own, 1)); line-height: 0.96; }
+.h-upright h1 .fit { display: inline-block; writing-mode: vertical-rl; vertical-align: top; width: auto; max-width: none; max-height: 100%; padding: 0; font-size: calc(min((100svh - 84px - 2 * clamp(28px, 4vw, 56px)) * 0.98 / var(--w), max(var(--cap), var(--least, 0px)) / var(--rows, 1)) * var(--own, 1)); line-height: 0.96; }
 .h-upright .tagline { grid-area: line; font-size: calc(clamp(1.5rem, 3.4cqw, 3rem) * var(--own, 1)); }
 .h-upright .facts { grid-area: facts; flex-direction: column; }
 .h-upright .hero-buy { grid-area: buy; }
@@ -143,7 +147,7 @@
 .has-scene .arch { overflow: visible; background: none; box-shadow: 0 0 0 300vmax var(--bg); }
 .has-scene .arch i { display: none; }
 .h-arch h1 { grid-area: gate; z-index: 1; align-self: center; width: 100%; padding-top: 6svh; container-type: inline-size; }
-.h-arch h1 .fit { margin-inline: auto; font-size: calc(min(92cqw / var(--w), var(--cap)) * var(--own, 1)); }
+.h-arch h1 .fit { margin-inline: auto; font-size: calc(min(92cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); }
 .h-arch h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
 .h-arch > :is(.tagline, .facts, .hero-buy) { z-index: 1; }
 .h-arch .tagline { grid-area: line; }
@@ -203,7 +207,7 @@
 /* A name that doesn't shout, the first names under it, and a detail in each corner. */
 .h-corners { --cap: calc(24svh / var(--rows, 1)); grid-template: 'name line' auto 'bill bill' 1fr 'facts facts' auto / 1fr auto; gap: 4svh 40px; padding-top: clamp(20px, 5svh, 60px); }
 .h-corners h1 { grid-area: name; align-self: start; }
-.h-corners h1 .fit { font-size: calc(min(54cqw / var(--w), var(--cap)) * var(--own, 1)); }
+.h-corners h1 .fit { font-size: calc(min(54cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); }
 .h-corners .tagline { grid-area: line; max-width: 13em; font-size: calc(clamp(1.2rem, 1.9cqw, 1.7rem) * var(--own, 1)); text-align: end; }
 .h-corners .bill { grid-area: bill; align-content: center; font-size: clamp(1.5rem, 3.5cqw, 3.1rem); }
 .h-corners .facts { grid-area: facts; align-items: end; justify-content: space-between; }
@@ -213,7 +217,7 @@
 /* A picture that crosses the end of the name, which changes its color there. */
 .h-cut { --cross: 7.5svh; --cap: calc((100svh - 470px) / var(--rows, 1) * 1.02); --box: min(76%, 1100px); grid-template: 'line facts' auto 'name name' auto 'box box' minmax(30svh, 1fr) / 1fr auto; gap: 2.4svh 40px; padding-bottom: 0; }
 .h-cut h1 { grid-area: name; position: relative; z-index: 1; margin-bottom: calc(-2.4svh - var(--cross)); }
-:is(.h-cut h1, .cut-copy) .fit { margin-inline: auto; padding-block: 0; font-size: calc(min(99cqw / var(--w), var(--cap)) * var(--own, 1)); line-height: 0.94; }
+:is(.h-cut h1, .cut-copy) .fit { margin-inline: auto; padding-block: 0; font-size: calc(min(99cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); line-height: 0.94; }
 .h-cut .tagline { grid-area: line; }
 .h-cut .facts { grid-area: facts; }
 .h-cut .hero-buy { grid-area: box; z-index: 3; place-self: end center; padding-bottom: clamp(22px, 4svh, 44px); }
@@ -228,13 +232,13 @@ body:not(.has-scene) .h-cut .buy { background: var(--ink); color: var(--fill); }
 .p-sheets.has-hero .h-cut { padding-bottom: 0; }
 .p-sheets .h-cut .hero-buy { padding-bottom: calc(54px + 3svh); }
 .cut-copy { position: absolute; bottom: calc(100% - var(--cross)); left: 50%; width: calc(100cqw); font-size: 0; translate: -50% 0; }
-.moves :is(.h-cut, .h-trio) h1 { overflow: visible; }
+.moves:not(.is-done) :is(.h-cut, .h-trio).hero h1 { clip-path: none; }
 
 /* Tall letters that were pulled aside in waves. */
 .h-warp { --cap: calc((100svh - 330px) / var(--rows, 1) * 0.6); grid-template: 'line .' auto 'name name' 1fr 'facts buy' auto / 1fr auto; gap: 16px 40px; }
 .h-warp h1 { grid-area: name; scale: 1 1.5; filter: url(#warp); }
-.h-warp h1 .fit { margin-inline: auto; font-size: calc(min(84cqw / var(--w), var(--cap)) * var(--own, 1)); }
-.moves .h-warp h1 { overflow: visible; }
+.h-warp h1 .fit { margin-inline: auto; font-size: calc(min(84cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); }
+.moves:not(.is-done) .h-warp.hero h1 { clip-path: none; }
 .warp { position: absolute; }
 .h-warp .tagline { grid-area: line; }
 .h-warp .facts { grid-area: facts; }
@@ -243,7 +247,7 @@ body:not(.has-scene) .h-cut .buy { background: var(--ink); color: var(--fill); }
 /* A glowing name, and under it three facts with lines between them. */
 .h-trio { --cap: calc((100svh - 480px) / var(--rows, 1)); grid-template: 'line' auto 'name' 1fr 'facts' auto 'buy' auto / minmax(0, 1fr); gap: 2.6svh; justify-items: center; padding-top: 3svh; text-align: center; }
 .h-trio h1 { grid-area: name; width: 100%; }
-.h-trio h1 .fit { margin-inline: auto; font-size: calc(min(88cqw / var(--w), var(--cap)) * var(--own, 1)); }
+.h-trio h1 .fit { margin-inline: auto; font-size: calc(min(88cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); }
 .h-trio h1:not([style*="text-shadow"]) .rise { filter: drop-shadow(0 0 0.09em var(--fill)) drop-shadow(0 0 0.26em var(--fill)); }
 .h-trio .tagline { grid-area: line; }
 .h-trio .facts { grid-area: facts; flex-wrap: nowrap; align-items: center; gap: 0; }
@@ -374,7 +378,7 @@ body:not(.has-scene) .h-cut .buy { background: var(--ink); color: var(--fill); }
   .p-rail .top { gap: 6px; }
   .h-upright { --cap: 46cqw; grid-template: 'name line' auto 'name facts' 1fr 'buy buy' auto / auto minmax(0, 1fr); gap: 18px; align-items: end; }
   .h-upright h1 { height: calc(100svh - 68px - 76px - 150px - var(--safe)); }
-  .h-upright h1 .fit { font-size: calc(min((100svh - 300px) * 0.98 / var(--w), var(--cap) / var(--rows, 1)) * var(--own, 1)); }
+  .h-upright h1 .fit { font-size: calc(min((100svh - 300px) * 0.98 / var(--w), max(var(--cap), var(--least, 0px)) / var(--rows, 1)) * var(--own, 1)); }
   .h-upright .tagline { font-size: calc(1.4rem * var(--own, 1)); }
   .h-ring { --size: min(100cqw, calc(100svh - 400px)); grid-template: 'name' 1fr 'line' auto 'facts' auto 'buy' auto / minmax(0, 1fr); gap: 14px; }
   .h-ring .facts { gap: 4px; }
@@ -390,7 +394,7 @@ body:not(.has-scene) .h-cut .buy { background: var(--ink); color: var(--fill); }
   .h-board .facts { grid-template-columns: minmax(0, 1fr); }
   .h-board .facts > div + div { border-inline-start: 0; border-top: 3px solid var(--text); }
   .h-corners { --cap: calc(20svh / var(--rows, 1)); grid-template: 'name' auto 'line' auto 'bill' 1fr 'facts' auto 'buy' auto / minmax(0, 1fr); gap: 1.6svh; padding-top: 14px; }
-  .h-corners h1 .fit { font-size: calc(min(78cqw / var(--w), var(--cap)) * var(--own, 1)); }
+  .h-corners h1 .fit { font-size: calc(min(78cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); }
   .h-corners .tagline { text-align: inherit; }
   .h-corners .bill { font-size: clamp(1.3rem, 6.4cqw, 2rem); }
   .h-corners .facts { flex-wrap: nowrap; gap: 20px; }
@@ -445,7 +449,7 @@ body:not(.has-scene) .h-cut .buy { background: var(--ink); color: var(--fill); }
 .h-apart { --cap: calc((100svh - 330px) / max(var(--rows, 1), 2)); grid-template: 'line' auto 'name' 1fr 'facts' auto / minmax(0, 1fr); gap: 2svh; min-height: calc(100svh - 84px - var(--safe) - var(--edge)); margin: 0 var(--edge) var(--edge); padding: clamp(18px, 2.6vw, 40px); border-radius: var(--radius); background: var(--fill); color: var(--ink); }
 .has-scene .h-apart { min-height: calc(100svh - 84px - var(--safe) - 2 * var(--edge)); margin-block: var(--edge); padding: clamp(18px, 2.6vw, 40px); }
 .h-apart h1 { grid-area: name; z-index: 1; }
-.h-apart h1 .fit { width: fit-content; padding-block: 0; font-size: calc(min(66cqw / var(--w), var(--cap)) * var(--own, 1)); line-height: 0.98; }
+.h-apart h1 .fit { width: fit-content; padding-block: 0; font-size: calc(min(66cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); line-height: 0.98; }
 .h-apart h1 .fit:nth-child(even) { margin-inline: auto 0; }
 .h-apart h1 .fit:nth-child(odd) { margin-inline: 0 auto; }
 .petals { grid-area: name; place-self: center; width: min(40cqw, 46svh); overflow: visible; fill: var(--t2); }
@@ -459,7 +463,7 @@ body:not(.has-scene) .h-cut .buy { background: var(--ink); color: var(--fill); }
 /* A calm name in lines that step aside, and a piece of glass that drifts over the picture. */
 .h-steps { --cap: calc((100svh - 420px) / var(--rows, 1) * 0.86); grid-template: 'name' 1fr 'line' auto 'facts' auto / minmax(0, 1fr); gap: 3svh; }
 .h-steps h1 { grid-area: name; z-index: 1; }
-.h-steps h1 .fit { width: fit-content; margin-inline: calc(var(--step, 6) * 1cqw) auto; padding-block: 0.03em; font-size: calc(min(62cqw / var(--w), var(--cap), 13cqw) * var(--own, 1)); line-height: 1.02; }
+.h-steps h1 .fit { width: fit-content; margin-inline: calc(var(--step, 6) * 1cqw) auto; padding-block: 0.03em; font-size: calc(min(62cqw / var(--w), max(var(--cap), var(--least, 0px)), 13cqw) * var(--own, 1)); line-height: 1.02; }
 .h-steps h1 .fit:nth-child(3n + 2) { --step: 26; }
 .h-steps h1 .fit:nth-child(3n) { --step: 15; }
 .lens { grid-area: name; align-self: center; justify-self: end; width: min(24cqw, 34svh); aspect-ratio: 1; margin-inline-end: 8cqw; border-radius: 50%; background: color-mix(in srgb, var(--bg) 34%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 50%, transparent), inset 0 0 44px color-mix(in srgb, var(--text) 26%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); animation: drift 16s ease-in-out infinite alternate; }
@@ -574,13 +578,13 @@ body:not(.has-scene) .lens { background: var(--fill); box-shadow: none; }
 @media (max-width: 759px) {
   .h-apart { --cap: calc((100svh - 500px) / max(var(--rows, 1), 2)); min-height: calc(100svh - 68px - 76px - 24px - var(--safe)); margin: 0 12px 12px; padding: 18px; grid-template: 'line' auto 'name' 1fr 'facts' auto 'buy' auto / minmax(0, 1fr); }
   .has-scene .h-apart { min-height: calc(100svh - 68px - 76px - 24px - var(--safe)); margin-block: 12px; padding: 18px; }
-  .h-apart h1 .fit { font-size: calc(min(76cqw / var(--w), var(--cap)) * var(--own, 1)); }
+  .h-apart h1 .fit { font-size: calc(min(76cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); }
   .h-apart h1 { display: flex; flex-direction: column; align-self: stretch; justify-content: space-between; }
   .petals { width: min(62cqw, 34svh); }
   .h-apart .facts, .hero.h-steps .facts { padding-inline-end: 0; }
   .h-apart .hero-buy, .h-steps .hero-buy { grid-area: buy; place-self: stretch; }
   .h-steps { --cap: calc((100svh - 460px) / var(--rows, 1) * 0.8); grid-template: 'name' 1fr 'line' auto 'facts' auto 'buy' auto / minmax(0, 1fr); gap: 1.8svh; }
-  .h-steps h1 .fit { font-size: calc(min(70cqw / var(--w), var(--cap)) * var(--own, 1)); }
+  .h-steps h1 .fit { font-size: calc(min(70cqw / var(--w), max(var(--cap), var(--least, 0px))) * var(--own, 1)); }
   .h-steps h1 .fit:nth-child(n) { margin-inline-start: 0; }
   .h-steps h1 .fit:nth-child(3n + 2) { margin-inline-start: 20cqw; }
   .h-steps h1 .fit:nth-child(3n) { margin-inline-start: 9cqw; }

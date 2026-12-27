@@ -1255,6 +1255,27 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(preview.locator('.ticker')).toHaveCSS('overflow', 'hidden'); // its own stylesheet is there as well
   await expect(preview.locator('.hero h1')).toHaveText(title);
   expect(await preview.locator('body').evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Another opening, and another design for one section, each chosen by how it looks with this event's own words.
+  const designs = page.locator('#designDialog');
+  await category('opening');
+  await panel.locator('[data-designs="intro"]').click();
+  await expect(designs.locator('.design-pic.is-ready').first()).toBeVisible();
+  await expect(designs.frameLocator('iframe').first().locator('h1')).toHaveText(title);
+  await expect(designs.locator('[aria-pressed="true"]')).toHaveCount(1);
+  expect(await severeA11yViolations(page, 'event editor, designs', { only: '#designDialog', skip: '.design-pic' })).toEqual([]);
+  await designs.getByRole('button', { name: 'שם וסוגריים' }).click();
+  await expect(designs).toBeHidden();
+  await expect(preview.locator('body.k-agency.z-cover .hero.h-agency')).toHaveCount(1);
+  await tool('sections');
+  await panel.locator('[data-open="rooms"]').click();
+  await category('template');
+  await panel.locator('[data-designs="rooms"]').click();
+  await expect(designs.locator('.design-pic.is-ready').first()).toBeVisible();
+  await designs.locator('[data-choice="3"]').click();
+  await expect(preview.locator('#rooms.is-set.s-gazette')).toHaveCount(1);
+  await expect(preview.locator('#lineup.s-cover')).toHaveCount(1); // the others stay as they were
+  await tool('layout');
+  await category('style');
   await panel.locator('[data-kit="liquid"]').click();
   await expect(preview.locator('.scene canvas')).toHaveCount(1);
   await category('back');
@@ -1264,6 +1285,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await tool('sections');
   await panel.locator('[data-open="rooms"]').click();
   await expect(preview.locator('#rooms .sample-note')).toHaveCount(1);
+  await category('content');
   await panel.locator('[data-set="item.rooms.0.name"]').fill('Main floor');
   await expect(preview.locator('#rooms h3').first()).toHaveText('Main floor');
   await expect(preview.locator('#rooms .sample-note')).toHaveCount(0);
