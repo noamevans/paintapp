@@ -21,6 +21,8 @@ page can be made of.
 - `SCENES` are psychedelic patterns and gradients behind the opening and between groups of sections, drawn by `js/event-scene.js` with WebGL in
   flat stripes of the page's own colors, or in gradients between them. Texts never stand on a scene: sections are on solid `.sheet`s, small
   texts of the opening on the first of them, and the name carries an outline of the background. `EDGES` are the shapes of the sheets' ends.
+- Contour, thermal, cells, laser, ripple, spray, horizon, leak, streaks and melt follow psychedelic posters: grain, heat maps, halftone and light. Grain and glow belong
+  inside scenes only. Each is a program of its own in `MORE`, so a phone prepares just the one it shows.
 - A scene is drawn small, about 30 times a second, and only while it's in view. It's still with "reduce motion", and without WebGL a CSS gradient replaces it.
 - `design.blend` lets a tile run into the next color, only when its writing can be read on both.
 - A line marked `.fit` fills its column: `--w` is estimated on the server and measured in the browser.
@@ -46,7 +48,7 @@ page can be made of.
 
 ## One background
 - The whole page has one background: a color, or a gradient between two (`BACKGROUNDS`). Sections never have their own.
-- No illustrations, glows or soft shadows, and no picture as a background: a faint pattern, or a scene that the texts don't stand on. The one shadow is the sharp side of 3D letters, when the producer
+- The only illustrations are drawings made of plain shapes in the page's colors (`js/event-drawing.js`), in the opening alone. No other illustrations, glows or soft shadows, and no picture as a background: a faint pattern, or a scene that the texts don't stand on. The one shadow is the sharp side of 3D letters, when the producer
   turns it on.
 - `Flyer.looksOf()` measures the flyer's colors and the editor offers their arrangements first. What the producer picks is
   drawn exactly. On a page without a flyer's colors, text and accent move, in `colorsFor()`, until they can be read on it.

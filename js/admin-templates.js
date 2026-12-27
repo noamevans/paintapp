@@ -1,86 +1,70 @@
-// Rating the page templates that the app makes (admin.html). Each one is shown as a finished site of a made-up event. Ratings decide what's
-// made next, and good templates join the library that producers choose from. Loaded after admin.js, whose fetchJson and escapeHtml it uses.
+// Rating the page templates that the app makes (admin.html). Ratings and notes decide what's made next. A template is in the producers'
+// library from the start, and one or two stars take it out. Loaded after admin.js, whose fetchJson and escapeHtml it uses.
 (function () {
-  const T = EventTemplates, P = EventPage, panel = document.getElementById('templatesPanel');
-  let data = null, now = null, marks = {}, stars = 0, event = '', view = matchMedia('(max-width: 700px)').matches ? 'phone' : 'computer', making = false, problem = '', back = [];
-  const EVENTS = Object.keys(T.EVENTS);
-  const pressed = on => `aria-pressed="${on}"`;
-  const eventFor = t => EVENTS[parseInt(t.id.slice(2, 8), 16) % EVENTS.length]; // always the same one for the same template
-  const by = { ai: 'Claude', mix: 'שילוב אוטומטי' };
-  const send = (url, method, body) => fetchJson(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const T = EventTemplates, V = TemplateView, panel = document.getElementById('templatesPanel');
+  let data = null, now = null, marks = {}, said = {}, stars = 0, event = '', view = V.first(), making = false, problem = '', back = null;
 
   function show(t) {
     now = t;
-    event = t ? eventFor(t) : '';
+    event = t ? V.eventFor(t) : '';
     stars = t?.rating || 0;
     marks = { ...t?.parts };
+    said = { ...t?.partNotes };
     draw();
     paint();
   }
-  // The site itself. In the template's own colors on its own event, and on another event in that one's colors, as it'll be with a flyer.
   function paint() {
     const frame = document.getElementById('templateFrame');
-    if (frame && now) frame.srcdoc = P.documentHtml(T.sample(now, event, event === eventFor(now)), { live: false });
-    fit();
+    if (frame && now) frame.srcdoc = V.html(now, event);
+    V.fit(panel.querySelector('.tpl-stage'), view);
   }
-  function fit() {
-    const stage = panel.querySelector('.tpl-stage'), frame = document.getElementById('templateFrame');
-    if (!stage || !frame) return;
-    const wide = view === 'phone' ? 390 : 1280, scale = Math.min(1, stage.clientWidth / wide);
-    Object.assign(frame.style, { width: `${wide}px`, height: `${stage.clientHeight / scale}px`, transform: `scale(${scale})`, left: `${(stage.clientWidth - wide * scale) / 2}px` });
-  }
-
-  const swatches = t => `<span class="tpl-colors" aria-hidden="true">${[t.palette.bg, t.palette.accent, t.palette.second, t.palette.text].map(c => `<i style="background:${escapeHtml(c)}"></i>`).join('')}</span>`;
-  const ladder = (title, list, empty) => `<div><h4>${title}</h4>${list.length ? `<ul class="tpl-taste">${list.map(t => `<li><span>${escapeHtml(t.name)}</span><b dir="ltr">${t.score > 0 ? '+' : ''}${t.score}</b></li>`).join('')}</ul>` : `<p class="admin-panel-hint">${empty}</p>`}</div>`;
+  const markOf = key => (marks[key] > 0 ? 'טוב' : marks[key] < 0 ? 'לא טוב' : 'לא סומן'), face = key => (marks[key] > 0 ? '👍 ' : marks[key] < 0 ? '👎 ' : '');
+  // Whatever was marked gets a line of its own, so that a note says exactly what it's about.
+  const noteLines = () => Object.keys(T.PARTS).filter(key => marks[key]).map(key => `<label>${T.PARTS[key]}<input data-about="${key}" maxlength="300" dir="auto" autocomplete="off" placeholder="${marks[key] > 0 ? 'מה טוב כאן?' : 'מה לשנות?'}" value="${escapeHtml(said[key] || '')}"></label>`).join('');
+  const ladder = (title, list) => `<div><h4>${title}</h4>${list.length ? `<ul class="tpl-taste">${list.map(t => `<li><span>${escapeHtml(t.name)}</span><b dir="ltr">${t.score > 0 ? '+' : ''}${t.score}</b></li>`).join('')}</ul>` : '<p class="admin-panel-hint">עוד מעט דירוגים מדי.</p>'}</div>`;
+  const countText = () => (problem ? escapeHtml(problem) : `${data.waiting.length ? `${data.waiting.length} ממתינות לדירוג` : ''}${making ? `${data.waiting.length ? ', ו' : ''}מכינים עוד. זה לוקח עד דקה.` : ''}`);
+  function tellCount() { const count = panel.querySelector('.tpl-count'); if (count) { count.textContent = ''; count.innerHTML = countText(); } const button = panel.querySelector('[data-make-now]'); if (button) button.disabled = making; }
   function draw() {
-    const left = data.waiting.length, { learned } = data, again = now?.rating;
-    const rater = now ? `<div class="tpl-bar"><div class="tpl-name"><strong>${escapeHtml(now.label)}</strong><small>${by[now.madeBy] || ''}</small></div>
-        <label class="tpl-pick"><span class="sr-only">אירוע לדוגמה</span><select data-event>${EVENTS.map(key => `<option value="${key}"${key === event ? ' selected' : ''}>${T.EVENTS[key].label}${key === eventFor(now) ? '' : ', בצבעים אחרים'}</option>`).join('')}</select></label>
-        <div class="tpl-view" role="group" aria-label="תצוגה"><button type="button" data-view="phone" ${pressed(view === 'phone')}>טלפון</button><button type="button" data-view="computer" ${pressed(view === 'computer')}>מחשב</button></div></div>
+    const { learned } = data, again = now?.rating;
+    const wish = panel.querySelector('#templateWish')?.value ?? data.wishes, open = panel.querySelector('.tpl-more')?.open;
+    const rater = now ? `<div class="tpl-bar"><div class="tpl-name"><strong>${escapeHtml(now.label)}</strong><small>${V.by[now.madeBy] || ''}</small></div>
+        <label class="tpl-pick"><span class="sr-only">אירוע לדוגמה</span><select data-event>${V.EVENTS.map(key => `<option value="${key}"${key === event ? ' selected' : ''}>${T.EVENTS[key].label}${key === V.eventFor(now) ? '' : ', בצבעים אחרים'}</option>`).join('')}</select></label>${V.views(view)}</div>
       <div class="tpl-stage is-${view}"><iframe id="templateFrame" title="התבנית: ${escapeHtml(now.label)}"></iframe></div>
       <form class="tpl-form" id="templateForm">
         <div class="tpl-stars" role="radiogroup" aria-label="דירוג">${[1, 2, 3, 4, 5].map(n => `<label class="${n <= stars ? 'is-on' : ''}"><input type="radio" name="stars" value="${n}"${n === stars ? ' checked' : ''}><span aria-hidden="true">★</span><span class="sr-only">${n} מתוך 5</span></label>`).join('')}</div>
-        <div class="tpl-parts" role="group" aria-label="מה טוב ומה לא">${Object.entries(T.PARTS).map(([key, label]) => `<button type="button" data-part="${key}" class="${marks[key] > 0 ? 'is-good' : marks[key] < 0 ? 'is-bad' : ''}" aria-label="${label}: ${marks[key] > 0 ? 'טוב' : marks[key] < 0 ? 'לא טוב' : 'לא סומן'}">${marks[key] > 0 ? '👍 ' : marks[key] < 0 ? '👎 ' : ''}${label}</button>`).join('')}</div>
-        <p class="admin-panel-hint">לחיצה על חלק מסמנת שהוא טוב, ועוד אחת שהוא לא טוב. לא חובה.</p>
-        <textarea name="note" rows="2" maxlength="500" dir="auto" placeholder="משהו שכדאי ללמוד מזה? (לא חובה)" aria-label="הערה">${escapeHtml(now.note || '')}</textarea>
-        <div class="tpl-send"><button type="submit" class="btn btn-primary"${stars ? '' : ' disabled'}>${again ? 'שמירת הדירוג' : 'שמירה והבאה'}</button>${again ? '<button type="button" class="btn btn-ghost" data-next>חזרה לממתינות</button>' : back.length ? '<button type="button" class="btn btn-ghost" data-back>הקודמת</button>' : ''}</div>
-      </form>` : `<div class="tpl-empty"><p>${making ? 'מכינים תבניות חדשות לפי מה שלמדנו. זה לוקח עד דקה.' : problem ? '' : 'אין תבניות שממתינות לדירוג.'}</p>${making ? '' : '<button type="button" class="btn btn-primary" data-make>להכין תבניות</button>'}</div>`;
-    const liked = data.rated.filter(t => t.inLibrary);
-    const row = t => `<li><button type="button" class="tpl-open" data-show="${t.id}">${swatches(t)}<span><strong>${escapeHtml(t.label)}</strong><small>${'★'.repeat(t.rating)}</small></span></button><label class="tpl-share"><input type="checkbox" data-share="${t.id}"${t.inLibrary ? ' checked' : ''}> למפיקים</label></li>`;
-    const typed = panel.querySelector('textarea'), kept = typed && typed.dataset.of === now?.id ? typed.value : null;
-    panel.innerHTML = `<p class="tpl-count" role="status">${left ? `${left} ממתינות לדירוג` : ''}${left && making ? ', ועוד בדרך' : ''}${problem ? ` <span class="tpl-problem">${escapeHtml(problem)}</span>` : ''}</p>${rater}
-      <details class="tpl-more"><summary>מה למדנו עד עכשיו</summary><p class="admin-panel-hint">מ־${learned.ratings} דירוגים שלך ומ־${learned.pages} דפים שפורסמו אצל ${learned.producers} מפיקים. מהדפים לומדים רק את בחירות העיצוב, לא את התוכן. ${data.ai ? '' : 'Claude לא מחובר, ולכן התבניות נוצרות בשילוב אוטומטי של מה שעבד.'}</p>
-        <div class="tpl-learned">${ladder('עובד טוב', learned.liked, 'עוד מעט דירוגים מדי.')}${ladder('עובד פחות', learned.disliked, 'עוד מעט דירוגים מדי.')}</div>
-        <button type="button" class="btn btn-ghost btn-sm" data-copy>העתקת סיכום ל־Claude</button> <span class="admin-panel-hint" id="templatesCopied" role="status"></span></details>
-      <details class="tpl-more"${data.rated.length && !now ? ' open' : ''}><summary>הספרייה: ${liked.length} מוצעות למפיקים, ${data.rated.length} דורגו</summary>
-        <p class="admin-panel-hint">תבנית שקיבלה 4 כוכבים או יותר נכנסת לספרייה ומופיעה למפיקים בעורך, תחת "תבנית". אפשר להוציא ולהחזיר כאן.</p><ul class="tpl-library">${data.rated.map(row).join('')}</ul></details>`;
-    const note = panel.querySelector('textarea');
-    if (note) { note.dataset.of = now.id; if (kept !== null) note.value = kept; }
+        <div class="tpl-parts" role="group" aria-label="מה טוב ומה לא">${Object.entries(T.PARTS).map(([key, label]) => `<button type="button" data-part="${key}" class="${marks[key] > 0 ? 'is-good' : marks[key] < 0 ? 'is-bad' : ''}" aria-label="${label}: ${markOf(key)}">${face(key)}${label}</button>`).join('')}</div>
+        <p class="admin-panel-hint">לחיצה על חלק מסמנת שהוא טוב, ועוד אחת שהוא לא טוב. לכל חלק שסומן אפשר לכתוב הערה.</p>
+        <div class="tpl-notes">${noteLines()}</div>
+        <textarea name="note" rows="2" maxlength="500" dir="auto" placeholder="הערה על כל התבנית (לא חובה)" aria-label="הערה על כל התבנית">${escapeHtml(now.note || '')}</textarea>
+        <div class="tpl-send"><button type="submit" class="btn btn-primary"${stars ? '' : ' disabled'}>${again ? 'שמירת הדירוג' : 'שמירה והבאה'}</button><button type="button" class="btn btn-ghost" data-edit>עריכה</button>${again ? '<button type="button" class="btn btn-ghost" data-next>חזרה לממתינות</button>' : back ? '<button type="button" class="btn btn-ghost" data-back>הקודמת</button>' : ''}</div>
+      </form>` : `<div class="tpl-empty"><p>${making || problem ? '' : 'אין תבניות שממתינות לדירוג.'}</p></div>`;
+    panel.innerHTML = `<form class="tpl-wish" id="templateWishForm"><label for="templateWish">מה לנסות בתבניות הבאות?</label><textarea id="templateWish" rows="2" maxlength="1000" dir="auto" placeholder="למשל: יותר איורים של טבע, רקעים בהירים, פחות שמות ענקיים">${escapeHtml(wish || '')}</textarea>
+        <div><button type="submit" class="btn btn-primary btn-sm" data-make-now${making ? ' disabled' : ''}>להכין 4 עכשיו</button><span class="admin-panel-hint">${data.ai ? 'הבקשה נשמרת וממשיכה לתבניות הבאות עד שתשנו אותה.' : 'Claude לא מחובר, ולכן אי אפשר לקרוא בקשות והערות במילים. הדירוגים והסימונים כן משפיעים.'}</span></div></form>
+      <p class="tpl-count" role="status">${countText()}</p>${rater}
+      <details class="tpl-more"${open ? ' open' : ''}><summary>מה למדנו עד עכשיו</summary><p class="admin-panel-hint">מ־${learned.ratings} דירוגים, ${learned.deleted} מחיקות ו־${learned.pages} דפים שפורסמו אצל ${learned.producers} מפיקים. מהדפים לומדים רק את בחירות העיצוב, לא את התוכן.</p>
+        <div class="tpl-learned">${ladder('עובד טוב', learned.liked)}${ladder('עובד פחות', learned.disliked)}</div>
+        <button type="button" class="btn btn-ghost btn-sm" data-copy>העתקת סיכום ל־Claude</button> <span class="admin-panel-hint" id="templatesCopied" role="status"></span></details>`;
   }
   // Changes in the form alone: the site above it mustn't start over.
   function redraw() {
-    const frame = document.getElementById('templateFrame'), form = panel.querySelector('.tpl-form');
-    if (!frame || !form) { draw(); paint(); return; }
-    const open = [...panel.querySelectorAll('details')].map(d => d.open), focused = document.activeElement?.closest?.('.tpl-form') && [document.activeElement.dataset.part, document.activeElement.value];
-    const note = form.elements.note.value;
+    const form = panel.querySelector('.tpl-form');
+    if (!form) return;
     form.querySelectorAll('.tpl-stars label').forEach((label, i) => label.classList.toggle('is-on', i < stars));
-    form.querySelectorAll('[data-part]').forEach(b => { const m = marks[b.dataset.part], label = T.PARTS[b.dataset.part]; b.className = m > 0 ? 'is-good' : m < 0 ? 'is-bad' : ''; b.textContent = `${m > 0 ? '👍 ' : m < 0 ? '👎 ' : ''}${label}`; b.setAttribute('aria-label', `${label}: ${m > 0 ? 'טוב' : m < 0 ? 'לא טוב' : 'לא סומן'}`); });
+    form.querySelectorAll('[data-part]').forEach(b => { const key = b.dataset.part; b.className = marks[key] > 0 ? 'is-good' : marks[key] < 0 ? 'is-bad' : ''; b.textContent = face(key) + T.PARTS[key]; b.setAttribute('aria-label', `${T.PARTS[key]}: ${markOf(key)}`); });
     form.querySelector('[type="submit"]').disabled = !stars;
-    form.elements.note.value = note;
-    panel.querySelectorAll('details').forEach((d, i) => { d.open = open[i]; });
-    if (focused?.[0]) form.querySelector(`[data-part="${focused[0]}"]`)?.focus();
   }
 
   // Makes more in the background while the last ones are still being rated.
-  async function more() {
+  async function more(body = {}) {
     if (making) return;
     making = true; problem = '';
-    if (!now) draw();
+    tellCount();
+    const before = data.waiting.length;
     let fresh = null;
-    try { fresh = await send('/api/admin-templates', 'POST'); } catch { problem = 'לא הצלחנו להכין תבניות. נסו שוב.'; }
+    try { fresh = await V.send('', 'POST', body); } catch { problem = 'לא הצלחנו להכין תבניות. נסו שוב.'; }
     making = false;
-    if (fresh) data = fresh;
-    if (!now) { if (data.waiting.length) show(data.waiting[0]); else draw(); } else { const count = panel.querySelector('.tpl-count'); if (count) count.textContent = `${data.waiting.length} ממתינות לדירוג`; }
+    if (fresh) { data = fresh; V.changed.tell('rating'); if (body.now && data.waiting.length <= before) problem = 'יש כבר הרבה תבניות שממתינות. דרגו כמה מהן קודם.'; }
+    if (!now && data.waiting.length) show(data.waiting[0]); else tellCount();
   }
   async function load() {
     try { data = await fetchJson('/api/admin-templates'); } catch { panel.innerHTML = '<p class="admin-panel-hint">התבניות לא נטענו. ייתכן שצריך להריץ את עדכון מסד הנתונים. <button type="button" class="btn btn-ghost btn-sm" data-reload>ניסיון נוסף</button></p>'; return; }
@@ -90,42 +74,55 @@
 
   panel.addEventListener('submit', async e => {
     e.preventDefault();
-    const t = now, body = { rating: stars, parts: marks, note: e.target.elements.note.value }, first = !t.rating;
-    e.target.querySelector('[type="submit"]').disabled = true;
+    if (e.target.id === 'templateWishForm') { more({ now: true, wishes: e.target.querySelector('textarea').value }); return; }
+    const t = now, body = { rating: stars, parts: marks, partNotes: Object.fromEntries(Object.entries(said).filter(([key]) => marks[key])), note: e.target.elements.note.value }, send = e.target.querySelector('[type="submit"]');
+    send.disabled = true;
     let saved;
-    try { saved = (await send(`/api/admin-templates/${t.id.slice(2)}`, 'PATCH', body)).template; } catch { problem = 'הדירוג לא נשמר. נסו שוב.'; panel.querySelector('.tpl-count').textContent = problem; e.target.querySelector('[type="submit"]').disabled = false; return; }
+    try { saved = (await V.send(`/${t.id.slice(2)}`, 'PATCH', body)).template; } catch { problem = 'הדירוג לא נשמר. נסו שוב.'; tellCount(); send.disabled = false; return; }
     problem = '';
     data.waiting = data.waiting.filter(w => w.id !== t.id);
     data.rated = [saved, ...data.rated.filter(r => r.id !== t.id)];
-    if (first) { data.learned.ratings++; back = [t.id]; }
+    if (!t.rating) { data.learned.ratings++; back = t.id; }
     show(data.waiting[0] || null);
-    panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    V.changed.tell('rating');
+    panel.querySelector('.tpl-count').scrollIntoView({ block: 'start', behavior: 'smooth' });
     if (data.waiting.length < 4) more(); else fetchJson('/api/admin-templates').then(fresh => { data = fresh; }).catch(() => {}); // what was learned from this rating
   });
-  panel.addEventListener('change', async e => {
-    const d = e.target.dataset;
-    if (e.target.name === 'stars') { stars = Number(e.target.value); redraw(); } else if ('event' in d) { event = e.target.value; paint(); } else if (d.share) {
-      const t = data.rated.find(r => r.id === d.share), on = e.target.checked;
-      try { await send(`/api/admin-templates/${d.share.slice(2)}`, 'PATCH', { inLibrary: on }); t.inLibrary = on; } catch { e.target.checked = !on; }
-    }
+  panel.addEventListener('change', e => {
+    if (e.target.name === 'stars') { stars = Number(e.target.value); redraw(); } else if ('event' in e.target.dataset) { event = e.target.value; paint(); }
   });
+  panel.addEventListener('input', e => { const key = e.target.dataset.about; if (key) said[key] = e.target.value; });
   panel.addEventListener('click', async e => {
     const button = e.target.closest('button'), d = button?.dataset;
     if (!d) return;
-    if (d.part) { marks[d.part] = { undefined: 1, 1: -1 }[marks[d.part]]; if (!marks[d.part]) delete marks[d.part]; redraw(); } else if (d.view) {
+    if (d.part) {
+      marks[d.part] = { undefined: 1, 1: -1 }[marks[d.part]];
+      if (!marks[d.part]) delete marks[d.part];
+      redraw();
+      panel.querySelector('.tpl-notes').innerHTML = noteLines();
+    } else if (d.view) {
       view = d.view;
       panel.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
       panel.querySelector('.tpl-stage').className = `tpl-stage is-${view}`;
-      fit();
-    } else if (d.show || 'back' in d) { const t = data.rated.find(r => r.id === (d.show || back[0])); if (t) { show(t); panel.scrollIntoView({ block: 'start', behavior: 'smooth' }); } } else if ('next' in d) show(data.waiting[0] || null);
-    else if ('make' in d) more(); else if ('reload' in d) load(); else if ('copy' in d) {
+      V.fit(panel.querySelector('.tpl-stage'), view);
+    } else if ('back' in d) { const t = data.rated.find(r => r.id === back); if (t) show(t); } else if ('next' in d) show(data.waiting[0] || null);
+    else if ('edit' in d) TemplateLibrary.edit(now, { ai: data.ai, saved: t => { const at = data.waiting.findIndex(w => w.id === t.id); if (at >= 0) data.waiting[at] = t; data.rated = data.rated.map(r => (r.id === t.id ? t : r)); const kept = { stars, marks, said, note: panel.querySelector('.tpl-form textarea').value }; now = { ...t, note: kept.note }; draw(); ({ stars, marks, said } = kept); redraw(); panel.querySelector('.tpl-notes').innerHTML = noteLines(); paint(); } });
+    else if ('reload' in d) load(); else if ('copy' in d) {
       const { learned, rated } = data, line = t => `${t.name} (${t.score})`;
-      const text = [`דירוגים: ${learned.ratings}, דפים שפורסמו: ${learned.pages}`, `עובד טוב: ${learned.liked.map(line).join(' | ')}`, `עובד פחות: ${learned.disliked.map(line).join(' | ')}`, ...rated.slice(0, 60).map(t => `${t.rating}/5 ${t.label}: ${t.hero}, ${t.scene === 'none' ? t.motif : t.scene}, ${t.titles}, ${t.font}, ${Object.entries(t.layouts).map(l => l.join('=')).join(' ')}${Object.keys(t.parts).length ? ` [${Object.entries(t.parts).map(([k, m]) => (m > 0 ? '+' : '-') + k).join(' ')}]` : ''}${t.note ? ` "${t.note}"` : ''}`)].join('\n');
-      const said = document.getElementById('templatesCopied');
-      try { await navigator.clipboard.writeText(text); said.textContent = 'הועתק'; } catch { said.textContent = 'ההעתקה לא הצליחה'; }
+      const text = [`דירוגים: ${learned.ratings}, מחיקות: ${learned.deleted}, דפים שפורסמו: ${learned.pages}`, ...(data.wishes ? [`בקשה: "${data.wishes}"`] : []), `עובד טוב: ${learned.liked.map(line).join(' | ')}`, `עובד פחות: ${learned.disliked.map(line).join(' | ')}`,
+        ...rated.slice(0, 60).map(t => `${t.rating}/5 ${t.label}: ${t.hero}${t.drawing ? ` (${EventDrawing.kindsOf(t.drawing).join(', ')})` : ''}, ${t.scene === 'none' ? t.motif : t.scene}, ${t.titles}, ${t.font}, ${Object.entries(t.layouts).map(l => l.join('=')).join(' ')}${Object.entries(t.parts).map(([k, m]) => ` [${m > 0 ? '+' : '-'}${k}${t.partNotes?.[k] ? `: "${t.partNotes[k]}"` : ''}]`).join('')}${t.note ? ` "${t.note}"` : ''}`)].join('\n');
+      const told = document.getElementById('templatesCopied');
+      try { await navigator.clipboard.writeText(text); told.textContent = 'הועתק'; } catch { told.textContent = 'ההעתקה לא הצליחה'; }
     }
   });
-  window.addEventListener('resize', fit);
+  window.addEventListener('resize', () => V.fit(panel.querySelector('.tpl-stage'), view));
+  // Something was edited or deleted in the library below.
+  V.changed.hear('rating', async () => {
+    if (!data) return;
+    try { data = await fetchJson('/api/admin-templates'); } catch { return; }
+    const same = now && [...data.waiting, ...data.rated].find(t => t.id === now.id);
+    if (!same) show(data.waiting[0] || null); else { if (JSON.stringify(V.html(same, event)) !== JSON.stringify(V.html(now, event))) { now = { ...same, note: now.note }; paint(); } tellCount(); }
+  });
   // Loaded only when it's reached: the page above it is opened far more often than templates are rated.
   new IntersectionObserver((seen, watch) => { if (seen.some(s => s.isIntersecting)) { watch.disconnect(); load(); } }, { rootMargin: '300px' }).observe(document.getElementById('templatesSection'));
 })();

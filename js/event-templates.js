@@ -3,14 +3,15 @@
 // It's learned from two places: how the platform's admin rated earlier templates (admin.html), and the design choices on pages that
 // producers published. Only design choices are read from those, never what's written on them. No DOM, no network.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./event-render.js'));
-  else root.EventTemplates = factory(root.EventPage);
-})(typeof self !== 'undefined' ? self : this, function (P) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./event-render.js'), require('./event-drawing.js'));
+  else root.EventTemplates = factory(root.EventPage, root.EventDrawing);
+})(typeof self !== 'undefined' ? self : this, function (P, D) {
   // The parts that can be marked as good or bad on their own, and the choices that belong to each.
   const PARTS = { opening: 'פתיחה', titles: 'כותרות', back: 'רקע', colors: 'צבעים', fonts: 'גופנים', sections: 'חלקים', footer: 'למטה' };
   const SECTIONS = ['lineup', 'about', 'stands', 'rooms', 'location', 'rules', 'extra'];
   const { flyer, simple, ...HEROES } = P.HEROES; // an opening that needs a flyer, and one that isn't an opening of its own
   const SHAPES = P.SHAPES, ALIGNS = { start: 1, center: 1 }, GROUNDS = { dark: 1, main: 1, accent: 1, second: 1, light: 1 };
+  const PACES = { 80: 'צפוף', 120: 'רגיל', 170: 'אוורירי' }, BACKDROPS = { solid: 'צבע אחד', down: 'מעבר למטה', diagonal: 'מעבר באלכסון', center: 'מעבר מהמרכז' }, TILED = ['lineup', 'rooms', 'stands', 'tickets'];
   const FILLS = ['accent', 'second', 'text', 'accent,second', 'bg,accent', 'bg,second'];
   // Colors like those of real flyers: background, two strong ones, lightest and darkest.
   const COLORS = {
@@ -47,13 +48,17 @@
       footer: pick(P.FOOTERS, t.footer, 'columns'), layouts: Object.fromEntries(SECTIONS.map(key => [key, pick(P.layoutsOf(key), t.layouts?.[key], base.layouts[key])])),
       // One or two sections stand out. When all do, none does.
       fills: Object.fromEntries(Object.entries(t.fills && typeof t.fills === 'object' ? t.fills : {}).filter(([key, fill]) => [...SECTIONS, 'tickets'].includes(key) && FILLS.includes(fill)).slice(0, 2)),
+      // The same for the cards inside a section.
+      tiles: Object.fromEntries(Object.entries(t.tiles && typeof t.tiles === 'object' ? t.tiles : {}).filter(([key, fill]) => TILED.includes(key) && FILLS.includes(fill)).slice(0, 2)),
+      order: pick(P.ORDERS, t.order, 'story'), gap: Object.hasOwn(PACES, String(t.gap)) ? Number(t.gap) : 120, backdrop: scene === 'none' ? pick(BACKDROPS, t.backdrop, 'solid') : 'solid',
+      photo: pick(P.PHOTOS, t.photo, 'square'), columns: [2, 3, 4, 5].includes(t.columns) ? t.columns : 3, ...(hero === 'drawn' ? { drawing: D.clean(t.drawing) || D.FIRST } : {}),
       colors, palette: P.arrange(colors, ground)
     };
     // Worn-out and dripping letters are for titles. Names and dates are read, so they get a clear font.
     if (['glitch', 'paint', 'grunge', 'bubble', 'block', 'hand'].includes(out.namesFont)) out.namesFont = 'modern';
     // What the pieces need from each other. Learned the hard way, so it isn't left to taste.
     if (out.titles === 'side' && out.align === 'center') out.titles = 'huge';
-    if (['poster', 'date', 'split'].includes(hero) && scene !== 'none') { out.scene = 'none'; out.edge = 'flat'; }
+    if (['poster', 'date', 'split', 'drawn'].includes(hero) && scene !== 'none') { out.scene = 'none'; out.edge = 'flat'; }
     if (out.scene === 'optical') { out.edge = 'flat'; out.blend = false; }
     if (out.titles === 'tape' && out.layouts.lineup === 'strips') out.layouts.lineup = 'cards';
     if (out.titles === 'tape' && out.layouts.stands === 'strips') out.layouts.stands = 'tiles';
@@ -68,6 +73,8 @@
       ['opening', `hero:${t.hero}`], ['titles', `titles:${t.titles}`], ['back', `scene:${scene}`], ['colors', `ground:${t.ground}`], ['fonts', `font:${t.font}`], ['fonts', `namesFont:${t.namesFont}`],
       ['sections', `shape:${t.shape}`], ['sections', `align:${t.align}`], ['footer', `footer:${t.footer}`], ...Object.entries(t.layouts || {}).filter(([key]) => SECTIONS.includes(key)).map(([key, layout]) => ['sections', `${key}:${layout}`]),
       ...(scene === 'none' ? [['back', `motif:${t.motif || 'none'}`]] : [['back', `edge:${t.edge || 'flat'}`]]), ...Object.values(t.fills || {}).map(fill => ['sections', `fill:${fill}`]), ...(t.blend ? [['sections', 'blend:true']] : []),
+      ...(t.hero === 'drawn' && t.drawing ? [['opening', `place:${t.drawing.place}`], ...D.kindsOf(t.drawing).map(kind => ['opening', `draws:${kind}`])] : []), ...(t.order ? [['sections', `order:${t.order}`]] : []), ...(t.gap ? [['sections', `gap:${t.gap}`]] : []),
+      ...(t.backdrop ? [['back', `backdrop:${t.backdrop}`]] : []), ...Object.values(t.tiles || {}).map(fill => ['colors', `tile:${fill}`]), ...(t.photo ? [['sections', `photo:${t.photo}`]] : []),
       ['opening', `hero:${t.hero}+scene:${scene}`], ['titles', `titles:${t.titles}+font:${t.font}`]
     ];
     return out.filter(([, name]) => !/undefined|null/.test(name)).map(([part, name]) => ({ part, name }));
@@ -77,7 +84,7 @@
     const d = P.cleanDesign(input), on = d.sections.filter(s => s.on && SECTIONS.includes(s.key)), ground = d.colors ? Object.keys(GROUNDS).find(key => d.colors[key] === d.palette.bg) : P.contrast(d.palette.bg, '#ffffff') > 7 ? 'dark' : P.contrast(d.palette.bg, '#ffffff') < 1.5 ? 'light' : 'main';
     const own = { ground, titles: d.titles, font: d.font, namesFont: d.namesFont, shape: d.shape, align: d.align, footer: input?.footer && d.footer.on ? d.footer.layout : undefined, blend: d.blend, layouts: Object.fromEntries(on.map(s => [s.key, s.layout])) };
     // Beside a flyer that's shown whole there's no opening and no scene, whatever is chosen for them.
-    return d.hidden.includes('flyer') || !input?.flyer ? { ...own, hero: d.hero, scene: d.scene, motif: d.motif, edge: d.edge } : own;
+    return d.hidden.includes('flyer') || !input?.flyer ? { ...own, hero: d.hero, scene: d.scene, motif: d.motif, edge: d.edge, ...(d.scene === 'none' ? { backdrop: d.background } : {}), ...(d.hero === 'drawn' ? { drawing: d.drawing } : {}) } : own;
   }
   const add = (scores, name, value, weight) => { const s = scores[name] ||= { sum: 0, n: 0 }; s.sum += value * weight; s.n += weight; };
   // ratings: [{ template, rating: 1..5, parts: { opening: 1 | -1 } }]. pages: [{ owner, design }] that were published.
@@ -111,14 +118,15 @@
     return { liked: all.filter(t => t.score > 0.12).sort((a, b) => b.score - a.score).slice(0, count), disliked: all.filter(t => t.score < -0.12).sort((a, b) => a.score - b.score).slice(0, count) };
   }
   const LABELS = { hero: ['פתיחה', P.HEROES], titles: ['כותרות', P.TITLES], scene: ['רקע חי', P.SCENES], motif: ['דוגמה', P.MOTIFS], edge: ['קצה', P.EDGES], font: ['גופן', P.FONTS], namesFont: ['גופן שמות', P.FONTS], shape: ['פינות', P.SHAPES], align: ['יישור', P.ALIGNS], footer: ['למטה', P.FOOTERS],
-    ground: ['צבע הדף', { main: 'הצבע הראשי', dark: 'הכהה', light: 'הבהיר', accent: 'צבע ההדגשה', second: 'הצבע השני' }], fill: ['רקע לחלק', { accent: 'הדגשה', second: 'צבע שני', text: 'הפוך', 'accent,second': 'מעבר בין שני הצבעים', 'bg,accent': 'מעבר להדגשה', 'bg,second': 'מעבר לצבע השני' }], blend: ['מעברי צבע', { true: 'במשבצות' }],
+    ground: ['צבע הדף', { main: 'הצבע הראשי', dark: 'הכהה', light: 'הבהיר', accent: 'צבע ההדגשה', second: 'הצבע השני' }], fill: ['רקע לחלק', { accent: 'הדגשה', second: 'צבע שני', text: 'הפוך', 'accent,second': 'מעבר בין שני הצבעים', 'bg,accent': 'מעבר להדגשה', 'bg,second': 'מעבר לצבע השני' }], tile: ['משבצות', { accent: 'בצבע ההדגשה', second: 'בצבע השני', text: 'הפוכות', 'accent,second': 'במעבר בין שני הצבעים', 'bg,accent': 'במעבר להדגשה', 'bg,second': 'במעבר לצבע השני' }], place: ['ציור', D.PLACES], draws: ['ציור של', D.KINDS], order: ['סדר', P.ORDERS], gap: ['רווחים', PACES], backdrop: ['צבע הדף', BACKDROPS], photo: ['תמונות', P.PHOTOS],
+    blend: ['מעברי צבע', { true: 'במשבצות' }],
     ...Object.fromEntries(SECTIONS.map(key => [key, [P.SECTIONS[key], P.layoutsOf(key)]])) };
   const nameOf = trait => trait.split('+').map(one => { const [kind, value] = one.split(':'), [label, options] = LABELS[kind] || [kind, {}], option = options[value]; return `${label}: ${(option && option.label) || option || value}`; }).join(' עם ');
 
   // ---------- Making new ones ----------
-  const KEYS = ['hero', 'titles', 'scene', 'motif', 'ground', 'font', 'shape', 'footer'];
+  const KEYS = ['hero', 'titles', 'scene', 'motif', 'ground', 'font', 'shape', 'footer', 'order', 'backdrop'];
   // How many of the things that the eye catches first are different between two templates.
-  const distance = (a, b) => KEYS.filter(key => (a[key] || 'none') !== (b[key] || 'none')).length + ['lineup', 'about', 'rooms', 'stands'].filter(key => a.layouts[key] !== b.layouts[key]).length + (a.colors && b.colors && a.colors.main !== b.colors.main ? 1 : 0);
+  const distance = (a, b) => KEYS.filter(key => (a[key] || 'none') !== (b[key] || 'none')).length + ['lineup', 'about', 'rooms', 'stands'].filter(key => a.layouts[key] !== b.layouts[key]).length + (a.colors && b.colors && a.colors.main !== b.colors.main ? 1 : 0) + (a.hero === 'drawn' && b.hero === 'drawn' && D.kindsOf(a.drawing).join() !== D.kindsOf(b.drawing).join() ? 3 : 0);
   const isNew = (template, others) => others.every(o => distance(template, o) >= 4);
   // One of a few options: the better it's liked the likelier, and what was never tried still gets its chance.
   function choose(options, score, random, daring = 0.35) {
@@ -126,28 +134,52 @@
     let at = random() * sum;
     return options[weights.findIndex(w => (at -= w) <= 0)] ?? options.at(-1);
   }
-  const NOUNS = { liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
+  const NOUNS = { liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', contour: 'קווים', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'אור', streaks: 'יער', melt: 'התכה', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
+  const nameFor = (t, hue) => `${t.hero === 'drawn' ? D.KINDS[D.kindsOf(t.drawing).find(kind => !['ray', 'bar', 'wave', 'square'].includes(kind)) || D.kindsOf(t.drawing)[0]] : NOUNS[t.scene === 'none' ? t.motif : t.scene]} ${hue}`;
   const HUES = { grape: 'ענבים', cobalt: 'קובלט', cherry: 'דובדבן', pool: 'בריכה', sunny: 'שמש', candy: 'סוכר', forest: 'יער', night: 'לילה', paper: 'נייר', rust: 'חלודה', mint: 'מנטה', plum: 'שזיף', steel: 'פלדה', orange: 'תפוז', lilac: 'לילך', olive: 'זית' };
-  // New templates without the AI: two good ones are crossed, and a few things are changed by what's liked.
+  // New templates without the AI: two good ones are crossed, and a few things are changed by what's liked. Every third one is an experiment:
+  // most of it is chosen anew, and what was never rated comes first.
   function mix(count, { scores = {}, others = [], good = [], random = Math.random } = {}) {
     const parents = [...good, ...Object.entries(P.KITS).filter(([, kit]) => !['flyer', 'simple'].includes(kit.hero)).map(([, kit]) => kit)], made = [];
-    const like = kind => value => scoreOf(scores, `${kind}:${value}`);
+    const liked = kind => value => scoreOf(scores, `${kind}:${value}`), untried = kind => value => (Object.hasOwn(scores, `${kind}:${value}`) ? scoreOf(scores, `${kind}:${value}`) : 0.3);
     for (let tries = 0; made.length < count && tries < count * 60; tries++) {
+      const bold = made.length % 3 === 2, like = bold ? untried : liked, change = bold ? 0.8 : 0.35, daring = bold ? 0.8 : 0.35;
       const a = choose(parents, t => taste(scores, t) * 3, random), b = choose(parents, t => taste(scores, t) * 3, random), hue = choose(Object.keys(COLORS), () => 0, random);
       const from = key => (random() < 0.6 ? a : b)[key], fresh = share => random() < share;
-      const free = { hero: Object.keys(HEROES), titles: Object.keys(P.TITLES).filter(key => key !== 'plain'), scene: Object.keys(P.SCENES), motif: Object.keys(P.MOTIFS), edge: Object.keys(P.EDGES), ground: Object.keys(GROUNDS), font: Object.keys(P.FONTS), namesFont: Object.keys(P.FONTS), shape: Object.keys(SHAPES), align: Object.keys(ALIGNS), footer: Object.keys(P.FOOTERS) };
-      const t = Object.fromEntries(Object.entries(free).map(([kind, options]) => [kind, fresh(0.35) ? choose(options, like(kind), random) : from(kind)]));
+      const free = { hero: Object.keys(HEROES).filter(key => key !== 'drawn'), titles: Object.keys(P.TITLES).filter(key => key !== 'plain'), scene: Object.keys(P.SCENES), motif: Object.keys(P.MOTIFS), edge: Object.keys(P.EDGES), ground: Object.keys(GROUNDS), font: Object.keys(P.FONTS), namesFont: Object.keys(P.FONTS), shape: Object.keys(SHAPES), align: Object.keys(ALIGNS), footer: Object.keys(P.FOOTERS), order: Object.keys(P.ORDERS), gap: Object.keys(PACES), backdrop: Object.keys(BACKDROPS), photo: Object.keys(P.PHOTOS) };
+      const t = Object.fromEntries(Object.entries(free).map(([kind, options]) => [kind, fresh(change) ? choose(options, like(kind), random, daring) : from(kind)]));
+      // An opening with a drawing of its own is where most new ideas come from, so it comes up often unless it's disliked.
+      if (t.hero === 'drawn' || fresh(Math.min(0.75, Math.max(0.06, (bold ? 0.55 : 0.3) + scoreOf(scores, 'hero:drawn') * 0.6)))) Object.assign(t, { hero: 'drawn', scene: 'none', drawing: fresh(0.85) || !a.drawing ? D.invent(random, like('draws')) : a.drawing });
+      if (fresh(0.4)) t.columns = 2 + Math.floor(random() * 4);
       if (fresh(0.6)) t.namesFont = t.font;
-      t.layouts = Object.fromEntries(SECTIONS.map(key => [key, fresh(0.4) ? choose(Object.keys(P.layoutsOf(key)), like(key), random) : (random() < 0.6 ? a : b).layouts[key]]));
+      t.layouts = Object.fromEntries(SECTIONS.map(key => [key, fresh(bold ? 0.7 : 0.4) ? choose(Object.keys(P.layoutsOf(key)), like(key), random, daring) : (random() < 0.6 ? a : b).layouts[key]]));
       t.fills = {};
       for (const key of ['about', 'stands', 'rooms', 'location', 'tickets']) if (Object.keys(t.fills).length < 2 && fresh(0.24)) t.fills[key] = choose(FILLS, like('fill'), random);
+      t.tiles = {};
+      for (const key of TILED) if (Object.keys(t.tiles).length < 2 && fresh(0.16)) t.tiles[key] = choose(FILLS, like('tile'), random);
       const template = cleanTemplate({ ...t, blend: from('blend') === true, words: `${a.words || ''}`, colors: named(COLORS[hue]) });
-      template.label = `${NOUNS[template.scene === 'none' ? template.motif : template.scene]} ${HUES[hue]}`;
+      const name = nameFor(template, HUES[hue]), taken = [...others, ...made].map(t => t.label);
+      template.label = name;
+      for (let i = 2; taken.includes(template.label); i++) template.label = `${name} ${i}`;
       // The bar drops while nothing passes it, so there's always an answer.
-      if (taste(scores, template) < 0.1 - tries / (count * 40) || !isNew(template, [...others, ...made])) continue;
+      if (taste(scores, template) < (bold ? -0.1 : 0.1) - tries / (count * 40) || !isNew(template, [...others, ...made])) continue;
       made.push(template);
     }
     return made;
+  }
+
+  // The same template with other choices in the parts that were marked as bad. For when the AI isn't there to read the notes.
+  function fix(template, parts, { scores = {}, random = Math.random } = {}) {
+    const t = { ...template, layouts: { ...template.layouts } }, bad = key => parts?.[key] < 0;
+    const other = (kind, options) => choose(Object.keys(options).filter(key => key !== String(t[kind]) && !(kind === 'titles' && key === 'plain')), value => scoreOf(scores, `${kind}:${value}`), random);
+    if (bad('opening')) { if (random() < 0.5) Object.assign(t, { hero: 'drawn', drawing: D.invent(random) }); else t.hero = other('hero', HEROES); }
+    if (bad('titles')) t.titles = other('titles', P.TITLES);
+    if (bad('back')) { if (t.scene !== 'none') t.scene = other('scene', P.SCENES); else Object.assign(t, { motif: other('motif', P.MOTIFS), backdrop: other('backdrop', BACKDROPS) }); }
+    if (bad('colors')) { const hue = choose(Object.keys(COLORS).filter(key => COLORS[key][0] !== t.colors.main), () => 0, random); Object.assign(t, { colors: named(COLORS[hue]), ground: other('ground', GROUNDS) }); }
+    if (bad('fonts')) { t.font = other('font', P.FONTS); t.namesFont = t.font; }
+    if (bad('sections')) { for (const key of SECTIONS) if (random() < 0.7) t.layouts[key] = choose(Object.keys(P.layoutsOf(key)).filter(k => k !== t.layouts[key]), value => scoreOf(scores, `${key}:${value}`), random) || t.layouts[key]; t.fills = {}; t.tiles = {}; }
+    if (bad('footer')) t.footer = other('footer', P.FOOTERS);
+    return cleanTemplate(t);
   }
 
   // A template on one of the made-up events, in the shape js/event-render.js draws. With another event it also gets that event's colors.
@@ -159,10 +191,11 @@
       event: { date: '2027-06-17', endDate: '', minAge: 18, contactPhone: '', extraTitle: '', extraText: '', rules: P.RULES, over: false, description: P.blurb(rest.title), ...rest },
       rounds: [{ id: 'a', name: 'מוקדמת', priceCents: 9000, feeCents: 450, state: 'soldout' }, { id: 'b', name: 'סבב שני', priceCents: 12000, feeCents: 600, state: 'open' }, { id: 'c', name: 'בכניסה', priceCents: 15000, feeCents: 750, state: 'open' }] };
   }
-  // The library's template that suits the keywords best, with how many of them it answers to.
+  // The library's template that suits the keywords best, with how many of them it answers to. New templates are there for producers to choose,
+  // but only those that were rated highly are chosen for them.
   function fromWords(templates, words) {
     const said = (words || []).map(word => word.toLowerCase());
-    return (templates || []).map(t => { const own = new Set(t.words.split(' ')); return { template: t, hits: said.filter(word => own.has(word) || word.split(/\s+/).some(w => own.has(w))).length }; }).sort((a, b) => b.hits - a.hits || (b.template.rating || 0) - (a.template.rating || 0))[0] || { template: null, hits: 0 };
+    return (templates || []).filter(t => t.rating >= 4).map(t => { const own = new Set((t.words || '').split(' ')); return { template: t, hits: said.filter(word => own.has(word) || word.split(/\s+/).some(w => own.has(w))).length }; }).sort((a, b) => b.hits - a.hits || (b.template.rating || 0) - (a.template.rating || 0))[0] || { template: null, hits: 0 };
   }
-  return { PARTS, SECTIONS, HEROES, GROUNDS, ALIGNS, FILLS, COLORS, EVENTS, cleanTemplate, traitsOf, choicesOf, learn, scoreOf, taste, opinions, nameOf, distance, isNew, mix, sample, fromWords };
+  return { PARTS, SECTIONS, HEROES, GROUNDS, ALIGNS, FILLS, COLORS, EVENTS, cleanTemplate, traitsOf, choicesOf, learn, scoreOf, taste, opinions, nameOf, distance, isNew, mix, fix, PACES, BACKDROPS, TILED, sample, fromWords };
 });

@@ -125,6 +125,36 @@ body:not(.has-blend) :is(.hero-tape, .title-tape, .strip:not([style*="--paint"])
 .h-split .hero-buy { grid-area: buy; padding-bottom: 12svh; }
 .a-center .h-split .facts { align-items: center; }
 
+/* A drawing made of shapes (js/event-drawing.js): half of the opening, above the name, or all of it with the name on top. */
+.drawing { grid-area: art; position: relative; overflow: hidden; min-height: 0; }
+.drawing svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.h-drawn { grid-template: 'name art' 1fr 'line art' auto 'facts art' auto 'buy art' auto / minmax(0, 1fr) minmax(0, 1fr); gap: 22px 0; padding: 0; }
+.h-drawn h1 { --cap: calc(58svh / var(--rows, 1)); grid-area: name; align-self: end; padding: 32px 0 0; container-type: inline-size; }
+.h-drawn > :not(.drawing) { margin-inline: var(--edge); }
+.h-drawn .tagline { grid-area: line; }
+.h-drawn .facts { grid-area: facts; }
+.h-drawn .hero-buy { grid-area: buy; padding-bottom: clamp(32px, 9svh, 96px); }
+.d-at-top { grid-template: 'art art' minmax(40svh, 1fr) 'name name' auto 'line line' auto 'facts buy' auto / 1fr auto; }
+.d-at-top h1 { --cap: calc(22svh / var(--rows, 1)); padding-top: 14px; }
+.d-at-top .hero-buy { align-self: end; }
+.d-at-top > :is(.facts, .hero-buy) { padding-bottom: clamp(26px, 5svh, 56px); }
+.d-at-behind { grid-template: 'name name' 1fr 'line line' auto 'facts buy' auto / 1fr auto; }
+.d-at-behind .drawing { grid-area: name; }
+.d-at-behind h1 { --cap: calc(52svh / var(--rows, 1)); z-index: 1; align-self: center; padding: 30px 0; }
+.d-at-behind h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
+.d-at-behind .hero-buy { align-self: end; }
+.d-at-behind > :is(.facts, .hero-buy) { padding-bottom: clamp(26px, 5svh, 56px); }
+.drawing g { transform-box: view-box; transform-origin: 0 0; }
+.d-spin { animation: d-spin 90s linear infinite; }
+.d-pulse { animation: d-pulse 6s ease-in-out infinite alternate; }
+.d-drift { animation: d-drift 9s ease-in-out infinite alternate; }
+.d-sway { animation: d-sway 8s ease-in-out infinite alternate; }
+@keyframes d-spin { to { transform: rotate(360deg); } }
+@keyframes d-pulse { to { transform: scale(1.1); } }
+@keyframes d-drift { from { transform: translate(-0.6px, -1px); } to { transform: translate(0.8px, 1.2px); } }
+@keyframes d-sway { from { transform: translateX(-0.7px); } to { transform: translateX(0.7px); } }
+@media (prefers-reduced-motion: reduce) { .drawing g { animation: none; } }
+
 /* ---------- The titles of the sections ---------- */
 .t-huge > h2, .t-outline > h2 { --cap: 17cqw; margin-bottom: clamp(20px, 3.4cqw, 48px); font-size: calc(min(99cqw / var(--w), 17cqw, 13rem) * var(--own, 1)); }
 .part.a-center > h2.fit, .a-center .part:not(.a-start, .a-end) > h2.fit { margin-inline: auto; }
@@ -291,7 +321,7 @@ body:not(.has-blend) :is(.hero-tape, .title-tape, .strip:not([style*="--paint"])
 .has-scene .hero::after { content: ''; z-index: -1; margin-inline: calc(-1 * var(--edge)); background: var(--bg); pointer-events: none; }
 .has-scene .hero > :is(.tagline, .facts, .hero-buy) { position: relative; }
 /* The name brings an outline of the background with it. */
-.has-scene .hero:not(.h-portal, .h-split, .h-date, .h-flyer) h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
+.has-scene .hero:not(.h-portal, .h-split, .h-date, .h-flyer, .h-drawn) h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
 .hero h1 .fit { overflow: visible; }
 
 /* How a sheet begins and ends, over the scene. */
@@ -356,9 +386,9 @@ body:not(.has-blend) :is(.hero-tape, .title-tape, .strip:not([style*="--paint"])
 .has-scene :is(.echo-top, .echo-end) .again { -webkit-text-stroke-color: var(--text) !important; }
 .has-scene .h-echo::before { display: none; }
 .has-scene :is(.h-giant, .h-tape, .h-burst) > :is(.tagline, .facts) { width: fit-content; padding: 12px 20px; border: 0; border-radius: var(--radius); background: var(--bg); }
-.has-scene :is(.h-giant, .h-tape, .h-burst)::after, .has-scene :is(.h-giant, .h-tape, .h-burst, .h-poster, .h-date, .h-split)::before { display: none; }
-.has-scene :is(.h-poster, .h-date, .h-split) { background: var(--bg); }
-.has-scene :is(.h-poster, .h-date, .h-split)::after { display: none; }
+.has-scene :is(.h-giant, .h-tape, .h-burst)::after, .has-scene :is(.h-giant, .h-tape, .h-burst, .h-poster, .h-date, .h-split, .h-drawn)::before { display: none; }
+.has-scene :is(.h-poster, .h-date, .h-split, .h-drawn) { background: var(--bg); }
+.has-scene :is(.h-poster, .h-date, .h-split, .h-drawn)::after { display: none; }
 .has-scene .h-poster { margin-block: var(--edge); }
 
 /* Colors that run into each other: titles, and tiles where the same writing can be read on both. */
@@ -406,6 +436,12 @@ body:not(.has-blend) :is(.hero-tape, .title-tape, .strip:not([style*="--paint"])
   .big-date .fit { --cap: 30cqw; margin-inline: auto; }
   .big-date .fit { --cap: 27cqw; }
   .big-date .fit + .fit { width: 100%; border: 0; border-left: 4px solid currentColor; }
+  .h-drawn { grid-template: 'art' minmax(38svh, 1fr) 'name' auto 'line' auto 'facts' auto 'buy' auto / minmax(0, 1fr); gap: 14px; }
+  .h-drawn h1 { --cap: calc(24svh / var(--rows, 1)); padding-top: 8px; }
+  .d-at-behind { grid-template: 'name' minmax(52svh, 1fr) 'line' auto 'facts' auto 'buy' auto / minmax(0, 1fr); }
+  .d-at-behind h1 { --cap: calc(44svh / var(--rows, 1)); }
+  .h-drawn > .facts { padding-bottom: 0; }
+  .h-drawn > .hero-buy { padding-bottom: 24px; }
   .h-split { grid-template: 'name' 1fr 'line' auto 'facts' auto 'buy' auto / minmax(0, 1fr); gap: 16px; padding-bottom: 24px; }
   .h-split h1 { --cap: calc(46svh / var(--rows, 1)); }
   .h-split .hero-buy { justify-self: auto; padding-bottom: 0; }

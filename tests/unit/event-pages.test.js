@@ -3,6 +3,7 @@ const { footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitF
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
 const T = require('../../js/event-templates.js');
+const D = require('../../js/event-drawing.js');
 const { costOf } = require('../../api/_lib/ai-usage');
 const { cleanReading, KIT_NOTES } = require('../../api/_lib/flyer-reader');
 const { assist, cleanAnswer } = require('../../api/_lib/page-assistant');
@@ -590,6 +591,34 @@ describe('templates that the app makes', () => {
     expect(t.label.length).toBe(30);
     expect(JSON.stringify(t)).not.toMatch(/[<>]|url|toString|nope/);
     expect(t.fills).toEqual({ tickets: 'accent' });
+  });
+  it('drawings are made only of known shapes and numbers within bounds', () => {
+    expect(D.clean({ shapes: [] })).toBe(null);
+    expect(D.clean({ ground: 'accent', shapes: [{ kind: 'circle', color: 'accent', other: 'accent' }] })).toBe(null); // nothing to see
+    const drawing = D.clean({ place: '"><script>', shapes: Array.from({ length: 40 }, () => ({ kind: 'star', size: '1"', x: NaN, count: 1e6, repeat: 'grid', color: '</svg>', move: 'x' })) });
+    expect(drawing.shapes.length).toBe(D.MAX);
+    expect(drawing.shapes[0]).toMatchObject({ size: 40, x: 0, count: 6, color: 'accent', move: 'still' });
+    expect(D.svg(drawing, { accent: '#111111', second: '#222222', text: '#333333', bg: '#444444' })).not.toMatch(/script|NaN|undefined/);
+    const next = random(3);
+    for (let i = 0; i < 200; i++) { const d = D.invent(next); expect(D.clean(d)).toEqual(d); expect(D.svg(d, { accent: 'a', second: 'b', text: 'c', bg: 'd' })).not.toMatch(/NaN|undefined/); }
+  });
+  it('new pages follow the order, drawing and card colors of the template', () => {
+    const template = T.cleanTemplate({ ...KITS.echo, hero: 'drawn', order: 'tickets', tiles: { rooms: 'accent' }, scene: 'lava' }), data = T.sample(template);
+    expect(template.scene).toBe('none');
+    expect(data.design.sections[0].key).toBe('tickets');
+    expect(data.design.sections.find(s => s.key === 'rooms').tile).toBe(data.design.palette.accent);
+    expect(documentHtml(data)).toContain('<div class="drawing" aria-hidden="true"><svg');
+    expect(cleanDesign(wearKit(data.design, 'plain')).sections.find(s => s.key === 'rooms').tile).toBe(null);
+  });
+  it('only templates that were rated highly are chosen for a producer', () => {
+    const t = { words: 'beach sea', id: 'a' };
+    expect(T.fromWords([t, { ...t, rating: 3 }], ['beach']).hits).toBe(0);
+    expect(T.fromWords([t, { ...t, id: 'b', rating: 4 }], ['beach']).template.id).toBe('b');
+  });
+  it('every third template is an experiment, and many have a drawing', () => {
+    const made = T.mix(30, { random: random(8) });
+    expect(made.filter(t => t.hero === 'drawn').length).toBeGreaterThan(6);
+    expect(new Set(made.map(t => t.label)).size).toBe(30);
   });
   it('colors behind sections leave with the template, and the producer\'s own stay', () => {
     const base = starter({ flyer: {} }, { kit: 'echo' }), template = T.cleanTemplate({ ...KITS.echo, fills: { about: 'accent' } });

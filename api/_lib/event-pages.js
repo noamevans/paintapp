@@ -405,7 +405,7 @@ async function handleFlyer(req, res, business) {
   if (!await countAiUse(business)) { res.status(200).json({ reading: null, reason: 'limit' }); return; }
   const colors = (Array.isArray(swatches) ? swatches : []).filter(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8);
   try {
-    res.status(200).json({ reading: await readFlyer(flyerDataUrl, colors, israelNow().day, words, { businessId: business.id, templates: (await library()).slice(0, 24) }) });
+    res.status(200).json({ reading: await readFlyer(flyerDataUrl, colors, israelNow().day, words, { businessId: business.id, templates: (await library()).filter(t => t.rating >= 4).slice(0, 24) }) });
   } catch (err) {
     console.error('Flyer reading failed:', err.name, /^Flyer/.test(err.message) ? err.message : '');
     res.status(200).json({ reading: null, reason: 'failed' });

@@ -73,30 +73,144 @@ void main() {
   if (kind == 6 || kind == 7) paint.rgb += (hash(gl_FragCoord.xy) - .5) * .02; // so that slow gradients don't show steps
   paint.a = 1.;
 }`;
+  // Each of these is a small program of its own, so a phone prepares only the one that its page has. `colors[0]` is the page's background.
+  const START = FRAGMENT.slice(0, FRAGMENT.indexOf('void main() {')) + `
+float grain() { return hash(floor(gl_FragCoord.xy)) - .5; }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), s = f * f * f * (f * (f * 6. - 15.) + 10.);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), s.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), s.x), s.y);
+}
+float cloud(vec2 p) { return noise(p) * .57 + noise(p * 2.03 + 7.1) * .29 + noise(p * 4.1 + 3.7) * .14; }
+vec3 ramp(float v) { float x = fract(v) * float(count), i = floor(x); return mix(color(i), color(i + 1.), smoothstep(.12, .88, x - i)); }
+vec3 climb(float v) { float x = clamp(v, 0., .999) * float(count - 1), i = floor(x); return mix(color(i), color(i + 1.), smoothstep(0., 1., x - i)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / size, p = (gl_FragCoord.xy * 2. - size) / min(size.x, size.y) + touch * .1;
+  float far = length(p), angle = atan(p.y, p.x), px = 2. / min(size.x, size.y);
+`;
+  const MORE = {
+    // Glowing height lines, close together on the slopes and far apart on the tops.
+    contour: `
+      vec2 q = p * .62 + vec2(t * .016, -t * .011);
+      float h = noise(q + 3.) + .5 * noise(q * 1.7 + vec2(9., t * .03)) + .12 * sin(q.x * 2.3 + q.y * 1.4), x = h * 25. - t * .12;
+      float d = abs(fract(x) - .5), w = fwidth(x), line = 1. - smoothstep(w * .55, w * 1.7, d), glow = exp(-d * 6.5) * .3 * smoothstep(.9, .1, w);
+      vec3 ink = mix(color(1.), color(2.), smoothstep(.45, 1.05, h));
+      paint.rgb = mix(colors[0], ink, clamp(line + glow, 0., 1.));`,
+    // Heat seen through grain: soft fields of color that flow into each other.
+    thermal: `
+      vec2 q = p * .55, w = vec2(cloud(q + t * .02), cloud(q + vec2(5.2, 1.3) - t * .017));
+      float v = cloud(q + 1.9 * w + vec2(1.7, 9.2)) * 1.75 + .1 * sin(t * .05);
+      paint.rgb = ramp(v + grain() * .15);`,
+    // A net of strands with grainy stones between them.
+    cells: `
+      vec2 q = p * mat2(.8, .6, -.6, .8) * vec2(2.1, 1.15) + .35 * vec2(sin(p.y * 1.3 + t * .08), cos(p.x * 1.1 - t * .07)), base = floor(q), f = fract(q);
+      float a = 9., b = 9.;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 g = vec2(x, y), o = vec2(hash(base + g), hash(base + g + 31.7));
+        o = .5 + .42 * sin(t * .16 + 6.28 * o);
+        float d = length(g + o - f);
+        if (d < a) { b = a; a = d; } else if (d < b) b = d;
+      }
+      float gap = b - a + grain() * .1, inside = smoothstep(.27, .37, gap), rim = smoothstep(.1, .2, gap) * (1. - inside);
+      vec3 net = mix(color(1.), color(2.), smoothstep(.35, .75, cloud(p * .9 + 4.) + grain() * .3)), stone = mix(color(2.), color(3.), step(.0, grain() + .18));
+      paint.rgb = mix(mix(net, colors[0], rim), stone, inside);`,
+    // Beams that bend and cross, white-hot in the middle.
+    laser: `
+      float heat = 0.;
+      for (float i = 0.; i < 5.; i++) {
+        float turn = i * 1.27 + .5 + .16 * sin(t * .11 + i * 2.1);
+        vec2 q = p * mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
+        float bend = .17 * sin(q.x * 1.1 + i * 1.9 + t * .13) + .55 * sin(i * 2.7 + t * .05), d = abs(q.y - bend), fade = .45 + .55 * smoothstep(1.7, .1, abs(q.x - .7 * sin(i * 3.1 + t * .09)));
+        heat += fade * .034 / (d + .026);
+      }
+      heat = (heat - .16) * (1. + grain() * .3);
+      vec3 beam = mix(color(2.), color(1.), smoothstep(.42, .62, heat));
+      paint.rgb = mix(mix(colors[0], beam, smoothstep(.05, .48, heat)), color(3.), smoothstep(.95, 1.5, heat));`,
+    // A cloth of small dots with rings running through it.
+    ripple: `
+      float side = p.x * .8 + p.y * .6, r = length(p * vec2(1., .86) + vec2(.1, -.05)), phase = r * 8.5 - t * .5 + 2.1 * smoothstep(-.12, .12, side + .1 * sin(p.y * 6.)), h = sin(phase);
+      vec2 cell = gl_FragCoord.xy / 7.5 + normalize(p + .001) * h * 1.7;
+      float dot = length(fract(cell) - .5), size2 = mix(.2, .47, smoothstep(-.7, 1., h)), on = 1. - smoothstep(size2 - .1, size2 + .1, dot);
+      vec3 ink = mix(color(2.), color(1.), smoothstep(-.2, .95, h));
+      paint.rgb = mix(colors[0], ink, on * mix(.6, 1., smoothstep(-.5, .6, h)));`,
+    // Stars and arcs from a spray can, with soft edges.
+    spray: `
+      vec3 paper = mix(colors[0], color(2.), smoothstep(.36, .62, cloud(p * .85 + t * .012) + grain() * .16));
+      for (float i = 0.; i < 7.; i++) {
+        vec2 c = vec2((fract(i * .618 + .12) * 2. - 1.) * size.x / min(size.x, size.y), (fract(i * .3819 + .3) * 2. - 1.) * size.y / min(size.x, size.y)) + .07 * vec2(sin(t * .14 + i), cos(t * .12 + i * 2.)), d = p - c;
+        float r = length(d), a = atan(d.y, d.x) + t * .025 * (mod(i, 2.) * 2. - 1.) + i, reach = .3 + .16 * hash(vec2(i, 3.));
+        float arm = abs(mod(a, 1.25664) - .62832), shape = reach * 1.25 / (1. + 4.2 * arm) - r;
+        if (mod(i, 3.) == 2.) shape = .07 - abs(r - reach);
+        paper = mix(paper, color(1. + mod(i, 3.)), smoothstep(-.07, .09, shape + grain() * .1) * .94);
+      }
+      paint.rgb = paper;`,
+    // A printed sun over water, made of dots.
+    horizon: `
+      float low = -.12, warm = exp(-length((p - vec2(0., low + .12)) * vec2(.72, 1.25)) * 1.75), y = p.y - low;
+      float glint = exp(-abs(p.x + .03 * sin(y * 60. + t * 1.3)) * (7. + y * 3.)) * step(y, 0.) * (.55 + .45 * sin(y * 85. + t * 1.6 + sin(p.x * 14.)));
+      float v = y > 0. ? .2 + .85 * warm + .16 * (1. - uv.y) : .4 + .75 * warm * .55 + y * .42 + .1 * sin(y * 55. + p.x * 3. - t * .7) * noise(vec2(p.x * 5., y * 26.)) + .62 * glint;
+      vec2 g = fract(gl_FragCoord.xy / 4.6 * mat2(.9, .43, -.43, .9)) - .5;
+      paint.rgb = climb(v + (.23 - length(g)) * .2 + grain() * .07);`,
+    // Light that leaked onto dark paper through an old scanner.
+    leak: `
+      float row = floor(uv.y * 90.), tear = (hash(vec2(row, 4.)) - .5) * .09 * step(.62, hash(vec2(row, floor(t * .35)))) * smoothstep(.1, -.7, p.x);
+      vec2 q = p + vec2(tear + .06 * sin(p.y * 2.1 + t * .16), .04 * sin(p.x * 2.7 - t * .13));
+      float ring = length(q * vec2(.95, .74) - vec2(.24, -.04)) - .74 - .06 * sin(t * .1) + grain() * .06;
+      float band = exp(-ring * ring * 19.), inner = exp(-pow(ring + .2, 2.) * 42.), outer = exp(-pow(ring - .25, 2.) * 34.);
+      vec3 paper = colors[0] * (1. + grain() * .16);
+      paint.rgb = mix(paper, color(2.), inner * .85);
+      paint.rgb = mix(paint.rgb, color(3.), outer * .75);
+      paint.rgb = mix(paint.rgb, color(1.), smoothstep(.18, .8, band));
+      float fold = min(abs(p.y - .42 - .006 * sin(p.x * 40.)), abs(p.y + .56 + .005 * sin(p.x * 33.)));
+      paint.rgb = mix(paint.rgb, color(3.), (1. - smoothstep(px * .5, px * 2.4, fold)) * .4 * noise(vec2(p.x * 26., 2.)));`,
+    // Flying upwards between the trees: rounded bars and rough cones that run to the middle.
+    streaks: `
+      paint.rgb = colors[0] * (1. + grain() * .22);
+      for (float k = 0.; k < 3.; k++) {
+        float n = 11. + k * 9., slot = (angle / (2. * PI) + .5) * n + k * .37, id = floor(slot), side = fract(slot) - .5, rnd = hash(vec2(mod(id, n), k + 5.));
+        if (rnd < .3) continue;
+        float start = .36 + .75 * hash(vec2(mod(id, n), k + 9.)) + .06 * sin(t * (.2 + rnd * .3) + rnd * 20.), across = side * far * 2. * PI / n, along = far - start;
+        bool cone = k < 1.;
+        float wide = cone ? .3 * smoothstep(0., 1.3, along) + .035 * (noise(p * 26.) - .4) : .016 + .034 * hash(vec2(id, k + 2.)), d = along > 0. ? abs(across) - wide : length(vec2(across, along)) - (cone ? 0. : wide);
+        vec3 ink = cone ? mix(color(2.), colors[0] * .6, step(.6, noise(p * 34.) + grain() * .5) * .75) : color(1. + 2. * step(.72, rnd));
+        paint.rgb = mix(paint.rgb, ink * (1. + grain() * .16), 1. - smoothstep(-px, px * 1.5, d));
+      }`,
+    // A picture that melted: stretched sideways in one place and downwards in the next, with dark outlines.
+    melt: `
+      float which = smoothstep(.46, .54, noise(p * .8 + 2.)), s = t * .035;
+      vec2 a = vec2(p.x * .75, p.y * 4.6 + .7 * sin(p.x * 2.4 + s * 3.)), b = vec2(p.x * 4.2 + .6 * sin(p.y * 2. - s * 2.), p.y * .62);
+      float v = cloud(mix(a, b, which) + vec2(s, -s) + 5.) * 2.6, x = v + grain() * .11, i = floor(x * 1.6), f = fract(x * 1.6);
+      vec3 one = color(1. + mod(i, float(count - 1))), two = color(1. + mod(i + 1., float(count - 1)));
+      paint.rgb = mix(mix(one, two, smoothstep(.1, .6, f)), colors[0], smoothstep(.62, .76, f) * (1. - smoothstep(.9, 1., f)));`
+  };
   const STILL = ['sunset', 'haze'];
   const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
   function painter(canvas, keep = false) {
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'low-power', preserveDrawingBuffer: keep });
     if (!gl) return null;
+    const programs = {};
+    function prepare(which) {
     const program = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, which ? `${START}${MORE[which]}\n  paint.a = 1.;\n}` : FRAGMENT]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       gl.attachShader(program, shader);
     }
+    gl.bindAttribLocation(program, 0, 'p');
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-    gl.useProgram(program);
+    return gl.getProgramParameter(program, gl.LINK_STATUS) ? { program, u: Object.fromEntries(['size', 'touch', 't', 'kind', 'count', 'colors'].map(name => [name, gl.getUniformLocation(program, name)])) } : null;
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const at = gl.getAttribLocation(program, 'p');
-    gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-    const u = Object.fromEntries(['size', 'touch', 't', 'kind', 'count', 'colors'].map(name => [name, gl.getUniformLocation(program, name)]));
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     return ({ kind, colors, t, touch = [0, 0] }) => {
       if (gl.isContextLost()) return false;
+      const which = Object.hasOwn(MORE, kind) ? kind : '', ready = which in programs ? programs[which] : programs[which] = prepare(which);
+      if (!ready) return false;
+      const { u } = ready;
+      gl.useProgram(ready.program);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(u.size, canvas.width, canvas.height);
       gl.uniform2f(u.touch, ...touch);
