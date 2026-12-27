@@ -65,7 +65,7 @@ describe('templates and AI usage for the platform admin', () => {
   });
   it('edits and deletes a template, and learns from what was deleted', async () => {
     const [t, other] = (await templates()).body.waiting, id = t.id.slice(2);
-    const edited = (await templates({ method: 'PATCH', query: { id }, body: { template: { ...t, label: 'שם חדש', hero: 'drawn', footer: '<b>', drawing: { place: 'behind', ground: 'url(x)', shapes: [{ kind: 'star', size: 1e9, color: 'red' }, { kind: 'script' }] } } } })).body.template;
+    const edited = (await templates({ method: 'PATCH', query: { id }, body: { template: { ...t, label: 'שם חדש', art: null, hero: 'drawn', footer: '<b>', drawing: { place: 'behind', ground: 'url(x)', shapes: [{ kind: 'star', size: 1e9, color: 'red' }, { kind: 'script' }] } } } })).body.template;
     expect(edited).toMatchObject({ label: 'שם חדש', hero: 'drawn', footer: 'columns', drawing: { place: 'behind', ground: 'bg' } });
     expect(edited.drawing.shapes.map(s => [s.kind, s.size, s.color])).toEqual([['star', 140, 'accent']]);
     const before = (await templates()).body.learned.deleted;
@@ -102,7 +102,7 @@ describe('templates and AI usage for the platform admin', () => {
     await pool.query('update page_templates set fixed = true');
     await templates({ method: 'PATCH', query: { id: t.id.slice(2) }, body: { rating: 2, parts: { titles: -1 } } });
     const known = new Set((await templates()).body.waiting.map(x => x.id)), fresh = async () => (await templates({ method: 'POST', body: { now: true } })).body.waiting.filter(x => !known.has(x.id));
-    const [first, ...rest] = await fresh(), same = x => x.hero === t.hero && x.font === t.font && x.colors.main === t.colors.main && x.layouts.about === t.layouts.about && x.titles !== t.titles;
+    const [first, ...rest] = await fresh(), same = x => x.hero === t.hero && x.font === t.font && x.colors.main === t.colors.main && JSON.stringify(x.skins) !== JSON.stringify(t.skins);
     expect([same(first), rest.some(same)]).toEqual([true, false]);
     expect((await pool.query('select fixed from page_templates where id = $1', [t.id.slice(2)])).rows[0].fixed).toBe(true);
   });

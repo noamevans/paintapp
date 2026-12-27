@@ -146,6 +146,31 @@
 .editor-dialog form { display: grid; gap: 14px; }
 .editor-dialog .button-pair { justify-content: flex-end; }
 
+/* Choosing another design for one part of the page. The button's name covers the whole card. */
+.design-dialog { width: min(1180px, calc(100% - 48px)); height: min(860px, calc(100dvh - 48px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; border-radius: 22px; background: var(--white); color: var(--ink); box-shadow: var(--shadow-strong); overflow: hidden; }
+.design-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.design-dialog::backdrop { background: rgba(10, 12, 40, 0.5); }
+.design-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.design-dialog h2 { margin: 0; font-size: 1.15rem; }
+.design-list { overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px calc(28px + env(safe-area-inset-bottom)); }
+.design-list h3 { margin: 6px 0 12px; font-size: 0.95rem; }
+.design-list ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 18px; margin: 0 0 26px; padding: 0; list-style: none; }
+.design-list li { position: relative; display: grid; gap: 8px; }
+.design-pic { position: relative; height: 200px; overflow: hidden; border: 1.5px solid var(--line); border-radius: 14px; background: var(--line); }
+.design-pic iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.design-list li button { min-height: 32px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 0.92rem; font-weight: 700; text-align: start; cursor: pointer; }
+.design-list li button::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
+.design-list li:hover .design-pic { border-color: var(--teal); }
+.design-list li button:focus-visible { outline: none; }
+.design-list li:has(button:focus-visible) .design-pic, .design-list li:has([aria-pressed="true"]) .design-pic { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal); }
+.design-list [aria-pressed="true"] { color: var(--teal); }
+@media (max-width: 859px) {
+  .design-dialog { width: 100%; height: 100dvh; border-radius: 0; }
+  .design-dialog header { padding: calc(10px + env(safe-area-inset-top)) 14px 10px; }
+  .design-list { padding-inline: 14px; }
+  .design-list ul { grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+}
+
 /* On a phone: the page fills the screen, the tools sit along the bottom and open over it. */
 @media (max-width: 859px) {
   .editor-top { gap: 8px; padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px; }

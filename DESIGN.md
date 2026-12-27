@@ -45,14 +45,26 @@ page can be made of.
 - To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
 
 ## Art directions
-- `ART` are whole pages where one hand decided everything, each after one website that Noam chose as the benchmark. `design.art` puts `k-<name>` on the body, and `css/event-art.css` (loaded last, only
-  on these pages) decides the header, small letters, lines, the shape of every section and the footer. Compare a change with its reference side by side, on a computer and on a phone.
+- `ART` are ten directions, each after one website or poster that Noam chose as the benchmark. Compare a change with its reference side by side, on a computer and on a phone.
 - What's taken from a reference is its structure, proportions, lettering and rhythm. Never its pictures, logo, name or words, nor the one object that is its signature: `duet` has rings of its own.
-- They're the kits that producers are offered. Kits with `old: true` stay only for pages that already wear them, so never delete one.
-- `portrait`, `gazette`, `cover` and `halo` can show a picture of the producer's (`images.opening`), or else the first photo of the line-up. Each must also look finished without any picture.
+- **Every direction comes apart into pieces, and pieces of different ones are put together** in `css/event-art.css` (loaded last, only where it's needed):
+  - `design.hero` is the opening, `.hero.h-<name>`, and the header that belongs to it, `body.k-<name>`. Change it with `openWith()`, which brings the scene it was made for.
+  - `design.art` is the frame, `body.z-<name>`: panels, paper, lines around the page and the footer. An ordinary opening in a frame makes the body `is-flat`.
+  - `section.skin` is whose design a section wears, `.part.s-<name>`, together with its layout and its title. Change it with `dressSection()`. `null` is a plain layout from `event-looks.css`.
+  - So a rule for a section never starts with `k-` or `z-`, and never counts on what's around it. `duet` and `gazette` show their own background all the way down, and no opening replaces it.
+- They're the kits that producers are offered, and what the template maker builds from. Kits with `old: true` stay only for pages that already wear them, so never delete one.
+- `portrait`, `gazette`, `cover`, `halo` and `index` can show a picture of the producer's (`images.opening`), or else the first photo of the line-up. Each must also look finished without any picture.
 - `duet`: panels on asphalt, words at the ends of their line, thick lines. `binary`: two colors and nothing else. `portrait`: one picture, one wide name, a lot of air. `gazette`: cells between thin lines on
-  paper that was sprayed with color. `cover`: a narrow name with a figure before it. `halo`: light letters, a glowing ball, numbered rows.
+  paper that was sprayed with color. `cover`: a narrow name with a figure before it. `halo`: light letters, a glowing ball, numbered rows. `cycle`: a giant soft name over faces on hypnotic patterns.
+  `agency`: white letters over a blurred lens, small facts in square brackets, pasted squares. `index`: a paper sheet in a dark frame, typed letters, upright titles. `parade`: a thin frame, a name in a gradient, titles that run in outlines, a mosaic.
 - Titles have their number in `data-no`, for the directions that show it. A line of the name is never sized alone there: all are of one size (`--longest`, or `--total` for one row).
+- In the editor every opening and section has "החלפת העיצוב": each design drawn on the producer's own words by `pieceHtml()`, a few at a time and only while they're in view.
+
+## Every screen
+- A small phone (375 by 629 is what an iPhone 12 mini leaves), a phone on its side, a tablet and a computer. Nothing may be cut, covered, or left invisible on any of them.
+- `--cap`, how large the name may be, comes from the screen's height, and on a short one it can reach nothing. `--least` is where it stops, and every size that uses `--cap` in an opening goes through both.
+- Nothing slides over anything else on a small screen: a part that's under the next one looks as if it had vanished.
+- Safari on a phone says that the window was resized each time its bar slides, and can take a canvas away. `js/event-scene.js` handles both, so don't size or start a canvas anywhere else.
 
 ## Movement
 - `js/event-motion.js` and the end of `css/event-looks.css`, the same on every page. Names rise, sections come in once, strips run, rooms stack.
