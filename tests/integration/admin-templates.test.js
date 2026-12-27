@@ -77,6 +77,23 @@ describe('templates and AI usage for the platform admin', () => {
     expect(body.waiting.some(x => x.id === other.id)).toBe(true);
     expect((await invoke(staffHandler, { user: producer, query: { resource: 'event-pages' } })).body.templates.some(x => x.id === t.id)).toBe(false);
   });
+  it('hides, shows and deletes several templates in one request', async () => {
+    const [a, b, untouched] = (await templates()).body.waiting, list = [a, b].map(t => t.id.slice(2)), many = (body, user) => templates({ method: 'PATCH', body, ...(user === undefined ? {} : { user }) });
+    const state = async () => (await pool.query('select in_library, deleted_at is not null as deleted from page_templates where id = any($1::uuid[]) order by id', [list])).rows;
+    expect((await many({ ids: list, inLibrary: false }, producer)).statusCode).toBe(403);
+    expect((await state()).every(t => t.in_library && !t.deleted)).toBe(true);
+    expect((await many({ ids: [...list, list[0]], inLibrary: false })).body.ids.sort()).toEqual([a.id, b.id].sort());
+    expect((await state()).every(t => !t.in_library && !t.deleted)).toBe(true);
+    await many({ ids: list, inLibrary: true });
+    expect((await state()).every(t => t.in_library)).toBe(true);
+    // One bad id, or a request that doesn't say what to do, changes nothing.
+    for (const [body, status] of [[{ ids: [list[0], 'x'], deleted: true }, 404], [{ ids: [], deleted: true }, 400], [{ ids: list }, 400], [{ ids: list, deleted: true, inLibrary: true }, 400], [{ ids: list, deleted: 'yes' }, 400], [{ ids: Array(401).fill(0).map((_, i) => ids(1000 + i)), deleted: true }, 400]]) expect((await many(body)).statusCode).toBe(status);
+    expect((await state()).every(t => t.in_library && !t.deleted)).toBe(true);
+    expect((await many({ ids: [...list, ids(9)], deleted: true })).body.ids.sort()).toEqual([a.id, b.id].sort());
+    expect((await state()).every(t => !t.in_library && t.deleted)).toBe(true);
+    expect((await many({ ids: list, inLibrary: true })).body.ids).toEqual([]);
+    expect((await templates()).body.waiting.some(t => t.id === untouched.id)).toBe(true);
+  });
   it('a part that was marked as bad gets one corrected version', async () => {
     const [t] = (await templates()).body.waiting;
     await pool.query('update page_templates set fixed = true');

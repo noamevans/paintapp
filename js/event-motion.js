@@ -13,7 +13,7 @@
       const inner = el.querySelector('.rise') || el, size = parseFloat(getComputedStyle(el).fontSize);
       const range = document.createRange();
       range.selectNodeContents(inner);
-      const wide = range.getBoundingClientRect().width;
+      const box = range.getBoundingClientRect(), wide = getComputedStyle(el).writingMode === 'horizontal-tb' ? box.width : box.height;
       if (wide > 0 && size > 0) el.style.setProperty('--w', (wide / size).toFixed(3));
     }
   }
@@ -47,8 +47,17 @@
     }
   }
 
+  // Sheets that cover each other: one that's taller than the window is read to its end first, and only then stays for the next one.
+  function measure() {
+    if ('edit' in root.dataset) return;
+    const watch = new ResizeObserver(seen => { for (const { target } of seen) target.style.setProperty('--tall', `${target.offsetHeight}px`); });
+    document.querySelectorAll('.p-sheets .cell').forEach(cell => watch.observe(cell));
+    root.classList.add('stacks');
+  }
+
   function start() {
     fit();
+    measure();
     document.fonts?.ready.then(fit);
     document.fonts?.addEventListener?.('loadingdone', fit);
     if (!moves) return;
@@ -58,7 +67,7 @@
     }, { rootMargin: '0px 0px -12% 0px' });
     // Each thing comes in on its own, a moment after the one before it in the same row.
     for (const list of document.querySelectorAll('.part ul:not(.words, .run ul)')) [...list.children].forEach((item, i) => item.style.setProperty('--turn', i % 4));
-    document.querySelectorAll('.part, .strips, .part li').forEach(el => watch.observe(el));
+    document.querySelectorAll('.part, .cell, .strips, .part li').forEach(el => watch.observe(el));
     addEventListener('scroll', () => { if (!waiting) { waiting = true; requestAnimationFrame(scrolled); } }, { passive: true });
     scrolled();
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('is-ready')));

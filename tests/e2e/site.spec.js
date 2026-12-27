@@ -1385,5 +1385,21 @@ test('the platform admin rates templates, and sees what Claude costs', async ({ 
   await page.locator('[data-ask]').click();
   await page.locator('[data-delete]').click();
   await expect(page.locator('.lib-card')).toHaveCount(0);
+  // Several at once: two are marked, hidden, and deleted after another question.
+  await page.locator('#librarySearch').fill('');
+  await page.locator('[data-pick]').click();
+  const chosen = await page.locator('[data-mark]').evaluateAll(all => all.slice(0, 2).map(b => b.dataset.mark));
+  for (const id of chosen) await page.locator(`[data-mark="${id}"]`).click();
+  await expect(page.locator('.lib-many')).toContainText('נבחרו 2');
+  expect(await severeA11yViolations(page, 'admin, choosing templates', { only: '#librarySection', skip: '.lib-shot' })).toEqual([]);
+  await page.locator('[data-many="hide"]').click();
+  await expect(page.locator('#librarySaid')).toContainText('הוסתרו');
+  for (const id of chosen) await page.locator(`[data-mark="${id}"]`).click();
+  await page.locator('[data-many="ask"]').click();
+  await page.locator('[data-many="delete"]').click();
+  await expect(page.locator('#librarySaid')).toContainText('נמחקו');
+  for (const id of chosen) await expect(page.locator(`[data-mark="${id}"]`)).toHaveCount(0);
+  await page.locator('[data-pick]').click();
+  await expect(page.locator('.lib-many')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
