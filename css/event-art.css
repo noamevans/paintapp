@@ -871,3 +871,6 @@ body.z-index { background: #14100e !important; }
   .l-cards.s-parade .ticket { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .rings, .cell-star svg { animation: none; } }
+
+/* The narrow font's Hebrew letters already touch each other, so nothing brings them closer. */
+.part.is-set :is(h2, .name)[style*="Karantina"], body[style*="Karantina"] :is(.is-set .address, .cutword), .hero.is-set:not(.h-cover) h1[style*="Karantina"] { letter-spacing: 0 !important; }
