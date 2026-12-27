@@ -352,6 +352,15 @@ describe('event page', () => {
     expect(nameLines('A\nlong name').map(l => l.text)).toEqual(['A', 'long name']);
   });
 
+  it('gives each line of the name a block, and each name of a cloud a color it can be read on', () => {
+    const design = wearKit(cleanDesign({ flyer: {} }), 'sketchbook'), html = documentHtml(full({ flyerUrl: null, design })).split('</head>')[1];
+    expect(html).toMatch(/hero h-blocks" style="--rows:\d+;--fill:#\w{6};--ink:#\w{6}"/);
+    expect(html).toContain('t-corners');
+    const cloud = /<section[^>]*l-cloud[^]*?<\/section>/.exec(html)[0], names = [...cloud.matchAll(/<li[^>]*--fill:(#\w{6});--ink:(#\w{6})/g)];
+    expect(names.length).toBeGreaterThan(0);
+    for (const [, fill, ink] of names) expect(contrast(ink, fill)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('draws a scene only in the page\'s own colors, with every section on a solid sheet over it', () => {
     for (const [key, kit] of Object.entries(KITS).filter(([, kit]) => kit.scene)) {
       for (const colors of [FLYER, null]) {
