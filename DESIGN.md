@@ -47,7 +47,7 @@ page can be made of.
 ## Art directions
 - `ART` are whole pages where one hand decided everything, each after one website that Noam chose as the benchmark. `design.art` puts `k-<name>` on the body, and `css/event-art.css` (loaded last, only
   on these pages) decides the header, small letters, lines, the shape of every section and the footer. Compare a change with its reference side by side, on a computer and on a phone.
-- What's taken from a reference is its structure, proportions, lettering and rhythm. Never its pictures, logo, name or words.
+- What's taken from a reference is its structure, proportions, lettering and rhythm. Never its pictures, logo, name or words, nor the one object that is its signature: `duet` has rings of its own.
 - They're the kits that producers are offered. Kits with `old: true` stay only for pages that already wear them, so never delete one.
 - `portrait`, `gazette`, `cover` and `halo` can show a picture of the producer's (`images.opening`), or else the first photo of the line-up. Each must also look finished without any picture.
 - `duet`: panels on asphalt, words at the ends of their line, thick lines. `binary`: two colors and nothing else. `portrait`: one picture, one wide name, a lot of air. `gazette`: cells between thin lines on

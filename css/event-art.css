@@ -58,10 +58,10 @@
 .k-duet .hero h1 .fit .rise { white-space: normal; }
 .k-duet .hero h1 .fit.is-one { text-align-last: end; }
 .k-duet .hero h1 .fit.is-one:nth-child(odd) { text-align-last: start; }
-.flower { grid-area: name; place-self: center; z-index: 1; width: min(27cqw, 40svh); overflow: visible; filter: drop-shadow(-22px 26px 16px color-mix(in srgb, var(--text) 32%, transparent)); translate: -3cqw 2svh; animation: sway 14s ease-in-out infinite alternate; }
+.rings { grid-area: name; place-self: center; z-index: 1; width: min(25cqw, 38svh); overflow: visible; filter: drop-shadow(-22px 26px 16px color-mix(in srgb, var(--text) 32%, transparent)); translate: 13cqw 11svh; animation: sway 14s ease-in-out infinite alternate; }
 /* Beside a name of one line, and not over it. */
 .k-duet .hero.is-short h1 { align-self: start; }
-.k-duet .hero.is-short .flower { place-self: end center; width: min(24cqw, 32svh); translate: 0 0; }
+.k-duet .hero.is-short .rings { place-self: end center; width: min(24cqw, 32svh); translate: 0 0; }
 @keyframes sway { from { rotate: -14deg; } to { rotate: 22deg; } }
 .k-duet .hero .facts { grid-area: foot; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 24px; width: 100%; padding-top: 14px; border-top: var(--rule); }
 .k-duet .hero :is(.when, .where, .tagline) { color: inherit; font: 700 clamp(1.05rem, 1.5cqw, 1.35rem) / 1.22 var(--body-font), sans-serif !important; letter-spacing: -0.025em; }
@@ -115,7 +115,7 @@
   .k-duet .hero .facts > div:nth-child(2) { grid-column: 2; padding: 0; }
   .k-duet .hero .hero-buy { grid-area: buy; place-self: stretch; }
   .k-duet .hero h1 { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
-  .flower { width: min(62cqw, 34svh); translate: 0 0; }
+  .rings { width: min(62cqw, 34svh); translate: 0 0; }
   .k-duet .sheet { margin-top: 12px; }
   .k-duet .part > h2 { font-size: 17cqw; }
   .k-duet .part-about .prose { margin-inline-start: 0; }
@@ -553,4 +553,4 @@
   .k-halo .counts { grid-template-columns: 1fr 1fr; gap: 8px; }
   .k-halo .counts .count { min-height: 168px; }
 }
-@media (prefers-reduced-motion: reduce) { .flower, .cell-star svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rings, .cell-star svg { animation: none; } }
