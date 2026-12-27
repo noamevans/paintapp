@@ -6,7 +6,7 @@ const { isIsoDate } = require('./validate');
 const { askClaude } = require('./claude');
 
 const MODEL = process.env.FLYER_MODEL || 'claude-sonnet-5-6';
-const { graphic, ...READ_KITS } = KITS; // showing the flyer itself is the producer's choice and not the reader's
+const { beside, graphic, ...READ_KITS } = KITS; // showing the flyer itself is the producer's choice and not the reader's
 const text = description => ({ type: 'string', description });
 const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const choice = keys => ({ type: 'string', enum: Object.keys(keys) });

@@ -50,7 +50,7 @@ project is; this file covers the rules that aren't obvious from the code.
 ## Event pages
 - `js/event-render.js` runs on the server and in the browser: no DOM, no network. Everything a producer types goes through
   `esc()`, and every design value through `cleanDesign()`, because those end up in CSS.
-- By default a page is built in the flyer's style from a kit (`KITS`), using only the flyer's own colors, unchanged. When the flyer itself is
+- By default a page is built in the flyer's style from a kit (`KITS`), using only the flyer's own colors, unchanged (only `beside` has a deeper shade of one behind the page). When the flyer itself is
   shown, it's always whole: never cropped, masked, redrawn or used as a background. The look and movement rules are in `DESIGN.md`.
 - The editor's AI (`api/_lib/page-assistant.js`) only proposes; `apply()` in `js/event-changes.js` decides what may be changed. A new design option that
   the AI should know about is added there. Phone numbers and anything about buyers are never sent to it.

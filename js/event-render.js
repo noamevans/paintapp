@@ -71,6 +71,10 @@
   // Whole looks: an opening, titles, a pattern and a design for each section that belong together. The colors and fonts are the
   // flyer's; `font`, `namesFont` and `palette` are for a page that has no flyer to take them from.
   const KITS = {
+    // The flyer stands whole beside the page and stays in view, and says the name, so the page doesn't. From a page that Noam designed;
+    // its finer touches are in `lookOf()`. The first one that producers are offered.
+    beside: { label: 'לצד הפלייר', look: true, footer: 'columns', ground: 'dark', words: '', hero: 'flood', titles: 'huge', motif: 'none', edge: 'wave', shape: 'soft', align: 'start', font: 'groovy', namesFont: 'poster', layouts: { lineup: 'poster', about: 'text', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
+      palette: { bg: '#054462', bg2: '#137b80', text: '#ffffff', accent: '#fb7576', second: '#09a5aa' } },
     // The one that's built around the flyer's own picture. Only for pages that have one.
     graphic: { label: 'הפלייר בפתיחה', footer: 'columns', ground: 'dark', words: '', hero: 'flyer', titles: 'huge', motif: 'none', scene: 'aurora', edge: 'wave', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'tiles', rooms: 'stack', location: 'big', rules: 'rows', extra: 'big' },
       palette: { bg: '#0c0a24', bg2: '#0c0a24', text: '#f3f0ff', accent: '#ff6b9a', second: '#6d7bff' } },
@@ -165,15 +169,58 @@
     const to = [colors?.second, colors?.main, colors?.accent, colors?.dark, colors?.light, palette.second, palette.accent].find(color => isHex(color) && color !== palette.bg && worst(palette.text, [palette.bg, color, mix(palette.bg, color, 0.5)]) >= 4.6);
     return to ? { background: kit.backdrop, palette: { ...palette, bg2: to } } : { background: 'solid' };
   }
-  function wearKit(design, key, { fonts = true, palette = true, colors = design.colors } = {}) {
-    const kit = kitOf(key), { font, namesFont, layouts } = kit;
+  // What only a kit with a `look` has: a gradient from the flyer's strongest color, a black header, ticket box and footer, shadows under
+  // the writing and distances of its own. It's all in the producer's design afterwards, so every part of it can be changed in the editor.
+  function lookOf(colors, withFlyer) {
+    const lively = color => Math.max(...rgb(color)) - Math.min(...rgb(color)) > 50, strong = colors ? ['main', 'accent', 'second'].map(key => colors[key]) : [];
+    // Yellow and other bright colors turn muddy when they're darkened, so another one goes first.
+    const base = strong.find(color => lively(color) && luminance(color) < 0.5) || strong.find(lively) || strong[0] || KITS.beside.palette.second, light = colors && contrast(colors.light, '#000000') > 12 ? colors.light : '#ffffff';
+    const deep = readableUnder(mix(base, '#02102f', 0.62), light, 7), go = [base, ...strong, light].find(color => contrast(color, '#000000') >= 4.5), shadow = { depth: 5, shade: '#000000' };
+    return {
+      palette: colors ? { bg: deep, bg2: readableUnder(base, light, 4.6), text: light } : {},
+      header: { bg: '#000000', color: '#ffffff' },
+      strips: { buyBar: { bg: '#000000' }, ticket: { bg: '#000000', shape: 'soft' } },
+      buttons: { order: { bg: go, shape: 'round' }, buyBar: { bg: go }, topBuy: { bg: '#ffffff', fill: 'outline', shape: 'round' } },
+      styles: {
+        'about.text': { size: 1.2, ...shadow }, 'lineup.text': { color: '#ffffff', depth: 4, shade: '#000000' }, 'tickets.title': { size: 0.9 }, 'location.title': { size: 0.9 },
+        ...(withFlyer ? { when: { font: 'clean', line: 1, size: 0.6, color: '#c0c0c0', ...shadow }, tagline: { line: 0.8, size: 1.2, ...shadow } } : {})
+      },
+      spots: { 'tickets.title': { up: 128 }, 'tickets.cards': { up: 16 }, ...(withFlyer ? { facts: { up: -6, down: -60 }, tagline: { up: 28, down: 22 } } : {}) }
+    };
+  }
+  const LOOKS = { styles: input => cleanStyles(input), spots: input => cleanSpots(input), buttons: input => cleanButtons(input), strips: input => cleanStrips(input) };
+  // Takes such a look off a page again, before it's dressed in another kit. What the producer changed since then stays.
+  function shedLook(design) {
+    if (!Object.hasOwn(KITS, design.kit || '') || !KITS[design.kit].look) return design;
+    const look = lookOf(design.colors, true), bare = { ...design, header: { ...design.header }, stickyTop: false, dateFormat: design.dateFormat === 'short' ? 'long' : design.dateFormat };
+    for (const [group, clean] of Object.entries(LOOKS)) {
+      const own = clean(design[group]), worn = clean(look[group]);
+      bare[group] = Object.fromEntries(Object.entries(own).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(worn[key])));
+    }
+    if (bare.header.bg === look.header.bg && bare.header.color === look.header.color) Object.assign(bare.header, { bg: null, color: null });
+    // The flyer gives its place back to the opening, where the name is.
+    bare.hidden = [...new Set([...(design.hidden || []).filter(key => key !== 'title' && key !== 'heroBuy'), 'flyer'])];
+    bare.sections = design.sections.map(s => ({ ...s, ...(['about', 'lineup'].includes(s.key) ? { title: true } : {}), ...(s.sample ? { on: true } : {}) }));
+    return bare;
+  }
+  function putLook(design, colors, withFlyer) {
+    const look = lookOf(colors, withFlyer), put = { ...design, background: 'down', stickyTop: true, dateFormat: 'short', palette: { ...design.palette, ...look.palette }, header: { ...design.header, ...look.header } };
+    for (const group of Object.keys(LOOKS)) put[group] = { ...design[group], ...look[group] };
+    if (withFlyer) Object.assign(put, { flyer: { ...design.flyer, place: 'side', side: 'start', size: 42, sticky: true }, hidden: [...new Set([...(design.hidden || []).filter(key => key !== 'flyer'), 'title', 'heroBuy'])] });
+    // The text and the names speak for themselves here, and examples wait until they're wanted.
+    put.sections = design.sections.map(s => ({ ...s, ...(s.key === 'about' ? { title: false, space: 112 } : s.key === 'lineup' ? { title: false } : {}), ...(s.sample ? { on: false } : {}) }));
+    return put;
+  }
+  function wearKit(input, key, { fonts = true, palette = true, colors = input.colors } = {}) {
+    const kit = kitOf(key), { font, namesFont, layouts } = kit, design = shedLook(input);
     const worn = { ...design, kit: typeof key === 'string' ? key : key.id || null, footer: { ...design.footer, layout: kit.footer || 'columns' }, ...(kit.hero === 'flyer' ? { hidden: [...new Set([...(design.hidden || []), 'flyer'])] } : {}), hero: kit.hero, titles: kit.titles, motif: kit.motif, scene: kit.scene || 'none', edge: kit.edge || 'flat', blend: !!kit.blend, shape: kit.shape, align: kit.align, width: 1200, gap: kit.gap || 120, drawing: kit.drawing || design.drawing || null, ...(fonts ? { font, namesFont } : {}), ...(colors ? { background: 'solid', colors, palette: arrange(colors, kit.ground) } : palette ? { background: 'solid', palette: { ...design.palette, ...kit.palette } } : {}) };
     // Colors that the last template put behind sections go with it. Those that the producer chose stay.
     Object.assign(worn, fonts || palette || colors ? backdropFor(kit, colors, worn.palette) : {});
-    return { ...worn, sections: design.sections.map(({ kitBg, kitTile, ...s }) => {
+    const dressed = { ...worn, sections: design.sections.map(({ kitBg, kitTile, ...s }) => {
       const mine = s.bg && s.bg !== kitBg, fill = mine ? null : fillFor(kit.fills, s.key, worn.palette), ownTile = s.tile && s.tile !== kitTile, tile = ownTile ? null : fillFor(kit.tiles, s.key, { ...worn.palette, bg: fill && !fill.includes(',') ? fill : worn.palette.bg });
       return { ...s, layout: layouts[s.key] || s.layout, align: null, space: null, ...(mine ? {} : { bg: fill, turn: 'diagonal' }), ...(fill ? { kitBg: fill } : {}), ...(ownTile ? {} : { tile }), ...(tile ? { kitTile: tile } : {}), ...(s.key === 'lineup' && kit.photo ? { photo: kit.photo, columns: kit.columns || 3 } : {}) };
     }) };
+    return kit.look ? putLook(dressed, colors, !!colors || !palette) : dressed;
   }
   // The design of a new page: a kit, every section in its place, and rooms and stands from the flyer or as examples.
   function starter(base, { kit = 'warehouse', rooms = [], stands = [], showFlyer = false, align = null } = {}) {
@@ -182,7 +229,7 @@
       ...design.sections.find(s => s.key === key), on: true, ...(ITEMS.includes(key) ? { items: found[key].length ? found[key] : SAMPLES[key], sample: !found[key].length } : {})
     }));
     const worn = wearKit({ ...design, sections }, kit, { fonts: false, palette: false });
-    return cleanDesign({ ...worn, align: align || worn.align, hidden: showFlyer ? [] : ['flyer'] });
+    return cleanDesign({ ...worn, align: align || worn.align, hidden: kitOf(kit)?.look ? worn.hidden : showFlyer ? [] : ['flyer'] });
   }
   const BACKGROUNDS = { solid: 'צבע אחד', down: 'למטה', diagonal: 'באלכסון', center: 'מהמרכז' };
   const ALIGNS = { start: 'ימין', center: 'מרכז', end: 'שמאל' };
@@ -1115,5 +1162,5 @@ ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="i
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { ORDERS, kitOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { ORDERS, kitOf, lookOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

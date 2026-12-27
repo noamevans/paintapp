@@ -9,6 +9,8 @@ page can be made of.
   of any kit (the `flyer` hero, which is also the `graphic` kit's), or beside the whole page (`show.flyer`). It's whole in both.
 - A kit (`KITS`) is a whole look: an opening (`HEROES`), titles for all sections (`TITLES`), a pattern (`MOTIFS`), and a design for each
   section (`LAYOUTS`). Each of these can also be changed alone. Choosing a kit never changes texts, order or what's hidden.
+- The first kit, `beside`, is a page that Noam designed: the flyer stays in view beside the page, on a gradient from its strongest color, with a black header, ticket box and footer.
+  It's the one kit with a `look` (`lookOf()`), and the only one whose ground is a deeper shade of a flyer color. Dressing the page in another kit takes the look off (`shedLook()`), except what the producer changed.
 - **A flyer's colors are never changed.** `design.colors` holds the few that were measured (`Flyer.looks`), and each kit only arranges them:
   `ground` says which is behind the page. Where one can't be read, another of them is used (`flyerColors()`), and white or black only
   when none of them can. Don't mix, darken or add colors there. The patterns are a faint layer of the text color.

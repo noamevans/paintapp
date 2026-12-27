@@ -141,7 +141,7 @@
   // New templates without the AI: two good ones are crossed, and a few things are changed by what's liked. Every third one is an experiment:
   // most of it is chosen anew, and what was never rated comes first.
   function mix(count, { scores = {}, others = [], good = [], random = Math.random } = {}) {
-    const parents = [...good, ...Object.entries(P.KITS).filter(([, kit]) => !['flyer', 'simple'].includes(kit.hero)).map(([, kit]) => kit)], made = [];
+    const parents = [...good, ...Object.entries(P.KITS).filter(([, kit]) => !kit.look && !['flyer', 'simple'].includes(kit.hero)).map(([, kit]) => kit)], made = [];
     const liked = kind => value => scoreOf(scores, `${kind}:${value}`), untried = kind => value => (Object.hasOwn(scores, `${kind}:${value}`) ? scoreOf(scores, `${kind}:${value}`) : 0.3);
     for (let tries = 0; made.length < count && tries < count * 60; tries++) {
       const bold = made.length % 3 === 2, like = bold ? untried : liked, change = bold ? 0.8 : 0.35, daring = bold ? 0.8 : 0.35;
