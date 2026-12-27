@@ -265,7 +265,34 @@ void main() {
       float on = smoothstep(-.035, .035, v - .54), third = step(.67, v), box = 1. - smoothstep(-aa, aa, edge - on * .52);
       vec3 full = mix(color(1.), color(2.), third);
       float cross2 = (1. - smoothstep(-aa, aa, abs(abs(f.x) - abs(f.y)) * .707 - .045)) * (1. - smoothstep(-aa, aa, edge - .2)), round2 = 1. - smoothstep(-aa, aa, abs(length(f) - .17) - .05);
-      paint.rgb = mix(mix(colors[0], color(1.), cross2 * .85), mix(full, colors[0], round2 * step(.6, on)), box);`
+      paint.rgb = mix(mix(colors[0], color(1.), cross2 * .85), mix(full, colors[0], round2 * step(.6, on)), box);`,
+    // Folds of light on a dark cloth: sharp on one side, fading on the other, and hottest at the edge.
+    silk: `
+      vec2 q = p * mat2(.77, .64, -.64, .77), s = q * vec2(.62, .2), w = vec2(cloud(s + t * .016), cloud(s * 1.2 + 6. - t * .013));
+      float x = q.x * .95 + w.x * 3.6 + .5 * sin(q.y * .8 + w.y * 3.4 + t * .08), fold = fract(x * .66 + t * .012);
+      float lit = pow(smoothstep(.0, .84, fold) * smoothstep(1., .87, fold), 2.1) * smoothstep(.3, .62, cloud(q * vec2(.7, .34) + w.yx * 1.1 + 3.));
+      vec2 dots = sin(gl_FragCoord.xy * 1.15);
+      paint.rgb = climb(lit * 1.12) * (.95 + .05 * dots.x * dots.y) + grain() * .05;`,
+    // Blots on grey, printed paper that only have color around their edges.
+    rims: `
+      vec2 q = p * .5 + vec2(t * .012, -t * .01), w = vec2(cloud(q * 1.1 + 2.), cloud(q * 1.1 + 7.3));
+      float v = noise(q * 1.7 + w * 2.3) * .8 + .2 * noise(q * 3.1 + 5.), d = (v - .5) * 7.5 + grain() * .3;
+      vec3 paper = mix(colors[0], color(3.), .06 + .42 * smoothstep(.25, .8, cloud(p * .7 + 9. + t * .01)));
+      vec3 c = mix(paper, color(2.), smoothstep(-1.05, -.35, d));
+      c = mix(c, color(1.), smoothstep(-.3, .12, d));
+      c = mix(c, mix(color(1.), color(3.), .55), smoothstep(.2, .62, d));
+      paint.rgb = mix(c, mix(paper, color(3.), .35), smoothstep(.8, 1.7, d)) + grain() * .13;`,
+    // Poured metal in the page's colors, over a sheet of small dots.
+    chrome: `
+      vec2 q = p * .72 + vec2(t * .018, -t * .012), w = vec2(noise(q * 1.15 + 1.4), noise(q * 1.15 + 8.2));
+      float tube = .13 - abs(noise(q * 1.9 + w * 2.3 + t * .02) - .5), h = sqrt(clamp(tube / .13, 0., 1.)), there = smoothstep(.0, .015, tube);
+      vec2 n = vec2(dFdx(h), dFdy(h)) / px * .085;
+      float turn = n.x * .9 + n.y * .7;
+      vec3 metal = ramp(.36 * turn + .55 * h + .5 * w.x + t * .01) * (.3 + .85 * smoothstep(-1.1, .9, turn + h * .6));
+      metal += color(3.) * (pow(.5 + .5 * sin(turn * 3.6 + h * 6. + w.y * 5.), 9.) * .75 + smoothstep(.2, .02, h) * .25);
+      vec2 cell = fract(gl_FragCoord.xy / 9.) - .5;
+      vec3 sheet = mix(colors[0], color(3.), smoothstep(.2, .1, length(cell)) * .13 * noise(p * 1.3 + 4.));
+      paint.rgb = mix(sheet, metal, there) + grain() * .04;`
   };
   const STILL = ['sunset', 'haze'];
   const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);

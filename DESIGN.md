@@ -26,6 +26,8 @@ page can be made of.
 - Contour, thermal, cells, laser, ripple, spray, horizon, leak, streaks and melt follow psychedelic posters: grain, heat maps, halftone and light. Grain and glow belong
   inside scenes only. Each is a program of its own in `MORE`, so a phone prepares just the one it shows.
 - Foil, torn, disco, orb, tie-dye, slime and forest follow club posters. In the dense opening the scene stays open like the poster's picture, with solid ground behind all the text.
+- Numbers on a page (`counted()`: the `numbers` layout and the `banner` opening) are counted from what buyers see on it, never written by hand, and one of something isn't shown.
+- Openings with small writing straight on a scene (`corners`, `warp`, `trio`, `steps`, `banner`) have a rim of the page's color around those letters. Where names of the line-up repeat in an opening (`.bill`) they're hidden from screen readers.
 - Signs is the one scene made of cells. In the `blocks` opening every text has a block of its own, so the scene is seen whole around them.
 - A tap on an opening or a window sends a ring through the scene (`push()` and `ring()` in `js/event-scene.js`). Links and buttons there keep working as usual,
   and nothing on the page depends on it.

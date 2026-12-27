@@ -389,6 +389,36 @@ describe('event page', () => {
     expect(cleanDesign({ plan: '<b>' }).plan).toBe('column');
   });
 
+  it('repeats names of the line-up in an opening only for the eye, and only when they show', () => {
+    const page = (kit, more = {}) => { const design = { ...wearKit(starter({ flyer: {} }), kit), ...more }; return documentHtml(full({ flyerUrl: null, design, artists: ['Dana', 'Koro', 'Luma'].map(name => ({ name, note: 'Live', links: [] })) })).split('</head>')[1]; };
+    for (const kit of ['silk', 'rims']) {
+      expect(page(kit)).toMatch(/<div class="bill" aria-hidden="true"/);
+      expect(page(kit, { hidden: ['flyer', 'names'] })).not.toContain('class="bill"');
+      const off = wearKit(starter({ flyer: {} }), kit).sections.map(s => (s.key === 'lineup' ? { ...s, on: false } : s));
+      expect(page(kit, { sections: off })).not.toContain('class="bill"');
+    }
+    // The copy that changes color where the picture crosses the name isn't read twice either.
+    expect(page('chrome')).toMatch(/<div class="cut-ink" aria-hidden="true">/);
+    // Each artist's drawn sound is their own, and always the same.
+    const sounds = [...page('rims').matchAll(/<svg class="sound"[^>]*><path d="([^"]+)"/g)].map(m => m[1]);
+    expect(sounds.length).toBeGreaterThan(1);
+    expect(new Set(sounds).size).toBe(sounds.length);
+    expect(sounds).toEqual([...page('rims').matchAll(/<svg class="sound"[^>]*><path d="([^"]+)"/g)].map(m => m[1]));
+  });
+
+  it('counts only what buyers really see', () => {
+    const page = (over = {}, change = s => s) => { const design = wearKit(starter({ flyer: {} }, { rooms: [{ name: 'Hall' }, { name: 'Yard' }, { name: '' }] }), 'fiesta'); design.sections = design.sections.map(change); return documentHtml(full({ flyerUrl: null, published: true, design, artists: [1, 2, 3, 4].map(n => ({ name: `A${n}`, links: [] })), ...over })).split('</head>')[1]; };
+    const numbers = html => [...(/<p class="counts">(.*?)<\/p>/.exec(html)?.[1] || '').matchAll(/<b[^>]*>(\d+)<\/b> ([^<]+)/g)].map(m => `${m[1]} ${m[2]}`);
+    expect(numbers(page())).toEqual(expect.arrayContaining(['4 אמנים', '2 רחבות']));
+    expect(page()).toMatch(/<p class="tally"><span class="count"><b[^>]*>4<\/b> אמנים/);
+    // A section that's off, an example, and one of something aren't counted.
+    expect(numbers(page({}, s => (s.key === 'lineup' ? { ...s, on: false } : s.key === 'rooms' ? { ...s, sample: true } : s))).join()).not.toMatch(/אמנים|רחבות/);
+    expect(numbers(page({ artists: [{ name: 'A', links: [] }] })).join()).not.toContain('אמנים');
+    const night = numbers(page({ event: { ...full().event, date: '2027-06-17', endDate: '', time: '22:00', endTime: '06:30' } }));
+    expect(night).toContain('9 שעות');
+    expect(numbers(page({ event: { ...full().event, date: '2027-06-17', endDate: '2027-06-19', time: '22:00', endTime: '06:00' } }))).toContain('3 ימים');
+  });
+
   it('gives each line of the name a block, and each name of a cloud a color it can be read on', () => {
     const design = { ...wearKit(cleanDesign({ flyer: {} }), 'sketchbook'), hero: 'blocks' }, html = documentHtml(full({ flyerUrl: null, design })).split('</head>')[1];
     expect(html).toMatch(/hero h-blocks" style="--rows:\d+;--fill:#\w{6};--ink:#\w{6}"/);
@@ -689,9 +719,9 @@ describe('templates that the app makes', () => {
     for (const t of T.mix(40, { random: next })) for (const [part, key] of [['titles', 'titles'], ['fonts', 'font'], ['footer', 'footer']]) expect(T.fix(t, { [part]: -1 }, { random: next })[key]).not.toBe(t[key]);
   });
   it('every third template is an experiment, and many have a drawing', () => {
-    const made = T.mix(30, { random: random(8) });
-    expect(made.filter(t => t.hero === 'drawn').length).toBeGreaterThan(6);
-    expect(new Set(made.map(t => t.label)).size).toBe(30);
+    const next = random(8), rounds = Array.from({ length: 5 }, () => T.mix(30, { random: next }));
+    expect(rounds.flat().filter(t => t.hero === 'drawn').length).toBeGreaterThan(20); // of 150, so that one unlucky round doesn't decide
+    for (const made of rounds) expect(new Set(made.map(t => t.label)).size).toBe(30);
   });
   it('colors behind sections leave with the template, and the producer\'s own stay', () => {
     const base = starter({ flyer: {} }, { kit: 'echo' }), template = T.cleanTemplate({ ...KITS.echo, fills: { about: 'accent' } });

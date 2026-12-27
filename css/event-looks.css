@@ -391,7 +391,7 @@ body:not(.has-scene) .h-dense { grid-template-rows: auto auto minmax(6svh, 1fr) 
 .has-scene .hero::after { content: ''; z-index: -1; margin-inline: calc(-1 * var(--edge)); background: var(--bg); pointer-events: none; }
 .has-scene .hero > :is(.tagline, .facts, .hero-buy) { position: relative; }
 /* The name brings an outline of the background with it. */
-.has-scene .hero:not(.h-portal, .h-split, .h-date, .h-flyer, .h-drawn, .h-dense, .h-blocks, .h-ring, .h-ticket, .h-board, .h-wall) h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
+.has-scene .hero:not(.h-portal, .h-split, .h-date, .h-flyer, .h-drawn, .h-dense, .h-blocks, .h-ring, .h-ticket, .h-board, .h-wall, .h-cut, .h-plate, .h-apart) h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
 .hero h1 .fit { overflow: visible; }
 
 /* How a sheet begins and ends, over the scene. */
@@ -478,6 +478,8 @@ body:not(.has-scene) .h-dense { grid-template-rows: auto auto minmax(6svh, 1fr) 
 .has-scene .h-poster { margin-block: var(--edge); }
 
 /* Colors that run into each other: titles, and tiles where the same writing can be read on both. */
+.t-lined > h2 { font-size: calc(min(99cqw / var(--w), 17cqw, 13rem) * var(--own, 1)); margin-bottom: clamp(20px, 3.4cqw, 48px); }
+.t-lined > h2:not([style*="color:"]) { background: repeating-linear-gradient(currentColor 0 0.075em, color-mix(in srgb, currentColor 12%, transparent) 0.082em 0.118em, currentColor 0.125em); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .t-glow > h2 { font-size: calc(min(99cqw / var(--w), 17cqw, 13rem) * var(--own, 1)); margin-bottom: clamp(20px, 3.4cqw, 48px); }
 .t-glow > h2:not([style*="color:"]) { background: linear-gradient(90deg, var(--g1), var(--g2), var(--text), var(--g1)) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: glow 14s linear infinite; }
 @keyframes glow { to { background-position: 300% 0; } }
@@ -536,7 +538,7 @@ body:not(.has-scene) .h-dense { grid-template-rows: auto auto minmax(6svh, 1fr) 
   .h-dense .hero-buy { padding-block: 14px 24px; }
   .h-split h1 { --cap: calc(46svh / var(--rows, 1)); }
   .h-split .hero-buy { justify-self: auto; padding-bottom: 0; }
-  .t-huge > h2, .t-outline > h2 { font-size: calc(min(99cqw / var(--w), 26cqw) * var(--own, 1)); }
+  .t-huge > h2, .t-outline > h2, .t-lined > h2 { font-size: calc(min(99cqw / var(--w), 26cqw) * var(--own, 1)); }
   .l-giant .name { --cap: 21cqw; }
   .l-duo .lineup { grid-template-columns: 1fr 1fr; gap: 26px 12px; }
   .duo-photo .no-face { font-size: 34cqw; }

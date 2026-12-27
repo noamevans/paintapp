@@ -37,7 +37,8 @@ const TemplateLibrary = (() => {
     else {
       panel.querySelectorAll('.lib-many button').forEach(b => { b.disabled = true; });
       try {
-        const { ids: done } = await V.send('', 'PATCH', { ids: ids.map(id => id.slice(2)), ...(what === 'delete' ? { deleted: true } : { inLibrary: what === 'show' }) }), changed = new Set(done), count = done.length === 1 ? 'תבנית אחת' : `${done.length} תבניות`;
+        const { ids: done } = await V.send('', 'PATCH', { ids: ids.map(id => id.slice(2)), ...(what === 'delete' ? { deleted: true } : { inLibrary: what === 'show' }) }), changed = new Set(what === 'delete' ? ids : done), count = done.length === 1 ? 'תבנית אחת' : `${done.length} תבניות`;
+        // What wasn't deleted now had already been, by somebody else, so it leaves this list too.
         all = what === 'delete' ? all.filter(t => !changed.has(t.id)) : all.map(t => (changed.has(t.id) ? { ...t, inLibrary: what === 'show' } : t));
         said = { delete: `נמחקו: ${count}.`, show: `מוצגות למפיקים: ${count}.`, hide: `הוסתרו מהמפיקים: ${count}.` }[what];
         picked.clear();
