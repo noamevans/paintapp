@@ -6,7 +6,7 @@
   else root.EventChanges = factory(root.EventPage);
 })(typeof self !== 'undefined' ? self : this, function (P) {
   const TEXTS = { title: 120, tagline: 160, description: 4000, extraTitle: 80, extraText: 4000, rules: 12000 };
-  const PLAIN = ['hero', 'titles', 'motif', 'scene', 'edge', 'blend', 'font', 'namesFont', 'shape', 'align', 'background', 'gap', 'width', 'dateFormat', 'brandName', 'stickyTop'];
+  const PLAIN = ['plan', 'hero', 'titles', 'motif', 'scene', 'edge', 'blend', 'font', 'namesFont', 'shape', 'align', 'background', 'gap', 'width', 'dateFormat', 'brandName', 'stickyTop'];
   const STYLE = ['font', 'color', 'bold', 'size', 'depth', 'shade', 'stroke', 'strokeColor', 'italic', 'underline', 'spacing', 'line'], BLOCK = ['align', 'line', 'wide', 'bg'];
   const BUTTON = ['text', 'bg', 'color', 'fill', 'shape', 'size', 'font', 'bold'], STRIP = ['bg', 'color', 'price', 'line', 'text', 'shape', 'float', 'clear', 'plain', 'size', 'font', 'bold'];
   const SECTION = ['on', 'title', 'heading', 'layout', 'align', 'space', 'columns', 'photo', 'bg', 'tile', 'turn'], OWN = ['text', 'link', 'linkText'];
@@ -119,6 +119,7 @@
   const guide = () => `kit: a whole look at once, replacing the opening, titles, background and all section layouts: ${names(P.KITS)}
 ground: which of the flyer's own colors is behind the page: main, accent, second, light, dark. Only when the page has flyer colors.
 design.hero: the opening: ${names(P.HEROES)}. flyer is the flyer's own picture inside the opening, only when hasFlyer. design.titles: section titles: ${names(P.TITLES)}
+design.plan: how the whole page is built: ${names(P.PLANS)}. halves pins the opening on a computer while the rest runs beside it. Not when the flyer stands beside the page
 design.scene: a living background behind the opening and between sections: ${names(P.SCENES)}. design.edge: ${names(P.EDGES)}. design.blend: true or false, gradients in tiles
 design.motif: a quiet pattern when there's no scene: ${names(P.MOTIFS)}
 design.font (titles), design.namesFont (artists, date, tiles): ${names(P.FONTS)}

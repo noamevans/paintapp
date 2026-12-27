@@ -38,6 +38,8 @@ page can be made of.
 - What fills a section, a card or a button (`cleanFill`) is one color, or two with a comma: a gradient. The writing on it is picked for both (`inkFor`).
 - `design.spots` gives one thing a side to stand on and room above and below it. `SPOTS` lists what can have one; the rules for each are at the end of
   `css/event-looks.css`.
+- The structure of the whole page is `PLANS` in `js/event-render.js` and `css/event-plans.css`: one column, the opening pinned beside the rest, boxes, sheets that cover each other, from side to side, or the name along the edge.
+  In boxes, sheets and side to side each section is in a `.cell`, which has its color and is what `cqw` measures there. On a phone all of them are one column. `planOf()` says what's really drawn: beside a flyer that's shown whole it's always one column.
 - To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
 
 ## Movement

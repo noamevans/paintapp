@@ -58,7 +58,7 @@ project is; this file covers the rules that aren't obvious from the code.
   links, such as terms, go in `LEGAL` there and can't be turned off by producers.
 - Templates: `js/event-templates.js` makes them and learns (pure code), `api/_lib/templates.js` stores them and asks Claude. A template has the shape of a kit; anything stored or
   proposed goes through `cleanTemplate()`. From published pages only design choices are learned (`choicesOf()`), never texts, and one business counts once. A new template is offered to producers right away; one or two stars, or the admin, take it out. A deleted one keeps its row
-  (`deleted_at`), so that it's learned from and not made again. Pages keep a copy of the design, so editing or deleting a template never changes them.
+  (`deleted_at`), so that it's learned from and not made again. New templates must differ in their bones (`bones()`: structure, opening, stages, line-up), and what was used lately is chosen less. Pages keep a copy of the design, so editing or deleting a template never changes them.
 - Drawings in openings (`js/event-drawing.js`) are numbers and names that `clean()` checks, never SVG that somebody or the AI wrote.
 - Rooms and stands with `sample: true` are examples and never reach buyers. Producers' keywords go to the flyer reader as data, never as instructions.
 - Colors on the page come from `colorsFor()`, which keeps text readable (by choosing among the flyer's colors when there are any) on the chosen background. The one exception is a color the

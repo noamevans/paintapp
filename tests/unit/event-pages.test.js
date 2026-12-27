@@ -1,5 +1,5 @@
 process.env.SESSION_SECRET ||= 'event-pages-unit-secret';
-const { SCENES, layoutsOf, footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
+const { PLANS, planOf, SCENES, layoutsOf, footerOf, arrange, inkFor, sectionColors, blurb, cleanWords, inkOf, kitFromWords, nameLines, starter, wearKit, HEROES, KITS, MOTIFS, TITLES, cleanDesign, colorsFor, contrast, documentHtml, eventDates, follow, fontHref, headerOf, partsIn, restyle, stripColors, worst, BACKGROUNDS, DATE_FORMATS, ELEMENTS, FONTS, LAYOUTS, SECTIONS, TEMPLATES } = require('../../js/event-render.js');
 const EventText = require('../../js/event-text.js');
 const { onlineFee } = require('../../api/_lib/billing.js');
 const T = require('../../js/event-templates.js');
@@ -372,8 +372,25 @@ describe('event page', () => {
     expect(nameLines('A\nlong name').map(l => l.text)).toEqual(['A', 'long name']);
   });
 
+  it('builds a page in every structure, with each section on it once and a place to link to', () => {
+    for (const plan of Object.keys(PLANS)) for (const key of ['liquid', 'warehouse', 'tape', 'plain']) {
+      const design = cleanDesign({ ...wearKit(starter({ flyer: {} }), key), plan }), html = documentHtml(full({ flyerUrl: null, design })).split('</head>')[1], real = planOf(plan, design.hero);
+      expect(html).toContain(`<body class="f-none p-${real} `);
+      for (const id of ['about', 'lineup', 'tickets', 'location', 'rules']) {
+        expect(html.match(new RegExp(` id="${id}"`, 'g'))).toHaveLength(1);
+        expect(html.match(new RegExp(`class="part part-${id} `, 'g'))).toHaveLength(1);
+        expect(html).toContain(`href="#${id}"`);
+      }
+      // Cells with a color of their own keep their text readable on it.
+      for (const [, bg, text] of html.matchAll(/class="cell[^"]*has-fill" style="--bg:(#\w{6});--text:(#\w{6})/g)) expect(contrast(bg, text)).toBeGreaterThanOrEqual(4.5);
+    }
+    // Beside a flyer that's shown whole there's no room for another structure, and not every opening fits half of the window.
+    expect([planOf('boxes', 'flood', true), planOf('halves', 'board'), planOf('halves', 'arch'), planOf('sheets', 'board')]).toEqual(['column', 'boxes', 'halves', 'sheets']);
+    expect(cleanDesign({ plan: '<b>' }).plan).toBe('column');
+  });
+
   it('gives each line of the name a block, and each name of a cloud a color it can be read on', () => {
-    const design = wearKit(cleanDesign({ flyer: {} }), 'sketchbook'), html = documentHtml(full({ flyerUrl: null, design })).split('</head>')[1];
+    const design = { ...wearKit(cleanDesign({ flyer: {} }), 'sketchbook'), hero: 'blocks' }, html = documentHtml(full({ flyerUrl: null, design })).split('</head>')[1];
     expect(html).toMatch(/hero h-blocks" style="--rows:\d+;--fill:#\w{6};--ink:#\w{6}"/);
     expect(html).toContain('t-corners');
     const cloud = /<section[^>]*l-cloud[^]*?<\/section>/.exec(html)[0], names = [...cloud.matchAll(/<li[^>]*--fill:(#\w{6});--ink:(#\w{6})/g)];
@@ -389,8 +406,9 @@ describe('event page', () => {
         const used = /data-scene="(\w+)" data-colors="([^"]*)"/.exec(html);
         expect(used[1]).toBe(kit.scene);
         for (const color of used[2].split(',')) expect([c.bg, c.text, ...c.tones]).toContain(color);
-        const main = html.split('<main>')[1].split('</main>')[0];
-        expect(main.startsWith('<div class="sheet is-first">')).toBe(true);
+        const main = html.split(/<main[^>]*>/)[1].split('</main>')[0];
+        // In boxes and stacked sheets each section has a solid ground of its own.
+        expect(main).toMatch(['boxes', 'sheets'].includes(kit.plan) ? /^(<span class="anchor" id="\w+"><\/span>)?<div class="cell / : /^<div class="sheet is-first">/);
         expect(main.match(/<section/g).length).toBeGreaterThan(3);
         // With blended tiles the writing can be read on both of their colors.
         for (const [, fill, ink, to] of html.matchAll(/--fill:(#\w{6});--ink:(#\w{6})(?:;--fill-to:(#\w{6}))?/g)) for (const under of [fill, to].filter(Boolean)) expect(contrast(ink, under)).toBeGreaterThanOrEqual(4.5);
@@ -645,9 +663,11 @@ describe('templates that the app makes', () => {
     expect(T.fromWords([t, { ...t, id: 'b', rating: 4 }], ['beach']).template.id).toBe('b');
   });
   it('every live background, line-up and opening that can be chosen is also drawn', () => {
-    const file = name => require('fs').readFileSync(require('path').join(__dirname, '../..', name), 'utf8'), scenes = file('js/event-scene.js'), css = file('css/event-looks.css') + file('css/event.css'), editor = file('js/event-editor.js');
+    const file = name => require('fs').readFileSync(require('path').join(__dirname, '../..', name), 'utf8'), scenes = file('js/event-scene.js'), css = file('css/event-looks.css') + file('css/event-plans.css') + file('css/event.css'), editor = file('js/event-editor.js');
     for (const key of Object.keys(SCENES).filter(k => k !== 'none')) expect(new RegExp(`'${key}'[,\\]]|\\n    ${key}: \``).test(scenes)).toBe(true);
     for (const key of Object.keys(HEROES).filter(k => k !== 'simple')) expect(css.includes(`.h-${key}`) && editor.includes(`${key}: () =>`)).toBe(true);
+    for (const section of ['rooms', 'stands', 'tickets']) for (const key of Object.keys(layoutsOf(section))) expect([key, key === 'strips' || css.includes(`.l-${key}`), new RegExp(`\\n    ${section}: \\{[^\\n]*\\b${key}: '`).test(editor)]).toEqual([key, true, true]);
+    for (const key of Object.keys(PLANS)) expect([key, key === 'column' || css.includes(`.p-${key}`), new RegExp(`\\n    plan: \\{[^\\n]*\\b${key}: '`).test(editor)]).toEqual([key, true, true]);
     for (const key of Object.keys(layoutsOf('lineup'))) {
       const design = starter({ flyer: {} }, { kit: 'echo' });
       design.sections.find(s => s.key === 'lineup').layout = key;
@@ -655,6 +675,14 @@ describe('templates that the app makes', () => {
       expect(html).toContain(`l-${key}`);
       expect(html).toContain('נועה קירש');
     }
+  });
+  it('makes templates whose bones differ, and takes notes on the structure alone', () => {
+    const made = T.mix(18, { random: random(5), others: Object.values(KITS) }), kinds = of => new Set(made.map(of)).size;
+    expect(made.length).toBe(18);
+    expect([kinds(t => t.plan) >= 5, kinds(t => t.hero) >= 9, kinds(t => t.layouts.rooms) >= 7]).toEqual([true, true, true]);
+    for (const t of made) for (const other of made) if (t !== other) expect(T.bones(t).filter((bone, i) => bone === T.bones(other)[i]).length).toBeLessThan(3);
+    for (const t of made) expect([T.fix(t, { plan: -1 }, { random: random(6) }).plan === t.plan, T.cleanTemplate(t).plan]).toEqual([false, t.plan]);
+    expect(T.learn([{ template: made[0], rating: 5, parts: { plan: -1 } }])[`plan:${made[0].plan}`].sum).toBeLessThan(0);
   });
   it('a corrected template never keeps what was marked as bad', () => {
     const next = random(17);

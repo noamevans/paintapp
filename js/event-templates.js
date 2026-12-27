@@ -7,8 +7,10 @@
   else root.EventTemplates = factory(root.EventPage, root.EventDrawing);
 })(typeof self !== 'undefined' ? self : this, function (P, D) {
   // The parts that can be marked as good or bad on their own, and the choices that belong to each.
-  const PARTS = { opening: 'פתיחה', titles: 'כותרות', back: 'רקע', colors: 'צבעים', fonts: 'גופנים', sections: 'חלקים', footer: 'למטה' };
-  const SECTIONS = ['lineup', 'about', 'stands', 'rooms', 'location', 'rules', 'extra'];
+  const PARTS = { plan: 'מבנה הדף', opening: 'פתיחה', titles: 'כותרות', back: 'רקע', colors: 'צבעים', fonts: 'גופנים', sections: 'חלקים', footer: 'למטה' };
+  const SECTIONS = ['lineup', 'about', 'stands', 'rooms', 'tickets', 'location', 'rules', 'extra'];
+  // Openings that fill themselves, so there's no room for a scene in them.
+  const STILL = ['poster', 'date', 'split', 'drawn', 'board', 'wall'];
   const { flyer, simple, ...HEROES } = P.HEROES; // an opening that needs a flyer, and one that isn't an opening of its own
   const SHAPES = P.SHAPES, ALIGNS = { start: 1, center: 1 }, GROUNDS = { dark: 1, main: 1, accent: 1, second: 1, light: 1 };
   const PACES = { 80: 'צפוף', 120: 'רגיל', 170: 'אוורירי' }, BACKDROPS = { solid: 'צבע אחד', down: 'מעבר למטה', diagonal: 'מעבר באלכסון', center: 'מעבר מהמרכז' }, TILED = ['lineup', 'rooms', 'stands', 'tickets'];
@@ -43,11 +45,11 @@
     const ground = pick(GROUNDS, t.ground, 'dark'), scene = pick(P.SCENES, t.scene, 'none'), hero = pick(HEROES, t.hero, 'flood');
     const out = {
       label: (typeof t.label === 'string' ? t.label.replace(/\s+/g, ' ').trim().slice(0, 30) : '') || 'תבנית', words: (typeof t.words === 'string' ? t.words.replace(/[^\p{L}\p{N}׳ -]/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 200) : ''),
-      ground, hero, titles: pick(P.TITLES, t.titles, 'huge'), scene, motif: scene === 'none' ? pick(P.MOTIFS, t.motif, 'none') : 'none', edge: scene === 'none' ? 'flat' : pick(P.EDGES, t.edge, 'wave'),
+      ground, hero, plan: pick(P.PLANS, t.plan, 'column'), titles: pick(P.TITLES, t.titles, 'huge'), scene, motif: scene === 'none' ? pick(P.MOTIFS, t.motif, 'none') : 'none', edge: scene === 'none' ? 'flat' : pick(P.EDGES, t.edge, 'wave'),
       blend: t.blend === true, shape: pick(SHAPES, t.shape, 'soft'), align: pick(ALIGNS, t.align, 'start'), font: pick(P.FONTS, t.font, base.font), namesFont: pick(P.FONTS, t.namesFont, pick(P.FONTS, t.font, base.namesFont)),
-      footer: pick(P.FOOTERS, t.footer, 'columns'), layouts: Object.fromEntries(SECTIONS.map(key => [key, pick(P.layoutsOf(key), t.layouts?.[key], base.layouts[key])])),
+      footer: pick(P.FOOTERS, t.footer, 'columns'), layouts: Object.fromEntries(SECTIONS.map(key => [key, pick(P.layoutsOf(key), t.layouts?.[key], base.layouts[key] || Object.keys(P.layoutsOf(key))[0])])),
       // One or two sections stand out. When all do, none does.
-      fills: Object.fromEntries(Object.entries(t.fills && typeof t.fills === 'object' ? t.fills : {}).filter(([key, fill]) => [...SECTIONS, 'tickets'].includes(key) && FILLS.includes(fill)).slice(0, 2)),
+      fills: Object.fromEntries(Object.entries(t.fills && typeof t.fills === 'object' ? t.fills : {}).filter(([key, fill]) => SECTIONS.includes(key) && FILLS.includes(fill)).slice(0, 2)),
       // The same for the cards inside a section.
       tiles: Object.fromEntries(Object.entries(t.tiles && typeof t.tiles === 'object' ? t.tiles : {}).filter(([key, fill]) => TILED.includes(key) && FILLS.includes(fill)).slice(0, 2)),
       order: pick(P.ORDERS, t.order, 'story'), gap: Object.hasOwn(PACES, String(t.gap)) ? Number(t.gap) : 120, backdrop: scene === 'none' ? pick(BACKDROPS, t.backdrop, 'solid') : 'solid',
@@ -58,11 +60,13 @@
     if (['glitch', 'paint', 'grunge', 'bubble', 'block', 'hand'].includes(out.namesFont)) out.namesFont = 'modern';
     // What the pieces need from each other. Learned the hard way, so it isn't left to taste.
     if (out.titles === 'side' && out.align === 'center') out.titles = 'huge';
-    if (['poster', 'date', 'split', 'drawn'].includes(hero) && scene !== 'none') { out.scene = 'none'; out.edge = 'flat'; }
+    if (STILL.includes(hero) && scene !== 'none') { out.scene = 'none'; out.edge = 'flat'; }
     if (hero === 'dense' && scene === 'none') out.hero = 'giant'; // its middle is there to show a scene
     if (out.scene === 'optical') { out.edge = 'flat'; out.blend = false; }
     if (out.titles === 'tape' && out.layouts.lineup === 'strips') out.layouts.lineup = 'cards';
     if (out.titles === 'tape' && out.layouts.stands === 'strips') out.layouts.stands = 'tiles';
+    out.plan = P.planOf(out.plan, out.hero); // what can't be drawn with this opening isn't stored either
+    if (out.plan === 'sheets' && out.layouts.rooms === 'stack') out.layouts.rooms = 'screens';
     if (P.contrast(out.palette.accent, out.palette.bg) < 1.8) out.palette = P.arrange(colors, out.ground = P.contrast(colors.accent, colors.dark) >= 1.8 ? 'dark' : 'light');
     return out;
   }
@@ -71,7 +75,7 @@
   // Each choice in a design by its name, with the part of the page it belongs to.
   function traitsOf(t) {
     const scene = t.scene || 'none', out = [
-      ['opening', `hero:${t.hero}`], ['titles', `titles:${t.titles}`], ['back', `scene:${scene}`], ['colors', `ground:${t.ground}`], ['fonts', `font:${t.font}`], ['fonts', `namesFont:${t.namesFont}`],
+      ['plan', `plan:${t.plan || 'column'}`], ['opening', `hero:${t.hero}`], ['titles', `titles:${t.titles}`], ['back', `scene:${scene}`], ['colors', `ground:${t.ground}`], ['fonts', `font:${t.font}`], ['fonts', `namesFont:${t.namesFont}`],
       ['sections', `shape:${t.shape}`], ['sections', `align:${t.align}`], ['footer', `footer:${t.footer}`], ...Object.entries(t.layouts || {}).filter(([key]) => SECTIONS.includes(key)).map(([key, layout]) => ['sections', `${key}:${layout}`]),
       ...(scene === 'none' ? [['back', `motif:${t.motif || 'none'}`]] : [['back', `edge:${t.edge || 'flat'}`]]), ...Object.values(t.fills || {}).map(fill => ['sections', `fill:${fill}`]), ...(t.blend ? [['sections', 'blend:true']] : []),
       ...(t.hero === 'drawn' && t.drawing ? [['opening', `place:${t.drawing.place}`], ...D.kindsOf(t.drawing).map(kind => ['opening', `draws:${kind}`])] : []), ...(t.order ? [['sections', `order:${t.order}`]] : []), ...(t.gap ? [['sections', `gap:${t.gap}`]] : []),
@@ -85,7 +89,7 @@
     const d = P.cleanDesign(input), on = d.sections.filter(s => s.on && SECTIONS.includes(s.key)), ground = d.colors ? Object.keys(GROUNDS).find(key => d.colors[key] === d.palette.bg) : P.contrast(d.palette.bg, '#ffffff') > 7 ? 'dark' : P.contrast(d.palette.bg, '#ffffff') < 1.5 ? 'light' : 'main';
     const own = { ground, titles: d.titles, font: d.font, namesFont: d.namesFont, shape: d.shape, align: d.align, footer: input?.footer && d.footer.on ? d.footer.layout : undefined, blend: d.blend, layouts: Object.fromEntries(on.map(s => [s.key, s.layout])) };
     // Beside a flyer that's shown whole there's no opening and no scene, whatever is chosen for them.
-    return d.hidden.includes('flyer') || !input?.flyer ? { ...own, hero: d.hero, scene: d.scene, motif: d.motif, edge: d.edge, ...(d.scene === 'none' ? { backdrop: d.background } : {}), ...(d.hero === 'drawn' ? { drawing: d.drawing } : {}) } : own;
+    return d.hidden.includes('flyer') || !input?.flyer ? { ...own, plan: d.plan, hero: d.hero, scene: d.scene, motif: d.motif, edge: d.edge, ...(d.scene === 'none' ? { backdrop: d.background } : {}), ...(d.hero === 'drawn' ? { drawing: d.drawing } : {}) } : own;
   }
   const add = (scores, name, value, weight) => { const s = scores[name] ||= { sum: 0, n: 0 }; s.sum += value * weight; s.n += weight; };
   // ratings: [{ template, rating: 1..5, parts: { opening: 1 | -1 } }]. pages: [{ owner, design }] that were published.
@@ -118,7 +122,7 @@
     const all = Object.keys(scores).map(name => ({ name, score: Math.round(scoreOf(scores, name) * 100) / 100 }));
     return { liked: all.filter(t => t.score > 0.12).sort((a, b) => b.score - a.score).slice(0, count), disliked: all.filter(t => t.score < -0.12).sort((a, b) => a.score - b.score).slice(0, count) };
   }
-  const LABELS = { hero: ['פתיחה', P.HEROES], titles: ['כותרות', P.TITLES], scene: ['רקע חי', P.SCENES], motif: ['דוגמה', P.MOTIFS], edge: ['קצה', P.EDGES], font: ['גופן', P.FONTS], namesFont: ['גופן שמות', P.FONTS], shape: ['פינות', P.SHAPES], align: ['יישור', P.ALIGNS], footer: ['למטה', P.FOOTERS],
+  const LABELS = { plan: ['מבנה', P.PLANS], hero: ['פתיחה', P.HEROES], titles: ['כותרות', P.TITLES], scene: ['רקע חי', P.SCENES], motif: ['דוגמה', P.MOTIFS], edge: ['קצה', P.EDGES], font: ['גופן', P.FONTS], namesFont: ['גופן שמות', P.FONTS], shape: ['פינות', P.SHAPES], align: ['יישור', P.ALIGNS], footer: ['למטה', P.FOOTERS],
     ground: ['צבע הדף', { main: 'הצבע הראשי', dark: 'הכהה', light: 'הבהיר', accent: 'צבע ההדגשה', second: 'הצבע השני' }], fill: ['רקע לחלק', { accent: 'הדגשה', second: 'צבע שני', text: 'הפוך', 'accent,second': 'מעבר בין שני הצבעים', 'bg,accent': 'מעבר להדגשה', 'bg,second': 'מעבר לצבע השני' }], tile: ['משבצות', { accent: 'בצבע ההדגשה', second: 'בצבע השני', text: 'הפוכות', 'accent,second': 'במעבר בין שני הצבעים', 'bg,accent': 'במעבר להדגשה', 'bg,second': 'במעבר לצבע השני' }], place: ['ציור', D.PLACES], draws: ['ציור של', D.KINDS], order: ['סדר', P.ORDERS], gap: ['רווחים', PACES], backdrop: ['צבע הדף', BACKDROPS], photo: ['תמונות', P.PHOTOS],
     blend: ['מעברי צבע', { true: 'במשבצות' }],
     ...Object.fromEntries(SECTIONS.map(key => [key, [P.SECTIONS[key], P.layoutsOf(key)]])) };
@@ -127,8 +131,12 @@
   // ---------- Making new ones ----------
   const KEYS = ['hero', 'titles', 'scene', 'motif', 'ground', 'font', 'shape', 'footer', 'order', 'backdrop'];
   // How many of the things that the eye catches first are different between two templates.
-  const distance = (a, b) => KEYS.filter(key => (a[key] || 'none') !== (b[key] || 'none')).length + ['lineup', 'about', 'rooms', 'stands'].filter(key => a.layouts[key] !== b.layouts[key]).length + (a.colors && b.colors && a.colors.main !== b.colors.main ? 1 : 0) + (a.hero === 'drawn' && b.hero === 'drawn' && D.kindsOf(a.drawing).join() !== D.kindsOf(b.drawing).join() ? 3 : 0);
-  const isNew = (template, others) => others.every(o => distance(template, o) >= 4);
+  const distance = (a, b) => KEYS.filter(key => (a[key] || 'none') !== (b[key] || 'none')).length + ((a.plan || 'column') === (b.plan || 'column') ? 0 : 2) + ['lineup', 'about', 'rooms', 'stands'].filter(key => a.layouts[key] !== b.layouts[key]).length + (a.colors && b.colors && a.colors.main !== b.colors.main ? 1 : 0) + (a.hero === 'drawn' && b.hero === 'drawn' && D.kindsOf(a.drawing).join() !== D.kindsOf(b.drawing).join() ? 3 : 0);
+  // The bones of a template: how the page is built, how it opens and how its stages look. With the same bones two templates feel the same,
+  // whatever their colors and backgrounds are.
+  const bones = t => [t.plan || 'column', t.hero, t.layouts.rooms, t.layouts.lineup];
+  const alike = (a, b) => bones(a).filter((value, i) => value === bones(b)[i]).length;
+  const isNew = (template, others) => others.every((o, i) => distance(template, o) >= 4 && alike(template, o) < (i < 30 ? 3 : 4));
   // One of a few options: the better it's liked the likelier, and what was never tried still gets its chance.
   function choose(options, score, random, daring = 0.35) {
     const weights = options.map(option => Math.exp(score(option) * 3.2) + daring), sum = weights.reduce((a, b) => a + b, 0);
@@ -143,17 +151,27 @@
   function mix(count, { scores = {}, others = [], good = [], random = Math.random } = {}) {
     const parents = [...good, ...Object.entries(P.KITS).filter(([, kit]) => !kit.look && !['flyer', 'simple'].includes(kit.hero)).map(([, kit]) => kit)], made = [];
     const liked = kind => value => scoreOf(scores, `${kind}:${value}`), untried = kind => value => (Object.hasOwn(scores, `${kind}:${value}`) ? scoreOf(scores, `${kind}:${value}`) : 0.3);
+    // What was used a lot lately gives way to what wasn't, so that a row of new templates isn't the same page in other colors.
+    const lately = others.slice(0, 16), usedIn = of => { const seen = {}; for (const t of [...lately, ...made, ...made]) seen[of(t)] = (seen[of(t)] || 0) + 1; return seen; };
+    const rare = (of, like) => { const seen = usedIn(of), most = Math.max(1, ...Object.values(seen)); return value => like(value) - 1.1 * (seen[value] || 0) / most; };
     for (let tries = 0; made.length < count && tries < count * 60; tries++) {
       const bold = made.length % 3 === 2, like = bold ? untried : liked, change = bold ? 0.8 : 0.35, daring = bold ? 0.8 : 0.35;
       const a = choose(parents, t => taste(scores, t) * 3, random), b = choose(parents, t => taste(scores, t) * 3, random), hue = choose(Object.keys(COLORS), () => 0, random);
       const from = key => (random() < 0.6 ? a : b)[key], fresh = share => random() < share;
       const free = { hero: Object.keys(HEROES).filter(key => key !== 'drawn'), titles: Object.keys(P.TITLES).filter(key => key !== 'plain'), scene: Object.keys(P.SCENES), motif: Object.keys(P.MOTIFS), edge: Object.keys(P.EDGES), ground: Object.keys(GROUNDS), font: Object.keys(P.FONTS), namesFont: Object.keys(P.FONTS), shape: Object.keys(SHAPES), align: Object.keys(ALIGNS), footer: Object.keys(P.FOOTERS), order: Object.keys(P.ORDERS), gap: Object.keys(PACES), backdrop: Object.keys(BACKDROPS), photo: Object.keys(P.PHOTOS) };
+      const planned = rare(t => t.plan || 'column', like('plan')), opened = rare(t => t.hero, like('hero')), staged = rare(t => t.layouts.rooms, like('rooms')), billed = rare(t => t.layouts.lineup, like('lineup'));
       const t = Object.fromEntries(Object.entries(free).map(([kind, options]) => [kind, fresh(change) ? choose(options, like(kind), random, daring) : from(kind)]));
+      // The bones are nearly always chosen anew.
+      t.plan = choose(Object.keys(P.PLANS), planned, random, 0.1);
+      if (fresh(0.85)) t.hero = choose(free.hero, opened, random, 0.1);
+      if (t.plan === 'halves' && P.planOf('halves', t.hero) !== 'halves') t.hero = choose(free.hero.filter(key => P.planOf('halves', key) === 'halves'), opened, random, 0.1);
       // An opening with a drawing of its own is where most new ideas come from, so it comes up often unless it's disliked.
-      if (t.hero === 'drawn' || fresh(Math.min(0.75, Math.max(0.06, (bold ? 0.55 : 0.3) + scoreOf(scores, 'hero:drawn') * 0.6)))) Object.assign(t, { hero: 'drawn', scene: 'none', drawing: fresh(0.85) || !a.drawing ? D.invent(random, like('draws')) : a.drawing });
+      if (t.hero === 'drawn' || fresh(Math.min(0.75, Math.max(0.05, (bold ? 0.3 : 0.16) + scoreOf(scores, 'hero:drawn') * 0.6)))) Object.assign(t, { hero: 'drawn', scene: 'none', drawing: fresh(0.85) || !a.drawing ? D.invent(random, like('draws')) : a.drawing });
       if (fresh(0.4)) t.columns = 2 + Math.floor(random() * 4);
       if (fresh(0.6)) t.namesFont = t.font;
       t.layouts = Object.fromEntries(SECTIONS.map(key => [key, fresh(bold ? 0.7 : 0.4) ? choose(Object.keys(P.layoutsOf(key)), like(key), random, daring) : (random() < 0.6 ? a : b).layouts[key]]));
+      if (fresh(0.85)) t.layouts.rooms = choose(Object.keys(P.layoutsOf('rooms')), staged, random, 0.1);
+      if (fresh(0.75)) t.layouts.lineup = choose(Object.keys(P.layoutsOf('lineup')), billed, random, 0.1);
       t.fills = {};
       for (const key of ['about', 'stands', 'rooms', 'location', 'tickets']) if (Object.keys(t.fills).length < 2 && fresh(0.24)) t.fills[key] = choose(FILLS, like('fill'), random);
       t.tiles = {};
@@ -163,7 +181,7 @@
       template.label = name;
       for (let i = 2; taken.includes(template.label); i++) template.label = `${name} ${i}`;
       // The bar drops while nothing passes it, so there's always an answer.
-      if (taste(scores, template) < (bold ? -0.1 : 0.1) - tries / (count * 40) || !isNew(template, [...others, ...made])) continue;
+      if (taste(scores, template) < (bold ? -0.1 : 0.1) - tries / (count * 40) || !isNew(template, [...made, ...others])) continue;
       made.push(template);
     }
     return made;
@@ -173,6 +191,7 @@
   function fix(template, parts, { scores = {}, random = Math.random } = {}) {
     const t = { ...template, layouts: { ...template.layouts } }, bad = key => parts?.[key] < 0;
     const other = (kind, options) => choose(Object.keys(options).filter(key => key !== String(t[kind]) && !(kind === 'titles' && (key === 'plain' || (key === 'side' && t.align === 'center'))) && !(kind === 'hero' && key === 'dense' && t.scene === 'none')), value => scoreOf(scores, `${kind}:${value}`), random);
+    if (bad('plan')) t.plan = other('plan', P.PLANS);
     if (bad('opening')) { if (random() < 0.5) Object.assign(t, { hero: 'drawn', drawing: D.invent(random) }); else t.hero = other('hero', HEROES); }
     if (bad('titles')) t.titles = other('titles', P.TITLES);
     if (bad('back')) { if (t.scene !== 'none') t.scene = other('scene', P.SCENES); else Object.assign(t, { motif: other('motif', P.MOTIFS), backdrop: other('backdrop', BACKDROPS) }); }
@@ -180,6 +199,8 @@
     if (bad('fonts')) { t.font = other('font', P.FONTS); t.namesFont = t.font; }
     if (bad('sections')) { for (const key of SECTIONS) if (random() < 0.7) t.layouts[key] = choose(Object.keys(P.layoutsOf(key)).filter(k => k !== t.layouts[key]), value => scoreOf(scores, `${key}:${value}`), random) || t.layouts[key]; t.fills = {}; t.tiles = {}; }
     if (bad('footer')) t.footer = other('footer', P.FOOTERS);
+    // An opening that doesn't fit the structure would change the structure, which wasn't asked for, or the other way around.
+    if (t.plan === 'halves' && P.planOf('halves', t.hero) !== 'halves') { if (bad('plan')) t.plan = 'sides'; else Object.assign(t, { hero: template.hero === 'arch' ? 'ring' : 'arch' }); }
     return cleanTemplate(t);
   }
 
@@ -198,5 +219,5 @@
     const said = (words || []).map(word => word.toLowerCase());
     return (templates || []).filter(t => t.rating >= 4).map(t => { const own = new Set((t.words || '').split(' ')); return { template: t, hits: said.filter(word => own.has(word) || word.split(/\s+/).some(w => own.has(w))).length }; }).sort((a, b) => b.hits - a.hits || (b.template.rating || 0) - (a.template.rating || 0))[0] || { template: null, hits: 0 };
   }
-  return { PARTS, SECTIONS, HEROES, GROUNDS, ALIGNS, FILLS, COLORS, EVENTS, cleanTemplate, traitsOf, choicesOf, learn, scoreOf, taste, opinions, nameOf, distance, isNew, mix, fix, PACES, BACKDROPS, TILED, sample, fromWords };
+  return { PARTS, SECTIONS, HEROES, GROUNDS, ALIGNS, FILLS, COLORS, STILL, bones, EVENTS, cleanTemplate, traitsOf, choicesOf, learn, scoreOf, taste, opinions, nameOf, distance, isNew, mix, fix, PACES, BACKDROPS, TILED, sample, fromWords };
 });

@@ -394,6 +394,30 @@
 .lib-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
 .lib-bar input { flex: 1 1 200px; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 1rem; }
 .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.lib-bar .btn[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+/* What's done to all the marked templates. It stays in view while the list is scrolled. */
+.lib-many { position: sticky; top: calc(72px + env(safe-area-inset-top, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); box-shadow: 0 10px 30px -18px rgba(20, 10, 60, 0.5); }
+.lib-many[hidden] { display: none; }
+.lib-many strong { min-width: 6.5em; }
+.lib-many .btn { min-height: 44px; }
+.lib-do { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.lib-many .is-danger { background: #c4203c; color: #fff; }
+.lib-many .btn:disabled { opacity: 0.45; }
+/* One row that's pulled aside on a phone, so that the templates stay in view. */
+@media (max-width: 700px) {
+  .lib-many { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .lib-many > *, .lib-do > * { flex: none; white-space: nowrap; }
+  .lib-many strong { min-width: 0; }
+  .lib-do { order: 1; flex-wrap: nowrap; margin: 0; }
+  .lib-many > button { order: 2; }
+}
+.lib-choose { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.lib-choose .lib-about { padding-bottom: 14px; }
+.lib-choose .lib-shot { pointer-events: none; }
+.lib-check { position: absolute; top: 12px; inset-inline-start: 12px; display: grid; place-items: center; width: 32px; height: 32px; border: 2.5px solid #fff; border-radius: 50%; background: rgba(15, 10, 40, 0.45); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.is-picked .lib-check { background: #6a2ff0; }
+.is-picked .lib-check::after { content: ''; width: 13px; height: 7px; border: solid #fff; border-width: 0 0 3px 3px; transform: translateY(-2px) rotate(-45deg); }
+.lib-card.is-picked { outline: 3px solid #6a2ff0; outline-offset: 1px; }
 .lib-card { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
 .lib-card.is-off .lib-shot { opacity: 0.45; }
 .lib-shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border: 0; padding: 0; cursor: pointer; }

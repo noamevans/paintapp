@@ -391,7 +391,7 @@ body:not(.has-scene) .h-dense { grid-template-rows: auto auto minmax(6svh, 1fr) 
 .has-scene .hero::after { content: ''; z-index: -1; margin-inline: calc(-1 * var(--edge)); background: var(--bg); pointer-events: none; }
 .has-scene .hero > :is(.tagline, .facts, .hero-buy) { position: relative; }
 /* The name brings an outline of the background with it. */
-.has-scene .hero:not(.h-portal, .h-split, .h-date, .h-flyer, .h-drawn, .h-dense, .h-blocks) h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
+.has-scene .hero:not(.h-portal, .h-split, .h-date, .h-flyer, .h-drawn, .h-dense, .h-blocks, .h-ring, .h-ticket, .h-board, .h-wall) h1:not([style*="text-stroke"]) .fit { -webkit-text-stroke: 0.15em var(--bg); paint-order: stroke fill; }
 .hero h1 .fit { overflow: visible; }
 
 /* How a sheet begins and ends, over the scene. */

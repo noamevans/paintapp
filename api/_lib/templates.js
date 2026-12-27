@@ -5,9 +5,11 @@ const { askClaude, isConfigured } = require('./claude');
 const P = require('../../js/event-render.js');
 const D = require('../../js/event-drawing.js');
 const T = require('../../js/event-templates.js');
+const { isUuid } = require('./validate');
 
 const WAITING = 10; // how many are ready to be rated
 const NOW = 4, MOST = 40; // how many are made when the admin asks, and how many may wait altogether
+const MANY = 400; // how many can be changed together
 const FROM_AI = 4, AI_RUNS_A_DAY = 20;
 const MODEL = process.env.TEMPLATES_MODEL || process.env.EDITOR_MODEL || 'claude-sonnet-5-6';
 
@@ -41,10 +43,10 @@ const whole = description => ({ type: 'integer', description });
 const color = { type: 'string', description: '#rrggbb' };
 const TEMPLATE = object({
   label: { type: 'string', description: 'A short name in Hebrew, one or two words' }, words: { type: 'string', description: '6 to 12 single words for events that it suits, in Hebrew and English, with spaces between them' },
-  colors: object({ main: color, accent: color, second: color, light: color, dark: color }), ground: list(T.GROUNDS), hero: list(T.HEROES), titles: list(P.TITLES), scene: list(P.SCENES), motif: list(P.MOTIFS), edge: list(P.EDGES),
+  colors: object({ main: color, accent: color, second: color, light: color, dark: color }), ground: list(T.GROUNDS), plan: { ...list(P.PLANS), description: 'How the whole page is built. Different in every template' }, hero: list(T.HEROES), titles: list(P.TITLES), scene: list(P.SCENES), motif: list(P.MOTIFS), edge: list(P.EDGES),
   blend: { type: 'boolean' }, shape: list(P.SHAPES), align: list(T.ALIGNS), font: list(P.FONTS), namesFont: list(P.FONTS), footer: list(P.FOOTERS),
   layouts: object(Object.fromEntries(T.SECTIONS.map(key => [key, list(P.layoutsOf(key))]))),
-  fills: { type: 'array', items: object({ section: { type: 'string', enum: [...T.SECTIONS, 'tickets'] }, fill: { type: 'string', enum: T.FILLS } }) },
+  fills: { type: 'array', items: object({ section: { type: 'string', enum: T.SECTIONS }, fill: { type: 'string', enum: T.FILLS } }) },
   tiles: { type: 'array', items: object({ section: { type: 'string', enum: T.TILED }, fill: { type: 'string', enum: T.FILLS } }) },
   order: list(P.ORDERS), gap: { type: 'integer', enum: Object.keys(T.PACES).map(Number) }, backdrop: list(T.BACKDROPS), photo: list(P.PHOTOS), columns: { type: 'integer', enum: [2, 3, 4, 5] },
   drawing: object({ place: list(D.PLACES), ground: { type: 'string', enum: D.ROLES }, shapes: { type: 'array', description: 'Empty unless hero is drawn', items: object({
@@ -58,9 +60,10 @@ const SYSTEM = `You design templates for the ticket pages of events in Israel: c
 
 A template is a set of choices:
 - colors: like those of a good flyer. main is the background, accent and second are two strong ones that stand out from it and from each other, light and dark are its lightest and darkest. Text is written in light or dark. ground says which of them is behind the page.
-- hero, the opening: ${names(T.HEROES)}. poster, date, split and drawn have no scene.
+- plan, how the whole page is built: ${names(P.PLANS)}. column is one section under the other from edge to edge, and it's what everybody does. halves pins the opening to one half of the screen while the rest runs beside it (only with the openings trail, portal, flood, giant, burst, blocks, ring, arch, upright and drawn). boxes puts sections side by side in boxes of different sizes, with the scene seen between them. sheets covers each section with the next one, in changing colors. sides moves sections from side to side with large plain shapes opposite them. rail runs the event's name along the whole edge of the page.
+- hero, the opening: ${names(T.HEROES)}. ${T.STILL.join(', ')} have no scene. upright turns the name on its side at full height; ring runs it around a circle; arch is a gate with the scene seen through it; ticket is one giant ticket with a stub; board gives every detail a row of its own from edge to edge; wall is leaning rows of the name.
 - scene, a living background behind the opening and between groups of sections: ${names(P.SCENES)}. What they look like, after psychedelic posters that the person likes: contour is glowing height lines; thermal is a grainy heat map whose fields flow into each other; cells is a net of strands with grainy stones between them; laser is white-hot beams that cross in the dark; ripple is rings running through a cloth of dots; spray is soft spray-paint stars and rings; horizon is a sun over water printed in dots; leak is light burnt into dark paper; streaks is rushing upwards between trees; melt is a picture stretched until it melts; foil is colored light on hammered foil and works on light pages too; torn is flat inks torn from each other; disco is a mirror ball; orb is glass rings over a net of thin lines; tiedye is dye that burst from the middle; slime is neon goo on an old screen; forest is fir trees on a worn tape; signs is a field of cells with one of two signs in each, whose borders keep moving, sharp and graphic. They look best with vivid colors that are far apart, on a dark ground, with solid heavy lettering. With none, motif is a quiet pattern: ${names(P.MOTIFS)}. edge is how the sections' sheets end over a scene: ${names(P.EDGES)}
-- Ideas from posters and festival sites that the person likes: hero dense packs the name and time from edge to edge and leaves the scene open like a picture beneath them; line-up duo turns every photo into black and one color; pills puts names in frames; zigzag moves huge names from side to side; dense is a justified block of names; titles spark have a turning burst beside them; hero blocks puts each line of the name in a solid block, one a step after the other, with the scene whole around them; line-up cloud is filled names of different sizes between two arches; stands shapes are cards at different heights with a big plain shape in each; titles corners are framed by thin lines with small squares where they cross; motif paper is squared paper, good for bright daytime pages. Bright yellow or cream lettering on a dark page, and black lettering on vivid color, both work.
+- Ideas from posters and festival sites that the person likes: hero dense packs the name and time from edge to edge and leaves the scene open like a picture beneath them; line-up duo turns every photo into black and one color; pills puts names in frames; zigzag moves huge names from side to side; dense is a justified block of names; titles spark have a turning burst beside them; hero blocks puts each line of the name in a solid block, one a step after the other, with the scene whole around them; line-up cloud is filled names of different sizes between two arches; stands shapes are cards at different heights with a big plain shape in each; rooms, the stages of the event, can be lights (stages of different heights under beams), doors (tall gates), reel (large cards pulled aside), circles (touching each other), path (stops along a way) or screens (half a screen of color for each); tickets stubs are paper tickets with a stub; titles corners are framed by thin lines with small squares where they cross; motif paper is squared paper, good for bright daytime pages. Bright yellow or cream lettering on a dark page, and black lettering on vivid color, both work.
 - titles of the sections: ${names(P.TITLES)}
 - font (titles), namesFont (artists, dates): ${names(P.FONTS)}
 - layouts: ${T.SECTIONS.map(key => `${key}: ${names(P.layoutsOf(key))}`).join('; ')}
@@ -69,11 +72,13 @@ A template is a set of choices:
 - drawing, for hero drawn: your own illustration, made of up to ${D.MAX} shapes (${names(D.KINDS)}). This is where you invent. It's 100 by 100 around 0,0 with y going down, it's cut at its edges, and the first shapes are at the back. ground is the color behind it. repeat: ${names(D.REPEATS)}; every second one is in the color "other", and gap is the distance between them (in a ring, from the middle to them). move: ${names(D.MOVES)}. place: ${names(D.PLACES)}; above the name it's wide and low, so use it for waves, rows and boards. Think of one clear picture that suits a kind of event: a sun over waves, an eye with rays, nested gates, a flower of leaves, a board of shapes. Few large shapes beat many small ones, and neighbors must differ in color.
 - footer: ${names(P.FOOTERS)}. shape: corners. blend: gradients in tiles. align: start is the right side.
 
+The person's strongest complaint is that templates feel like the same page in other colors. So plan, hero and layouts.rooms come first: decide on the bones of the page, and only then on its colors. In one answer never use the same plan twice, the same hero twice or the same rooms layout twice, and don't use column more than once.
+
 What makes one good: one strong idea that everything follows, high contrast between text and background, large solid titles, a lively opening and calm readable sections. Choices that all shout cancel each other out. The templates in one answer must differ clearly from each other and from the ones listed as existing.
 
 The notes are what matters most. They're about exactly what they name: a note on the titles changes titles and nothing else, and it holds for every template from now on, not only for the one it was written on.`;
 
-const summary = t => ({ label: t.label, hero: t.hero, titles: t.titles, scene: t.scene, motif: t.motif, ground: t.ground, font: t.font, namesFont: t.namesFont, shape: t.shape, align: t.align, blend: t.blend, footer: t.footer, layouts: t.layouts, fills: t.fills, tiles: t.tiles, order: t.order, gap: t.gap, backdrop: t.backdrop, ...(t.drawing ? { drawing: t.drawing } : {}), colors: t.colors });
+const summary = t => ({ label: t.label, plan: t.plan, hero: t.hero, titles: t.titles, scene: t.scene, motif: t.motif, ground: t.ground, font: t.font, namesFont: t.namesFont, shape: t.shape, align: t.align, blend: t.blend, footer: t.footer, layouts: t.layouts, fills: t.fills, tiles: t.tiles, order: t.order, gap: t.gap, backdrop: t.backdrop, ...(t.drawing ? { drawing: t.drawing } : {}), colors: t.colors });
 // What was written about a template, by part.
 const notesOf = r => ({ ...(r.note ? { everything: r.note } : {}), ...(r.partNotes || {}) });
 const hasNotes = r => Object.keys(notesOf(r)).length > 0;
@@ -85,7 +90,7 @@ ${rated.length ? `The best rated so far:\n${JSON.stringify(byRating.slice(0, 6).
 Everything they wrote lately, newest first:\n${JSON.stringify(rated.filter(hasNotes).slice(0, 25).map(r => ({ stars: r.rating, about: r.template.label, notes: notesOf(r) })))}` : 'Nothing was rated yet, so make them as different from each other as you can.'}
 Choices that do well, from ratings and from ${pages.length} pages that producers published, with a score from -1 to 1:\n${JSON.stringify(liked)}\nChoices that do badly:\n${JSON.stringify(disliked)}
 Keep away from what does badly. In at least half of them try an idea that isn't in any existing template, mostly with a drawing of your own, and lean on what does well for the rest.
-Existing, not to repeat:\n${JSON.stringify(others.slice(0, 40).map(t => [t.hero, ...D.kindsOf(t.drawing), t.scene, t.motif, t.titles, t.ground, t.font, t.layouts.lineup].join(' ')))}`;
+Existing, not to repeat:\n${JSON.stringify(others.slice(0, 40).map(t => [t.plan || 'column', t.hero, t.layouts.rooms, ...D.kindsOf(t.drawing), t.scene, t.motif, t.titles, t.ground, t.font, t.layouts.lineup].join(' ')))}`;
 }
 async function fromAi(state, others, count) {
   const answer = await askClaude({ what: 'Template making', use: 'templates', model: MODEL, schema: SCHEMA, system: SYSTEM, content: [{ type: 'text', text: brief(state, others, count) }] });
@@ -119,7 +124,7 @@ async function make({ now = false } = {}) {
       if (fresh.some(f => f.corrects)) await query('update page_templates set fixed = true where id = $1', [state.broken.id]);
     }
     const good = state.rated.filter(r => !r.deleted && r.rating >= 4).slice(0, 40).map(r => T.cleanTemplate(r.template));
-    fresh.push(...T.mix(Math.max(0, wanted - fresh.length), { scores: state.scores, others: [...others, ...fresh.map(f => f.template)], good }).map(template => ({ template, by: 'mix' })));
+    fresh.push(...T.mix(Math.max(0, wanted - fresh.length), { scores: state.scores, others: [...fresh.map(f => f.template), ...others], good }).map(template => ({ template, by: 'mix' })));
     for (const { template, by } of fresh) await query('insert into page_templates (template, made_by, created_at) values ($1, $2, clock_timestamp())', [JSON.stringify(template), by]);
   } finally {
     await query(`update app_settings set updated_at = 'epoch' where key = 'making-templates'`);
@@ -150,7 +155,7 @@ async function sendAll(res) {
 
 const words = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '');
 // GET: everything. POST: make more, or with `ask` propose a change to one template. PATCH with an id: a rating, an edit, or whether producers
-// see the template. DELETE with an id.
+// see the template. PATCH with a list of ids: the same for all of them at once, or deleting them. DELETE with an id.
 async function handleTemplates(req, res, id) {
   if (req.method === 'GET') { await sendAll(res); return; }
   if (req.method === 'POST') {
@@ -170,6 +175,15 @@ async function handleTemplates(req, res, id) {
     // Pages that already wear it keep their design: it was copied into them.
     const { rowCount } = await query('update page_templates set deleted_at = now(), in_library = false where id = $1 and deleted_at is null', [id]);
     res.status(rowCount ? 200 : 404).json(rowCount ? { deleted: true } : { error: 'Not found' });
+    return;
+  }
+  if (req.method === 'PATCH' && !id && Array.isArray(req.body?.ids)) {
+    const ids = [...new Set(req.body.ids)], { inLibrary: on, deleted } = req.body;
+    if (!ids.length || ids.length > MANY || (typeof on !== 'boolean') === (deleted !== true)) { res.status(400).json({ error: 'Nothing to change' }); return; }
+    if (!ids.every(isUuid)) { res.status(404).json({ error: 'Not found' }); return; }
+    // One statement, so either all of them change or none. Those that somebody deleted meanwhile are left as they are.
+    const { rows } = await query(`update page_templates set in_library = $2, deleted_at = case when $3 then now() else deleted_at end where id = any($1::uuid[]) and deleted_at is null returning id`, [ids, deleted === true ? false : on, deleted === true]);
+    res.status(200).json({ ids: rows.map(row => `t-${row.id}`) });
     return;
   }
   if (req.method !== 'PATCH' || !id) { res.status(405).json({ error: 'Method not allowed' }); return; }
