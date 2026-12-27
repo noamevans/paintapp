@@ -23,6 +23,8 @@ page can be made of.
   texts of the opening on the first of them, and the name carries an outline of the background. `EDGES` are the shapes of the sheets' ends.
 - Contour, thermal, cells, laser, ripple, spray, horizon, leak, streaks and melt follow psychedelic posters: grain, heat maps, halftone and light. Grain and glow belong
   inside scenes only. Each is a program of its own in `MORE`, so a phone prepares just the one it shows.
+- Foil, torn, disco, orb, tie-dye, slime and forest follow club posters. In the dense opening the scene stays open like the poster's picture, with solid ground behind all the text.
+- Artists' photos in the duo line-up are shown in black and one of the page's colors by CSS alone. The file itself isn't changed.
 - A scene is drawn small, about 30 times a second, and only while it's in view. It's still with "reduce motion", and without WebGL a CSS gradient replaces it.
 - `design.blend` lets a tile run into the next color, only when its writing can be read on both.
 - A line marked `.fit` fills its column: `--w` is estimated on the server and measured in the browser.

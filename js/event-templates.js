@@ -59,6 +59,7 @@
     // What the pieces need from each other. Learned the hard way, so it isn't left to taste.
     if (out.titles === 'side' && out.align === 'center') out.titles = 'huge';
     if (['poster', 'date', 'split', 'drawn'].includes(hero) && scene !== 'none') { out.scene = 'none'; out.edge = 'flat'; }
+    if (hero === 'dense' && scene === 'none') out.hero = 'giant'; // its middle is there to show a scene
     if (out.scene === 'optical') { out.edge = 'flat'; out.blend = false; }
     if (out.titles === 'tape' && out.layouts.lineup === 'strips') out.layouts.lineup = 'cards';
     if (out.titles === 'tape' && out.layouts.stands === 'strips') out.layouts.stands = 'tiles';
@@ -134,7 +135,7 @@
     let at = random() * sum;
     return options[weights.findIndex(w => (at -= w) <= 0)] ?? options.at(-1);
   }
-  const NOUNS = { liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', contour: 'קווים', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'אור', streaks: 'יער', melt: 'התכה', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
+  const NOUNS = { liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', contour: 'קווים', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'אור', streaks: 'יער', melt: 'התכה', foil: 'כסף', torn: 'קרע', disco: 'דיסקו', orb: 'זכוכית', tiedye: 'טאי דאי', slime: 'ריר', forest: 'יער לילי', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
   const nameFor = (t, hue) => `${t.hero === 'drawn' ? D.KINDS[D.kindsOf(t.drawing).find(kind => !['ray', 'bar', 'wave', 'square'].includes(kind)) || D.kindsOf(t.drawing)[0]] : NOUNS[t.scene === 'none' ? t.motif : t.scene]} ${hue}`;
   const HUES = { grape: 'ענבים', cobalt: 'קובלט', cherry: 'דובדבן', pool: 'בריכה', sunny: 'שמש', candy: 'סוכר', forest: 'יער', night: 'לילה', paper: 'נייר', rust: 'חלודה', mint: 'מנטה', plum: 'שזיף', steel: 'פלדה', orange: 'תפוז', lilac: 'לילך', olive: 'זית' };
   // New templates without the AI: two good ones are crossed, and a few things are changed by what's liked. Every third one is an experiment:
@@ -171,7 +172,7 @@
   // The same template with other choices in the parts that were marked as bad. For when the AI isn't there to read the notes.
   function fix(template, parts, { scores = {}, random = Math.random } = {}) {
     const t = { ...template, layouts: { ...template.layouts } }, bad = key => parts?.[key] < 0;
-    const other = (kind, options) => choose(Object.keys(options).filter(key => key !== String(t[kind]) && !(kind === 'titles' && key === 'plain')), value => scoreOf(scores, `${kind}:${value}`), random);
+    const other = (kind, options) => choose(Object.keys(options).filter(key => key !== String(t[kind]) && !(kind === 'titles' && (key === 'plain' || (key === 'side' && t.align === 'center'))) && !(kind === 'hero' && key === 'dense' && t.scene === 'none')), value => scoreOf(scores, `${kind}:${value}`), random);
     if (bad('opening')) { if (random() < 0.5) Object.assign(t, { hero: 'drawn', drawing: D.invent(random) }); else t.hero = other('hero', HEROES); }
     if (bad('titles')) t.titles = other('titles', P.TITLES);
     if (bad('back')) { if (t.scene !== 'none') t.scene = other('scene', P.SCENES); else Object.assign(t, { motif: other('motif', P.MOTIFS), backdrop: other('backdrop', BACKDROPS) }); }

@@ -180,7 +180,79 @@ void main() {
       vec2 a = vec2(p.x * .75, p.y * 4.6 + .7 * sin(p.x * 2.4 + s * 3.)), b = vec2(p.x * 4.2 + .6 * sin(p.y * 2. - s * 2.), p.y * .62);
       float v = cloud(mix(a, b, which) + vec2(s, -s) + 5.) * 2.6, x = v + grain() * .11, i = floor(x * 1.6), f = fract(x * 1.6);
       vec3 one = color(1. + mod(i, float(count - 1))), two = color(1. + mod(i + 1., float(count - 1)));
-      paint.rgb = mix(mix(one, two, smoothstep(.1, .6, f)), colors[0], smoothstep(.62, .76, f) * (1. - smoothstep(.9, 1., f)));`
+      paint.rgb = mix(mix(one, two, smoothstep(.1, .6, f)), colors[0], smoothstep(.62, .76, f) * (1. - smoothstep(.9, 1., f)));`,
+    // Colored light on hammered foil.
+    foil: `
+      vec2 q = p * .52 + vec2(t * .02, -t * .014), w = vec2(cloud(q + 1.7), cloud(q + 8.3));
+      float a = smoothstep(.4, .62, cloud(q + w * 1.3)), b = smoothstep(.47, .66, cloud(q * 1.1 + w.yx * 1.5 + 4.4));
+      vec3 light = mix(colors[0], color(2.), a);
+      light = mix(light, color(1.), b);
+      vec2 bump = p * 34.;
+      float rise = noise(bump) + .5 * noise(bump * 2.1) - noise(bump + vec2(.38, .3)) - .5 * noise(bump * 2.1 + vec2(.6, .5));
+      paint.rgb = light + rise * .17 + grain() * .13;`,
+    // Flat inks that were torn, or printed a little beside each other.
+    torn: `
+      vec2 q = p * vec2(.62, 1.25) + vec2(t * .012, 0.), w = vec2(cloud(q + 2.), cloud(q + 6.));
+      float v = cloud(q + w * 1.1) * 7.2 + uv.y * 1.6 + (noise(p * 38.) - .5) * .32 * noise(p * 3.) + grain() * .24 * smoothstep(.35, .75, noise(p * 2.2 + 9.));
+      paint.rgb = color(floor(v)) * (1. + grain() * .1);`,
+    // A mirror ball that turns, with its light around it.
+    disco: `
+      vec2 c = vec2(.0, .06), d = (p - c) / .84; float r = length(d);
+      float beam = pow(noise(p / max(far, .001) * 3.4 + vec2(40. + t * .05, 7. - t * .04)), 3.) * smoothstep(2.4, .7, far) * 1.5;
+      paint.rgb = mix(colors[0], color(2.), clamp(beam + grain() * .1, 0., .9));
+      if (r < 1.) {
+        vec3 n = vec3(d, sqrt(1. - r * r)); float lat = asin(n.y), rows = 13., row = floor(lat * rows), n2 = max(4., floor(cos((row + .5) / rows) * 42.)), lon = (atan(n.x, n.z) + t * .1) / (2. * PI) * n2;
+        vec2 cell = vec2(floor(lon), row), f = vec2(fract(lon), fract(lat * rows));
+        float spark = hash(cell + 3.), lit = clamp(dot(n, normalize(vec3(-.5, .65, .6))), 0., 1.), v = lit * .75 + (spark - .5) * .55 + .16 * sin(t * .8 + spark * 40.);
+        vec3 glass = mix(mix(colors[0], color(2.), smoothstep(-.1, .4, v)), color(1.), smoothstep(.35, .72, v));
+        glass = mix(glass, color(3.), smoothstep(.88, 1.02, v));
+        float gap = min(min(f.x, 1. - f.x) * 1.1, min(f.y, 1. - f.y));
+        paint.rgb = mix(paint.rgb, mix(colors[0], glass, smoothstep(.02, .1, gap)) * (1. + grain() * .16), 1. - smoothstep(1. - px * 2., 1., r));
+      }`,
+    // Rings of glass inside each other over a net of thin lines.
+    orb: `
+      vec2 g = vec2(p.x, p.y + 1.25); float net = min(abs(fract(atan(g.x, g.y) * 4.) - .5) * length(g) / 4., abs(fract(length(g * vec2(.8, 1.)) * 2.4) - .5) / 2.4);
+      float heat = .1 * (1. - uv.y) + .34 * (1. - smoothstep(px * .6, px * 2.2, net));
+      for (float i = 0.; i < 5.; i++) {
+        float size2 = .84 - i * .15, sway = .03 * sin(t * .3 + i * .8);
+        vec2 d = (p - vec2(sway * i, .16 - i * .135)) * vec2(1., .86 + i * .13); float r = length(d) - size2, side = atan(d.x, d.y) + .5 * sin(t * .13 + i);
+        float moon = pow(.5 + .5 * cos(side - (mod(i, 2.) * 2.4)), 1.5);
+        heat = mix(heat, heat * .25, 1. - smoothstep(-.02, .0, r));
+        heat += moon * (r < 0. ? exp(r * (7. + i * 3.)) : exp(-r * (15. + i * 8.))) * 1.1;
+      }
+      paint.rgb = climb((heat + grain() * .16) * .68);`,
+    // Dye that burst from the middle of a cloth.
+    tiedye: `
+      vec2 way = p / max(far, .001); float open2 = smoothstep(.02, .9, far);
+      float finger = noise(way * 4.6 + 20.) * .62 + noise(way * 11. + far * .7 + 3.) * .3 + noise(way * 21. + far * 2.) * .12, v = far * 1.35 - finger * .95 * open2 - t * .018 + .1 * cloud(p * 2.4 + t * .03);
+      float x = v * float(count) * .82 + 8., i = floor(x), f = fract(x);
+      paint.rgb = mix(color(i), color(i + 1.), smoothstep(.62, .97, f));
+      paint.rgb = mix(paint.rgb, color(i + 1.), .3 * step(.5, fract(f * 4.)) * smoothstep(.1, .5, f));
+      paint.rgb = mix(paint.rgb, color(3.), step(.9965, hash(floor(gl_FragCoord.xy / 2.))) * .7);`,
+    // Slime on the glass of an old screen.
+    slime: `
+      float shift = (hash(vec2(floor(uv.y * 120.), floor(t * 3.))) - .5) * .012;
+      vec2 q = p * .85 + vec2(shift, 0.), w = vec2(cloud(q + t * .025), cloud(q + 4. - t * .02));
+      float one = abs(noise(q * 1.5 + w * 1.6) - .5), two = abs(noise(q * 1.25 + w.yx * 1.8 + 11.) - .5);
+      float a = smoothstep(.13, .045, one), b = smoothstep(.12, .05, two);
+      vec3 goo = mix(colors[0], color(1.) * (.62 + .38 * smoothstep(.1, .0, one)), a);
+      goo = mix(goo, mix(color(2.), color(3.), .35 * smoothstep(.04, .0, two)), b * (1. - a * .55));
+      goo = mix(goo, color(2.), smoothstep(.055, .0, abs(a - .5) - .1) * .28 * (1. - b));
+      vec2 dots = gl_FragCoord.xy;
+      paint.rgb = goo * (.8 + .2 * sin(dots.y * 2.1)) * (.92 + .08 * sin(dots.x * 2.1)) * 1.12 + grain() * .05;`,
+    // A forest at a strange hour, taped over many times.
+    forest: `
+      float line = floor(gl_FragCoord.y / 2.), low = smoothstep(.2, .0, uv.y), slip = (hash(vec2(line, floor(t * 5.))) - .5) * (.012 + low * .16);
+      vec2 q = vec2(p.x + slip, p.y);
+      vec3 sky = mix(color(1.), color(2.), smoothstep(.95, .1, uv.y + .16 * noise(q * 1.5 + t * .04) + grain() * .2));
+      sky = mix(sky, color(3.), .75 * smoothstep(.34, .3, length(q - vec2(.42, .52)) + grain() * .03));
+      for (float k = 0.; k < 3.; k++) {
+        float wide = .17 + k * .1, id = floor(q.x / wide + k * .37), x = (fract(q.x / wide + k * .37) - .5) * wide, rnd = hash(vec2(id, k + 3.)), top = -.34 + k * -.16 + (.3 + .85 * rnd) * (1. - k * .12), down = top - q.y;
+        float step2 = fract(down * 9. + rnd), branch = down * .17 * (.55 + .75 * step2) + .012 * (noise(q * 40.) - .5), tree = down > 0. ? 1. - smoothstep(branch - px, branch + px * 2., abs(x + .01 * sin(q.y * 9. + rnd * 9.))) : 0.;
+        sky = mix(sky, mix(colors[0], color(2.), .42 - k * .2), tree);
+      }
+      sky = mix(sky, colors[0], smoothstep(-.6, -.72, q.y + .05 * noise(q * 6.)));
+      paint.rgb = sky * (.84 + .16 * sin(gl_FragCoord.y * 1.9)) * 1.08 + low * step(.86, hash(vec2(line, floor(t * 6. + gl_FragCoord.x / 90.)))) * color(3.) * .5 + grain() * .09;`
   };
   const STILL = ['sunset', 'haze'];
   const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
