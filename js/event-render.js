@@ -1311,8 +1311,8 @@ ${canBuy && shows('buyBar') ? `<div class="buy-bar ui${design.strips.buyBar?.flo
     const only = { ...design, plan: opening ? 'column' : design.plan, stickyTop: false, sections: opening ? design.sections : design.sections.filter(s => s.key === piece).map(s => ({ ...s, on: true, sample: false })) };
     // A section that wasn't in the list comes back switched on, so the others are named as well.
     if (!opening) only.sections.push(...design.sections.filter(s => s.key !== piece).map(s => ({ ...s, on: false })));
-    const hide = opening ? '.page, .foot, .buy-bar' : 'body > :not(.page, .scene, .halves), .halves > .hero, .content > .intro, .beside, .window';
-    const css = `${hide} { display: none !important; } html { overflow: hidden; }${opening ? '' : ' .page { padding-block: 0 40px !important; }'}${/^data:image\/jpeg;base64,[\w+/=]+$/.test(still) ? ` .scene { background: url("${still}") center / cover !important; }` : ''}`;
+    const hide = opening ? '.page, .foot, .buy-bar' : 'body > :not(.page, .scene, .halves), .halves > .hero, .intro, .flyer, .window';
+    const css = `${hide} { display: none !important; } html { overflow: hidden; }${opening ? '' : ' .page { padding-block: 0 40px !important; } .beside { display: block !important; }'}${/^data:image\/jpeg;base64,[\w+/=]+$/.test(still) ? ` .scene { background: url("${still}") center / cover !important; }` : ''}`;
     return documentHtml({ ...data, published: false, design: only }, { live: false }).replace('<html lang="he" dir="rtl">', '<html lang="he" dir="rtl" data-edit>').replace('<script src="/js/event-scene.js" defer></script>', '')
       .replace('</head>', `<link rel="stylesheet" href="/css/event-art.css"><style>${css}</style></head>`);
   }

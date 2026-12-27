@@ -475,6 +475,8 @@ describe('event page', () => {
     const design = cleanDesign(wearKit(starter({ flyer: {} }), 'agency')), draw = (piece, still) => pieceHtml(full({ flyerUrl: null, published: true, design }), piece, still);
     expect(draw('rooms')).toMatch(/data-edit/);
     expect([...draw('rooms').matchAll(/<section class="part part-(\w+)/g)].map(m => m[1])).toEqual(['rooms']);
+    // Beside a flyer the sections are inside the row that it's in, so that row isn't what's hidden.
+    expect(pieceHtml(full({ flyerUrl: '/f', design: { ...design, hidden: [] } }), 'rooms')).not.toMatch(/\.beside[^{]*\{ display: none/);
     expect(draw('intro')).toContain('hero h-agency');
     expect(draw('intro')).not.toMatch(/event-scene\.js|event-page\.js|data-section/);
     expect(draw('intro', 'data:image/jpeg;base64,AAAA')).toContain('url("data:image/jpeg;base64,AAAA")');

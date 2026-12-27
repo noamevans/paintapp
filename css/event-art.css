@@ -60,6 +60,8 @@ body:not(.z-gazette) .s-gazette { border-block: 1.5px solid var(--text); }
 body:not(.z-gazette) .part.s-gazette { margin-top: calc(var(--space) * var(--dense)); padding-top: 0; }
 .z-gazette .cell > .part:not(.s-gazette) { padding: clamp(28px, 5cqw, 72px) var(--pad); }
 /* On the panels of the first direction the others need no room above them. */
+/* Frames narrow the page, so a name that fills its row leaves a little room at its end. */
+.is-art .l-giant .fit { font-size: calc(min(92cqw / var(--w), var(--cap)) * var(--own, 1)); }
 .z-duet .part:not(.s-duet) { padding-top: clamp(24px, 3cqw, 44px); }
 .is-art .foot nav ul { gap: 0 26px; }
 .pic img { width: 100%; height: 100%; object-fit: cover; }
@@ -731,7 +733,6 @@ body:not(.z-duet) .part.s-duet { padding-top: calc(var(--space) * var(--dense));
 .k-index, .z-index, .h-index, .s-index { --in: clamp(18px, 3vw, 48px); --mono: 'Cousine', 'Liberation Mono', monospace; }
 .z-index, .k-index { --wall: clamp(10px, 2.6vw, 44px); }
 .k-index .top { min-height: 0; margin: 0 var(--wall); padding: 18px var(--in) 10px; background: var(--bg); border-radius: 26px 26px 0 0; }
-body.k-index { background: #14100e !important; }
 .k-index .brand-name { font-size: 1.05rem; }
 .k-index .top-nav ul { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 0 34px; }
 .k-index .top-nav { margin-inline: 24% auto; }
