@@ -1,7 +1,8 @@
 const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
 const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
-const { handleTemplates } = require('./_lib/templates');
+const { handleTemplates, maker } = require('./_lib/templates');
+const { handleCamera } = require('./_lib/template-camera');
 const { handleAiUsage } = require('./_lib/ai-usage');
 const { isConfigured } = require('./_lib/claude');
 const { AI_USES_A_DAY } = require('./_lib/event-pages');
@@ -142,6 +143,9 @@ async function handleManifest(req, res) {
 module.exports = withTracing('business', async (req, res) => {
   if (req.query.view === 'logo') return handleLogo(req, res);
   if (req.query.view === 'manifest' || req.query.view === 'admin-manifest') return handleManifest(req, res);
+
+  // A workflow of GitHub's, with GitHub's own signature instead of a session.
+  if (req.query.resource === 'template-camera') return handleCamera(req, res, maker);
 
   if (typeof req.query.resource === 'string' && req.query.resource.startsWith('admin-')) {
     // Session and admin check first, so a forged cookie still logs session.invalid and a

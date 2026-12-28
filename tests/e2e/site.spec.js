@@ -1064,6 +1064,26 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(preview.locator('#about h2')).toHaveAttribute('style', /font-weight:700/);
   await page.locator('#editorRedo').click();
   await expect(preview.locator('#about h2')).toHaveAttribute('style', /font-weight:400/);
+  // Its width, by dragging the grip beside it, and the whole section's.
+  if (!phone) {
+    const drag = async by => {
+      const grip = page.locator('.width-grip:visible').first(), box = await grip.boundingBox(), y = box.y + box.height / 2;
+      await page.mouse.move(box.x + box.width / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + by, y, { steps: 6 });
+      await page.mouse.up();
+    };
+    await drag(-60);
+    await expect(preview.locator('#about h2')).toHaveAttribute('style', /--own:(1\.\d+|2)/);
+    await page.locator('#editorUndo').click();
+    await expect(preview.locator('#about h2')).not.toHaveAttribute('style', /--own/);
+    await preview.locator('#about').click({ position: { x: 4, y: 4 } });
+    await drag(120);
+    await expect(preview.locator('#about')).toHaveAttribute('style', /max-width:max\(\d+%/);
+    await category('place');
+    await panel.locator('[data-rewide="section.about.wide"]').click();
+    await expect(preview.locator('#about')).not.toHaveAttribute('style', /max-width/);
+  }
   // Only the marked words change: a double click marks one.
   await preview.locator('h1').dblclick({ position: { x: 20, y: 20 } });
   await expect(page.locator('#editorBar .is-on')).toHaveCount(1);
@@ -1397,6 +1417,18 @@ test('the platform admin rates templates, and sees what Claude costs', async ({ 
   expect(await severeA11yViolations(page, 'admin, Claude usage', { only: '#aiSection' })).toEqual([]);
   const rated = await title.textContent();
   await page.locator('.tpl-form [type="submit"]').click();
+  // Two side by side: the one that was chosen gives way to another pair, and nothing is rated.
+  await page.locator('[data-way="duel"]').click();
+  for (const side of ['a', 'b']) await expect(page.frameLocator(`[data-duel="${side}"] iframe`).locator('h1')).toBeVisible();
+  await page.locator('[data-reason="opening"]').click();
+  await expect(page.locator('[data-reason="opening"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await severeA11yViolations(page, 'admin, comparing templates', { only: '#templatesSection', skip: '.tpl-stage' })).toEqual([]);
+  const answered = page.waitForResponse(r => r.url().endsWith('/api/admin-templates') && r.request().method() === 'POST');
+  await page.locator('[data-better="a"]').click();
+  expect(await (await answered).json()).toEqual({ chosen: 'a' });
+  await expect(page.locator('[data-reason="opening"][aria-pressed="true"]')).toHaveCount(0);
+  await page.locator('[data-way="stars"]').click();
+  await expect(page.locator('.tpl-stars')).toBeVisible();
   // The library: found by name, edited with a preview, and deleted after another question.
   await page.locator('#librarySection').scrollIntoViewIfNeeded();
   await page.locator('#librarySearch').fill(rated);

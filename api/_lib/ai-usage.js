@@ -2,7 +2,7 @@
 // down by askClaude() (claude.js) with its size and price, never with what was asked or answered. Shown in admin.html.
 const { query } = require('./db');
 
-const USES = { flyer: 'קריאת פליירים', page: 'עריכה עם AI', templates: 'תבניות חדשות' };
+const USES = { flyer: 'קריאת פליירים', page: 'עריכה עם AI', templates: 'תבניות חדשות', look: 'בדיקת תבניות' };
 // US dollars for a million tokens: read, written, read from the cache, written to the cache. From
 // https://platform.claude.com/docs/en/about-claude/pricing. The first name that the model's begins with decides.
 const PRICES = [

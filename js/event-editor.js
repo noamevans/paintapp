@@ -262,7 +262,12 @@
   const alignTools = path => Object.entries(P.PULLS).map(([side, label]) => `<button type="button" class="tool" data-set="${path}" data-value="${get(path) === side ? '' : side}" ${pressed(get(path) === side)} aria-label="יישור: ${label}" title="יישור: ${label}">${ALIGN_ICONS[side]}</button>`).join('');
   function spotTools(spot) {
     const s = page.design.spots[spot] || {};
-    return `<div class="field"><span>מיקום</span><div class="type-tools is-row" role="group" aria-label="יישור">${alignTools(`spot.${spot}:align`)}</div></div>${slider(`spot.${spot}:up`, 'רווח מעל', -60, 240, 2, '', s.up ?? 0)}${slider(`spot.${spot}:down`, 'רווח מתחת', -60, 240, 2, '', s.down ?? 0)}`;
+    return `<div class="field"><span>מיקום</span><div class="type-tools is-row" role="group" aria-label="יישור">${alignTools(`spot.${spot}:align`)}</div></div>${slider(`spot.${spot}:up`, 'רווח מעל', -60, 240, 2, '', s.up ?? 0)}${slider(`spot.${spot}:down`, 'רווח מתחת', -60, 240, 2, '', s.down ?? 0)}${P.WIDENED.includes(spot) ? wideTools(spot === 'facts' ? { section: 'intro', style: 'when' } : spot === 'tagline' ? { section: 'intro', style: spot } : { section: spot.split('.')[0], ...(spot === 'location.text' ? { style: spot } : { cards: true }) }, `spot.${spot}:wide`, s.wide) : ''}`;
+  }
+  // The width of a thing, as it is now on the page until it's chosen. `path` is what the slider changes.
+  function wideTools(next, path, value) {
+    const w = widthOf(next);
+    return !w && value === undefined ? '' : `${slider(path, 'רוחב', w?.min ?? 30, w?.max ?? 100, w?.step ?? 1, w?.unit ?? '%', value ?? Math.round(w.now()))}${w?.unit === '%' && w.room < TIGHT ? '<p class="hint">הרוחב ישתנה במחשב. בטלפון הכול נשאר רחב, כדי שיהיה נוח לקרוא.</p>' : ''}${value === undefined ? '' : `<button type="button" class="link-btn" data-rewide="${path}">חזרה לרוחב הרגיל</button>`}`;
   }
   const darker = hex => `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.45).toString(16).padStart(2, '0')).join('')}`;
   function typeTools(target, onBar = false) {
@@ -299,7 +304,7 @@
     const b = page.design.blocks[target] || {};
     return group('הפסקה', `<div class="field"><span>רשימה</span><div class="type-tools is-row" role="group" aria-label="רשימה">${listTools(target)}</div></div>
       <p class="hint">הרשימה חלה על השורה שהסמן בה, או על השורות שסימנתם. אנטר מוסיף פריט, ואנטר בפריט ריק מסיים את הרשימה.</p>
-      ${segments(`block.${target}:align`, { '': 'כמו בדף', ...P.LEANS }, 'יישור')}${slider(`block.${target}:line`, 'מרווח בין השורות', 1, 2.6, 0.05, '', b.line ?? 1.65)}${slider(`block.${target}:wide`, 'רוחב', 30, 100, 5, '%', b.wide ?? 100)}
+      ${segments(`block.${target}:align`, { '': 'כמו בדף', ...P.LEANS }, 'יישור')}${slider(`block.${target}:line`, 'מרווח בין השורות', 1, 2.6, 0.05, '', b.line ?? 1.65)}${wideTools({ section: target.split('.')[0], style: target }, `block.${target}:wide`, b.wide)}
       <div class="colors"><label>${pickColor(`block.${target}:bg`, b.bg || P.colorsFor(page.design).bg, 'צבע מאחורי הפסקה')} צבע מאחורי הפסקה</label></div>
       ${b.bg ? `<button type="button" class="link-btn" data-unbox="${target}">בלי צבע מאחורי הפסקה</button>` : ''}${Object.keys(b).length ? `<button type="button" class="link-btn" data-unblock="${target}">חזרה לפסקה רגילה</button>` : ''}`);
   }
@@ -318,7 +323,7 @@
     return `${P.BUTTONS[id] ? `<label class="field">מה כתוב על הכפתור<input data-set="button.${id}:text" value="${esc(b.text || '')}" dir="auto" maxlength="40" placeholder="${P.BUTTONS[id]}"></label>` : ''}
       ${outline ? `<div class="colors"><label>${pickColor(`button.${id}:bg`, bg, 'צבע המסגרת')} מסגרת</label></div>` : fillPicker(`button.${id}:bg`, b.bg, bg, 'צבע הכפתור')}<div class="colors"><label>${pickColor(`button.${id}:color`, ink, 'צבע הטקסט')} טקסט</label></div>
       ${segments(`button.${id}:fill`, { '': P.FILLS.fill, outline: P.FILLS.outline }, 'סגנון')}${segments(`button.${id}:shape`, { '': 'כמו בדף', ...P.SHAPES }, 'פינות')}
-      <div class="type-tools">${fontPicker(`button.${id}:font`, b.font, 'גופן רגיל')}<button type="button" class="tool is-bold" data-set="button.${id}:bold" data-value="${!bold}" ${pressed(bold)} aria-label="מודגש" title="מודגש">B</button>${stepper('bsize', id, b.size || 1, 0.7, 1.6)}</div>${spotOf({ button: id }) ? spotTools(spotOf({ button: id })) : ''}
+      <div class="type-tools">${fontPicker(`button.${id}:font`, b.font, 'גופן רגיל')}<button type="button" class="tool is-bold" data-set="button.${id}:bold" data-value="${!bold}" ${pressed(bold)} aria-label="מודגש" title="מודגש">B</button>${stepper('bsize', id, b.size || 1, 0.7, 1.6)}</div>${wideTools({ button: id }, `button.${id}:wide`, b.wide)}${spotOf({ button: id }) ? spotTools(spotOf({ button: id })) : ''}
       ${weak ? '<p class="hint is-bad">קשה לקרוא את הטקסט על הכפתור הזה</p>' : ''}${Object.keys(b).length ? `<button type="button" class="link-btn" data-bplain="${id}">חזרה לעיצוב הרגיל</button>` : ''}`;
   }
   // The strips: the bar at the bottom of a phone, and the row of each ticket.
@@ -609,7 +614,7 @@
     html += inCat('look', group('צבעים של החלק', `${fillPicker(`section.${key}.bg`, s.bg, own.bg, 'רקע החלק', 'בלי')}${filled ? fillPicker(`section.${key}.tile`, s.tile, own.tones[0], 'כל הכרטיסים', 'כמו בדף') : ''}
       ${[s.bg, s.tile, ...(s.items || []).map(i => i.color), ...Object.values(s.cards || {})].some(f => f?.includes(',')) ? segments(`section.${key}.turn`, P.TURNS, 'כיוון מעבר הצבע') : ''}
       <p class="hint">הטקסט מתאים את עצמו לצבע שבחרתם.${P.ITEMS.includes(key) || (key === 'lineup' && s.layout === 'cards') ? ' לכל כרטיס אפשר לבחור צבע משלו ברשימה, תחת "תוכן".' : ''}</p>`));
-    html += inCat('place', group('מיקום ורווח', segments(`section.${key}.align`, { '': 'כמו בדף', ...P.ALIGNS }, 'יישור') + slider(`section.${key}.space`, 'רווח מעל החלק', 0, 240, 4, '', s.space ?? page.design.gap))
+    html += inCat('place', group('מיקום ורווח', segments(`section.${key}.align`, { '': 'כמו בדף', ...P.ALIGNS }, 'יישור') + slider(`section.${key}.space`, 'רווח מעל החלק', 0, 240, 4, '', s.space ?? page.design.gap) + (s.on ? wideTools({ section: key }, `section.${key}.wide`, s.wide) : '') + (narrow.matches ? '' : '<p class="hint">אפשר גם לגרור בדף את הידיות שבצדדים של מה שבחרתם: כותרת, טקסט, רשימה, כפתור או חלק שלם.</p>'))
       + group('', `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${key}">${s.on ? 'הסתרת החלק מהדף' : 'הצגת החלק בדף'}</button>${isAdded(key) ? `<button type="button" class="link-btn is-bad" data-delete="${key}">מחיקת החלק</button>` : ''}${key === 'rules' && s.on ? '<p class="hint">גם כשהתקנון מוסתר, הקונים קוראים ומאשרים אותו בטופס ההזמנה.</p>' : ''}`));
     return [name(key), html];
   }
@@ -733,7 +738,7 @@
       const size = Math.round(Math.min(1.6, Math.max(0.7, (page.design.buttons[d.bsize]?.size || 1) + Number(d.by))) * 10) / 10;
       set(`button.${d.bsize}:size`, size === 1 ? undefined : size);
       showPanel();
-    } else if (d.plain) { remember(''); if (isMarked(d.plain)) restyle(null); else delete page.design.styles[d.plain]; touch('design'); showPanel(); }
+    } else if (d.rewide) { set(d.rewide, undefined); showPanel(); later(showPanel); } else if (d.plain) { remember(''); if (isMarked(d.plain)) restyle(null); else delete page.design.styles[d.plain]; touch('design'); showPanel(); }
     else if (d.bplain) { remember(''); delete page.design.buttons[d.bplain]; touch('design'); showPanel(); }
     else if (d.ssize) {
       const size = Math.round(Math.min(1.5, Math.max(0.8, (page.design.strips[d.ssize]?.size || 1) + Number(d.by))) * 10) / 10;
@@ -1194,10 +1199,98 @@
   }
 
   const STYLE_NAMES = { title: 'שם האירוע', tagline: 'שורת משנה', when: 'תאריך', place: 'מקום', brand: 'השם למעלה', 'lineup.text': 'שמות האמנים', 'ticket.text': 'טקסט קטן', 'footer.name': 'שם ההפקה', 'footer.text': 'משפט משלכם' };
+  // ---------- Width ----------
+  // What a choice on the page changes when it's made wider or narrower, and how wide it is now. Titles are as wide as their letters are large.
+  const rooms = new WeakMap(); // by element: every drawing makes new ones
+  function roomOf(el) {
+    const at = doc().defaultView.innerWidth;
+    if (rooms.get(el)?.at === at) return rooms.get(el).room;
+    const own = el.getAttribute('style');
+    for (const [name, value] of [['width', '100%'], ['max-width', 'none']]) el.style.setProperty(name, value, 'important');
+    const room = el.offsetWidth;
+    if (own === null) el.removeAttribute('style'); else el.setAttribute('style', own);
+    rooms.set(el, { at, room });
+    return room;
+  }
+  // The sides that move: both of what stands in the middle, and otherwise the one that has room beside it.
+  function sidesOf(w) {
+    const r = w.rect(), holder = w.el.parentElement, out = holder.getBoundingClientRect(), css = getComputedStyle(holder), before = r.left - out.left - parseFloat(css.paddingLeft), after = out.right - r.right - parseFloat(css.paddingRight);
+    if (before > 5 && after > 5 && Math.abs(before - after) < 8) return 'both';
+    if (before <= 5 && after <= 5) return w.middle ? 'both' : 'left';
+    return before > after ? 'left' : 'right';
+  }
+  function widthOf({ section, style, button, strip, at, cards } = picked) {
+    const d = doc();
+    if (!d?.body || (style && isMarked(style))) return null;
+    const box = (el, path, more = {}) => {
+      if (!el?.offsetWidth || el.classList.contains('unseen')) return null;
+      const room = roomOf(el), rect = () => el.getBoundingClientRect();
+      return { path, unit: '%', min: 30, max: 100, step: 1, el, rect, room, now: () => Math.min(100, rect().width / room * 100), ...more };
+    };
+    if (button) { const el = find({ button }); return el?.offsetWidth ? { path: `button.${button}:wide`, unit: '', min: 100, max: 560, step: 2, el, rect: () => el.getBoundingClientRect(), room: 100, now: () => el.offsetWidth } : null; }
+    if (strip === 'buyBar') return null;
+    if (strip || cards || at || style === 'ticket.text' || /^(lineup|rooms|stands)\.text$/.test(style || '')) { const el = d.querySelector(`[data-section="${section}"] :is(.tickets, .lineup, .rooms-list, .stands-list)`); return box(el, `spot.${section}.cards:wide`, { min: 20, middle: page.design.spots[`${section}.cards`]?.align === 'center' }); }
+    if (style === 'title' || style?.endsWith('.title')) {
+      const el = find({ style }), rows = el ? [...el.querySelectorAll('.rise')] : [];
+      if (!el?.offsetWidth || el.classList.contains('unseen')) return null;
+      const rect = () => { const all = (rows.length ? rows : [el]).map(row => { const r = d.createRange(); r.selectNodeContents(row); return r.getBoundingClientRect(); }), left = Math.min(...all.map(r => r.left)), right = Math.max(...all.map(r => r.right)), whole = el.getBoundingClientRect(); return { left, right, top: whole.top, bottom: whole.bottom, width: right - left, height: whole.height }; };
+      return { path: `style.${style}:size`, unit: '×', min: 0.5, max: 2, step: 0.05, el, rect, letters: true, middle: d.defaultView.getComputedStyle(el).textAlign === 'center', now: () => page.design.styles[style]?.size || 1 };
+    }
+    if (P.BLOCKS.includes(style)) { const text = find({ style }); return box(text?.closest('.prose') || text, `block.${style}:wide`, { middle: page.design.blocks[style]?.align === 'center' }); }
+    const spot = spotOf({ style });
+    if (style) return P.WIDENED.includes(spot) ? box(spot === 'facts' ? d.querySelector('.facts') : find({ style }), `spot.${spot}:wide`, { min: 20, middle: page.design.spots[spot]?.align === 'center' }) : null;
+    return section && isSection(section) ? box(d.querySelector(`[data-section="${section}"]`), `section.${section}.wide`, { middle: (sectionOf(section).align || page.design.align) === 'center' }) : null;
+  }
+  const grips = ['left', 'right'].map(side => { const grip = document.createElement('div'); grip.className = 'width-grip'; grip.dataset.side = side; grip.hidden = true; grip.setAttribute('aria-hidden', 'true'); stage.append(grip); return grip; });
+  const TIGHT = 420; // narrower than this, a phone, everything keeps its room
+  let pulling = null;
+  function placeGrips() {
+    const found = bar.hidden ? null : widthOf(), w = found && found.unit === '%' && found.room < TIGHT ? null : found, sides = w && !pulling && sidesOf(w), r = w?.rect(), left = parseFloat(frame.style.left), top = parseFloat(frame.style.top);
+    for (const grip of grips) {
+      grip.hidden = !w || (pulling ? pulling.grip !== grip : sides !== 'both' && sides !== grip.dataset.side);
+      if (grip.hidden) continue;
+      const x = left + r[grip.dataset.side] * scale, from = Math.max(0, top + r.top * scale), to = Math.min(stage.clientHeight, top + r.bottom * scale);
+      grip.style.visibility = to - from < 12 ? 'hidden' : '';
+      grip.style.transform = `translate(${Math.max(left + 9, Math.min(left + frame.offsetWidth * scale - 9, x))}px, ${(from + to) / 2}px)`;
+      grip.style.setProperty('--tall', `${Math.max(26, Math.min(56, to - from))}px`); // no taller than what it's for, so that it doesn't cover what's beside it
+      grip.dataset.now = pulling ? `${w.letters ? Math.round(w.now() * 100) / 100 : Math.round(w.now())}${w.unit}` : '';
+    }
+  }
+  for (const grip of grips) {
+    grip.addEventListener('pointerdown', e => {
+      const w = widthOf();
+      if (!w || e.button > 0) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      pulling = { grip, x: e.clientX, width: w.rect().width, value: w.now(), both: sidesOf(w) === 'both' ? 2 : 1, moved: false };
+      doc().activeElement?.blur(); // what's being written is finished first, or the page wouldn't be drawn again
+      stage.classList.add('is-pulling');
+      placeGrips();
+    });
+    grip.addEventListener('pointermove', e => {
+      const w = pulling && widthOf();
+      if (!w) return;
+      if (!pulling.moved && Math.abs(e.clientX - pulling.x) < 3) return;
+      pulling.moved = true;
+      // What stands in the middle changes on both sides, so the grip stays under the finger only if it changes twice as much.
+      const width = pulling.width + (grip.dataset.side === 'right' ? 1 : -1) * pulling.both * (e.clientX - pulling.x) / scale;
+      const value = w.letters ? pulling.value * width / pulling.width : w.unit === '%' ? width / w.room * 100 : width, step = w.letters ? 0.01 : 1;
+      const next = Math.round(Math.min(w.max, Math.max(w.min, value)) / step) * step;
+      set(w.path, Math.round(next * 100) / 100);
+    });
+    for (const type of ['pointerup', 'pointercancel']) grip.addEventListener(type, () => {
+      if (!pulling) return;
+      const { moved } = pulling;
+      pulling = null;
+      stage.classList.remove('is-pulling');
+      if (moved) showPanel();
+      placeGrips();
+    });
+  }
   function showBar() {
     const el = page && find(picked);
     bar.hidden = !el || (narrow.matches && $('editorMain').classList.contains('has-panel'));
-    if (bar.hidden) return;
+    if (bar.hidden) { placeGrips(); return; }
     const [section, style, button, strip] = [picked.section, picked.style, picked.button, picked.strip].map(key => key && esc(key)), s = sectionOf(section);
     let html;
     if (strip) {
@@ -1226,6 +1319,7 @@
   }
   // Above what was clicked, or below it when there's no room, and always inside the stage.
   function placeBar(el) {
+    placeGrips();
     const r = el.getBoundingClientRect(), left = parseFloat(frame.style.left), top = parseFloat(frame.style.top);
     const w = bar.offsetWidth, h = bar.offsetHeight, y = top + r.top * scale, end = top + r.bottom * scale;
     const limit = stage.clientHeight - h - 8;

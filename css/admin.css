@@ -391,6 +391,41 @@
 .tpl-notes label { display: grid; grid-template-columns: 5.5em 1fr; align-items: center; gap: 10px; font-weight: 600; }
 .tpl-notes input { min-width: 0; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 1rem; }
 
+/* Comparing two (js/admin-duel.js): side by side, also on a phone. */
+.tpl-way { margin-bottom: 14px; scroll-margin-top: 90px; }
+.duel-ask { margin-inline-end: auto; font-size: 1.1rem; }
+.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.duel.is-phone { max-width: 860px; margin-inline: auto; }
+.duel-side { display: grid; justify-items: center; gap: 8px; min-width: 0; }
+.duel-side .tpl-stage { width: 100%; height: min(64vh, 720px); }
+.duel-side small { color: var(--ink-soft); }
+.tpl-parts > .admin-panel-hint { width: 100%; }
+.tpl-parts button[aria-pressed="true"] { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 18%, var(--white)); }
+.duel-decision { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.duel-decision p { margin: 0; font-size: 1.1rem; }
+.duel-decision .tpl-stage { width: min(100%, 420px); height: 56vh; }
+@media (max-width: 700px) { .duel { gap: 8px; } .duel-side .tpl-stage { height: 46vh; border-radius: 12px; } .duel-side .btn { width: 100%; padding-inline: 8px; } }
+/* What Claude saw (js/admin-looks.js). */
+.looks-panel { margin-top: 14px; }
+.looks-panel:empty { display: none; }
+.looks-panel .tpl-more:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.look-status { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--teal) 12%, transparent); }
+.look-note { font-size: 0.88rem; } .look-note summary { min-height: 32px; align-content: center; cursor: pointer; }
+.look-note ul, .look-list ul { margin: 6px 0; padding-inline-start: 18px; }
+.look-note p { margin: 6px 0 0; font-weight: 700; }
+.look-list, .look-pictures { display: grid; gap: 16px; margin: 14px 0 0; padding: 0; list-style: none; }
+.look-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.look-list > li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; font-size: 0.92rem; }
+.look-list .lib-shot { width: 150px; }
+.look-add { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-top: 12px; }
+.look-add label:not(.btn) { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 600; }
+.look-add select { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 1rem; }
+.look-add .btn { position: relative; min-height: 44px; cursor: pointer; }
+.look-add .btn:has(:focus-visible) { outline: 3px solid var(--teal); outline-offset: 2px; }
+.look-pictures { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.look-pictures li { display: grid; gap: 6px; justify-items: start; font-size: 0.88rem; }
+.look-pictures img { width: 100%; height: 130px; border-radius: 12px; object-fit: cover; object-position: top; }
+
 /* ---------- Managing the library (js/admin-library.js) ---------- */
 .lib-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
 .lib-bar input { flex: 1 1 200px; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 1rem; }

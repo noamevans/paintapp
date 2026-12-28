@@ -18,7 +18,7 @@ async function invoke(endpoint, { method = 'GET', body, query, user }) {
 }
 const templates = options => invoke(businessHandler, { user: admin, ...options, query: { resource: 'admin-templates', ...options?.query } });
 const usage = options => invoke(businessHandler, { user: admin, ...options, query: { resource: 'admin-ai' } });
-const wipe = async () => { await pool.query('truncate page_templates, ai_calls, app_settings'); await pool.query('delete from business_members where business_id = $1', [business]); await pool.query('delete from businesses where id = $1', [business]); await pool.query('delete from users where id = any($1::uuid[])', [[admin, producer]]); };
+const wipe = async () => { await pool.query('truncate page_templates, template_duels, template_references, ai_calls, app_settings'); await pool.query('delete from business_members where business_id = $1', [business]); await pool.query('delete from businesses where id = $1', [business]); await pool.query('delete from users where id = any($1::uuid[])', [[admin, producer]]); };
 
 beforeAll(async () => {
   await wipe();
@@ -154,7 +154,7 @@ describe('templates and AI usage for the platform admin', () => {
   it('asks Claude for templates from what was learned, and keeps only valid ones', async () => {
     const real = global.fetch, sent = [];
     process.env.ANTHROPIC_API_KEY = 'test';
-    await pool.query('truncate page_templates');
+    await pool.query('truncate page_templates, template_duels');
     const { KITS } = require('../../js/event-render.js'), { mix } = require('../../js/event-templates.js'), made = mix(3).map(t => ({ ...t, label: 'של קלוד', fills: [{ section: 'about', fill: 'accent' }], tiles: [] }));
     global.fetch = async (url, options) => { sent.push(options.body); return { status: 200, ok: true, headers: new Map(), json: async () => ({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ templates: [...made, { ...KITS.echo, fills: [] }, null] }) }] }) }; };
     try {
@@ -174,5 +174,97 @@ describe('templates and AI usage for the platform admin', () => {
       global.fetch = real2;
       expect(JSON.stringify((await pool.query('select template from page_templates order by id')).rows)).toBe(rows);
     } finally { global.fetch = real; delete process.env.ANTHROPIC_API_KEY; }
+  });
+
+  it('looks at new templates through a workflow that GitHub vouches for, and only what passed waits for a rating', async () => {
+    const { generateKeyPairSync } = require('crypto'), { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const claims = { iss: 'https://token.actions.githubusercontent.com', aud: 'paintapp-templates', repository: 'noamevans/paintapp', ref: 'refs/heads/main', workflow_ref: 'noamevans/paintapp/.github/workflows/template-camera.yml@refs/heads/main' };
+    const sign = (over = {}, key = privateKey) => jwt.sign({ ...claims, ...over }, key, { algorithm: 'RS256', keyid: 'k1', expiresIn: '5m' });
+    const camera = async ({ token = sign(), ...options } = {}) => {
+      const res = { statusCode: 200, setHeader() {}, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; } };
+      await businessHandler({ method: 'GET', headers: token ? { authorization: `Bearer ${token}` } : {}, ...options, query: { resource: 'template-camera' } }, res);
+      return res;
+    };
+    const real = global.fetch, T = require('../../js/event-templates.js'), shot = `data:image/jpeg;base64,${Buffer.from('a picture').toString('base64')}`, shots = { opening: shot, computer: shot, phone: shot };
+    let answer, sent;
+    global.fetch = async (url, options) => {
+      if (String(url).endsWith('/jwks')) return { ok: true, json: async () => ({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] }) };
+      sent = options.body;
+      return { status: 200, ok: true, headers: new Map(), json: async () => ({ stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify(answer) }] }) };
+    };
+    process.env.ANTHROPIC_API_KEY = 'test';
+    try {
+      await pool.query('truncate page_templates, template_duels, template_references, ai_calls, app_settings');
+      const forged = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+      for (const token of [null, 'a.b.c', sign({}, forged), sign({ repository: 'someone/paintapp' }), sign({ ref: 'refs/heads/other' }), sign({ workflow_ref: `${claims.workflow_ref}x` }), sign({ aud: 'else' }), sign({ iss: 'https://else' }), jwt.sign(claims, 'secret', { keyid: 'k1' })]) expect((await camera({ token })).statusCode).toBe(401);
+      for (const [i, t] of T.mix(3).entries()) await pool.query(`insert into page_templates (template, in_library, created_at) values ($1, false, now() + $2 * interval '1 second')`, [JSON.stringify(t), i]);
+      // Nothing is held back until somebody comes to look.
+      expect((await templates()).body).toMatchObject({ checking: 0, waiting: [{}, {}, {}] });
+      const { body: { templates: list } } = await camera(), [first, second, third] = list;
+      expect(list.length).toBe(3);
+      expect((await templates()).body).toMatchObject({ checking: 3, waiting: [] });
+      const look = (t, over = {}) => camera({ method: 'POST', body: { id: t.id, looked: t.looked, shots, faults: ['cut in opening'], ...over } });
+      expect((await look(first, { id: 'x' })).statusCode).toBe(404);
+      expect((await look(first, { id: business })).statusCode).toBe(404);
+      expect((await look(first, { looked: 1 })).statusCode).toBe(404);
+      expect((await look(first, { shots: { opening: shot } })).statusCode).toBe(400);
+      expect((await look(first, { shots: { ...shots, phone: 'https://example.com/a.jpg' } })).statusCode).toBe(400);
+      expect(sent).toBeUndefined();
+      // One passes, with a reference picture beside it.
+      const added = (await templates({ method: 'POST', body: { reference: { image: shot, thumb: shot, style: first.template.art || first.template.hero } } })).body.reference;
+      expect(added).toMatchObject({ thumb: shot });
+      expect((await templates({ method: 'POST', body: { reference: { image: 'data:image/svg+xml;base64,PHN2Zz4=', thumb: shot } } })).statusCode).toBe(400);
+      expect((await templates({ user: producer, method: 'POST', body: { reference: { image: shot, thumb: shot } } })).statusCode).toBe(403);
+      answer = { score: 8, verdict: 'pass', found: [{ part: 'opening', what: 'פתיחה חזקה' }], corrected: [] };
+      expect((await look(first)).body).toEqual({ verdict: 'pass', score: 8 });
+      expect(sent.match(/"type":"image"/g).length).toBe(4);
+      expect(sent).toContain('cut in opening');
+      expect((await look(first)).statusCode).toBe(404); // once is enough
+      // One is fixed, looked at again, and still isn't good enough. A low score rejects it, whatever the word was.
+      const { label, ...other } = T.mix(1, { others: [first.template, second.template] })[0];
+      answer = { score: 6, verdict: 'fix', found: [{ part: 'titles', what: 'קטן מדי' }], corrected: [{ ...other, label: 'x', fills: [], tiles: [] }] };
+      expect((await look(second)).body.verdict).toBe('fix');
+      const [again] = (await camera()).body.templates;
+      expect(again).toMatchObject({ id: second.id, looked: 1, template: { hero: other.hero, label: second.template.label } });
+      answer = { score: 6, verdict: 'pass', found: [], corrected: [] };
+      expect((await look(again)).body.verdict).toBe('drop');
+      expect(sent).toContain('קטן מדי');
+      const { body } = await templates();
+      expect([body.waiting.map(t => t.id), body.rejected.map(t => t.id), body.checking]).toEqual([[`t-${first.id}`], [`t-${second.id}`], 1]);
+      expect([body.waiting[0].look, body.waiting[0].seen.score]).toEqual([undefined, 8]); // `look` in a kit is something else, and would undress the page
+      expect(body.learned).toMatchObject({ ratings: 0, deleted: 0 }); // its opinion isn't the admin's
+      // The admin can still rate what was rejected.
+      expect((await templates({ method: 'PATCH', query: { id: third.id }, body: { show: true } })).statusCode).toBe(404);
+      expect((await templates({ method: 'PATCH', query: { id: second.id }, body: { show: true } })).body.template.seen).toMatchObject({ verdict: 'pass', asked: true, score: 6 });
+      expect((await templates()).body.waiting.length).toBe(2);
+      // When Claude fails nothing changes, and after a day a template is shown without a look.
+      const down = global.fetch; global.fetch = async () => { throw new Error('down'); };
+      expect((await look(third)).statusCode).toBe(502);
+      global.fetch = down;
+      await pool.query(`update page_templates set created_at = now() - interval '2 days' where id = $1`, [third.id]);
+      expect((await templates()).body).toMatchObject({ checking: 0, waiting: [{}, {}, {}] });
+      expect((await templates({ method: 'POST', body: { forget: added.id } })).statusCode).toBe(200);
+      expect((await templates({ method: 'POST', body: { forget: added.id } })).statusCode).toBe(404);
+      expect((await templates({ method: 'POST', body: { look: true } })).body).toEqual({ started: false }); // no token to start it with
+    } finally { global.fetch = real; delete process.env.ANTHROPIC_API_KEY; }
+  });
+  it('learns from which of two was better', async () => {
+    await pool.query('truncate page_templates, template_duels, app_settings');
+    const T = require('../../js/event-templates.js'), [a, b, c] = T.mix(3), ids = [];
+    for (const t of [a, b, c]) ids.push((await pool.query('insert into page_templates (template, in_library) values ($1, false) returning id', [JSON.stringify(t)])).rows[0].id);
+    const duel = (body, user = admin) => templates({ user, method: 'POST', body: { duel: body } });
+    expect((await duel({ a: ids[0], b: ids[1], choice: 'a' }, producer)).statusCode).toBe(403);
+    expect((await duel({ a: ids[0], b: ids[1], choice: 'x' })).statusCode).toBe(400);
+    expect((await duel({ a: ids[0], b: ids[0], choice: 'a' })).statusCode).toBe(400);
+    for (const other of ['x', business]) expect((await duel({ a: ids[0], b: other, choice: 'a' })).statusCode).toBe(404);
+    expect((await duel({ a: ids[0], b: ids[1], choice: 'a', parts: ['opening', 'x'] })).body).toEqual({ chosen: 'a' });
+    expect((await pool.query('select choice, parts from template_duels')).rows).toEqual([{ choice: 'a', parts: ['opening'] }]);
+    const { body } = await templates();
+    expect(body.duels).toEqual([{ a: `t-${ids[0]}`, b: `t-${ids[1]}`, choice: 'a' }]);
+    expect(body.waiting.length).toBe(3); // comparing rates nothing
+    // New ones take the place of all three, and what was chosen between two of them is still known.
+    const after = (await templates({ method: 'POST', body: { refresh: true } })).body;
+    expect([after.waiting.length, after.rejected.length, after.duels.length]).toEqual([12, 0, 1]);
+    expect((await pool.query('select id from page_templates where id = $1', [ids[2]])).rowCount).toBe(0);
   });
 });

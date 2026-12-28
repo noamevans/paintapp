@@ -4,7 +4,7 @@ const TemplateView = (() => {
   const T = EventTemplates, P = EventPage, EVENTS = Object.keys(T.EVENTS);
   const eventFor = t => EVENTS[parseInt(String(t.id).slice(2, 8), 16) % EVENTS.length] || EVENTS[0]; // always the same one for the same template
   // In the template's own colors on its own event, and on another event in that one's colors, as it'll be with a flyer.
-  const html = (t, event = eventFor(t)) => P.documentHtml(T.sample(t, event, event === eventFor(t)), { live: false });
+  const html = (t, event = eventFor(t), own = event === eventFor(t)) => P.documentHtml(T.sample(t, event, own), { live: false });
   function fit(stage, view) {
     const frame = stage?.querySelector('iframe');
     if (!frame) return;

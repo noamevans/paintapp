@@ -6,23 +6,27 @@ const P = require('../../js/event-render.js');
 const D = require('../../js/event-drawing.js');
 const T = require('../../js/event-templates.js');
 const { KIT_NOTES } = require('./flyer-reader');
-const { isUuid } = require('./validate');
+const { isUuid, checkImage } = require('./validate');
+const { startCamera, canStart, schemaWith, HELD, REJECTED, TO_LOOK } = require('./template-camera');
 
 const WAITING = 10; // how many are ready to be rated
 const FRESH = 12; // how many take the place of those that weren't rated
 const NOW = 4, MOST = 40; // how many are made when the admin asks, and how many may wait altogether
+const DUELS = 300, MAX_REFERENCES = 30, MAX_REFERENCE = 700 * 1024, MAX_THUMB = 40 * 1024;
 const MANY = 400; // how many can be changed together
 const FROM_AI = 4, AI_RUNS_A_DAY = 20;
 const MODEL = process.env.TEMPLATES_MODEL || process.env.EDITOR_MODEL || 'claude-sonnet-5-6';
 
 const SELECT = 'id, template, made_by as "madeBy", rating, parts, note, part_notes as "partNotes", in_library as "inLibrary", rated_at as "ratedAt"';
-const shown = row => ({ ...T.cleanTemplate(row.template), id: `t-${row.id}`, madeBy: row.madeBy, rating: row.rating, parts: row.parts, note: row.note, partNotes: row.partNotes, inLibrary: row.inLibrary });
+const LOOKED = `${SELECT}, look`;
+const shown = row => ({ ...T.cleanTemplate(row.template), id: `t-${row.id}`, ...(row.look ? { seen: row.look } : {}), // not `look`, which in a kit is a finished page's styles
+  madeBy: row.madeBy, rating: row.rating, parts: row.parts, note: row.note, partNotes: row.partNotes, inLibrary: row.inLibrary });
 
 // The templates that producers can choose. Empty before the table exists, so that the editor works without it.
 async function library() {
   try {
     const { rows } = await query(`select ${SELECT} from page_templates where in_library and deleted_at is null order by rating desc nulls last, created_at desc limit 80`);
-    return rows.map(row => { const { note, partNotes, parts, madeBy, inLibrary, ...template } = shown(row); return template; });
+    return rows.map(row => { const { note, partNotes, parts, madeBy, inLibrary, seen, ...template } = shown(row); return template; });
   } catch (err) {
     if (['42P01', '42703'].includes(err.code)) return [];
     throw err;
@@ -30,13 +34,15 @@ async function library() {
 }
 
 async function learned() {
-  const [{ rows: rated }, { rows: pages }] = await Promise.all([
+  const [{ rows: rated }, { rows: pages }, { rows: duels }] = await Promise.all([
     // Deleting a template says that it wasn't good, whatever its rating was.
     query(`select ${SELECT.replace('rating,', 'case when deleted_at is null then rating else least(coalesce(rating, 2), 2) end as rating,')}, fixed, deleted_at is not null as deleted from page_templates where rating is not null or deleted_at is not null order by coalesce(rated_at, deleted_at) desc limit 400`),
     // Only the choices in a design are used (choicesOf). Nothing that a producer wrote goes any further than this process.
-    query(`select business_id as owner, design - 'print' - 'images' - 'lines' - 'marks' as design from event_pages where published order by updated_at desc limit 300`)
+    query(`select business_id as owner, design - 'print' - 'images' - 'lines' - 'marks' as design from event_pages where published order by updated_at desc limit 300`),
+    query(`select d.choice, d.parts, a.template as a, b.template as b from template_duels d join page_templates a on a.id = d.a join page_templates b on b.id = d.b order by d.created_at desc limit ${DUELS}`)
   ]);
-  return { rated, pages, scores: T.learn(rated.map(r => ({ template: T.cleanTemplate(r.template), rating: r.rating, parts: r.parts })), pages) };
+  const chosen = duels.map(d => ({ ...d, a: T.cleanTemplate(d.a), b: T.cleanTemplate(d.b) }));
+  return { rated, pages, duels: chosen, scores: T.learn(rated.map(r => ({ template: T.cleanTemplate(r.template), rating: r.rating, parts: r.parts })), pages, chosen) };
 }
 
 const list = options => ({ type: 'string', enum: Object.keys(options) });
@@ -89,24 +95,29 @@ What makes one good: one strong idea that everything follows, high contrast betw
 The notes are what matters most. They're about exactly what they name: a note on the titles changes titles and nothing else, and it holds for every template from now on, not only for the one it was written on.`;
 
 const summary = t => ({ label: t.label, art: t.art || 'none', skins: Object.fromEntries(T.SECTIONS.map(key => [key, t.skins[key] || 'none'])), plan: t.plan, hero: t.hero, titles: t.titles, scene: t.scene, motif: t.motif, ground: t.ground, font: t.font, namesFont: t.namesFont, shape: t.shape, align: t.align, blend: t.blend, footer: t.footer, layouts: t.layouts, fills: t.fills, tiles: t.tiles, order: t.order, gap: t.gap, backdrop: t.backdrop, ...(t.drawing ? { drawing: t.drawing } : {}), colors: t.colors });
+const bare = t => ({ art: t.art || 'none', hero: t.hero, scene: t.scene, font: t.font, ground: t.ground, ...Object.fromEntries(['about', 'lineup', 'rooms', 'stands'].map(key => [key, T.wornBy(t, key)])) });
 // What was written about a template, by part.
 const notesOf = r => ({ ...(r.note ? { everything: r.note } : {}), ...(r.partNotes || {}) });
 const hasNotes = r => Object.keys(notesOf(r)).length > 0;
-function brief({ rated, pages, scores, wishes, broken }, others, count) {
+function brief({ rated, pages, scores, wishes, broken, duels = [] }, others, count) {
   const { liked, disliked } = T.opinions(scores, 14), byRating = [...rated].sort((a, b) => b.rating - a.rating);
   const told = r => ({ stars: r.rating, ...(Object.keys(r.parts || {}).length ? { parts: Object.fromEntries(Object.entries(r.parts).map(([part, mark]) => [part, mark > 0 ? 'good' : 'bad'])) } : {}), ...(hasNotes(r) ? { notes: notesOf(r) } : {}), template: summary(T.cleanTemplate(r.template)) });
   return `Make ${count} new templates.${wishes ? `\nWhat the person asks for now. Follow it in all of them:\n${JSON.stringify(wishes)}` : ''}${broken ? `\nThe first of them is a corrected version of this one (corrects: true). Change what the notes ask for and keep the rest as it is:\n${JSON.stringify(told(broken))}` : ''}
 ${rated.length ? `The best rated so far:\n${JSON.stringify(byRating.slice(0, 6).filter(r => r.rating >= 4).map(told))}\nThe worst rated:\n${JSON.stringify(byRating.slice(-5).filter(r => r.rating <= 2).map(told))}
-Everything they wrote lately, newest first:\n${JSON.stringify(rated.filter(hasNotes).slice(0, 25).map(r => ({ stars: r.rating, about: r.template.label, notes: notesOf(r) })))}` : 'Nothing was rated yet, so make them as different from each other as you can.'}
+Everything they wrote lately, newest first:\n${JSON.stringify(rated.filter(hasNotes).slice(0, 25).map(r => ({ stars: r.rating, about: r.template.label, notes: notesOf(r) })))}` : 'Nothing was rated yet, so make them as different from each other as you can.'}${duels.some(d => ['a', 'b'].includes(d.choice)) ? `\nPairs that they compared, newest first. They preferred the first of each to the second, and parts say what decided it:\n${JSON.stringify(duels.filter(d => ['a', 'b'].includes(d.choice)).slice(0, 12).map(d => ({ better: bare(d[d.choice]), worse: bare(d[d.choice === 'a' ? 'b' : 'a']), ...(d.parts?.length ? { parts: d.parts } : {}) })))}` : ''}
 Choices that do well, from ratings and from ${pages.length} pages that producers published, with a score from -1 to 1:\n${JSON.stringify(liked)}\nChoices that do badly:\n${JSON.stringify(disliked)}
 Keep away from what does badly. In at least half of them try a combination of directions that isn't in any existing template, and lean on what does well for the rest.
 Existing, not to repeat:\n${JSON.stringify(others.slice(0, 40).map(t => [t.art || t.plan || 'column', t.hero, T.wornBy(t, 'rooms'), ...D.kindsOf(t.drawing), t.scene, t.motif, t.titles, t.ground, t.font, T.wornBy(t, 'lineup')].join(' ')))}`;
 }
+// Fills come back as lists, because a fixed JSON shape has no free keys.
+const pairs = list => Object.fromEntries((Array.isArray(list) ? list : []).map(f => [f?.section, f?.fill]));
+const fromAnswer = t => T.cleanTemplate({ ...t, fills: pairs(t?.fills), tiles: pairs(t?.tiles) });
+const maker = { system: SYSTEM, schema: schemaWith(TEMPLATE), summary, fromAnswer }; // for looking at them (template-camera.js)
 async function fromAi(state, others, count) {
   const answer = await askClaude({ what: 'Template making', use: 'templates', model: MODEL, schema: SCHEMA, system: SYSTEM, content: [{ type: 'text', text: brief(state, others, count) }] });
-  const made = [], pairs = list => Object.fromEntries((Array.isArray(list) ? list : []).map(f => [f?.section, f?.fill]));
+  const made = [];
   for (const t of Array.isArray(answer?.templates) ? answer.templates.slice(0, count) : []) {
-    const template = T.cleanTemplate({ ...t, fills: pairs(t?.fills), tiles: pairs(t?.tiles) }), corrects = t?.corrects === true && !!state.broken && !made.some(m => m.corrects);
+    const template = fromAnswer(t), corrects = t?.corrects === true && !!state.broken && !made.some(m => m.corrects);
     // A corrected version is close to the first one, on purpose.
     if (corrects || T.isNew(template, [...others, ...made.map(m => m.template)])) made.push({ template, corrects });
   }
@@ -115,7 +126,7 @@ async function fromAi(state, others, count) {
 
 // Fills the list of templates that wait to be rated, or makes a few more when the admin asks for them. One run at a time: two tabs mustn't pay twice.
 async function make({ now = false } = {}) {
-  const { rows: [{ waiting }] } = await query('select count(*)::int as waiting from page_templates where rating is null and deleted_at is null');
+  const { rows: [{ waiting }] } = await query('select count(*)::int as waiting from page_templates where rating is null and deleted_at is null and not coalesce(' + REJECTED + ', false)');
   if (waiting >= (now ? MOST : WAITING)) return;
   const { rowCount } = await query(`insert into app_settings (key, value) values ('making-templates', '{}') on conflict (key) do update set updated_at = now() where app_settings.updated_at < now() - interval '80 seconds'`);
   if (!rowCount) return;
@@ -146,7 +157,9 @@ async function refresh() {
   const state = await learned();
   await withTransaction(async client => {
     await client.query(`select pg_advisory_xact_lock(hashtext('refresh-templates'))`);
-    await client.query('delete from page_templates where rating is null and deleted_at is null and not in_library');
+    // Those that were compared with another only leave the list, because what was chosen between them still counts.
+    await client.query(`update page_templates set look = '{"verdict":"drop","replaced":true}' where rating is null and deleted_at is null and not in_library and exists (select 1 from template_duels d where page_templates.id in (d.a, d.b))`);
+    await client.query(`delete from page_templates where rating is null and deleted_at is null and not in_library and (look->>'replaced') is null`);
     const { rows } = await client.query('select template, rating from page_templates order by created_at desc limit 200'), others = rows.map(r => T.cleanTemplate(r.template));
     // The directions that were rated the least come first, and among them the newest.
     const seen = name => rows.filter((r, i) => r.rating !== null && (others[i].art === name || others[i].hero === name)).length;
@@ -164,21 +177,39 @@ async function wishes() {
 async function change(template, ask) {
   const answer = await askClaude({ what: 'Template change', use: 'templates', model: MODEL, maxTokens: 3000, schema: TEMPLATE, system: SYSTEM,
     content: [{ type: 'text', text: `Here is a template:\n${JSON.stringify(summary(template))}\nChange it by this request, and keep everything that it doesn't touch exactly as it is:\n${JSON.stringify(ask)}` }] });
-  const pairs = list => Object.fromEntries((Array.isArray(list) ? list : []).map(f => [f?.section, f?.fill]));
-  return T.cleanTemplate({ ...answer, fills: pairs(answer?.fills), tiles: pairs(answer?.tiles) });
+  return fromAnswer(answer);
 }
 
 async function sendAll(res) {
-  const [{ rows: waiting }, { rows: rated }, state, wanted] = await Promise.all([
-    query(`select ${SELECT} from page_templates where rating is null and deleted_at is null order by created_at, id limit ${MOST}`), query(`select ${SELECT} from page_templates where rating is not null and deleted_at is null order by rated_at desc limit 300`), learned(), wishes()
+  const [{ rows: all }, { rows: rated }, state, wanted, { rows: duels }, { rows: references }, { rows: [camera] }] = await Promise.all([
+    query(`select ${LOOKED}, coalesce(${HELD}, false) as held, coalesce(${REJECTED}, false) as rejected from page_templates where rating is null and deleted_at is null order by created_at, id limit ${MOST * 3}`), query(`select ${LOOKED} from page_templates where rating is not null and deleted_at is null order by rated_at desc limit 300`), learned(), wishes(),
+    query('select a, b, choice from template_duels order by created_at desc limit 2000'), query('select id, thumb, style from template_references order by created_at desc'), query(`select updated_at as at from app_settings where key = 'template-camera'`).then(r => ({ rows: [r.rows[0] || {}] }))
   ]);
+  const waiting = all.filter(row => !row.held && !row.rejected).slice(0, MOST), id = uuid => `t-${uuid}`;
   const { liked, disliked } = T.opinions(Object.fromEntries(Object.entries(state.scores).filter(([name]) => !name.includes('+'))), 8), named = t => ({ name: T.nameOf(t.name), score: t.score });
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json({ waiting: waiting.map(shown), rated: rated.map(shown), ai: isConfigured(), wishes: wanted, learned: { ratings: state.rated.filter(r => !r.deleted).length, deleted: state.rated.filter(r => r.deleted).length, pages: state.pages.length, producers: new Set(state.pages.map(p => p.owner)).size, liked: liked.map(named), disliked: disliked.map(named) } });
+  res.status(200).json({ waiting: waiting.map(shown), checking: all.filter(row => row.held).length, rejected: all.filter(row => row.rejected && !row.look.replaced).slice(-30).reverse().map(shown), references, duels: duels.map(d => ({ a: id(d.a), b: id(d.b), choice: d.choice })),
+    camera: { at: camera.at || null, start: canStart(), due: all.some(row => row.held) }, rated: rated.map(shown), ai: isConfigured(), wishes: wanted, learned: { ratings: state.rated.filter(r => !r.deleted).length, deleted: state.rated.filter(r => r.deleted).length, pages: state.pages.length, producers: new Set(state.pages.map(p => p.owner)).size, liked: liked.map(named), disliked: disliked.map(named) } });
+}
+
+// Which of two is better, or that both are good or neither is.
+async function duel(res, { a, b, choice, parts } = {}) {
+  if (!['a', 'b', 'both', 'none'].includes(choice) || a === b) { res.status(400).json({ error: 'Nothing was chosen' }); return; }
+  if (!isUuid(a) || !isUuid(b)) { res.status(404).json({ error: 'Not found' }); return; }
+  const { rowCount } = await query(`insert into template_duels (a, b, choice, parts) select x.id, y.id, $3, $4 from page_templates x, page_templates y where x.id = $1 and y.id = $2 and x.deleted_at is null and y.deleted_at is null`,
+    [a, b, choice, JSON.stringify(Object.keys(T.PARTS).filter(key => Array.isArray(parts) && parts.includes(key)))]);
+  res.status(rowCount ? 200 : 404).json(rowCount ? { chosen: choice } : { error: 'Not found' });
+}
+async function addReference(res, { image, thumb, style } = {}) {
+  const problem = !image || !thumb ? 'Image is missing' : checkImage(image, MAX_REFERENCE) || checkImage(thumb, MAX_THUMB);
+  if (problem || !/^data:image\/(jpeg|png|webp);base64,/.test(image)) { res.status(400).json({ error: problem || 'Image is not a valid image' }); return; }
+  const { rows: [row] } = await query(`insert into template_references (image, thumb, style) select $1, $2, $3 where (select count(*) from template_references) < ${MAX_REFERENCES} returning id, thumb, style`, [image, thumb, T.ART.includes(style) ? style : null]);
+  if (!row) { res.status(409).json({ error: `אפשר לשמור עד ${MAX_REFERENCES} תמונות.` }); return; }
+  res.status(200).json({ reference: row });
 }
 
 const words = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '');
-// GET: everything. POST: make more, `refresh` those that wait to be rated, or with `ask` propose a change to one template. PATCH with an id: a rating, an edit, or whether producers
+// GET: everything. POST: which of two is better (`duel`), a reference picture (`reference`, `forget`), look at what waits now (`look`), make more, `refresh` those that wait to be rated, or with `ask` propose a change to one template. PATCH with an id: a rating, an edit, or whether producers
 // see the template. PATCH with a list of ids: the same for all of them at once, or deleting them. DELETE with an id.
 async function handleTemplates(req, res, id) {
   if (req.method === 'GET') { await sendAll(res); return; }
@@ -191,7 +222,17 @@ async function handleTemplates(req, res, id) {
       return;
     }
     if (typeof body.wishes === 'string') await query(`insert into app_settings (key, value) values ('template-wishes', $1) on conflict (key) do update set value = excluded.value, updated_at = now()`, [JSON.stringify({ text: words(body.wishes, 1000) })]);
+    if (body.duel !== undefined) { await duel(res, body.duel); return; }
+    if (body.reference !== undefined) { await addReference(res, body.reference); return; }
+    if (typeof body.forget === 'string') {
+      const { rowCount } = isUuid(body.forget) ? await query('delete from template_references where id = $1', [body.forget]) : { rowCount: 0 };
+      res.status(rowCount ? 200 : 404).json(rowCount ? { forgotten: true } : { error: 'Not found' });
+      return;
+    }
+    if (body.look === true) { res.status(200).json({ started: await startCamera() }); return; }
     if (body.refresh === true) await refresh(); else await make({ now: body.now === true });
+    const { rows: [{ due }] } = await query(`select exists (select 1 from page_templates where ${TO_LOOK}) as due`);
+    if (due) await startCamera();
     await sendAll(res);
     return;
   }
@@ -219,6 +260,9 @@ async function handleTemplates(req, res, id) {
     const about = Object.fromEntries(Object.keys(T.PARTS).map(key => [key, words(partNotes?.[key], 300)]).filter(([, text]) => text));
     // Producers are offered only what got five stars. New notes get a new corrected version.
     ({ rows: [row] } = await query(`update page_templates set rating = $2::int, parts = $3, note = $4, part_notes = $5, in_library = $2::int = 5, fixed = fixed and note = $4 and part_notes = $5::jsonb and parts = $3::jsonb, rated_at = now() where id = $1 and deleted_at is null returning ${SELECT}`, [id, rating, JSON.stringify(marks), words(note, 500), JSON.stringify(about)]));
+  } else if (req.body?.show === true) {
+    // Claude rejected it, and the admin wants to rate it anyway.
+    ({ rows: [row] } = await query(`update page_templates set look = look || '{"verdict":"pass","asked":true}' where id = $1 and deleted_at is null and ${REJECTED} returning ${LOOKED}`, [id]));
   } else if (typeof inLibrary === 'boolean') {
     ({ rows: [row] } = await query(`update page_templates set in_library = $2 where id = $1 and deleted_at is null returning ${SELECT}`, [id, inLibrary]));
   } else if (template && typeof template === 'object') {
@@ -228,4 +272,4 @@ async function handleTemplates(req, res, id) {
   res.status(200).json({ template: shown(row) });
 }
 
-module.exports = { handleTemplates, library, brief };
+module.exports = { handleTemplates, library, brief, maker };

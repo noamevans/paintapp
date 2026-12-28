@@ -179,6 +179,7 @@ const REWRITTEN_ROUTES = {
     'admin-findings': '/api/admin-findings',
     'admin-ai': '/api/admin-ai',
     'admin-templates': '/api/admin-templates',
+    'template-camera': '/api/template-camera',
     'admin-product': '/api/admin-product'
   }
 };

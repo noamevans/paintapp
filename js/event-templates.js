@@ -107,8 +107,16 @@
   }
   const add = (scores, name, value, weight) => { const s = scores[name] ||= { sum: 0, n: 0 }; s.sum += value * weight; s.n += weight; };
   // ratings: [{ template, rating: 1..5, parts: { opening: 1 | -1 } }]. pages: [{ owner, design }] that were published.
-  function learn(ratings = [], pages = []) {
+  // duels: [{ a, b, choice: 'a' | 'b' | 'both' | 'none', parts }], two templates that were compared.
+  function learn(ratings = [], pages = [], duels = []) {
     const scores = {};
+    for (const { a, b, choice, parts = [] } of duels) {
+      const all = { a: traitsOf(a), b: traitsOf(b) };
+      if (choice === 'both' || choice === 'none') { for (const { name } of [...all.a, ...all.b]) add(scores, name, choice === 'both' ? 0.5 : -0.5, 0.4); continue; }
+      const [won, lost] = choice === 'a' ? [all.a, all.b] : [all.b, all.a];
+      // Only what's different between the two can be the reason. What was named as the reason says the most.
+      for (const [mine, other, value] of [[won, lost, 1], [lost, won, -1]]) for (const { part, name } of mine) if (!other.some(t => t.name === name)) add(scores, name, value, parts.includes(part) ? 1.5 : parts.length ? 0.25 : 0.6);
+    }
     for (const r of ratings) {
       const overall = (r.rating - 3) / 2;
       // A part that was marked by hand says more about its own choices than the stars, which are about everything.
@@ -165,7 +173,7 @@
   // sections that are looked at the most never wear the same one twice in a row. With `leads`, each template in its turn belongs to one of
   // them: its frame, its opening and most of its sections, with guests in two.
   function mix(count, { scores = {}, others = [], leads = [], random = Math.random } = {}) {
-    const made = [], loud = ['about', 'lineup', 'rooms', 'stands'], recent = others.slice(0, 16);
+    const made = [], left = [...leads], loud = ['about', 'lineup', 'rooms', 'stands'], recent = others.slice(0, 16);
     // What's liked comes more, what was never rated comes too, and what was just used gives way.
     const from = (options, kind, of, daring) => {
       const seen = {}, value = name => (Object.hasOwn(scores, `${kind}:${name}`) ? scoreOf(scores, `${kind}:${name}`) : 0.15);
@@ -173,15 +181,18 @@
       const most = Math.max(2, ...Object.values(seen));
       return choose(options, name => value(name) - 1.3 * (seen[name] || 0) / most, random, daring);
     };
-    for (let tries = 0; made.length < count && tries < count * 80; tries++) {
+    for (let tries = 0, stuck = 0; made.length < count && tries < count * 80; tries++) {
+      // A direction whose turn it is may be too close to what already exists, and then another one goes first.
+      if (stuck++ > 12) { left.push(left.shift()); stuck = 0; }
+      if (!left.length) left.push(...leads);
       const fresh = share => random() < share, daring = made.length % 3 === 2 ? 0.4 : 0.08;
-      const lead = leads[made.length % leads.length], art = lead || from(ART, 'art', t => t.art, daring), frame = P.KITS[art];
+      const lead = tries > count * 50 ? undefined : left[0], art = lead || from(ART, 'art', t => t.art, daring), frame = P.KITS[art];
       // Now and then an opening of the app's own, if such a one is liked.
       const hero = lead || fresh(0.3) ? art : from(fresh(0.85) ? ART : Object.keys(HEROES).filter(key => key !== 'drawn' || fresh(0.5)), 'hero', t => t.hero, daring);
       const main = lead || fresh(0.6) ? art : isArt(hero) ? hero : art, skins = {};
       for (const key of SECTIONS) if (!loud.includes(key)) skins[key] = lead || fresh(0.7) ? main : choose(ART, name => scoreOf(scores, `${key}:*${name}`), random);
       let last = '';
-      const turn = made.length % 2;
+      const turn = fresh(0.5) ? 0 : 1;
       for (const key of loud) last = skins[key] = lead ? (loud.indexOf(key) % 2 === turn ? main : from(ART.filter(name => name !== last && name !== main), key, t => wornBy(t, key).slice(1), daring)) : fresh(0.25) && main !== last ? main : from(ART.filter(name => name !== last), key, t => wornBy(t, key).slice(1), daring);
       const layouts = {};
       for (const key of ['lineup', 'rooms', 'stands']) if (!lead && fresh(0.08) && Object.values(skins).every(Boolean)) { skins[key] = null; layouts[key] = from(Object.keys(P.layoutsOf(key)), key, null, daring); }
@@ -200,6 +211,7 @@
       // The bar drops while nothing passes it, so there's always an answer.
       if (taste(scores, template) < (daring > 0.1 ? -0.1 : 0.05) - tries / (count * 40) || !isNew(template, [...made, ...others])) continue;
       made.push(template);
+      left.shift(); stuck = 0;
     }
     return made;
   }

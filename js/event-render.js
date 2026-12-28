@@ -387,6 +387,8 @@
   // width they take, and a color behind them. Their lines are kept exactly as they were typed.
   const BLOCKS = ['about.text', 'extra.text', 'rules.text', ...ADDED.map(key => `${key}.text`)];
   // Single things that can have a place of their own: which side they stand on, and more room above or below them.
+  // Those whose width can be changed. A title's letters are as wide as their size, so for titles it's the size that changes.
+  const WIDENED = ['tagline', 'facts', 'lineup.cards', 'rooms.cards', 'stands.cards', 'tickets.cards', 'location.text'];
   const SPOTS = ['title', 'tagline', 'facts', 'heroBuy', ...[...Object.keys(SECTIONS), ...ADDED].map(key => `${key}.title`), 'lineup.cards', 'rooms.cards', 'stands.cards', 'tickets.cards', 'location.text', ...ADDED.map(key => `${key}.link`)];
   const PULLS = { right: 'ימין', center: 'מרכז', left: 'שמאל' };
   const TURNS = { down: 'למטה', diagonal: 'באלכסון', side: 'לצד' }; // which way two colors run
@@ -514,6 +516,7 @@
       if (color) button.color = color;
       if (bold !== undefined) button.bold = bold;
       if (size) button.size = Math.min(1.6, Math.max(0.7, size));
+      if (Number.isFinite(b.wide)) button.wide = Math.round(between(b.wide, 100, 560));
       if (cleanFill(b.bg)) button.bg = cleanFill(b.bg);
       if (b.fill === 'outline') button.fill = 'outline';
       if (pick(SHAPES, b.shape)) button.shape = b.shape;
@@ -543,6 +546,7 @@
       const s = input && Object.hasOwn(input, key) ? input[key] : null, spot = {};
       if (!s || typeof s !== 'object') continue;
       if (pick(PULLS, s.align)) spot.align = s.align;
+      if (WIDENED.includes(key) && Number.isFinite(s.wide)) spot.wide = Math.round(between(s.wide, 20, 100));
       for (const side of ['up', 'down']) if (Number.isFinite(s[side]) && s[side]) spot[side] = Math.round(between(s[side], -60, 240));
       if (Object.keys(spot).length) out[key] = spot;
     }
@@ -584,7 +588,7 @@
       layout: pick(layoutsOf(key), key === 'lineup' && !d.flyer && s.layout === 'cards' ? null : s.layout, Object.keys(layoutsOf(key))[0]), align: pick(ALIGNS, s.align, null),
       // The direction whose design the section wears. Pages from before it could be chosen for each wear their page's.
       skin: pick(ART, s.skin === undefined && !ADDED.includes(key) ? (d.art === undefined ? d.hero : d.art) : s.skin, null),
-      space: Number.isFinite(s.space) && d.flyer ? Math.round(between(s.space, 0, 240)) : null,
+      space: Number.isFinite(s.space) && d.flyer ? Math.round(between(s.space, 0, 240)) : null, ...(Number.isFinite(s.wide) ? { wide: Math.round(between(s.wide, 30, 100)) } : {}),
       ...(key === 'lineup' ? { columns: Math.round(between(s.columns, 2, 6, 3)), photo: pick(PHOTOS, s.photo, 'round') } : {}),
       // bg: a color behind the whole section; tile: one color for all its cards. Without them both follow from the page's colors.
       bg: cleanFill(s.bg), tile: cleanFill(s.tile), turn: pick(TURNS, s.turn, 'diagonal'), ...(cleanFill(s.kitBg) ? { kitBg: cleanFill(s.kitBg) } : {}), ...(cleanFill(s.kitTile) ? { kitTile: cleanFill(s.kitTile) } : {}),
@@ -896,7 +900,7 @@
   // The place a text has across the page. On a phone it's never squeezed into a narrow strip.
   function blockPlace(design, target) {
     const b = design.blocks[target] || {}, css = [];
-    if (b.wide) css.push('width:100%', `max-width:max(${b.wide}%,min(100%,340px))`);
+    if (b.wide) css.push(wideLook(b.wide));
     if (b.align && b.align !== 'justify') css.push(`margin-inline:${{ right: '0 auto', center: 'auto', left: 'auto 0' }[b.align]}`);
     return css.length ? ` style="${css.join(';')}"` : '';
   }
@@ -940,8 +944,11 @@
     if (font || b.bold !== undefined) css.push(`font-weight:${font ? font.weights[(b.bold ?? true) ? font.weights.length - 1 : 0] : b.bold ? 800 : 400}`);
     if (b.bold && font?.weights.length === 1) css.push('font-weight:800', 'font-synthesis:weight');
     if (b.size) css.push(`--b:${b.size}`);
+    if (b.wide) css.push(`width:${b.wide}px !important`, 'min-width:0 !important', 'max-width:100%', 'padding-inline:12px !important');
     return css.join(';');
   }
+  // How wide something is, in percents of its place. On a phone nothing is squeezed into a narrow strip.
+  const wideLook = wide => `width:100%;max-width:max(${wide}%,min(100%,340px)) !important;box-sizing:border-box`;
   function fontHref(design) {
     const wanted = new Map(); // font name -> weights
     const want = (name, weights) => wanted.set(name, [...new Set([...(wanted.get(name) || []), ...weights])]);
@@ -1032,7 +1039,7 @@
       const s = design.spots[key];
       if (!s) return '';
       const at = { right: ['flex-start', '0 auto'], center: ['center', 'auto'], left: ['flex-end', 'auto 0'] }[s.align];
-      return [at && `--pull:${s.align};--push:${at[0]};--beside:${at[1]}`, s.up && `margin-top:${s.up}px`, s.down && `margin-bottom:${s.down}px`].filter(Boolean).map(css => `;${css}`).join('');
+      return [at && `--pull:${s.align};--push:${at[0]};--beside:${at[1]}`, s.wide && wideLook(s.wide), s.up && `margin-top:${s.up}px`, s.down && `margin-bottom:${s.down}px`].filter(Boolean).map(css => `;${css}`).join('');
     };
     const spotAttr = key => (design.spots[key] ? ` style="${spotLook(key).slice(1)}"` : '');
     const letters = (target, text, field = '', more = '') => ` style="${esc(look(design, target, text) + more + (SPOTS.includes(target) ? spotLook(target) : ''))}"${mark('style', target)}${field ? mark('text', field) : ''}`;
@@ -1197,7 +1204,7 @@
       const headed = `${heading || (edit && s.title) ? `<h2${s.title ? (more ? ' class="fit"' : '') : ' class="unseen"'}${edit ? ' data-hint="כותרת"' : ''}${letters(`${s.key}.title`, heading, s.key === 'extra' ? 'extraTitle' : `heading:${s.key}`, more)}${heading ? parted(headingKey) : ''}>${lettering(design, `${s.key}.title`, headingKey, heading)}</h2>` : ''}`;
       const titled = big === 'tape' ? `<div class="title-tape">${running(headed, `<span class="again" aria-hidden="true"${copied(`${s.key}.title`, heading)}>${esc(heading)}</span>`, heading.length + 3, { back: menu.length % 2 === 0 })}</div>`
         : big === 'thrice' ? `<div class="thrice">${[0, 1].map(i => `${i ? headed : ''}<span class="again" aria-hidden="true"${copied(`${s.key}.title`, heading)}>${esc(heading)}</span>`).join('')}</div>` : headed;
-      const css = [...(s.space === null ? [] : [`--space:${s.space}px`]), ...(celled ? [] : sectionLook(s))].join(';');
+      const css = [...(s.space === null ? [] : [`--space:${s.space}px`]), ...(s.wide ? [wideLook(s.wide), `margin-inline:${(s.align || design.align) === 'center' ? 'auto' : '0 auto'}`] : []), ...(celled ? [] : sectionLook(s))].join(';');
       return { s, html: `<section class="part part-${own ? 'added' : s.key} l-${s.layout}${s.skin ? ` is-set s-${s.skin}` : ''}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${big === 'plain' ? '' : ` t-${big}`}${s.bg && !celled ? ' has-bg' : ''}${s.tile ? ' has-tile' : ''}${empty ? ' is-empty' : ''}"${plan === 'sheets' && !edit ? '' : ` id="${s.key}"`}${css ? ` style="${css}"` : ''}${mark('section', s.key)}${design.art || s.skin ? ` data-no="${String(menu.length || 1).padStart(2, '0')}"` : ''}>${titled}${big === 'side' || big === 'upright' ? `<div class="side-body">${html}</div>` : html}</section>` };
     };
     let built = design.sections.filter(s => s.on).map(drawn).filter(Boolean);
@@ -1414,5 +1421,5 @@ ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="i
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { ART, ENDLESS, openWith, dressSection, PICTURES, PLANS, planOf, ORDERS, kitOf, lookOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, pieceHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { ART, ENDLESS, openWith, dressSection, PICTURES, PLANS, planOf, ORDERS, kitOf, lookOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, WIDENED, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, pieceHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

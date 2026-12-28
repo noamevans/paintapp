@@ -135,6 +135,14 @@
 .editor-stage { position: relative; min-width: 0; overflow: hidden; background: var(--cream); }
 .editor-stage iframe { position: absolute; top: 0; left: 0; border: 0; background: #fff; transform-origin: 0 0; }
 .editor-stage.is-phone iframe { border-radius: 26px; box-shadow: 0 0 0 9px #17181f, 0 24px 50px -18px rgba(0, 0, 0, 0.45); }
+/* The grips at both sides of what was chosen, which change its width. The part that can be held is wider than what's seen. */
+.width-grip { position: absolute; z-index: 2; top: calc(var(--tall, 56px) / -2); left: -14px; display: grid; place-items: center; width: 28px; height: var(--tall, 56px); cursor: ew-resize; touch-action: none; }
+.width-grip[hidden] { display: none; }
+.width-grip::before { content: ''; width: 10px; height: min(38px, 100%); border: 2px solid var(--white); border-radius: 9px; background: var(--teal); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); transition: transform 0.15s; }
+.width-grip:is(:hover, :active)::before { transform: scale(1.2); }
+.width-grip:not([data-now=""])::after { content: attr(data-now); position: absolute; bottom: 100%; padding: 2px 8px; border-radius: 8px; background: var(--ink); color: var(--white); font-size: 0.82rem; font-weight: 700; direction: ltr; white-space: nowrap; }
+.is-pulling .editor-bar { visibility: hidden !important; }
+.is-pulling iframe { pointer-events: none; }
 .editor-bar { position: absolute; z-index: 3; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 6px; border-radius: 14px; background: var(--white); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 14px 34px -10px rgba(18, 23, 59, 0.45); }
 .editor-bar strong { padding-inline: 8px; font-size: 0.85rem; white-space: nowrap; }
 .editor-bar .type-tools { display: flex; }
