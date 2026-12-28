@@ -59,6 +59,13 @@ project is; this file covers the rules that aren't obvious from the code.
 - Templates: `js/event-templates.js` makes them and learns (pure code), `api/_lib/templates.js` stores them and asks Claude. A template has the shape of a kit; anything stored or
   proposed goes through `cleanTemplate()`. From published pages only design choices are learned (`choicesOf()`), never texts, and one business counts once. Templates are made only when the admin asks, and offered to producers only after five stars (or when the admin shows one). A deleted one keeps its row
   (`deleted_at`), so that it's learned from and not made again. They're put together from the art directions (`mix()`), and must differ in their bones (`bones()`: frame, opening, stages, line-up), and what was used lately is chosen less. Pages keep a copy of the design, so editing or deleting a template never changes them.
+- New templates are looked at before they're graded: `.github/workflows/template-camera.yml` runs `scripts/template-camera.js`, which takes pictures and sends them to `/api/template-camera`
+  (`api/_lib/template-camera.js`). There Claude passes, fixes (once) or rejects. The workflow has no secret: the token that GitHub signs for it is checked, down to the repository, branch and file, so renaming
+  the workflow or the repository means changing it there too. What Claude thinks is never learned from as if it were the admin's opinion. A template is held back from grading only while the workflow keeps coming, and for a day at most.
+- `page_templates.look` is Claude's verdict. It's sent to the browser as `seen`, because `look` in a kit is a finished page's styles.
+- Comparing two templates (`js/admin-duel.js`, `template_duels`) rates neither. `learn()` takes from it only what's different between the two.
+- The admin's reference pictures (`template_references`) are other people's work: they're shown to the admin and to Claude and never go into a template or a page.
+- Widths (`wide` of a section, spot, block or button) go through `wideLook()`, which leaves everything at least 340px or the whole screen. A title's width is its size. In `css/event-art.css` every size of a title or a name is multiplied by `var(--own, 1)`, or the editor's size buttons do nothing.
 - The styles that producers are offered are art directions (`ART`, `css/event-art.css`, DESIGN.md → Art directions). Kits with `old: true` are only for pages that already wear them.
 - A direction comes apart: the page's frame (`design.art`), the opening (`design.hero`, only through `openWith()`) and each section's design (`section.skin`, only through `dressSection()`).
   Each works with the others from any direction, so check a CSS change in `event-art.css` on a mixed page as well.

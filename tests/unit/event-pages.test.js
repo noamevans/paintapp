@@ -17,6 +17,16 @@ const page = (over = {}) => ({
 });
 
 describe('event page', () => {
+  it('keeps a width that was chosen, inside its limits, and never squeezes anything on a phone', () => {
+    const d = cleanDesign({ flyer: {}, spots: { 'lineup.cards': { wide: 55 }, facts: { wide: 5 }, title: { wide: 50 }, tagline: { wide: '40%;}' } }, buttons: { heroBuy: { wide: 9000 } }, sections: [{ key: 'tickets', wide: 60 }, { key: 'about', wide: 'x' }] });
+    expect(d.spots).toEqual({ 'lineup.cards': { wide: 55 }, facts: { wide: 20 } });
+    expect(d.buttons).toEqual({ heroBuy: { wide: 560 } });
+    expect(d.sections.map(s => s.wide).filter(Boolean)).toEqual([60]);
+    const html = documentHtml(page({ design: d, artists: [{ name: 'A', links: [] }], rounds: [{ id: 'a', name: 'A', priceCents: 100, feeCents: 5, state: 'open' }], event: { ...page().event, title: 'Night', location: 'Tel Aviv' } }));
+    expect(html).toContain('max-width:max(60%,min(100%,340px))');
+    expect(html).toContain('max-width:max(55%,min(100%,340px))');
+    expect(html).toContain('width:560px');
+  });
   it('lets only known choices and real colors into the page', () => {
     const design = cleanDesign({ font: 'x;}body{', theme: '__proto__', align: 'constructor', flyer: { place: 'x', size: 900, side: 'end;}' }, width: '1px;', background: 'toString', palette: { bg: 'red;background:url(x)', accent: '#ABCDEF' }, styles: { title: { font: '__proto__', color: 'red;}', size: 99, bold: 'x' }, constructor: { size: 2 }, 'about.text': { color: '#ABCDEF', bold: true } }, sections: [{ key: 'lineup', on: false }, { key: 'evil' }, { key: 'lineup' }] });
     expect(design.font).toBe('modern');
@@ -223,7 +233,7 @@ describe('event page', () => {
     const html = documentHtml(full({ design: { blocks } }));
     const [, color] = /class="written is-boxed" dir="auto" style="[^"]*color:(#\w{6});text-align:left;--item:1;--line:2.6;background:#ffffff"/.exec(html);
     expect(contrast(color, '#ffffff')).toBeGreaterThanOrEqual(4.5);
-    expect(html).toContain('<div class="prose" style="width:100%;max-width:max(30%,min(100%,340px));margin-inline:auto 0">');
+    expect(html).toContain('<div class="prose" style="width:100%;max-width:max(30%,min(100%,340px)) !important;box-sizing:border-box;margin-inline:auto 0">');
   });
 
   describe('lists', () => {
@@ -701,6 +711,27 @@ describe('the end of the page', () => {
 });
 
 describe('templates that the app makes', () => {
+  it('always makes as many as were asked for, each led by a direction of its own', () => {
+    for (let seed = 1; seed < 160; seed++) {
+      const others = T.mix(3, { random: random(seed) }), made = T.mix(12, { others, leads: [...T.ART].reverse().slice(0, 12), random: random(seed + 1000) });
+      expect([made.length, new Set(made.map(t => t.art)).size]).toEqual([12, 12]);
+      expect(T.mix(4, { others: made, random: random(seed) }).length).toBe(4);
+    }
+  });
+  it('learns from two that were compared only what is different between them', () => {
+    const [x] = T.mix(1), better = T.cleanTemplate({ ...x, font: 'modern', ground: 'dark' }), worse = T.cleanTemplate({ ...x, font: 'heavy', ground: 'light' }), score = (duels, name) => T.scoreOf(T.learn([], [], duels), name);
+    for (const duel of [{ a: better, b: worse, choice: 'a' }, { a: worse, b: better, choice: 'b' }]) {
+      expect(score([duel], 'font:modern')).toBeGreaterThan(0);
+      expect(score([duel], 'font:heavy')).toBeLessThan(0);
+      expect(score([duel], `hero:${x.hero}`)).toBe(0);
+      // What was named as the reason counts more than the rest.
+      const why = { ...duel, parts: ['fonts'] };
+      expect(score([why], 'font:modern')).toBeGreaterThan(score([duel], 'font:modern'));
+      expect(score([why], 'ground:dark')).toBeLessThan(score([duel], 'ground:dark'));
+    }
+    expect(score([{ a: better, b: worse, choice: 'none' }], `hero:${x.hero}`)).toBeLessThan(0);
+    expect(score([{ a: better, b: worse, choice: 'both' }], `hero:${x.hero}`)).toBeGreaterThan(0);
+  });
   const random = (seed = 5) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   it('are all different from each other and draw a page on every event', () => {
     const made = T.mix(24, { random: random() });

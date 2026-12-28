@@ -434,6 +434,31 @@ alter table page_templates enable row level security;
 alter table page_templates add column if not exists part_notes jsonb not null default '{}';
 alter table page_templates add column if not exists fixed boolean not null default false;
 alter table page_templates add column if not exists deleted_at timestamptz;
+-- Claude looks at pictures of a new template before it's graded (api/_lib/template-camera.js). looked: how many times. look: what it said.
+alter table page_templates add column if not exists looked smallint not null default 0;
+alter table page_templates add column if not exists look jsonb;
+-- Which of two templates the admin liked more. choice: a, b, both or none. parts: what decided it.
+create table if not exists template_duels (
+  id uuid primary key default gen_random_uuid(),
+  a uuid not null references page_templates(id) on delete cascade,
+  b uuid not null references page_templates(id) on delete cascade,
+  choice text not null check (choice in ('a', 'b', 'both', 'none')),
+  parts jsonb not null default '[]',
+  created_at timestamptz not null default now(),
+  check (a <> b)
+);
+create index if not exists template_duels_a_idx on template_duels(a);
+create index if not exists template_duels_b_idx on template_duels(b);
+alter table template_duels enable row level security;
+-- The admin's own reference pictures, which new templates are compared with. style: the art direction it belongs to, or none.
+create table if not exists template_references (
+  id uuid primary key default gen_random_uuid(),
+  image text not null,
+  thumb text not null,
+  style text,
+  created_at timestamptz not null default now()
+);
+alter table template_references enable row level security;
 -- New templates are offered to producers right away. Those that already waited join them, once: when the default is changed.
 do $$ begin
   if (select column_default from information_schema.columns where table_schema = current_schema() and table_name = 'page_templates' and column_name = 'in_library') = 'false' then

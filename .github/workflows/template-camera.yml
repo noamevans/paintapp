@@ -1,0 +1,37 @@
+name: Look at new templates
+
+# Takes pictures of new page templates, so that Claude can look at them before they reach the admin's grading.
+# See scripts/template-camera.js. There's no secret here: the app checks the token that GitHub signs for this workflow on main.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: template-camera
+
+jobs:
+  look:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Is anything waiting?
+        id: any
+        run: node scripts/template-camera.js --any
+      - if: steps.any.outputs.waiting != '0'
+        run: npm ci --ignore-scripts
+      - if: steps.any.outputs.waiting != '0'
+        run: npx playwright install --with-deps chromium
+      - if: steps.any.outputs.waiting != '0'
+        run: node scripts/template-camera.js
