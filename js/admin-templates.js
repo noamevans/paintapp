@@ -40,7 +40,7 @@
       </form>` : `<div class="tpl-empty"><p>${making || problem ? '' : 'אין תבניות שממתינות לדירוג.'}</p></div>`;
     panel.innerHTML = `<form class="tpl-wish" id="templateWishForm"><label for="templateWish">מה לנסות בתבניות הבאות?</label><textarea id="templateWish" rows="2" maxlength="1000" dir="auto" placeholder="למשל: יותר איורים של טבע, רקעים בהירים, פחות שמות ענקיים">${escapeHtml(wish || '')}</textarea>
         <div><button type="submit" class="btn btn-primary btn-sm" data-make-now${making ? ' disabled' : ''}>להכין 4 עכשיו</button><span class="admin-panel-hint">${data.ai ? 'הבקשה נשמרת וממשיכה לתבניות הבאות עד שתשנו אותה.' : 'Claude לא מחובר, ולכן אי אפשר לקרוא בקשות והערות במילים. הדירוגים והסימונים כן משפיעים.'}</span></div></form>
-      <p class="tpl-count" role="status">${countText()}</p>${rater}
+      <p class="tpl-count" role="status">${countText()}</p>${data.waiting.length && !again ? '<p class="tpl-refresh"><button type="button" class="btn btn-ghost btn-sm" data-refresh>להחליף את הממתינות בתבניות חדשות</button></p>' : ''}${rater}
       <details class="tpl-more"${open ? ' open' : ''}><summary>מה למדנו עד עכשיו</summary><p class="admin-panel-hint">מ־${learned.ratings} דירוגים, ${learned.deleted} מחיקות ו־${learned.pages} דפים שפורסמו אצל ${learned.producers} מפיקים. מהדפים לומדים רק את בחירות העיצוב, לא את התוכן.</p>
         <div class="tpl-learned">${ladder('עובד טוב', learned.liked)}${ladder('עובד פחות', learned.disliked)}</div>
         <button type="button" class="btn btn-ghost btn-sm" data-copy>העתקת סיכום ל־Claude</button> <span class="admin-panel-hint" id="templatesCopied" role="status"></span></details>`;
@@ -94,6 +94,14 @@
   panel.addEventListener('click', async e => {
     const button = e.target.closest('button'), d = button?.dataset;
     if (!d) return;
+    if (d.refresh !== undefined) {
+      if (making || !confirm(`${data.waiting.length} התבניות שממתינות לדירוג יימחקו, ו־12 חדשות יבואו במקומן. מה שכבר דורג או נמצא בספרייה נשאר.`)) return;
+      making = true; problem = ''; tellCount(); button.disabled = true;
+      try { data = await V.send('', 'POST', { refresh: true }); V.changed.tell('rating'); } catch { problem = 'לא הצלחנו להחליף את התבניות. נסו שוב.'; }
+      making = false;
+      if (problem) { button.disabled = false; tellCount(); } else show(data.waiting[0] || null);
+      return;
+    }
     if (d.part) {
       marks[d.part] = { undefined: 1, 1: -1 }[marks[d.part]];
       if (!marks[d.part]) delete marks[d.part];

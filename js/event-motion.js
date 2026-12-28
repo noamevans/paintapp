@@ -58,9 +58,23 @@
     root.classList.add('stacks');
   }
 
+  // The days, hours, minutes and seconds that are left, by the clock in Israel, where the event is. The editor puts new elements in their
+  // place, so it's looked for each time.
+  function countdown() {
+    const row = document.querySelector('.left[data-until]');
+    if (!row) return;
+    const wall = Date.parse(`${row.dataset.until}Z`), at = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(wall).map(p => [p.type, +p.value]));
+    const left = Math.floor((wall - (Date.UTC(at.year, at.month - 1, at.day, at.hour, at.minute) - wall) - Date.now()) / 1000);
+    row.hidden = !(left > 0);
+    if (row.hidden) return;
+    for (const [key, n] of Object.entries({ days: Math.floor(left / 86400), hours: Math.floor(left / 3600) % 24, minutes: Math.floor(left / 60) % 60, seconds: left % 60 })) row.querySelector(`[data-left="${key}"]`).textContent = String(n).padStart(2, '0');
+  }
+
   function start() {
     fit();
     measure();
+    countdown();
+    setInterval(countdown, 1000);
     document.fonts?.ready.then(fit);
     document.fonts?.addEventListener?.('loadingdone', fit);
     if (!moves) return;

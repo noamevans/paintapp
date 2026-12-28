@@ -45,18 +45,22 @@ page can be made of.
 - To add a design to a section: `LAYOUTS`, a class `l-<name>` in `css/event-looks.css`, a drawing in `SKETCHES`, and maybe a kit that uses it.
 
 ## Art directions
-- `ART` are ten directions, each after one website or poster that Noam chose as the benchmark. Compare a change with its reference side by side, on a computer and on a phone.
+- `ART` are twenty-two directions, each after one website or poster that Noam chose as the benchmark. Compare a change with its reference side by side, on a computer and on a phone.
 - What's taken from a reference is its structure, proportions, lettering and rhythm. Never its pictures, logo, name or words, nor the one object that is its signature: `duet` has rings of its own.
 - **Every direction comes apart into pieces, and pieces of different ones are put together** in `css/event-art.css` (loaded last, only where it's needed):
   - `design.hero` is the opening, `.hero.h-<name>`, and the header that belongs to it, `body.k-<name>`. Change it with `openWith()`, which brings the scene it was made for.
   - `design.art` is the frame, `body.z-<name>`: panels, paper, lines around the page and the footer. An ordinary opening in a frame makes the body `is-flat`.
   - `section.skin` is whose design a section wears, `.part.s-<name>`, together with its layout and its title. Change it with `dressSection()`. `null` is a plain layout from `event-looks.css`.
-  - So a rule for a section never starts with `k-` or `z-`, and never counts on what's around it. `duet` and `gazette` show their own background all the way down, and no opening replaces it.
+  - So a rule for a section never starts with `k-` or `z-`, and never counts on what's around it. `duet`, `gazette` and `ribs` (`ENDLESS`) show their own background all the way down, and no opening replaces it.
 - They're the kits that producers are offered, and what the template maker builds from. Kits with `old: true` stay only for pages that already wear them, so never delete one.
-- `portrait`, `gazette`, `cover`, `halo` and `index` can show a picture of the producer's (`images.opening`), or else the first photo of the line-up. Each must also look finished without any picture.
+- `portrait`, `gazette`, `cover`, `halo`, `index`, `triple`, `timeline`, `doodle` and `dusk` can show a picture of the producer's (`images.opening`), or else the first photo of the line-up. Each must also look finished without any picture.
 - `duet`: panels on asphalt, words at the ends of their line, thick lines. `binary`: two colors and nothing else. `portrait`: one picture, one wide name, a lot of air. `gazette`: cells between thin lines on
   paper that was sprayed with color. `cover`: a narrow name with a figure before it. `halo`: light letters, a glowing ball, numbered rows. `cycle`: a giant soft name over faces on hypnotic patterns.
   `agency`: white letters over a blurred lens, small facts in square brackets, pasted squares. `index`: a paper sheet in a dark frame, typed letters, upright titles. `parade`: a thin frame, a name in a gradient, titles that run in outlines, a mosaic.
+  `numerals`: thin letters, a loop drawn by hand, numbers cut by the line under them. `triple`: the name three times, and the page in bands (their colors are given in `bodyHtml()`). `timeline`: a bright thin frame, a name over metal, a line of dots.
+  `rhythm`: the line-up as the opening, two walls of color, tickets that are stubs with a barcode. `blots`: heavy letters on soft spots of color, which the scene keeps pale or deep enough to be read on. `doodle`: rows of our own scribbles (`doodles()`).
+  `posters`: tall posters at different heights, outlined letters that run off the page. `threads`: cables in the dark, and the event's facts as one sentence with little pictures. `countdown`: the time that's left (`event-motion.js`, by Israel's clock) and two ribbons.
+  `ribs`: one bright sheet with a window in it, the name on one line. `program`: a date in the corner, thin columns. `dusk`: warm light behind the name, cards like prints.
 - Titles have their number in `data-no`, for the directions that show it. A line of the name is never sized alone there: all are of one size (`--longest`, or `--total` for one row).
 - In the editor every opening and section has "החלפת העיצוב": each design drawn on the producer's own words by `pieceHtml()`, a few at a time and only while they're in view.
 

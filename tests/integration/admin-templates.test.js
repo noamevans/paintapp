@@ -33,6 +33,23 @@ describe('templates and AI usage for the platform admin', () => {
     for (const user of [producer, undefined]) for (const ask of [templates, usage]) expect((await ask({ user })).statusCode).toBe(403);
     expect((await pool.query('select 1 from page_templates')).rowCount).toBe(0);
   });
+  it('puts new templates in the place of those that were never rated, and learns nothing from the old ones', async () => {
+    await templates({ method: 'POST' });
+    const { body: { waiting } } = await templates(), uuid = t => t.id.slice(2);
+    await templates({ method: 'PATCH', query: { id: uuid(waiting[0]) }, body: { rating: 4 } });
+    await templates({ method: 'PATCH', query: { id: uuid(waiting[1]) }, body: { inLibrary: true } });
+    expect((await templates({ user: producer, method: 'POST', body: { refresh: true } })).statusCode).toBe(403);
+    const { statusCode, body } = await templates({ method: 'POST', body: { refresh: true } }), left = body.waiting.map(t => t.id);
+    expect(statusCode).toBe(200);
+    expect(waiting.slice(2).filter(t => left.includes(t.id))).toEqual([]);
+    expect([body.rated.map(t => t.id), left.includes(waiting[1].id), left.length]).toEqual([[waiting[0].id], true, 13]);
+    expect([body.learned.ratings, body.learned.deleted]).toEqual([1, 0]);
+    // Each belongs to a direction of its own.
+    const { rows } = await pool.query(`select template->>'art' as art, template->>'hero' as hero from page_templates where rating is null and not in_library`);
+    expect(new Set(rows.map(r => r.art)).size).toBe(12);
+    expect(rows.every(r => r.art === r.hero)).toBe(true);
+    await pool.query('delete from page_templates');
+  });
   it('makes templates, learns from ratings and offers the good ones to producers', async () => {
     // Two at once make one batch.
     const [one] = await Promise.all([templates({ method: 'POST' }), templates({ method: 'POST' })]);

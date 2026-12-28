@@ -16,7 +16,7 @@
   // is the frame of the page (its header, panels and footer), `hero` can be the opening of another one, and `skins` says whose design each
   // section wears. null in them is plain.
   const ART = Object.keys(P.ART), isArt = key => typeof key === 'string' && Object.hasOwn(P.ART, key);
-  const ENDLESS = ['duet', 'gazette']; // frames that show their own background all the way down
+  const { ENDLESS } = P;
   const SHAPES = P.SHAPES, ALIGNS = { start: 1, center: 1 }, GROUNDS = { dark: 1, main: 1, accent: 1, second: 1, light: 1 };
   const PACES = { 80: 'צפוף', 120: 'רגיל', 170: 'אוורירי' }, BACKDROPS = { solid: 'צבע אחד', down: 'מעבר למטה', diagonal: 'מעבר באלכסון', center: 'מעבר מהמרכז' }, TILED = ['lineup', 'rooms', 'stands', 'tickets'];
   const FILLS = ['accent', 'second', 'text', 'accent,second', 'bg,accent', 'bg,second'];
@@ -157,13 +157,14 @@
     let at = random() * sum;
     return options[weights.findIndex(w => (at -= w) <= 0)] ?? options.at(-1);
   }
-  const NOUNS = { liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', contour: 'קווים', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'אור', streaks: 'יער', melt: 'התכה', foil: 'כסף', torn: 'קרע', disco: 'דיסקו', orb: 'זכוכית', tiedye: 'טאי דאי', slime: 'ריר', forest: 'יער לילי', signs: 'סימנים', silk: 'משי', rims: 'הילה', chrome: 'כרום', asphalt: 'אספלט', wash: 'נייר', flare: 'אור', halo: 'הילה', lens: 'עדשה', paper: 'מחברת', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
+  const NOUNS = { blots: 'כתמים', threads: 'חוטים', ribs: 'צלעות', dusk: 'ערב', liquid: 'נוזל', tunnel: 'מערבולת', lava: 'לבה', optical: 'אשליה', kaleido: 'פרח', waves: 'גאות', aurora: 'זוהר', sunset: 'דמדומים', haze: 'ערפל', contour: 'קווים', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'אור', streaks: 'יער', melt: 'התכה', foil: 'כסף', torn: 'קרע', disco: 'דיסקו', orb: 'זכוכית', tiedye: 'טאי דאי', slime: 'ריר', forest: 'יער לילי', signs: 'סימנים', silk: 'משי', rims: 'הילה', chrome: 'כרום', asphalt: 'אספלט', wash: 'נייר', flare: 'אור', halo: 'הילה', lens: 'עדשה', paper: 'מחברת', grid: 'רשת', dots: 'קונפטי', stripes: 'פסים', checker: 'שחמט', rays: 'קרניים', rings: 'טבעות', none: 'במה' };
   const nameFor = (t, hue) => `${isArt(t.hero) ? P.ART[t.hero] : t.hero === 'drawn' ? D.KINDS[D.kindsOf(t.drawing).find(kind => !['ray', 'bar', 'wave', 'square'].includes(kind)) || D.kindsOf(t.drawing)[0]] : NOUNS[t.scene === 'none' ? t.motif : t.scene]} ${hue}`;
   const HUES = { grape: 'ענבים', cobalt: 'קובלט', cherry: 'דובדבן', pool: 'בריכה', sunny: 'שמש', candy: 'סוכר', forest: 'יער', night: 'לילה', paper: 'נייר', rust: 'חלודה', mint: 'מנטה', plum: 'שזיף', steel: 'פלדה', orange: 'תפוז', lilac: 'לילך', olive: 'זית' };
   // New templates without the AI are put together from the art directions, so that every part of them is one that was drawn after a
   // reference: a frame, an opening from it or from another, one main direction for some of the sections, and guests for the rest. The four
-  // sections that are looked at the most never wear the same one twice in a row.
-  function mix(count, { scores = {}, others = [], random = Math.random } = {}) {
+  // sections that are looked at the most never wear the same one twice in a row. With `leads`, each template in its turn belongs to one of
+  // them: its frame, its opening and most of its sections, with guests in two.
+  function mix(count, { scores = {}, others = [], leads = [], random = Math.random } = {}) {
     const made = [], loud = ['about', 'lineup', 'rooms', 'stands'], recent = others.slice(0, 16);
     // What's liked comes more, what was never rated comes too, and what was just used gives way.
     const from = (options, kind, of, daring) => {
@@ -174,17 +175,18 @@
     };
     for (let tries = 0; made.length < count && tries < count * 80; tries++) {
       const fresh = share => random() < share, daring = made.length % 3 === 2 ? 0.4 : 0.08;
-      const art = from(ART, 'art', t => t.art, daring), frame = P.KITS[art];
+      const lead = leads[made.length % leads.length], art = lead || from(ART, 'art', t => t.art, daring), frame = P.KITS[art];
       // Now and then an opening of the app's own, if such a one is liked.
-      const hero = fresh(0.3) ? art : from(fresh(0.85) ? ART : Object.keys(HEROES).filter(key => key !== 'drawn' || fresh(0.5)), 'hero', t => t.hero, daring);
-      const main = fresh(0.6) ? art : isArt(hero) ? hero : art, skins = {};
-      for (const key of SECTIONS) if (!loud.includes(key)) skins[key] = fresh(0.7) ? main : choose(ART, name => scoreOf(scores, `${key}:*${name}`), random);
+      const hero = lead || fresh(0.3) ? art : from(fresh(0.85) ? ART : Object.keys(HEROES).filter(key => key !== 'drawn' || fresh(0.5)), 'hero', t => t.hero, daring);
+      const main = lead || fresh(0.6) ? art : isArt(hero) ? hero : art, skins = {};
+      for (const key of SECTIONS) if (!loud.includes(key)) skins[key] = lead || fresh(0.7) ? main : choose(ART, name => scoreOf(scores, `${key}:*${name}`), random);
       let last = '';
-      for (const key of loud) last = skins[key] = fresh(0.25) && main !== last ? main : from(ART.filter(name => name !== last), key, t => wornBy(t, key).slice(1), daring);
+      const turn = made.length % 2;
+      for (const key of loud) last = skins[key] = lead ? (loud.indexOf(key) % 2 === turn ? main : from(ART.filter(name => name !== last && name !== main), key, t => wornBy(t, key).slice(1), daring)) : fresh(0.25) && main !== last ? main : from(ART.filter(name => name !== last), key, t => wornBy(t, key).slice(1), daring);
       const layouts = {};
-      for (const key of ['lineup', 'rooms', 'stands']) if (fresh(0.08) && Object.values(skins).every(Boolean)) { skins[key] = null; layouts[key] = from(Object.keys(P.layoutsOf(key)), key, null, daring); }
+      for (const key of ['lineup', 'rooms', 'stands']) if (!lead && fresh(0.08) && Object.values(skins).every(Boolean)) { skins[key] = null; layouts[key] = from(Object.keys(P.layoutsOf(key)), key, null, daring); }
       if (new Set(Object.values(skins).filter(Boolean)).size < 3) continue;
-      const hue = choose([...Object.keys(COLORS), ...ART], () => 0, random), kit = P.KITS[hue], letters = P.KITS[fresh(0.6) ? art : from(ART, 'font', null, 1)] || frame, { palette: own } = kit || {};
+      const hue = lead && fresh(0.6) ? lead : choose([...Object.keys(COLORS), ...ART], () => 0, random), kit = P.KITS[hue], letters = P.KITS[fresh(0.6) ? art : from(ART, 'font', null, 1)] || frame, { palette: own } = kit || {};
       // A direction's own colors, or those of a made-up flyer.
       const colors = kit ? { main: own.bg, accent: own.accent, second: own.second || own.text, light: P.contrast(own.bg, '#000000') > P.contrast(own.text, '#000000') ? own.bg : own.text, dark: P.contrast(own.bg, '#000000') > P.contrast(own.text, '#000000') ? own.text : own.bg } : named(COLORS[hue]);
       const template = cleanTemplate({
