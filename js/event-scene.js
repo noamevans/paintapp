@@ -319,6 +319,39 @@ void main() {
       vec3 c = mix(colors[0], color(1.), pow(edge, 1.35)); c = mix(c, color(2.), pow(smoothstep(.74, .0, length(p - c1 - vec2(-.2, -.22))), 1.5) * .95);
       float low = smoothstep(.9, .0, length((p - vec2(1.5, -1.25)) * vec2(.8, 1.2))); c = mix(c, color(1.), low * .4);
       paint.rgb = c + grain() * .085;`,
+    // Soft-edged spots of all the colors, like light through leaves. Letters stand straight on it, so it stays pale on a light page and deep on a dark one.
+    blots: `
+      vec2 q = p * .92 + vec2(t * .012, -t * .008); q += .4 * (vec2(noise(q * 1.4 + 3.), noise(q * 1.4 + 8.)) - .5); const vec3 W = vec3(.3, .59, .11);
+      float pale = step(.4, dot(colors[0], W)); vec3 c = colors[0];
+      for (int i = 0; i < 6; i++) { float k = float(i), n = noise(q * (1.45 + .22 * k) + vec2(k * 7.3 + 1.1, k * 3.7 + t * .014)); c = mix(c, color(i == 0 || i == 3 ? 1. : i == 1 || i == 4 ? 2. : i == 2 ? 3. : 0.), smoothstep(.54, .64, n) * .94); }
+      float l = dot(c, W); c = pale > .5 ? mix(vec3(1.), c, l < .62 ? .38 / (1. - l) : 1.) : c * min(1., .2 / max(l, .01));
+      paint.rgb = c + grain() * .07;`,
+    // Twisted cables at different depths in the dark, some of them out of focus, with colored light on one side.
+    threads: `
+      const vec3 W = vec3(.3, .59, .11); float day = step(.4, dot(colors[0], W)); vec3 c = colors[0] * mix(.6, 1., day), pale = dot(color(3.), W) > .3 ? color(3.) : vec3(.9); pale = mix(pale, colors[0] * .55, day);
+      for (int i = 0; i < 9; i++) {
+        float k = float(i), a = (i % 3 == 0 ? -.62 : i % 3 == 1 ? .12 : -.06) + .09 * sin(k * 2.7) + .012 * sin(t * .13 + k), o = -1.25 + .33 * k + .02 * sin(t * .1 + k * 1.9), near = fract(k * .37 + .1);
+        vec2 n = vec2(-sin(a), cos(a)); float along = dot(p, vec2(n.y, -n.x)), d = dot(p, n) - o - .035 * sin(along * 1.3 + k), soft = near > .72 ? .055 : near > .5 ? .018 : .004, w = near > .72 ? .035 : .011;
+        float body = smoothstep(w + soft, max(w - soft, 0.), abs(d)), twist = .5 + .5 * sin(along * 70. + d * 190.);
+        c = mix(c, mix(pale * (.35 + .65 * twist), color(1.), smoothstep(-.4, .8, sin(along * 1.7 + k * 2.1)) * .75), body * (near > .72 ? .5 : .9));
+        c += (1. - day) * color(1.) * exp(-abs(d) * 26.) * .22 * (.5 + .5 * sin(along * 1.7 + k * 2.1));
+        vec2 at = vec2(fract(along * 1.15 + k * .3) - .5, d * 1.15); c += (1. - day) * pale * exp(-dot(at, at) * 5200.) * 1.4 * step(near, .72);
+      }
+      float hole = exp(-dot(still, still) * mix(5., 2.4, day)); paint.rgb = mix(c * (1. - .72 * hole), mix(c, colors[0], .3 + .66 * hole), day) + grain() * .05;`,
+    // Curved ribs side by side, with a light that passes over them.
+    ribs: `
+      float bend = .42 * sin(p.y * .9 + .5 * sin(p.x * .7 + t * .05)) + .22 * p.y * p.x, x = (p.x + bend) * 7.5, f = fract(x), i = floor(x);
+      float lit = smoothstep(.95, .1, abs(p.y * .8 - .35 * sin(i * .32 + t * .12) + .2)), side = smoothstep(0., .5, f) * smoothstep(1., .62, f); const vec3 W = vec3(.3, .59, .11);
+      vec3 deep = dot(color(1.), W) < dot(color(2.), W) ? color(1.) : color(2.), warm = dot(color(1.), W) < dot(color(2.), W) ? color(2.) : color(1.);
+      vec3 c = mix(deep * .5, warm, side * (.35 + .65 * lit)); c = mix(c, mix(warm, colors[0], .75), pow(side, 3.) * lit * .8); c += (.5 - f) * .08;
+      paint.rgb = c * smoothstep(-.02, .1, f) + grain() * .03;`,
+    // Evening light that fills a wall from one side and burns out on the other.
+    dusk: `
+      vec2 q = p + vec2(.05 * sin(t * .1), .04 * cos(t * .08)); float x = q.x + .22 * sin(q.y * 1.1 + t * .06), l;
+      vec3 c = mix(color(1.), color(2.) * .5, smoothstep(-.1, 1.7, x)); c = mix(c, color(1.) * .62, smoothstep(.0, -1.2, q.y) * .7);
+      c = mix(c, mix(color(1.), vec3(1.), .1), exp(-dot(q - vec2(.15, .2), q - vec2(.15, .2)) * 2.2) * .6); l = dot(c, vec3(.3, .59, .11));
+      c = dot(colors[0], vec3(.3, .59, .11)) > .4 ? mix(vec3(1.), c, l < .6 ? .4 / (1. - l) : 1.) : c * min(1., .3 / max(l, .01)) * (1. - .3 * smoothstep(.9, 2.2, far));
+      paint.rgb = c + grain() * .05;`,
     // Poured metal in the page's colors, over a sheet of small dots.
     chrome: `
       vec2 q = p * .72 + vec2(t * .018, -t * .012), w = vec2(noise(q * 1.15 + 1.4), noise(q * 1.15 + 8.2));
@@ -404,7 +437,7 @@ void main() {
     live.empty = true;
   }
   // Where the scene shows: at the opening and the windows, and in some structures all along the page.
-  const open = () => document.body.matches('.p-boxes, .p-sides, .z-duet, .z-gazette');
+  const open = () => document.body.matches('.p-boxes, .p-sides, .z-duet, .z-gazette, .z-ribs');
   const seen = () => [...document.querySelectorAll('.hero, .window')].some(el => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < innerHeight; });
   function frame(now) {
     live.asked = 0;

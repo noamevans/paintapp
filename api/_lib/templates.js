@@ -1,6 +1,6 @@
 // The library of page templates: new ones are made here and offered to producers in the page editor right away. The platform's admin rates,
 // edits and deletes them (admin.html), and a low rating takes a template out of the library. What was rated and what producers published decide what's made next (js/event-templates.js).
-const { query } = require('./db');
+const { query, withTransaction } = require('./db');
 const { askClaude, isConfigured } = require('./claude');
 const P = require('../../js/event-render.js');
 const D = require('../../js/event-drawing.js');
@@ -9,6 +9,7 @@ const { KIT_NOTES } = require('./flyer-reader');
 const { isUuid } = require('./validate');
 
 const WAITING = 10; // how many are ready to be rated
+const FRESH = 12; // how many take the place of those that weren't rated
 const NOW = 4, MOST = 40; // how many are made when the admin asks, and how many may wait altogether
 const MANY = 400; // how many can be changed together
 const FROM_AI = 4, AI_RUNS_A_DAY = 20;
@@ -139,6 +140,21 @@ async function make({ now = false } = {}) {
   }
 }
 
+// Takes away the templates that nobody rated and puts new ones in their place, each led by one of the art directions. The old ones leave
+// without a trace: they weren't judged, so nothing is learned from them. What was rated, deleted or shown to producers stays.
+async function refresh() {
+  const state = await learned();
+  await withTransaction(async client => {
+    await client.query(`select pg_advisory_xact_lock(hashtext('refresh-templates'))`);
+    await client.query('delete from page_templates where rating is null and deleted_at is null and not in_library');
+    const { rows } = await client.query('select template, rating from page_templates order by created_at desc limit 200'), others = rows.map(r => T.cleanTemplate(r.template));
+    // The directions that were rated the least come first, and among them the newest.
+    const seen = name => rows.filter((r, i) => r.rating !== null && (others[i].art === name || others[i].hero === name)).length;
+    const leads = [...T.ART].reverse().sort((a, b) => seen(a) - seen(b)).slice(0, FRESH);
+    for (const template of T.mix(FRESH, { scores: state.scores, others, leads })) await client.query(`insert into page_templates (template, made_by, in_library, created_at) values ($1, 'mix', false, clock_timestamp())`, [JSON.stringify(template)]);
+  });
+}
+
 // What the admin asked for in the next templates, in words. It stays until it's changed.
 async function wishes() {
   const { rows } = await query(`select value->>'text' as text from app_settings where key = 'template-wishes'`);
@@ -162,7 +178,7 @@ async function sendAll(res) {
 }
 
 const words = (value, most) => (typeof value === 'string' ? value.trim().slice(0, most) : '');
-// GET: everything. POST: make more, or with `ask` propose a change to one template. PATCH with an id: a rating, an edit, or whether producers
+// GET: everything. POST: make more, `refresh` those that wait to be rated, or with `ask` propose a change to one template. PATCH with an id: a rating, an edit, or whether producers
 // see the template. PATCH with a list of ids: the same for all of them at once, or deleting them. DELETE with an id.
 async function handleTemplates(req, res, id) {
   if (req.method === 'GET') { await sendAll(res); return; }
@@ -175,7 +191,7 @@ async function handleTemplates(req, res, id) {
       return;
     }
     if (typeof body.wishes === 'string') await query(`insert into app_settings (key, value) values ('template-wishes', $1) on conflict (key) do update set value = excluded.value, updated_at = now()`, [JSON.stringify({ text: words(body.wishes, 1000) })]);
-    await make({ now: body.now === true });
+    if (body.refresh === true) await refresh(); else await make({ now: body.now === true });
     await sendAll(res);
     return;
   }

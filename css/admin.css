@@ -346,6 +346,7 @@
 /* ---------- Rating templates (js/admin-templates.js) ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #templatesPanel { scroll-margin-top: 90px; }
+.tpl-refresh { margin-bottom: 12px; }
 .tpl-count { min-height: 1.5em; margin-bottom: 10px; font-weight: 700; }
 .tpl-problem { color: var(--bad); }
 .tpl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }

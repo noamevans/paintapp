@@ -54,7 +54,7 @@
     added: { text: 'רגיל', big: 'טקסט גדול', panel: 'על צבע', beside: 'תמונה בצד', split: 'כותרת בצד', words: 'מילים גדולות' }
   };
   // The opening of a page that isn't built around the flyer's picture. simple: the name and details, one under the other.
-  const HEROES = { duet: 'שני פנלים', binary: 'בלוקים על סימנים', portrait: 'תמונה מלאה', gazette: 'שער של עיתון', cover: 'שער עם דמות', halo: 'שורות והילה', cycle: 'שורת פנים', agency: 'שם וסוגריים', index: 'דף בתוך מסגרת', parade: 'שם צבעוני', flyer: 'הפלייר בפתיחה', simple: 'פשוט', trail: 'שם עם שובל', portal: 'שם בתוך כתם', flood: 'שם על הרקע', giant: 'שם ענק', burst: 'שמש', tape: 'סרטים נעים', echo: 'שם שחוזר', poster: 'מסגרת', date: 'תאריך ענק', split: 'חצי חצי', dense: 'פוסטר צפוף', blocks: 'שם בבלוקים', upright: 'שם לגובה', ring: 'שם בעיגול', arch: 'שער', ticket: 'כרטיס ענק', board: 'לוח מודעות', wall: 'קיר של שמות', corners: 'פרטים בפינות', cut: 'שם חתוך', warp: 'אותיות נמתחות', trio: 'שלושה פרטים', plate: 'מסגרת עם תאים', apart: 'מילים לצדדים', steps: 'שורות מדורגות', banner: 'שם לרוחב ומספר', drawn: 'ציור מצורות' };
+  const HEROES = { duet: 'שני פנלים', binary: 'בלוקים על סימנים', portrait: 'תמונה מלאה', gazette: 'שער של עיתון', cover: 'שער עם דמות', halo: 'שורות והילה', cycle: 'שורת פנים', agency: 'שם וסוגריים', index: 'דף בתוך מסגרת', parade: 'שם צבעוני', numerals: 'שם בעיגול יד', triple: 'שלוש פעמים', timeline: 'שם על מתכת', rhythm: 'רשימת אמנים', blots: 'כתמי צבע', doodle: 'שרבוטים', posters: 'כרזות', threads: 'שם קטן בחושך', countdown: 'ספירה לאחור', ribs: 'כרטיס על צלעות', program: 'תוכנייה', dusk: 'אור בין ערביים', flyer: 'הפלייר בפתיחה', simple: 'פשוט', trail: 'שם עם שובל', portal: 'שם בתוך כתם', flood: 'שם על הרקע', giant: 'שם ענק', burst: 'שמש', tape: 'סרטים נעים', echo: 'שם שחוזר', poster: 'מסגרת', date: 'תאריך ענק', split: 'חצי חצי', dense: 'פוסטר צפוף', blocks: 'שם בבלוקים', upright: 'שם לגובה', ring: 'שם בעיגול', arch: 'שער', ticket: 'כרטיס ענק', board: 'לוח מודעות', wall: 'קיר של שמות', corners: 'פרטים בפינות', cut: 'שם חתוך', warp: 'אותיות נמתחות', trio: 'שלושה פרטים', plate: 'מסגרת עם תאים', apart: 'מילים לצדדים', steps: 'שורות מדורגות', banner: 'שם לרוחב ומספר', drawn: 'ציור מצורות' };
   // How the whole page is built. column: everything one under the other. halves: the opening stays on one side and the rest runs beside it.
   // boxes: sections side by side in boxes. sheets: each section covers the one before it. sides: from side to side. rail: the name along the edge.
   const PLANS = { column: 'טור אחד', halves: 'פתיחה צמודה', boxes: 'קופסאות', sheets: 'דפים שנערמים', sides: 'מצד לצד', rail: 'שם לאורך הדף' };
@@ -73,11 +73,11 @@
   const FLYER_COLORS = ['main', 'accent', 'second', 'light', 'dark'];
   // Behind the opening and between groups of sections, drawn by js/event-scene.js in the page's colors. The sections themselves are on
   // solid sheets that slide over it, so the texts are never on the pattern. The last two are still.
-  const SCENES = { none: 'בלי', liquid: 'נוזל', tunnel: 'מנהרה', lava: 'לבה', optical: 'אופ ארט', kaleido: 'קליידוסקופ', waves: 'גלים', aurora: 'זוהר', sunset: 'שקיעה', haze: 'ערפל', contour: 'קווי גובה', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'דליפת אור', streaks: 'בין העצים', melt: 'התכה', foil: 'נייר כסף', torn: 'הדפס קרוע', disco: 'כדור דיסקו', orb: 'כדור זכוכית', tiedye: 'טאי דאי', slime: 'ריר', forest: 'יער בלילה', signs: 'סימנים', silk: 'משי זוהר', rims: 'הילות', chrome: 'כרום נוזלי', asphalt: 'אספלט', wash: 'צבע על נייר', flare: 'אור צידי', halo: 'הילה', lens: 'עדשה' };
+  const SCENES = { none: 'בלי', liquid: 'נוזל', tunnel: 'מנהרה', lava: 'לבה', optical: 'אופ ארט', kaleido: 'קליידוסקופ', waves: 'גלים', aurora: 'זוהר', sunset: 'שקיעה', haze: 'ערפל', contour: 'קווי גובה', thermal: 'חום', cells: 'תאים', laser: 'לייזר', ripple: 'אדוות', spray: 'ספריי', horizon: 'אופק', leak: 'דליפת אור', streaks: 'בין העצים', melt: 'התכה', foil: 'נייר כסף', torn: 'הדפס קרוע', disco: 'כדור דיסקו', orb: 'כדור זכוכית', tiedye: 'טאי דאי', slime: 'ריר', forest: 'יער בלילה', signs: 'סימנים', silk: 'משי זוהר', rims: 'הילות', chrome: 'כרום נוזלי', asphalt: 'אספלט', wash: 'צבע על נייר', flare: 'אור צידי', halo: 'הילה', lens: 'עדשה', blots: 'כתמי צבע', threads: 'כבלים בחושך', ribs: 'צלעות', dusk: 'בין ערביים' };
   // Art directions: pages where one hand decided everything. `design.art` is the frame of the page (its sides and footer), the opening brings its
   // own header, and each section can wear any of them (`skin`), so parts of different directions can be put together.
-  const ART = { duet: 'שני פנלים', binary: 'שני ערכים', portrait: 'פורטרט', gazette: 'עיתון', cover: 'שער', halo: 'הילה', cycle: 'פנים', agency: 'סוגריים', index: 'אינדקס', parade: 'מצעד' };
-  const PICTURES = { duet: 0, binary: 0, portrait: 1, gazette: 1, cover: 1, halo: 1, index: 1 }; // openings that show the producer's own picture
+  const ART = { duet: 'שני פנלים', binary: 'שני ערכים', portrait: 'פורטרט', gazette: 'עיתון', cover: 'שער', halo: 'הילה', cycle: 'פנים', agency: 'סוגריים', index: 'אינדקס', parade: 'מצעד', numerals: 'מספרים', triple: 'שלישייה', timeline: 'ציר זמן', rhythm: 'קצב', blots: 'כתמים', doodle: 'שרבוטים', posters: 'כרזות', threads: 'חוטים', countdown: 'ספירה לאחור', ribs: 'צלעות', program: 'תוכנייה', dusk: 'בין ערביים' };
+  const PICTURES = { duet: 0, binary: 0, portrait: 1, gazette: 1, cover: 1, halo: 1, index: 1, triple: 1, timeline: 1, doodle: 1, dusk: 1 }; // openings that show the producer's own picture
   const EDGES = { flat: 'ישר', wave: 'גלים', drip: 'נוזל', round: 'מעוגל', melt: 'נמס', thorns: 'קוצים' }; // how a sheet ends
   // Whole looks: an opening, titles, a pattern and a design for each section that belong together. The colors and fonts are the
   // flyer's; `font`, `namesFont` and `palette` are for a page that has no flyer to take them from.
@@ -115,6 +115,43 @@
     // After a music festival's site: a thin window, a name full of color, outlined titles that run by, numbers, and a chessboard.
     parade: { label: 'מצעד', art: 'parade', footer: 'center', ground: 'dark', words: 'פסטיבל לטיני רגאטון קיץ משפחות אוכל ילדים צבע רחוב festival latin reggaeton summer family food kids color street', hero: 'parade', titles: 'tape', motif: 'none', plan: 'column', shape: 'soft', align: 'center', gap: 130, font: 'wide', namesFont: 'wide', layouts: { tickets: 'cards', lineup: 'poster', about: 'numbers', stands: 'checker', rooms: 'checker', location: 'big', rules: 'grid', extra: 'words' },
       palette: { bg: '#232323', bg2: '#232323', text: '#ffffff', accent: '#f5ef1a', second: '#ff5f73' } },
+    // Twelve more, from the second set of references that Noam chose.
+    // Thin letters, a hand-drawn loop around the last line, a blur of light, and huge numbers that are cut by the line under them.
+    numerals: { label: 'מספרים', art: 'numerals', footer: 'columns', ground: 'dark', words: 'אומנות סטודיו עיצוב גלריה תערוכה קולנוע מינימלי נקי art studio design gallery exhibition film minimal clean', hero: 'numerals', titles: 'plain', motif: 'none', plan: 'column', shape: 'round', align: 'start', gap: 140, font: 'modern', namesFont: 'modern', layouts: { tickets: 'list', lineup: 'table', about: 'split', stands: 'rows', rooms: 'columns', location: 'big', rules: 'rows', extra: 'big' },
+      palette: { bg: '#0d0d0d', bg2: '#0d0d0d', text: '#ffffff', accent: '#e0463c', second: '#a9e34b' } },
+    // A conference's page in bands: white, black and one strong color. The name three times over itself, and marker lines under the small words.
+    triple: { label: 'שלישייה', art: 'triple', footer: 'columns', ground: 'light', words: 'כנס יצירתי סדנאות הרצאות השראה צעיר סטארטאפ מיתוג conference creative workshops talks inspiration young startup branding', hero: 'triple', titles: 'plain', motif: 'none', plan: 'column', shape: 'sharp', align: 'start', gap: 110, font: 'modern', namesFont: 'modern', layouts: { tickets: 'list', lineup: 'duo', about: 'big', stands: 'tiles', rooms: 'columns', location: 'big', rules: 'rows', extra: 'big' }, photo: 'square', columns: 2,
+      palette: { bg: '#ffffff', bg2: '#ffffff', text: '#0a0a0a', accent: '#f2e100', second: '#8c8c8c' } },
+    // Metal under a wide name, a thin bright frame around the page, and a line of dots that the line-up hangs from.
+    timeline: { label: 'ציר זמן', art: 'timeline', footer: 'giant', ground: 'dark', words: 'אופנת רחוב סוכנות יום השנה השקה היפ הופ ניאון עתידני streetwear agency anniversary launch hiphop neon futuristic', hero: 'timeline', titles: 'plain', motif: 'none', scene: 'chrome', edge: 'flat', plan: 'column', shape: 'sharp', align: 'start', gap: 140, font: 'wide', namesFont: 'wide', layouts: { tickets: 'list', lineup: 'scatter', about: 'split', stands: 'tiles', rooms: 'panels', location: 'big', rules: 'grid', extra: 'big' },
+      palette: { bg: '#101010', bg2: '#101010', text: '#ffffff', accent: '#c8ff4d', second: '#8d8d8d' } },
+    // A festival's page between two walls of color: the line-up is the opening, and the tickets are real stubs with a barcode.
+    rhythm: { label: 'קצב', art: 'rhythm', footer: 'giant', ground: 'dark', words: 'פסטיבל אלקטרוני רייב טכנו האוס דיג׳יי ניאון שלושה ימים festival electronic rave techno house dj neon three days', hero: 'rhythm', titles: 'plain', motif: 'none', scene: 'halo', edge: 'flat', plan: 'column', shape: 'sharp', align: 'start', gap: 130, font: 'wide', namesFont: 'wide', layouts: { tickets: 'cards', lineup: 'table', about: 'light', stands: 'rows', rooms: 'columns', location: 'big', rules: 'rows', extra: 'big' },
+      palette: { bg: '#050308', bg2: '#050308', text: '#f3eef5', accent: '#ff00ff', second: '#6a2be0' } },
+    // Soft spots of every color of the flyer with heavy letters straight on them, like a festival's poster on a billboard.
+    blots: { label: 'כתמים', art: 'blots', footer: 'columns', ground: 'light', words: 'פסטיבל אינדי עיר אומנות צבעוני אביב מוזיקה חיה קיץ festival indie city art colorful spring live music summer', hero: 'blots', titles: 'plain', motif: 'none', scene: 'blots', edge: 'flat', plan: 'column', shape: 'sharp', align: 'start', gap: 120, font: 'clean', namesFont: 'clean', layouts: { tickets: 'list', lineup: 'credits', about: 'big', stands: 'tiles', rooms: 'panels', location: 'big', rules: 'rows', extra: 'big' },
+      palette: { bg: '#f7e6da', bg2: '#f7e6da', text: '#0c0c0c', accent: '#19a86f', second: '#ff8f52' } },
+    // A jazz festival's page: a band of color at the top, and lines that were drawn by hand all over.
+    doodle: { label: 'שרבוטים', art: 'doodle', footer: 'row', ground: 'dark', words: 'ג׳אז בלוז קהילה משפחות יום סדנאות ילדים שמח הרכב jazz blues community family day workshops kids happy band', hero: 'doodle', titles: 'plain', motif: 'none', plan: 'column', shape: 'round', align: 'start', gap: 110, font: 'rounded', namesFont: 'rounded', layouts: { tickets: 'list', lineup: 'table', about: 'split', stands: 'tiles', rooms: 'columns', location: 'big', rules: 'rows', extra: 'text' },
+      palette: { bg: '#222222', bg2: '#222222', text: '#ffffff', accent: '#f26a36', second: '#bfe6ee' } },
+    // Tall posters with the artists' names on them, standing at different heights, and huge outlined letters that run off the page.
+    posters: { label: 'כרזות', art: 'posters', footer: 'columns', ground: 'dark', words: 'פסטיבל רוק אומנות רחוב עיר הופעות אנרגטי ניאון festival rock art street city shows energetic neon', hero: 'posters', titles: 'plain', motif: 'none', plan: 'column', shape: 'sharp', align: 'start', gap: 130, font: 'wide', namesFont: 'wide', layouts: { tickets: 'list', lineup: 'duo', about: 'text', stands: 'strips', rooms: 'checker', location: 'big', rules: 'rows', extra: 'big' }, photo: 'square', columns: 4,
+      palette: { bg: '#1f2027', bg2: '#1f2027', text: '#ffffff', accent: '#12f312', second: '#e0346e' } },
+    // Night: a small heavy name in the middle of the dark, a sentence of facts with little pictures between them, and names that fill their rows.
+    threads: { label: 'חוטים', art: 'threads', footer: 'giant', ground: 'dark', words: 'טכנו אמביינט תעשייתי לילה כהה אפל אודיו ויזואלי ניסיוני techno ambient industrial night dark audiovisual experimental', hero: 'threads', titles: 'plain', motif: 'none', scene: 'threads', edge: 'flat', plan: 'column', shape: 'sharp', align: 'start', gap: 140, font: 'wide', namesFont: 'clean', layouts: { tickets: 'list', lineup: 'credits', about: 'big', stands: 'rows', rooms: 'columns', location: 'big', rules: 'rows', extra: 'big' },
+      palette: { bg: '#000000', bg2: '#000000', text: '#e4ddd3', accent: '#d8191c', second: '#8a837b' } },
+    // The days that are left, and two ribbons that cross under them.
+    countdown: { label: 'ספירה לאחור', art: 'countdown', footer: 'center', ground: 'dark', words: 'יום העצמאות סילבסטר מסיבה גדולה פורים סטודנטים קיץ חגיגה new year party big students summer celebration', hero: 'countdown', titles: 'plain', motif: 'none', plan: 'column', shape: 'soft', align: 'start', gap: 130, font: 'heavy', namesFont: 'heavy', layouts: { tickets: 'cards', lineup: 'table', about: 'numbers', stands: 'strips', rooms: 'panels', location: 'big', rules: 'grid', extra: 'big' },
+      palette: { bg: '#131317', bg2: '#131317', text: '#ffffff', accent: '#f3f95a', second: '#c79bff' } },
+    // One sheet of a bright color on a wall of curved ribs, with a window in it that shows the wall.
+    ribs: { label: 'צלעות', art: 'ribs', footer: 'columns', ground: 'accent', words: 'מותג סטודיו בוטיק מלון אדריכלות יין השקה אירוח brand studio boutique hotel architecture wine launch hospitality', hero: 'ribs', titles: 'plain', motif: 'none', scene: 'ribs', edge: 'flat', plan: 'column', shape: 'sharp', align: 'start', gap: 90, font: 'modern', namesFont: 'modern', layouts: { tickets: 'list', lineup: 'duo', about: 'split', stands: 'rows', rooms: 'columns', location: 'big', rules: 'rows', extra: 'big' }, photo: 'square', columns: 4,
+      palette: { bg: '#e6ff6b', bg2: '#e6ff6b', text: '#0f0f0d', accent: '#0f0f0d', second: '#7a2f5c' } },
+    // A printed program: the date in the corner, a sentence in capitals, a row of faces, and a schedule in columns.
+    program: { label: 'תוכנייה', art: 'program', footer: 'columns', ground: 'dark', words: 'היכל תרבות מופע עונה קלאסי תיאטרון מחול הופעות hall culture show season theatre dance performances', hero: 'program', titles: 'plain', motif: 'none', plan: 'column', shape: 'sharp', align: 'center', gap: 120, font: 'simple', namesFont: 'simple', layouts: { tickets: 'list', lineup: 'duo', about: 'big', stands: 'rows', rooms: 'columns', location: 'big', rules: 'rows', extra: 'big' }, photo: 'square', columns: 5,
+      palette: { bg: '#151515', bg2: '#151515', text: '#f1f1f1', accent: '#f0432a', second: '#8f8f8f' } },
+    // Warm light behind someone who stands in it, a panel with round corners, and cards like prints.
+    dusk: { label: 'בין ערביים', art: 'dusk', footer: 'row', ground: 'dark', words: 'שקיעה זמר זמרת אקוסטי אינטימי גג נשמה סול sunset singer acoustic intimate rooftop soul rnb', hero: 'dusk', titles: 'plain', motif: 'none', scene: 'dusk', edge: 'flat', plan: 'column', shape: 'round', align: 'start', gap: 130, font: 'modern', namesFont: 'modern', layouts: { tickets: 'list', lineup: 'duo', about: 'split', stands: 'tiles', rooms: 'reel', location: 'big', rules: 'rows', extra: 'big' }, photo: 'square', columns: 3,
+      palette: { bg: '#0d0d0d', bg2: '#0d0d0d', text: '#ffffff', accent: '#ff5a12', second: '#8f1d3a' } },
     echo: { old: true, label: 'הד', footer: 'giant', ground: 'dark', words: 'מועדון האוס דיסקו ריקודים אלקטרוני ניאון מסיבה אנרגטי עתידני צעיר club house disco dance electronic neon party young futuristic', hero: 'echo', titles: 'huge', motif: 'none', shape: 'soft', align: 'start', font: 'modern', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'strips', rooms: 'lights', location: 'big', rules: 'rows', extra: 'big' },
       palette: { bg: '#2c1257', bg2: '#2c1257', text: '#f4ecff', accent: '#ff7650', second: '#b89cff' } },
     liquid: { old: true, label: 'נוזל', footer: 'columns', ground: 'dark', words: 'טראנס פסיכדלי הזוי טבע יער מדבר גואה מסע קסום trance psychedelic psy goa forest nature desert magic', hero: 'trail', titles: 'huge', motif: 'none', scene: 'liquid', edge: 'wave', shape: 'soft', align: 'start', font: 'groovy', namesFont: 'modern', layouts: { lineup: 'cards', about: 'light', stands: 'tiles', rooms: 'doors', location: 'big', rules: 'rows', extra: 'big' },
@@ -272,10 +309,11 @@
     }) };
     return kit.look ? putLook(dressed, colors, !!colors || !palette) : dressed;
   }
+  const ENDLESS = ['duet', 'gazette', 'ribs']; // frames that show their own background all the way down
   // Another opening on the same page. One that belongs to a direction brings the background that it was made for, unless the page's
   // frame shows its own background all the way down.
   function openWith(design, hero) {
-    const kit = Object.hasOwn(ART, hero) ? KITS[hero] : null, keeps = ['duet', 'gazette'].includes(design.art) || hero === 'duet';
+    const kit = Object.hasOwn(ART, hero) ? KITS[hero] : null, keeps = ENDLESS.includes(design.art) || hero === 'duet';
     return { ...design, hero, ...(kit && !keeps ? { scene: kit.scene || 'none', edge: kit.edge || 'flat' } : {}) };
   }
   // One section in the design of a direction, or in one of the plain layouts when `skin` is null.
@@ -673,7 +711,7 @@
     const [one = c.text, two = c.text] = strong;
     if (design.hero === 'binary') return [c.bg, c.text, c.text, c.text]; // two values, and nothing else
     // These use each color for a certain thing, and the lightest of them for what glows.
-    if (['contour', 'thermal', 'cells', 'laser', 'ripple', 'spray', 'horizon', 'leak', 'streaks', 'melt', 'foil', 'torn', 'disco', 'orb', 'tiedye', 'slime', 'forest', 'signs', 'silk', 'rims', 'chrome', 'asphalt', 'wash', 'flare', 'halo', 'lens'].includes(scene)) return [c.bg, one, two === one ? c.text : two, c.text];
+    if (['contour', 'thermal', 'cells', 'laser', 'ripple', 'spray', 'horizon', 'leak', 'streaks', 'melt', 'foil', 'torn', 'disco', 'orb', 'tiedye', 'slime', 'forest', 'signs', 'silk', 'rims', 'chrome', 'asphalt', 'wash', 'flare', 'halo', 'lens', 'blots', 'threads', 'ribs', 'dusk'].includes(scene)) return [c.bg, one, two === one ? c.text : two, c.text];
     return scene === 'optical' ? [c.bg, one] : scene === 'aurora' || scene === 'haze' ? [c.bg, two, one, c.bg] : scene === 'sunset' ? [c.bg, one, two, strong[2] || one] : all.length > 2 ? all : [c.bg, one, c.text];
   }
   const BACKGROUND_CSS = {
@@ -811,7 +849,7 @@
   const skinOf = (design, target) => (target.includes('.') ? design.sections?.find(s => target.startsWith(`${s.key}.`))?.skin : design.hero);
   function look(design, target, text = '', kind = STYLES[target]) {
     const own = design.styles[target] || {};
-    const bold = own.bold ?? (skinOf(design, target) === 'halo' ? false : target === 'about.text' && ['duet', 'portrait', 'agency'].includes(skinOf(design, target)) ? true : startsBold(target) || kind === 'names');
+    const bold = own.bold ?? (['halo', 'numerals', 'ribs'].includes(skinOf(design, target)) ? false : target === 'about.text' && ['duet', 'portrait', 'agency', 'blots', 'threads', 'triple'].includes(skinOf(design, target)) ? true : startsBold(target) || kind === 'names');
     const key = own.font || (kind === 'title' ? design.font : kind === 'names' ? design.namesFont : '');
     const css = [];
     let k = own.size || 1;
@@ -845,6 +883,16 @@
     const b = design.blocks[target] || {};
     return [b.align && `text-align:${b.align}`, b.align && `--item:${b.align === 'center' ? 0 : 1}`, b.align === 'justify' && '--item-lean:start', b.line && `--line:${b.line}`, b.bg && `background:${b.bg}`].filter(Boolean).map(css => `;${css}`).join('');
   };
+  // Rows of small things drawn with one thick line, each turned a little. Always the same ones for the same size.
+  const SCRIBBLES = ['M5 20c4-15 9-15 13 0s9 15 13 0', 'M20 6v28M8 13l24 14M32 13 8 27', 'M20 19a3 3 0 1 1 4 4c-6 5-13 0-12-8 2-9 15-11 20-3 6 10-3 22-14 20', 'M5 31 13 9l7 15 7-15 8 22', 'M15 30a4 4 0 1 1-2-5V9l17-4v18a4 4 0 1 1-2-5', 'M5 20h27M24 10l10 10-10 10', 'M20 7c-17-2-17 26 0 26S37 5 20 7M14 16v3M26 16v3M13 24c4 6 10 6 14 0', 'M6 11c9-10 18 8 28-2M6 21c9-10 18 8 28-2M6 31c9-10 18 8 28-2', 'M23 4 10 22h10l-4 14 14-20H19z', 'M5 34C5 9 35 9 35 34M13 34c0-14 14-14 14 0', 'M20 35V17c-2-10-13-10-13-3 0 6 9 7 13 3 4 4 13 3 13-3 0-7-11-7-13 3', 'M10 10l20 20M30 10 10 30', 'M7 8h10v9h10v9h8', 'M20 5l4 10 11 1-8 7 3 11-10-6-10 6 3-11-8-7 11-1z', 'M8 30C2 8 20 2 22 16S34 26 34 9', 'M12 8v24M20 4v32M28 11v18'];
+  function doodles(cols, rows) {
+    let seed = 7 + cols * rows; const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647, out = [];
+    for (let y = 0; y < rows; y++) for (let x = 0, last = -1; x < cols; x++) {
+      let i = Math.floor(next() * SCRIBBLES.length); if (i === last) i = (i + 1) % SCRIBBLES.length; last = i;
+      out.push(`<path transform="translate(${(x * 44 + next() * 6).toFixed(1)} ${(y * 44 + next() * 8 + (x % 2) * 9).toFixed(1)}) rotate(${Math.round(next() * 90 - 45)} 20 20) scale(${(0.82 + next() * 0.3).toFixed(2)})" d="${SCRIBBLES[i]}"/>`);
+    }
+    return `<svg class="doodles" viewBox="0 0 ${cols * 44} ${rows * 44 + 10}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${out.join('')}</svg>`;
+  }
   // The place a text has across the page. On a phone it's never squeezed into a narrow strip.
   function blockPlace(design, target) {
     const b = design.blocks[target] || {}, css = [];
@@ -903,7 +951,7 @@
       want(font.title, font.weights);
     }
     want(FONTS[design.font].body, [400, 700]);
-    if ([design.hero, design.art, ...design.sections.map(s => s.skin)].some(a => a === 'binary' || a === 'index')) want('Cousine', [400, 700]);
+    if ([design.hero, design.art, ...design.sections.map(s => s.skin)].some(a => ['binary', 'index', 'ribs', 'triple'].includes(a))) want('Cousine', [400, 700]);
     const query = [...wanted].map(([name, weights]) => `family=${name.replace(/ /g, '+')}${weights.length === 1 && weights[0] === 400 ? '' : `:wght@${weights.sort((x, y) => x - y).join(';')}`}`);
     return `https://fonts.googleapis.com/css2?${query.join('&')}&display=swap`;
   }
@@ -1087,6 +1135,11 @@
     }
     const tally = list => list.map(([n, what]) => `<span class="count"><b style="font-family:${esc(family(FONTS[design.namesFont]))},system-ui">${n}</b> ${what}</span>`).join('');
 
+    // A sentence of the event's facts, with a little picture after each. Everything in it is written on the page as well.
+    function mixed() {
+      const said = [e.tagline && shows('tagline') ? e.tagline : '', ...counted().slice(0, 3).map(([n, what]) => `${n} ${what}`), shows('place') ? e.location : '', shows('when') ? eventDates(e, design.dateFormat) : ''].filter(Boolean);
+      return said.length > 1 ? `<p class="mixed" aria-hidden="true">${said.map((text, i) => `<span class="${['', 'is-strong', 'is-thin'][i % 3]}"><bdi>${esc(text)}</bdi></span>${i < said.length - 1 ? `<i style="${tone(i)}"></i>` : ''}`).join(' ')}</p>` : '';
+    }
     // Each returns what's under the section's title, or nothing when there's nothing to show.
     const CONTENT = {
       tickets: () => (e.over ? '<p class="quiet">האירוע כבר התקיים.</p>'
@@ -1099,7 +1152,7 @@
         ${links.length ? `<p class="artist-links">${links.map(url => `<a href="${esc(url)}" target="_blank" rel="noopener nofollow">${esc(linkName(url))}</a>`).join('')}</p>` : ''}</li>`;
       }).join('')}</ul>`),
       rooms: s => items(s), stands: s => items(s),
-      about: s => (e.description || (e.minAge && shows('minAge')) ? `<div class="prose"${blockPlace(design, 'about.text')}>${e.description || edit ? prose('about.text', e.description, 'description') : ''}
+      about: s => (e.description || (e.minAge && shows('minAge')) ? `${s.skin === 'threads' && s.layout === 'big' ? mixed() : ''}<div class="prose"${blockPlace(design, 'about.text')}>${e.description || edit ? prose('about.text', e.description, 'description') : ''}
         ${e.minAge && shows('minAge') ? `<p class="quiet">הכניסה מגיל ${esc(e.minAge)} ומעלה, בהצגת תעודה מזהה.</p>` : ''}</div>${s.layout === 'numbers' && counted().length ? `<p class="counts">${tally(counted())}</p>` : ''}` : ''),
       extra: s => {
         if (!e.extraText) return '';
@@ -1148,6 +1201,8 @@
       return { s, html: `<section class="part part-${own ? 'added' : s.key} l-${s.layout}${s.skin ? ` is-set s-${s.skin}` : ''}${s.align ? ` a-${s.align}` : ''}${s.key === 'rules' ? ' rules' : ''}${big === 'plain' ? '' : ` t-${big}`}${s.bg && !celled ? ' has-bg' : ''}${s.tile ? ' has-tile' : ''}${empty ? ' is-empty' : ''}"${plan === 'sheets' && !edit ? '' : ` id="${s.key}"`}${css ? ` style="${css}"` : ''}${mark('section', s.key)}${design.art || s.skin ? ` data-no="${String(menu.length || 1).padStart(2, '0')}"` : ''}>${titled}${big === 'side' || big === 'upright' ? `<div class="side-body">${html}</div>` : html}</section>` };
     };
     let built = design.sections.filter(s => s.on).map(drawn).filter(Boolean);
+    // Bands from edge to edge: the page's own color, its text's, and its strong one, in turns.
+    if (design.art === 'triple' && !celled) { menu.length = 0; built = built.map(({ s }, i) => drawn({ ...s, bg: s.bg || [null, c.text, c.tones[0]][i % 3] })); }
     // Some of the boxes and sheets get one of the page's colors. Once it's known which sections there are, so that what's in them is drawn to suit it.
     if (plan === 'boxes' || plan === 'sheets') {
       const { tones } = c, own = (s, i) => (design.art ? false : plan === 'sheets' ? i % 2 === 1 : i % 3 === 1 && s.key !== 'tickets') ? tones[Math.floor(i / (plan === 'sheets' ? 2 : 3)) % tones.length] : null;
@@ -1181,7 +1236,7 @@
     const { place: at, side, size, sticky, ratio } = design.flyer;
     const hasFlyer = flyered;
     // The flyer inside a large opening, or beside the whole page (hasFlyer), and never both.
-    const hero = opening, lines = hero === 'simple' ? null : ['dense', 'banner'].includes(hero) && !name.includes('\n') && name.trim().length <= (hero === 'banner' ? 17 : 14) ? [{ text: name.trim(), at: name.length - name.trimStart().length }] : nameLines(name);
+    const hero = opening, lines = hero === 'simple' ? null : ['dense', 'banner', 'triple', 'ribs'].includes(hero) && !name.includes('\n') && name.trim().length <= (hero === 'dense' ? 14 : 17) ? [{ text: name.trim(), at: name.length - name.trimStart().length }] : nameLines(name);
     const set = !!lines && Object.hasOwn(ART, hero), head = set ? hero : design.art; // the header goes with the opening
     // The line and the side of the letters are measured in letters, and in a large opening those are in the lines and not in the title itself.
     const edges = lines ? look(design, 'title', e.title).split(';').filter(css => /^(text-shadow|paint-order|-webkit-text-stroke)/.test(css)).map(css => `;${css}`).join('') : '';
@@ -1190,6 +1245,13 @@
       ${(e.tagline || edit) && shows('tagline') ? `<p class="tagline"${edit ? ' data-hint="שורת משנה"' : ''}${letters('tagline', e.tagline, 'tagline')}${e.tagline ? parted('tagline') : ''}>${e.tagline ? `<bdi>${lettering(design, 'tagline', 'tagline', e.tagline)}</bdi>` : ''}</p>` : ''}
       ${when.length || place ? `<dl class="facts"${spotAttr('facts')}>${when.length ? `<div><dt>מתי</dt><dd class="when"${letters('when', when[0])}${parted('when')}>${when.map((line, i) => `<span class="line">${lettering(design, 'when', 'when', line, { whole: when.join(''), at: i ? when[0].length : 0 })}</span>`).join('')}</dd></div>` : ''}${place ? `<div><dt>איפה</dt><dd class="where"${letters('place', place)}${parted('place')}>${lettering(design, 'place', 'place', place)}</dd></div>` : ''}</dl>` : ''}
       ${canBuy && shows('heroBuy') ? `<p class="hero-buy"${spotAttr('heroBuy')}><a class="buy" href="#tickets"${buttonAttrs('heroBuy')}>${esc(buttonText('heroBuy'))}</a></p>` : ''}</div>`;
+    // The days of the month that the event is on, for openings that show them as large numbers.
+    function daysOf() {
+      if (!shows('when') || !/^\d{4}-\d\d-\d\d/.test(e.date || '')) return [];
+      const from = Date.parse(e.date.slice(0, 10)), to = Math.max(from, Date.parse((e.endDate || e.date).slice(0, 10)) || from), days = Math.min(6, Math.round((to - from) / 864e5) + 1);
+      // Past midnight isn't another day of a festival.
+      return Array.from({ length: days === 2 && e.endTime && e.endTime <= '15:00' ? 1 : days }, (_, i) => new Date(from + i * 864e5).getUTCDate());
+    }
     // What moves around the name in some of the openings. All of it repeats what's written beside it, so it isn't read out.
     function heroExtras(kind) {
       const again = `<span class="again"${copied('title', e.title)}>${esc(flat(name))}</span>`;
@@ -1229,6 +1291,22 @@
       if (kind === 'agency') return counted().length ? `<p class="stat">${tally(counted().slice(0, 1))}</p>` : '';
       if (kind === 'index') return `<div class="pillbar" aria-hidden="true">${running(`<span>${esc(data.producerName)}</span>${first(8)}`, `<span>${esc(data.producerName)}</span>${first(8)}`, 30 + data.artists.slice(0, 8).reduce((n, a) => n + a.name.length + 3, 0))}</div><div class="person">${shown || '<i class="disc" aria-hidden="true"></i>'}</div><div class="cutword" aria-hidden="true">${esc(flat(name))}</div>`;
       if (kind === 'parade') return `<p class="spine" aria-hidden="true">${esc(data.producerName)}</p>${/^\d{4}/.test(e.date || '') ? `<p class="year" aria-hidden="true">${e.date.slice(0, 4)}</p>` : ''}`;
+      const face = (a, i) => `<div class="duo-photo" style="${tone(i % 3)}">${shows('photos') && a.photoDataUrl ? `<img src="${esc(a.photoDataUrl)}" alt="">` : letter(a)}</div>`;
+      const listed = shows('names') && design.sections.some(s => s.key === 'lineup' && s.on) ? data.artists : [];
+      if (kind === 'numerals') return '<div class="blur" aria-hidden="true"></div>';
+      if (kind === 'triple') return `<div class="stage" aria-hidden="true">${shown || '<i class="grid-disc"></i>'}<i class="hoop"></i><i class="hoop"></i></div><div class="over" aria-hidden="true">${[0, 1].map(() => `<div class="over-copy"${copied('title', e.title)}>${lines.map(line => `<span>${esc(line.text)}</span>`).join('')}</div>`).join('')}</div>`;
+      if (kind === 'timeline') return picture ? `<div class="pic is-back" aria-hidden="true"><img src="${esc(picture)}" alt=""></div>` : '';
+      if (kind === 'rhythm') return listed.length ? `<div class="names" aria-hidden="true" style="font-family:${esc(family(FONTS[design.namesFont]))},system-ui">${first(7)}</div><div class="bits" aria-hidden="true">${listed.slice(0, 7).map(face).join('')}</div>` : '';
+      if (kind === 'blots') return `${listed.length ? `<div class="names" aria-hidden="true">${first(18)}</div>` : ''}${daysOf().length ? `<p class="days" aria-hidden="true">${daysOf().map(day => `<b>${day}</b>`).join('')}</p>` : ''}`;
+      if (kind === 'doodle') return `<div class="sketch" aria-hidden="true">${picture ? `<img src="${esc(picture)}" alt="">` : ''}${doodles(18, 6)}</div>`;
+      if (kind === 'posters') return `<p class="ghost" aria-hidden="true"${copied('title', e.title)}>${esc(flat(name))}</p>${listed.length ? `<div class="bills" aria-hidden="true">${listed.slice(0, 3).map((a, i) => `<div class="bill-card">${face(a, i)}<b style="font-family:${esc(family(FONTS[design.namesFont]))},system-ui"><bdi>${esc(a.name)}</bdi></b></div>`).join('')}</div>` : ''}`;
+      if (kind === 'countdown') {
+        const words = [flat(name), ...when, place].filter(Boolean), group = words.map(word => `<span>${esc(word)}</span>`).join(''), from = /^\d{4}-\d\d-\d\d$/.test(e.date || '') && !e.over ? `${e.date}T${/^\d\d:\d\d/.exec(e.time || '')?.[0] || '00:00'}` : '';
+        return `${from ? `<div class="left" aria-hidden="true" data-until="${from}">${[['days', 'ימים'], ['hours', 'שעות'], ['minutes', 'דקות'], ['seconds', 'שניות']].map(([key, label]) => `<span><b data-left="${key}">00</b>${label}</span>`).join('')}</div>` : ''}<div class="cross" aria-hidden="true">${[0, 1].map(i => `<div class="cross-band" style="${i ? tone(1) : `--fill:${c.text};--ink:${inkOf(design.colors, c.text)}`}">${running(group, group, words.join('').length + words.length * 3, { back: i === 1 })}</div>`).join('')}</div>`;
+      }
+      if (kind === 'ribs') return `<svg class="aster" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0-46V46M-46 0H46M-33-33 33 33M33-33-33 33"/></svg><p class="label" aria-hidden="true">${esc(data.producerName)}</p><div class="slot" aria-hidden="true"></div>`;
+      if (kind === 'program') { const days = daysOf(); return /^\d{4}-/.test(e.date || '') && shows('when') ? `<p class="corner-date" aria-hidden="true"><b>${esc(new Intl.DateTimeFormat('he', { month: 'long', timeZone: 'UTC' }).format(new Date(`${e.date.slice(0, 10)}T00:00Z`)))} ${days.length > 1 ? `<bdi>${days[0]}–${days.at(-1)}</bdi>` : days[0]}</b><b>${e.date.slice(0, 4)}</b></p>` : ''; }
+      if (kind === 'dusk') return `${shown || '<i class="sun" aria-hidden="true"></i>'}${listed.length ? `<ul class="firsts" aria-hidden="true">${listed.slice(0, 4).map((a, i) => `<li><b>#0${i + 1}</b><bdi>${esc(a.name)}</bdi></li>`).join('')}</ul>` : ''}`;
       if (kind === 'halo') return `${shown}<p class="label" aria-hidden="true">${esc(data.producerName)}</p>`;
       if (kind === 'apart') return '<svg class="petals" viewBox="-50 -50 100 100" aria-hidden="true"><g>' + [0, 60, 120, 180, 240, 300].map(a => `<path transform="rotate(${a})" d="M0-3C8-15 9-36 0-49C-9-36-8-15 0-3Z"/><path class="vein" transform="rotate(${a})" d="M0-8V-43"/>`).join('') + '</g></svg>';
       if (kind === 'steps') return '<div class="lens" aria-hidden="true"></div>';
@@ -1268,7 +1346,7 @@
     const top = menuHtml || brandHtml || topBuy || share;
     const radius = { sharp: ['0px', '3px'], soft: ['16px', '12px'], round: ['28px', '999px'] }[design.shape];
     const vars = Object.entries({
-      bg: c.bg, bg2: c.bg2, text: c.text, soft: c.soft, accent: c.accent, go: c.go, orb: c.tones[0], t1: c.tones[0], t2: c.tones[1] || c.text, t3: c.tones[2] || c.tones[0], night: c.tones.slice(1).find(color => contrast(color, c.bg) >= 4.5) || c.text, fill: c.tones[0], ink: inkOf(design.colors, c.tones[0]), ink1: inkOf(design.colors, c.tones[0]), 'on-text': inkOf(design.colors, c.text), 'on-go': c.onGo,
+      bg: c.bg, bg2: c.bg2, text: c.text, soft: c.soft, accent: c.accent, go: c.go, orb: c.tones[0], t1: c.tones[0], t2: c.tones[1] || c.text, t3: c.tones[2] || c.tones[0], night: c.tones.slice(1).find(color => contrast(color, c.bg) >= 4.5) || c.text, fill: c.tones[0], ink: inkOf(design.colors, c.tones[0]), ink1: inkOf(design.colors, c.tones[0]), ink2: inkOf(design.colors, c.tones[1] || c.text), 'on-text': inkOf(design.colors, c.text), 'on-go': c.onGo,
       ...Object.fromEntries(Object.entries(c.ui).map(([k, v]) => [`ui-${k === 'onAccent' ? 'on-accent' : k}`, v])),
       g1: c.tones.find(color => worst(color, c.on) >= 3) || c.text, 'on-g1': inkOf(design.colors, c.tones.find(color => worst(color, c.on) >= 3) || c.text), g2: c.tones.filter(color => worst(color, c.on) >= 3)[1] || c.text, 'top-bg': design.header.bg || (scene && c.bg) || (design.background === 'center' ? c.bg2 : c.bg), 'top-ink': headerOf(design, c).color,
       ...(design.header.height ? { 'head-h': `${design.header.height}px` } : {}), ...(design.header.logo ? { logo: `${design.header.logo}px` } : {}), radius: radius[0], 'radius-btn': radius[1], space: `${design.gap}px`, width: `${design.width}px`, flyer: `${size}%`, 'body-font': `'${FONTS[design.font].body}'`, 'title-font': family(FONTS[design.font])
@@ -1292,12 +1370,12 @@
     }
     const rail = plan === 'rail' ? `<div class="rail" aria-hidden="true" style="${tone(0)}">${running(`<span class="again"${copied('title', e.title)}>${esc(flat(name))}</span>`, `<span class="again"${copied('title', e.title)}>${esc(flat(name))}</span>`, flat(name).length + 2)}</div>` : '';
     return `<body class="${head || design.art ? `is-art ${head ? `k-${head} ` : ''}${design.art ? `z-${design.art} ` : ''}${set ? '' : 'is-flat '}` : ''}${hasFlyer ? `f-${at} on-${side}${at === 'side' && sticky ? ' is-sticky' : ''}` : 'f-none'} p-${plan} a-${design.align} ${c.dark ? 'is-dark' : 'is-light'}${lines ? ' has-hero' : ''}${scene ? ` has-scene e-${design.edge}` : ''}${design.blend ? ' has-blend' : ''}${design.background === 'solid' ? '' : ` g-${design.background}`}${top && design.stickyTop ? ' has-sticky-top' : ''}" style="${esc(`${vars};background:${backgroundCss(design)};color-scheme:${c.dark ? 'dark' : 'light'}`)}">
-${hero === 'index' && set ? `<div class="notice" aria-hidden="true">${running(`<span>${esc(flat(name))}</span>`, `<span>${esc(flat(name))}</span>`, flat(name).length + 2)}</div>` : ''}${top ? `<header class="top${design.header.bg ? ' is-filled' : ''}${design.header.line ? ' is-lined' : ''}${design.header.place === 'center' ? ' is-centered' : ''}"${mark('section', 'brand')}>${menuHtml}<div class="brand">${brandHtml}</div>${navHtml}${share || topBuy ? `<div class="top-end">${topBuy}${share}</div>` : ''}</header>` : '<div class="no-top"></div>'}
+${['index', 'countdown'].includes(hero) && set ? (text => `<div class="notice" aria-hidden="true">${running(`<span>${esc(text)}</span>`, `<span>${esc(text)}</span>`, text.length + 2)}</div>`)(hero === 'index' ? flat(name) : [flat(name), when[0], place].filter(Boolean).join(' / ')) : ''}${top ? `<header class="top${design.header.bg ? ' is-filled' : ''}${design.header.line ? ' is-lined' : ''}${design.header.place === 'center' ? ' is-centered' : ''}"${mark('section', 'brand')}>${menuHtml}<div class="brand">${brandHtml}</div>${navHtml}${share || topBuy ? `<div class="top-end">${topBuy}${share}</div>` : ''}</header>` : '<div class="no-top"></div>'}
 ${scene ? `<div class="scene s-${scene}" data-scene="${scene}" data-colors="${sceneColors(design, c, scene).join()}" aria-hidden="true"></div>` : design.motif === 'none' ? '' : `<div class="motif" aria-hidden="true"><i class="m-${design.motif}"></i></div>`}${rail}${plan === 'halves' ? '<div class="halves">' : ''}${lines ? intro : ''}
 <div class="page">
 ${page}
 </div>${plan === 'halves' ? '</div>' : ''}
-${footer()}
+${design.art === 'doodle' ? `<div class="doodle-band" aria-hidden="true">${doodles(26, 4)}</div>` : ''}${design.art === 'posters' && /^\d{4}/.test(e.date || '') ? `<p class="side-year" aria-hidden="true">${e.date.slice(0, 4)}</p>` : ''}${footer()}
 ${canBuy && shows('buyBar') ? `<div class="buy-bar ui${design.strips.buyBar?.float ? ' is-floating' : ''}"${stripLook(design, 'buyBar') ? ` style="${esc(stripLook(design, 'buyBar'))}"` : ''}${mark('strip', 'buyBar')}><span class="buy-bar-text">${design.strips.buyBar?.text ? esc(design.strips.buyBar.text) : !shows('prices') ? '' : cheapest === 0 ? 'כניסה חינם' : `${open.length > 1 ? 'כרטיסים מ־' : 'כרטיס ב־'}${price(cheapest)}`}</span><a class="buy" href="#tickets"${buttonAttrs('buyBar')}>${esc(buttonText('buyBar'))}</a></div>` : ''}
 <div id="overlay-root"></div>
 </body>`;
@@ -1336,5 +1414,5 @@ ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="i
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { ART, openWith, dressSection, PICTURES, PLANS, planOf, ORDERS, kitOf, lookOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, pieceHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { ART, ENDLESS, openWith, dressSection, PICTURES, PLANS, planOf, ORDERS, kitOf, lookOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, pieceHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });
