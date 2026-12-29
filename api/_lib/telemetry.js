@@ -170,6 +170,8 @@ const REWRITTEN_ROUTES = {
     'page-assistant': '/api/page-assistant',
     'event-orders': '/api/event-orders',
     'event-image': '/api/event-image',
+    'event-visits': '/api/event-visits',
+    'event-links': '/api/event-links',
     'event-site': '/e/:slug'
   },
   business: {

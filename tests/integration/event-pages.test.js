@@ -34,9 +34,10 @@ const call = (resource, options = {}) => invoke(staffHandler, { ...options, quer
 async function clean() {
   const businesses = [mine.business, other.business];
   await pool.query('delete from tickets where order_id in (select id from ticket_orders where business_id = any($1))', [businesses]);
-  for (const table of ['ticket_orders', 'ticket_categories', 'coupons', 'event_artists', 'event_pages', 'jobs', 'business_members']) {
+  for (const table of ['ticket_orders', 'event_links', 'ticket_categories', 'coupons', 'event_artists', 'event_pages', 'jobs', 'business_members']) {
     await pool.query(`delete from ${table} where business_id = any($1)`, [businesses]);
   }
+  await pool.query('delete from staff where business_id = any($1)', [businesses]);
   await pool.query('delete from businesses where id = any($1)', [businesses]);
   await pool.query('delete from users where id = any($1)', [[mine.user, other.user, worker]]);
 }
@@ -199,6 +200,57 @@ describe('event pages with Postgres', () => {
     const last = await Promise.all([send({ idNumber: 'AB12345', passport: true }), send({ idNumber: 'CD12345', passport: true })]);
     expect(last.map(r => r.statusCode).sort()).toEqual([200, 409]);
     expect(await orders(page.jobId)).toHaveLength(2);
+  });
+
+  it('counts what comes through a link, and credits its staff member', async () => {
+    const page = await newEvent(), query = { jobId: page.jobId }, key = 'event-links';
+    const { body: { staff } } = await call(undefined, { method: 'POST', user: mine.user, body: { name: 'Roni' } });
+    await pool.query('update business_members set staff_id = $1 where user_id = $2', [staff.id, worker]);
+    expect((await call(key, { method: 'POST', user: worker, query, body: { name: 'x' } })).statusCode).toBe(403);
+    expect((await call(key, { method: 'POST', user: mine.user, query, body: { name: ' ' } })).statusCode).toBe(400);
+    await call(key, { method: 'POST', user: mine.user, query, body: { name: 'Instagram story' } });
+    const { links } = (await call(key, { method: 'POST', user: mine.user, query, body: { staffIds: [staff.id] } })).body;
+    expect(links).toHaveLength(2);
+    const theirs = links.find(l => l.staffId), named = links.find(l => !l.staffId);
+    expect([theirs.name, named.name]).toEqual(['Roni', 'Instagram story']);
+    // One for each person.
+    expect((await call(key, { method: 'POST', user: mine.user, query, body: { staffIds: [staff.id] } })).statusCode).toBe(409);
+
+    // A visit counts for the public, not for the team, and an unknown link answers the same.
+    const visit = (body, user) => call('event-visits', { method: 'POST', body, user });
+    expect((await visit({ slug: page.slug, via: theirs.code })).statusCode).toBe(204);
+    await visit({ slug: page.slug, via: theirs.code }, mine.user);
+    for (const body of [undefined, { slug: page.slug, via: 'zzzzzzz' }, { slug: page.slug, via: { a: 1 } }]) expect((await visit(body)).statusCode).toBe(204);
+
+    expect((await call('event-orders', { method: 'POST', body: buyer(page.slug, page.rounds[0].id, { via: theirs.code }) })).statusCode).toBe(200);
+    expect((await call('event-orders', { method: 'POST', body: buyer(page.slug, page.rounds[0].id, { via: 'zzzzzzz', idNumber: '000000018', buyerPhone: '0541111111', buyerEmail: 'b@example.com' }) })).statusCode).toBe(200);
+    const [first, second] = await orders(page.jobId);
+    expect([first.link_id, first.sold_by_staff_id, second.link_id]).toEqual([theirs.id, staff.id, null]);
+    await call('orders', { method: 'PATCH', user: mine.user, query: { id: first.id }, body: { status: 'confirmed' } });
+    expect((await call('orders', { user: mine.user, query: { id: first.id } })).body.order.cameFrom).toBe('Roni');
+    const now = (await call(key, { user: mine.user, query })).body, row = now.links.find(l => l.id === theirs.id);
+    expect([row.visits, row.orders, row.tickets, row.incomeCents, now.plain.orders]).toEqual([1, 1, 1, 18000, 1]);
+    // The staff member sees that link alone, without money.
+    const seen = (await call(key, { user: worker, query })).body;
+    expect([seen.links.map(l => l.id), seen.links[0].incomeCents, seen.plain]).toEqual([[theirs.id], undefined, null]);
+
+    // Another business can't see, add or delete.
+    const id = { id: named.id };
+    expect((await call(key, { user: other.user, query })).statusCode).toBe(404);
+    expect((await call(key, { method: 'POST', user: other.user, query, body: { name: 'x' } })).statusCode).toBe(404);
+    expect((await call(key, { method: 'DELETE', user: other.user, query: id })).statusCode).toBe(404);
+    expect((await call(key, { method: 'PATCH', user: other.user, query: id, body: { name: 'x' } })).statusCode).toBe(404);
+    expect((await call(key, { method: 'DELETE', user: mine.user, query: { id: 'nope' } })).statusCode).toBe(404);
+    const theirEvent = await call('event-pages', { method: 'POST', user: other.user, body: event() });
+    expect((await call(key, { method: 'POST', user: other.user, query: { jobId: theirEvent.body.jobId }, body: { staffIds: [staff.id] } })).statusCode).toBe(409);
+    expect((await call(key, { user: mine.user, query })).body.links).toHaveLength(2);
+
+    // Deleted: the order still knows where it came from, new ones don't count.
+    expect((await call(key, { method: 'DELETE', user: mine.user, query: { id: theirs.id } })).statusCode).toBe(200);
+    await visit({ slug: page.slug, via: theirs.code });
+    const { rows: [old] } = await pool.query('select visits from event_links where id = $1', [theirs.id]);
+    expect([old.visits, (await orders(page.jobId))[0].link_id]).toEqual([1, theirs.id]);
+    await pool.query('update business_members set staff_id = null where user_id = $1', [worker]);
   });
 
   it('keeps addresses unique, forgets old ID numbers, and goes away with its event', async () => {

@@ -167,7 +167,7 @@
     const { jobId } = e.detail;
     shown = { jobId, page: null };
     box.hidden = !perms.canEdit && !perms.fullAccess;
-    if (box.hidden) return;
+    if (box.hidden) { document.dispatchEvent(new CustomEvent('my-link:show', { detail: { jobId, box } })); return; } // js/event-links.js
     box.innerHTML = '<h4>דף המכירה</h4><p class="empty-hint">טוענים את הדף</p>';
     const res = await fetch(`/api/event-pages?jobId=${jobId}`).catch(() => null);
     if (shown.jobId !== jobId) return;
@@ -193,6 +193,7 @@
         ${page.published ? `<button type="button" class="card-action" data-page-action="share">${ICONS.share}<span>שיתוף</span></button>
         <button type="button" class="card-action" data-page-action="copy">${ICONS.link}<span>העתקה</span></button>` : ''}
       </div>
+      <button type="button" class="event-links-open" data-page-action="links">${ICONS.link}<span><strong>קישורים למעקב</strong><small>לאנשי צוות ולפרסום, עם כניסות והזמנות מכל קישור</small></span></button>
       ${!perms.canEdit ? '' : page.published
         ? '<button type="button" class="link-btn" data-page-action="unpublish">הורדת הדף מהאוויר</button>'
         : '<button type="button" class="btn btn-primary btn-full" data-page-action="publish">פרסום הדף</button>'}`;
@@ -215,6 +216,7 @@
     const button = e.target.closest('[data-page-action]');
     if (!button) return;
     const action = button.dataset.pageAction;
+    if (action === 'links') { document.dispatchEvent(new CustomEvent('event-links:open', { detail: { jobId: shown.jobId } })); return; } // js/event-links.js
     if (action === 'share' || action === 'copy') {
       const url = pageUrl(shown.page);
       if (action === 'share' && navigator.share) { navigator.share({ title: shown.page.event.title, url }).catch(() => {}); return; }
@@ -244,7 +246,7 @@
       ['כרטיס', `${o.categoryName || ''}, ${formatCurrency(o.grossAmountCents / 100)}`],
       ...(o.platformFeeCents ? [['לתשלום', `${formatExact((o.grossAmountCents + o.platformFeeCents) / 100)}, כולל ${formatExact(o.platformFeeCents / 100)} דמי רכישה אונליין`]] : []), ['טלפון', o.buyerPhone], ['אימייל', o.buyerEmail],
       ['אינסטגרם', o.buyerInstagram], ['גיל', o.buyerAge], ['מגדר', GENDER_LABELS[o.buyerGender]],
-      [/^P/.test(o.buyerIdNumber || '') ? 'מספר דרכון' : 'תעודת זהות', (o.buyerIdNumber || '').replace(/^P/, '')], ['קוד הנחה', o.couponCode]
+      [/^P/.test(o.buyerIdNumber || '') ? 'מספר דרכון' : 'תעודת זהות', (o.buyerIdNumber || '').replace(/^P/, '')], ['קוד הנחה', o.couponCode], ['הגיע דרך', o.cameFrom]
     ].filter(([, value]) => value);
     const link = o.ticketPath ? location.origin + o.ticketPath : null;
     body.innerHTML = `<h4 class="order-detail-name">${escapeHtml(o.buyerName || 'ללא שם')}</h4>

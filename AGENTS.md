@@ -77,6 +77,8 @@ project is; this file covers the rules that aren't obvious from the code.
 - Every request to Claude goes through `askClaude()` in `api/_lib/claude.js` with a `use`, which counts it and its price in `ai_calls` and stops at the admin's monthly budget.
   Never store prompts or answers there. A new model needs its price in `PRICES` (`api/_lib/ai-usage.js`).
 - Buyers' routes (`PUBLIC_RESOURCES` in `api/_lib/event-pages.js`) have no session. A draft answers 404 to everyone outside the business.
+- Tracking links (`event_links`, `api/_lib/event-links.js`, `js/event-links.js`) are the page's address with `?via=<code>`. The code is random: a staff member's name never goes
+  into an address. An unknown or deleted link never stops an order. A staff member's link also fills `sold_by_staff_id`. Visits are only a number, with nothing about who visited.
 - The buyer's ticket key travels only in the link's `#fragment` and the `X-Ticket-Key` header, never in a path or query.
 - `ticket_orders.gross_amount_cents` is the producer's income. `platform_fee_cents` is the online fee, which the buyer pays on top of it
   (`onlineFee()` in `api/_lib/billing.js`). What a buyer owes is the two together. Orders entered by the team have no fee.

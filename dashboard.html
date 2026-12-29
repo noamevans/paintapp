@@ -6,7 +6,8 @@
 <title>מאנג׳ר | לוח בקרה</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/dashboard-favicon-32.png">
 <link rel="apple-touch-icon" href="assets/dashboard-apple-touch-icon.png" id="appleTouchIcon">
-<link rel="manifest" href="/api/business?view=manifest">
+<!-- With credentials, or the browser asks without a session and gets the default name and logo. -->
+<link rel="manifest" href="/api/business?view=manifest" crossorigin="use-credentials" id="appManifest">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1038,6 +1039,24 @@
     </form>
   </div>
 
+  <div class="modal" id="eventLinksModal">
+    <div class="modal-head">
+      <h3>קישורים למעקב</h3>
+      <button class="modal-close" data-close aria-label="סגירה">✕</button>
+    </div>
+    <p class="empty-hint">כל קישור פותח את אותו דף מכירה, ואתם רואים כמה נכנסו וכמה הזמינו דרכו.</p>
+    <div class="segmented" id="linkKind" role="group" aria-label="סוג הקישור">
+      <button type="button" data-kind="staff" aria-pressed="true">לאנשי צוות</button>
+      <button type="button" data-kind="name" aria-pressed="false">לפי שם</button>
+    </div>
+    <div class="link-staff" id="linkStaff"></div>
+    <form class="link-name" id="linkNameForm" hidden>
+      <input type="text" name="name" maxlength="60" required aria-label="שם הקישור" placeholder="למשל: סטורי באינסטגרם" autocomplete="off">
+      <button type="submit" class="btn btn-primary">יצירה</button>
+    </form>
+    <div class="links-list" id="linksList" aria-live="polite"></div>
+  </div>
+
   <div class="modal" id="orderDetailModal">
     <div class="modal-head">
       <h3>פרטי ההזמנה</h3>
@@ -1198,6 +1217,7 @@
 <script src="js/event-templates.js" defer></script>
 <script src="js/flyer.js" defer></script>
 <script src="js/event-wizard.js" defer></script>
+<script src="js/event-links.js" defer></script>
 <script src="js/gestures.js" defer></script>
 </body>
 </html>

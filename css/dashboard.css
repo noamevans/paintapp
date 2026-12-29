@@ -1286,3 +1286,22 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
 .word-chip { min-height: 40px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 99px; background: var(--white); color: var(--ink); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
 .word-chip[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: #fff; }
 .word-chip:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- Links that show where an event's buyers come from (js/event-links.js) ---------- */
+.event-links-open { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 2px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.event-links-open svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--teal); }
+.event-links-open span { display: grid; }
+.event-links-open small { color: var(--ink-soft); font-size: 0.82rem; }
+#eventLinksModal .segmented { margin: 14px 0 12px; }
+#eventLinksModal .staff-toggle-list { margin-top: 8px; }
+.link-name { display: flex; gap: 8px; }
+.link-name input { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--white); color: var(--ink); font: inherit; font-size: 1rem; }
+.links-list { margin-top: 18px; }
+.link-row { padding: 12px 0 14px; border-top: 1px solid var(--line); }
+.link-row-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.link-row-who { display: grid; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.link-row-who span { color: var(--ink-soft); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.link-row .staff-chart-track { height: 6px; }
+.link-row.is-plain .staff-chart-track { margin-top: 8px; }
+.link-row.is-plain .staff-chart-fill { background: var(--ink-soft); }
+.link-row .icon-btn.is-done { color: var(--good); }
