@@ -216,10 +216,10 @@
   const toggle = (path, label) => `<label class="switch"><span>${label}</span><input type="checkbox" role="switch" data-set="${path}"${get(path) ? ' checked' : ''}></label>`;
   const segments = (path, options, label) => `<div class="field"><span>${label}</span><div class="segmented" role="group" aria-label="${label}">${Object.entries(options).map(([value, name]) =>
     `<button type="button" data-set="${path}" data-value="${value}" ${pressed((get(path) ?? '') === value)}>${name}</button>`).join('')}</div></div>`;
-  const slider = (path, label, min, max, step, unit, value = get(path)) => `<label class="field"><span>${label} <output>${value}${unit}</output></span><input type="range" data-set="${path}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+  const slider = (path, label, min, max, step, unit, value = get(path)) => `<label class="field"><span>${label} <output>${esc(value)}${unit}</output></span><input type="range" data-set="${path}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${esc(value)}"></label>`;
   const field = (path, label, attrs = '') => `<label class="field">${label}<input data-set="${path}" value="${esc(get(path))}" ${attrs}></label>`;
   const area = (path, label, rows, max, hint = '') => `<label class="field">${label}<textarea data-set="${path}" dir="auto" rows="${rows}" maxlength="${max}" placeholder="${hint}">${esc(get(path))}</textarea></label>`;
-  const color = (path, label, value = get(path)) => `<label><input type="color" data-set="${path}" value="${value}"> ${label}</label>`;
+  const color = (path, label, value = get(path)) => `<label><input type="color" data-set="${path}" value="${esc(value)}"> ${label}</label>`;
   const group = (title, html) => `<section class="group">${title ? `<h3>${title}</h3>` : ''}${html}</section>`;
 
   // A panel with many controls is sorted into categories, one of them open at a time. All the controls are always there, so that
@@ -252,12 +252,12 @@
   const ownFont = target => ({ title: page.design.font, names: page.design.namesFont })[P.STYLES[target]];
   const fontPicker = (path, chosen, usual) => `<select data-set="${path}" aria-label="גופן"><option value="">${usual}</option>${Object.entries(P.FONTS).map(([key, f]) => `<option value="${key}"${chosen === key ? ' selected' : ''}>${f.label}</option>`).join('')}</select>`;
   const stepper = (attr, id, size, min, max) => `<div class="stepper" role="group" aria-label="גודל"><button type="button" class="tool" data-${attr}="${id}" data-by="-0.1" aria-label="הקטנה" title="הקטנה"${size <= min ? ' disabled' : ''}>א−</button><button type="button" class="tool" data-${attr}="${id}" data-by="0.1" aria-label="הגדלה" title="הגדלה"${size >= max ? ' disabled' : ''}>א+</button></div>`;
-  const pickColor = (path, value, label) => `<input type="color" data-set="${path}" value="${value}" aria-label="${label}" title="${label}">`;
+  const pickColor = (path, value, label) => `<input type="color" data-set="${path}" value="${esc(value)}" aria-label="${label}" title="${label}">`;
   // One color, or two that run into each other. Both are kept in one value, with a comma between them.
   function fillPicker(path, value, shown, label, reset = '') {
     const [first, second] = P.stops(value || shown);
-    return `<div class="fill-picker"><span>${label}</span><input type="color" data-fill="${path}" data-at="0" value="${first}" aria-label="${label}">${second ? `<input type="color" data-fill="${path}" data-at="1" value="${second}" aria-label="${label}: הצבע השני">` : ''}
-      <button type="button" class="tool" data-blend="${path}" data-value="${second ? first : `${first},${P.stops(P.colorsFor(page.design).tones.find(tone => tone !== first) || darker(first))[0]}`}" ${pressed(second)}>מעבר צבע</button>${value && reset ? `<button type="button" class="link-btn" data-clear="${path}">${reset}</button>` : ''}</div>`;
+    return `<div class="fill-picker"><span>${label}</span><input type="color" data-fill="${path}" data-at="0" value="${esc(first)}" aria-label="${label}">${second ? `<input type="color" data-fill="${path}" data-at="1" value="${esc(second)}" aria-label="${label}: הצבע השני">` : ''}
+      <button type="button" class="tool" data-blend="${path}" data-value="${esc(second ? first : `${first},${P.stops(P.colorsFor(page.design).tones.find(tone => tone !== first) || darker(first))[0]}`)}" ${pressed(second)}>מעבר צבע</button>${value && reset ? `<button type="button" class="link-btn" data-clear="${path}">${reset}</button>` : ''}</div>`;
   }
   // Which place goes with a text or a button, if it can have one of its own.
   const spotOf = ({ style, button }) => (button ? (button === 'heroBuy' ? button : isAdded(button) ? `${button}.link` : '') : style === 'when' || style === 'place' ? 'facts' : /^(lineup|rooms|stands)\.text$/.test(style || '') ? style.replace('.text', '.cards') : P.SPOTS.includes(style) ? style : '');
@@ -531,10 +531,10 @@
       const list = page.design.sections;
       return ['חלקים', group('', `<p class="hint">לחצו על חלק כדי לערוך אותו. הסדר כאן הוא הסדר בדף.</p>
         <ul class="parts"><li><button type="button" class="part-open" data-open="brand">למעלה בדף: תפריט, לוגו וכפתור</button></li><li><button type="button" class="part-open" data-open="intro">פתיחה: שם, תאריך ומקום</button></li></ul>
-        <ul class="parts" id="partList">${list.map((s, i) => `<li data-key="${s.key}" draggable="true"${s.on ? '' : ' class="is-off"'}><span class="part-grip" aria-hidden="true">${ICONS.grip}</span><button type="button" class="part-open" data-open="${s.key}">${name(s.key)}${s.on ? '' : ' (מוסתר)'}</button>
-          <button type="button" class="icon-btn icon-btn-xs" data-move="-1" data-key="${s.key}" aria-label="${name(s.key)}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button>
-          <button type="button" class="icon-btn icon-btn-xs" data-move="1" data-key="${s.key}" aria-label="${name(s.key)}: למטה" title="למטה"${i < list.length - 1 ? '' : ' disabled'}>${ICONS.down}</button>
-          <button type="button" class="icon-btn icon-btn-xs" data-toggle="${s.key}" aria-label="${name(s.key)}: ${s.on ? 'הסתרה' : 'הצגה'}" title="${s.on ? 'הסתרה' : 'הצגה'}">${s.on ? ICONS.eye : ICONS.eyeOff}</button></li>`).join('')}</ul>
+        <ul class="parts" id="partList">${list.map((s, i) => `<li data-key="${s.key}" draggable="true"${s.on ? '' : ' class="is-off"'}><span class="part-grip" aria-hidden="true">${ICONS.grip}</span><button type="button" class="part-open" data-open="${s.key}">${esc(name(s.key))}${s.on ? '' : ' (מוסתר)'}</button>
+          <button type="button" class="icon-btn icon-btn-xs" data-move="-1" data-key="${s.key}" aria-label="${esc(name(s.key))}: למעלה" title="למעלה"${i ? '' : ' disabled'}>${ICONS.up}</button>
+          <button type="button" class="icon-btn icon-btn-xs" data-move="1" data-key="${s.key}" aria-label="${esc(name(s.key))}: למטה" title="למטה"${i < list.length - 1 ? '' : ' disabled'}>${ICONS.down}</button>
+          <button type="button" class="icon-btn icon-btn-xs" data-toggle="${s.key}" aria-label="${esc(name(s.key))}: ${s.on ? 'הסתרה' : 'הצגה'}" title="${s.on ? 'הסתרה' : 'הצגה'}">${s.on ? ICONS.eye : ICONS.eyeOff}</button></li>`).join('')}</ul>
         <ul class="parts"><li${page.design.footer.on ? '' : ' class="is-off"'}><button type="button" class="part-open" data-open="foot">למטה בדף: שם, קישורים וזכויות${page.design.footer.on ? '' : ' (מוסתר)'}</button></li></ul>
         `)
         + group('', `<button type="button" class="link-btn" data-titles>${list.some(s => s.title) ? 'הסתרת כל הכותרות' : 'הצגת כל הכותרות'}</button>`)];
@@ -674,8 +674,10 @@
   }
   // On a phone the page's own bar at the bottom would take most of what's left above an open panel, unless it's what's being edited.
   function uncover() { doc()?.documentElement?.classList.toggle('is-covered', narrow.matches && $('editorMain').classList.contains('has-panel') && picked.strip !== 'buyBar' && picked.button !== 'buyBar'); }
+  // A panel's name goes into the HTML of its controls, so only the names that exist are taken.
+  const panelNamed = next => [...Object.keys(PANELS), ...page.design.sections.map(s => s.key)].find(key => key === next) || 'sections';
   function open(next) {
-    tab = next;
+    tab = panelNamed(next);
     $('editorMain').classList.add('has-panel');
     showPanel();
   }
@@ -1187,7 +1189,7 @@
     if (next.section) {
       const to = next.section === 'flyer' ? 'layout' : next.section;
       if (next.section === 'flyer') openCat.layout = 'opening';
-      if (narrow.matches && !scroll && !more) { tab = to; showPanel(); } else open(to);
+      if (narrow.matches && !scroll && !more) { tab = panelNamed(to); showPanel(); } else open(to);
       if (next.style) goTo(panel.querySelector(`[data-set^="style.${CSS.escape(next.style)}:"]`), 'start');
       if (next.strip) goTo(panel.querySelector(`[data-set^="strip.${next.strip}:"]`), 'start');
       if (next.button) goTo(panel.querySelector(`[data-set^="button.${next.button}:"]`), 'start');
@@ -1585,7 +1587,7 @@
   const pageUrl = () => `${location.origin}/e/${page.slug}`;
   function showLive() {
     $('liveLink').textContent = pageUrl().replace(/^https?:\/\//, '');
-    $('liveLink').href = pageUrl();
+    $('liveLink').href = `/e/${encodeURIComponent(page.slug)}`;
     $('liveDialog').showModal();
   }
   $('liveShare').addEventListener('click', async e => {
