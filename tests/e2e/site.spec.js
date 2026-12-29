@@ -984,6 +984,17 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(page.locator('#confirmMessage')).toContainText('דוכנים');
   await page.locator('#confirmOkBtn').click();
   await expect(box.locator('[data-page-action="unpublish"]')).toBeVisible();
+  // A link with a name of its own. Whoever came through it is counted, also when they order after coming back without it.
+  const links = page.locator('#eventLinksModal');
+  await box.locator('[data-page-action="links"]').click();
+  await links.locator('[data-kind="name"]').click();
+  await links.locator('[name="name"]').fill('Story');
+  await links.locator('#linkNameForm button').click();
+  await expect(links.locator('.link-row').first()).toContainText('Story');
+  expect(await severeA11yViolations(page, 'tracking links', { only: '#eventLinksModal' })).toEqual([]);
+  const { links: [made] } = await (await page.request.get(`/api/event-links?jobId=${await page.evaluate(() => projectPageId)}`)).json();
+  await links.locator('[data-close]').click();
+  await Promise.all([buyer.waitForResponse('**/api/event-visits'), buyer.goto(`${url}?via=${made.code}`)]);
   expect((await buyer.goto(url)).status()).toBe(200);
   await expect(buyer.locator('h1')).toHaveText(title);
   await expect(buyer.locator('.artist-note')).toHaveText('Label');
@@ -1034,6 +1045,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.evaluate(id => document.dispatchEvent(new CustomEvent('order:open', { detail: { id } })), orders[0].id);
   await expect(page.locator('#orderDetailBody')).toContainText('123456782');
   await expect(page.locator('#orderDetailBody')).toContainText('דמי רכישה אונליין');
+  await expect(page.locator('#orderDetailBody')).toContainText('Story');
   expect((await page.request.patch(`/api/ticket-orders/${orders[0].id}`, { data: { status: 'confirmed' } })).ok()).toBe(true);
   await buyer.reload();
   await expect(buyer.locator('.qr img')).toBeVisible();
@@ -1085,12 +1097,26 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
     await expect(preview.locator('#about')).not.toHaveAttribute('style', /max-width/);
   }
   // Only the marked words change: a double click marks one.
-  await preview.locator('h1').dblclick({ position: { x: 20, y: 20 } });
-  await expect(page.locator('#editorBar .is-on')).toHaveCount(1);
-  await page.locator('#editorBar [aria-label="צבע"]').fill('#ff0000');
-  await expect(preview.locator('h1 span')).toHaveAttribute('style', /color:#ff0000/);
+  // The first word is looked for: where it is depends on the font and on how the title breaks into lines.
+  const markFirstWord = async () => {
+    const name = preview.locator('h1');
+    await name.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' })); // clear of the bar that opens
+    const [x, y] = await name.evaluate(el => {
+      const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode(), word = document.createRange(), all = el.getBoundingClientRect();
+      word.setStart(text, 0);
+      word.setEnd(text, 3);
+      const r = word.getBoundingClientRect();
+      return [(r.left + r.width / 2 - all.left) / all.width, (r.top + r.height / 2 - all.top) / all.height];
+    });
+    const nameBox = await name.boundingBox();
+    await name.dblclick({ position: { x: x * nameBox.width, y: y * nameBox.height } });
+    await expect(page.locator('#editorBar .is-on')).toHaveCount(1);
+  };
+  await markFirstWord();
+  await page.locator('#editorBar [aria-label="צבע"]').fill('#101010');
+  await expect(preview.locator('h1 span')).toHaveAttribute('style', /color:#101010/);
   await expect(preview.locator('h1')).toHaveText(title);
-  expect((await preview.locator('h1 span').textContent()).length).toBeLessThan(title.length);
+  await expect(preview.locator('h1 span')).toHaveText('E2E');
   await page.locator('#editorBar .is-deep').click();
   await expect(preview.locator('h1 span')).toHaveAttribute('style', /text-shadow:0.012em/);
   await expect(preview.locator('h1')).not.toHaveAttribute('style', /text-shadow/);
@@ -1188,7 +1214,11 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await picker.setFiles('assets/dashboard-icon-512.png');
   await expect(preview.locator('#text1 img')).toHaveCount(1);
   await expect(preview.locator('#text1 a')).toHaveAttribute('href', 'https://example.com/map');
+  // What a producer types is only ever text, also in the list of sections.
+  await panel.locator('[data-set="section.text1.heading"]').fill('Parking <b>free</b>');
   await tool('sections');
+  await expect(panel.locator('[data-open="text1"]')).toHaveText('Parking <b>free</b>');
+  await expect(panel.locator('#partList b')).toHaveCount(0);
   await panel.locator('[data-open="brand"]').click();
   await panel.locator('[data-set="design.stickyTop"]').check();
   await category('look');
@@ -1220,7 +1250,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(buyer.locator('#lineup h2')).toHaveClass(/unseen/);
   await expect(buyer.locator('#lineup img')).toHaveCount(1);
   await expect(buyer.locator('#text1')).toContainText('Next to the gate');
-  await expect(buyer.locator('h1 span')).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(buyer.locator('h1 span')).toHaveCSS('color', 'rgb(16, 16, 16)');
   await expect(buyer.locator('.top')).toHaveCSS('background-color', 'rgb(232, 224, 255)');
   await expect.poll(() => buyer.locator('#text1 img').evaluate(img => img.naturalWidth)).toBeGreaterThan(100);
   await expect(buyer.locator('.facts')).not.toContainText('מתי');
@@ -1234,6 +1264,12 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
     const top = document.querySelector('.top').getBoundingClientRect(), title = document.querySelector('#about h2').getBoundingClientRect();
     return top.top === 0 && title.top >= top.bottom && title.bottom <= innerHeight;
   })).toBe(true);
+
+  // The word goes back to the title's own look, which every style below keeps readable.
+  await markFirstWord();
+  if (phone) await page.locator('#editorBar [data-more]').click();
+  await panel.locator('[data-plain="title"]').click();
+  await expect(preview.locator('h1 span')).toHaveCount(0);
 
   // The same page as a site in the flyer's style: a large opening, and the rooms once they're approved.
   await tool('layout');
@@ -1298,6 +1334,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await category('style');
   await panel.locator('[data-kit="liquid"]').click();
   await expect(preview.locator('.scene canvas')).toHaveCount(1);
+  await tool('design');
   await category('back');
   await panel.locator('[data-set="design.scene"][data-value="lava"]').click();
   await expect(preview.locator('.scene.s-lava canvas')).toHaveCount(1);
@@ -1323,6 +1360,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-jump="section"]').selectOption('intro');
   await panel.locator('[data-jump="element"]').selectOption('style:tagline');
   await expect(preview.locator('.tagline')).toHaveClass(/is-picked/);
+  await panel.locator('[data-fold="spot"] summary:visible').last().click();
   await panel.locator('[data-set="spot.tagline:align"][data-value="left"]').click();
   await expect(preview.locator('.tagline')).toHaveCSS('text-align', 'left');
   await panel.locator('[data-jump="element"]').selectOption('button:heroBuy');

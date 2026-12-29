@@ -9,6 +9,18 @@
   const storeKey = `tickets:${page.slug}`;
   const saved = () => { try { return JSON.parse(localStorage.getItem(storeKey)) || []; } catch { return []; } };
   const save = list => { try { localStorage.setItem(storeKey, JSON.stringify(list)); } catch { /* private window: the link still works */ } };
+  // The link that this person came through (?via=), so the producer knows where buyers come from. The last one counts, for a month, also when
+  // they come back without it. Each browser is counted once for each link.
+  const viaKey = `via:${page.slug}`, remember = value => { try { localStorage.setItem(viaKey, JSON.stringify(value)); } catch { /* private window: it still counts for this visit */ } };
+  let came = (() => { try { return JSON.parse(localStorage.getItem(viaKey)) || {}; } catch { return {}; } })();
+  if (Date.now() - (came.at || 0) > 30 * 864e5) came = { seen: came.seen };
+  const via = /^[a-z2-9]{7}$/.exec(new URLSearchParams(location.search).get('via') || '')?.[0];
+  if (via) {
+    const seen = Array.isArray(came.seen) ? came.seen : [];
+    if (!seen.includes(via)) fetch('/api/event-visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: page.slug, via }), keepalive: true }).catch(() => {});
+    came = { code: via, at: Date.now(), seen: [...new Set([...seen, via])].slice(-30) };
+    remember(came);
+  }
   const ticketUrl = key => `${location.origin}${location.pathname}#ticket=${key}`;
 
   function openSheet(title, html) {
@@ -134,7 +146,8 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             slug: page.slug, ticketCategoryId: round.id, passport: form.passport.checked, rulesAccepted: !!form.elements.rules?.checked, buyerGender: form.elements.buyerGender.value,
-            ...Object.fromEntries(['buyerName', 'buyerPhone', 'buyerAge', 'buyerEmail', 'buyerInstagram', 'idNumber', 'couponCode', 'website'].map(name => [name, text(name)]))
+            ...Object.fromEntries(['buyerName', 'buyerPhone', 'buyerAge', 'buyerEmail', 'buyerInstagram', 'idNumber', 'couponCode', 'website'].map(name => [name, text(name)])),
+            via: came.code
           })
         });
         const data = await res.json().catch(() => ({}));

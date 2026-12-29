@@ -293,6 +293,20 @@ function applyRoleGating() {
   document.getElementById('quickAddToggle').hidden = !menuItemsVisible;
 }
 
+// The name and the logo that the phone takes when the app is added to the home screen. New elements in place of the old ones, because a
+// browser that already read them doesn't always look again when only the address changes.
+function setHomeScreen(business) {
+  const icon = business?.iconUrl || 'assets/dashboard-apple-touch-icon.png', mark = `${business?.id || ''}${icon}${business?.name || ''}`;
+  if (setHomeScreen.mark === mark) return;
+  setHomeScreen.mark = mark;
+  for (const [id, href] of [['appleTouchIcon', icon], ['appManifest', `/api/business?view=manifest${business?.iconUrl ? `&v=${business.iconUrl.split('v=').pop()}` : ''}`]]) {
+    const old = document.getElementById(id), link = old.cloneNode();
+    link.href = href;
+    old.replaceWith(link);
+  }
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = business?.name || 'מאנג׳ר';
+}
+
 function applyBusinessBranding(business) {
   currentBusiness = business;
   applyTheme();
@@ -300,8 +314,7 @@ function applyBusinessBranding(business) {
   document.title = business?.name ? `${business.name} | מאנג׳ר` : 'מאנג׳ר | לוח בקרה';
   const headerLogo = document.getElementById('headerLogoImg');
   if (headerLogo) headerLogo.src = business?.logo_data_url || 'assets/default-logo.png';
-  const appleIcon = document.getElementById('appleTouchIcon');
-  if (appleIcon) appleIcon.href = business?.logo_data_url ? '/api/business?view=logo' : 'assets/dashboard-apple-touch-icon.png';
+  setHomeScreen(business);
   applyTerminology();
   applyRoleGating();
 }
@@ -513,6 +526,18 @@ function readImageAsCompressedDataUrl(file, maxDim = 1400, quality = 0.72) {
   });
 }
 
+// A logo, small enough for a header and an icon. A photo from a phone is often too large to be saved as it is, or of a kind (HEIC) that an
+// icon can't be. PNG keeps a transparent background.
+async function readLogo(file) {
+  try {
+    const image = await createImageBitmap(file, { imageOrientation: 'from-image' }), scale = Math.min(1, 640 / Math.max(image.width, image.height)), canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } catch { return readFileAsDataUrl(file); }
+}
+
 // Modern upload affordance shared by the logo (onboarding + settings) and receipt-photo
 // inputs: a dashed dropzone that swaps to an image preview with a round remove button,
 // instead of the browser's bare "Choose File" control.
@@ -621,7 +646,7 @@ document.getElementById('onboardingForm').addEventListener('submit', async (e) =
   const form = e.target;
   const fd = new FormData(form);
   const file = document.getElementById('onboardingLogoInput').files[0];
-  const logoDataUrl = file ? await readFileAsDataUrl(file) : null;
+  const logoDataUrl = file ? await readLogo(file) : null;
   const submitBtn = form.querySelector('button[type="submit"]');
   submitBtn.disabled = true;
   try {
@@ -827,7 +852,7 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
   const form = e.target;
   const fd = new FormData(form);
   const file = document.getElementById('settingsLogoInput').files[0];
-  const logoDataUrl = file ? await readFileAsDataUrl(file) : null;
+  const logoDataUrl = file ? await readLogo(file) : null;
   const submitBtn = form.querySelector('button[type="submit"]');
   submitBtn.disabled = true;
   try {
@@ -847,7 +872,7 @@ document.getElementById('settingsForm').addEventListener('submit', async (e) => 
       return;
     }
     const { business } = await res.json();
-    applyBusinessBranding(business);
+    applyBusinessBranding({ ...currentBusiness, ...business }); // the answer has no role or permissions
     closeModals();
   } finally {
     submitBtn.disabled = false;
@@ -952,6 +977,7 @@ const modals = {
   eventWizard: document.getElementById('eventWizardModal'),
   eventReview: document.getElementById('eventReviewModal'),
   orderDetail: document.getElementById('orderDetailModal'),
+  eventLinks: document.getElementById('eventLinksModal'),
   addBusiness: document.getElementById('addBusinessModal'),
   scan: document.getElementById('scanModal'),
   addFile: document.getElementById('addFileModal'),

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { query } = require('./db');
 
 const BUSINESS_TYPES = ['service', 'event_production'];
@@ -36,4 +37,9 @@ async function getBusinessesForUser(userId) {
   return rows;
 }
 
-module.exports = { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES };
+// The logo's address for the home screen. Phones keep an icon by its address, so every picture has its own. The address is also what lets it be
+// read without a session, because phones fetch icons without one: nobody can know it who hasn't seen the picture.
+const logoVersion = dataUrl => crypto.createHash('sha256').update(dataUrl).digest('hex').slice(0, 24);
+const iconUrl = business => (business?.logo_data_url ? `/api/business?view=logo&of=${business.id}&v=${logoVersion(business.logo_data_url)}` : null);
+
+module.exports = { iconUrl, logoVersion, getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES };

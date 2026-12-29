@@ -380,6 +380,26 @@ alter table ticket_orders add column if not exists source_fingerprint text;
 create unique index if not exists ticket_orders_access_key_idx on ticket_orders(access_key);
 create index if not exists ticket_orders_source_idx on ticket_orders(source_fingerprint, created_at);
 
+-- More links to an event's page, by name or by staff member, to know where buyers came from (api/_lib/event-links.js).
+create table if not exists event_links (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id) on delete cascade,
+  job_id uuid not null references jobs(id) on delete cascade,
+  code text not null,
+  name text not null default '',
+  staff_id uuid references staff(id) on delete set null,
+  visits integer not null default 0,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  unique (job_id, code)
+);
+create index if not exists event_links_business_id_idx on event_links(business_id);
+-- One link for each person in an event.
+create unique index if not exists event_links_one_each_idx on event_links(job_id, staff_id) where deleted_at is null;
+alter table event_links enable row level security;
+alter table ticket_orders add column if not exists link_id uuid references event_links(id) on delete set null;
+create index if not exists ticket_orders_link_id_idx on ticket_orders(link_id);
+
 -- One row per flyer read by the AI service, which costs money: caps how many a business can do a day.
 create table if not exists flyer_reads (
   business_id uuid references businesses(id) on delete cascade not null,

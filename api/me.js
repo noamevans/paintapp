@@ -1,6 +1,6 @@
 const { query, healthQuery } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest } = require('./_lib/session');
-const { getBusinessForUser } = require('./_lib/business');
+const { getBusinessForUser, iconUrl } = require('./_lib/business');
 const { canUseMessages } = require('./_lib/permissions');
 const { withTracing, setRequestIdentity } = require('./_lib/telemetry');
 const { handleVercelDrain } = require('./_lib/vercel-drain');
@@ -67,5 +67,6 @@ module.exports = withTracing('me', async (req, res) => {
   // Whether to show the inbox. The messaging API checks this again on every request.
   if (business) business.messagingEnabled = canUseMessages(business) && await messagingEnabled(business.id);
 
+  if (business) business.iconUrl = iconUrl(business);
   res.status(200).json({ user, business });
 });

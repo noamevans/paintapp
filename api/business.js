@@ -1,6 +1,6 @@
 const { query, withTransaction } = require('./_lib/db');
 const { getUserIdFromRequest, getActiveBusinessIdFromRequest, setSessionCookie } = require('./_lib/session');
-const { getBusinessForUser, getBusinessesForUser, BUSINESS_TYPES } = require('./_lib/business');
+const { getBusinessForUser, getBusinessesForUser, iconUrl, logoVersion, BUSINESS_TYPES } = require('./_lib/business');
 const { handleTemplates, maker } = require('./_lib/templates');
 const { handleCamera } = require('./_lib/template-camera');
 const { handleAiUsage } = require('./_lib/ai-usage');
@@ -78,9 +78,19 @@ const DEFAULT_ICONS = [
 ];
 
 async function handleLogo(req, res) {
-  const userId = getUserIdFromRequest(req);
-  const business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
+  const { of, v } = req.query, fixed = of !== undefined || v !== undefined;
+  let business;
+  if (fixed) {
+    // From iconUrl(): this picture and no other, so an old address doesn't answer with a newer logo that phones would then keep under it.
+    const { rows } = isUuid(of) && typeof v === 'string' ? await query('select logo_data_url from businesses where id = $1', [of]) : { rows: [] };
+    business = rows[0]?.logo_data_url && logoVersion(rows[0].logo_data_url) === v ? rows[0] : null;
+  } else {
+    // Without them, for home screens that were made before: whatever the logo is now.
+    const userId = getUserIdFromRequest(req);
+    business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
+  }
   if (!business || !business.logo_data_url) {
+    res.setHeader('Cache-Control', 'no-store');
     res.status(404).end();
     return;
   }
@@ -95,7 +105,7 @@ async function handleLogo(req, res) {
   res.setHeader('Content-Type', `image/${subtype.toLowerCase()}`);
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader('Cache-Control', fixed ? 'private, max-age=31536000, immutable' : 'private, no-cache');
   res.status(200).send(Buffer.from(base64, 'base64'));
 }
 
@@ -118,7 +128,7 @@ async function handleManifest(req, res) {
   const business = userId ? await getBusinessForUser(userId, getActiveBusinessIdFromRequest(req)) : null;
 
   const icons = business && business.logo_data_url
-    ? [{ src: '/api/business?view=logo', sizes: 'any', type: 'image/png', purpose: 'any maskable' }]
+    ? [{ src: iconUrl(business), sizes: 'any', type: /^data:(image\/[a-z]+)/i.exec(business.logo_data_url)?.[1].toLowerCase() || 'image/png', purpose: 'any maskable' }]
     : DEFAULT_ICONS;
 
   const manifest = {
@@ -136,7 +146,7 @@ async function handleManifest(req, res) {
   };
 
   res.setHeader('Content-Type', 'application/manifest+json');
-  res.setHeader('Cache-Control', 'private, max-age=60');
+  res.setHeader('Cache-Control', 'private, no-cache');
   res.status(200).json(manifest);
 }
 
@@ -265,7 +275,7 @@ module.exports = withTracing('business', async (req, res) => {
     );
 
     securityEvent(req, 'business.settings_updated', { 'app.logo_changed': !!logoDataUrl });
-    res.status(200).json({ business: rows[0] });
+    res.status(200).json({ business: { ...rows[0], iconUrl: iconUrl(rows[0]) } });
     return;
   }
 

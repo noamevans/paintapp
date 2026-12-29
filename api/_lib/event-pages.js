@@ -14,11 +14,12 @@ const { assist } = require('./page-assistant');
 const { isConfigured } = require('./claude');
 const { library } = require('./templates');
 const { onlineFee } = require('./billing');
+const { handleLinks, linkFor, countVisit } = require('./event-links');
 const { cleanDesign, cleanWords, documentHtml, starter, ADDED, KITS } = require('../../js/event-render.js');
 const PICTURED = ['opening', ...ADDED]; // what can have a picture of its own beside the design
 
-const PUBLIC_RESOURCES = ['event-site', 'event-image', 'event-orders'];
-const TEAM_RESOURCES = ['event-pages', 'flyer-reader', 'page-assistant'];
+const PUBLIC_RESOURCES = ['event-site', 'event-image', 'event-orders', 'event-visits'];
+const TEAM_RESOURCES = ['event-pages', 'event-links', 'flyer-reader', 'page-assistant'];
 const MAX_IMAGE = 2.6 * 1024 * 1024; // the flyer, logo and cover together stay under Vercel's 4.5MB body
 const MAX_LOGO = 900 * 1024;
 const AI_USES_A_DAY = 80; // flyers read and edits asked for in words, together, for each business
@@ -183,6 +184,9 @@ async function createOrder(req, res) {
   const coupon = await findActiveCoupon(page.jobId, body.couponCode);
   if (text(body.couponCode, 50) && !coupon) throw new HttpError(400, 'קוד ההנחה לא תקין.');
 
+  // Whose link it was. An order through a staff member's link is theirs, like one that they typed in themselves.
+  const link = await linkFor(page.jobId, body.via);
+
   const source = fingerprint('source', String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim());
   const idFingerprint = fingerprint(`buyer-id:${page.jobId}`, id);
   const key = crypto.randomBytes(24).toString('base64url');
@@ -201,7 +205,7 @@ async function createOrder(req, res) {
     if (seen.recent >= ORDERS_PER_SOURCE_AN_HOUR) throw new HttpError(429, 'נשלחו יותר מדי הזמנות מהרשת הזו. נסו שוב בעוד שעה.');
     await reserveOrder(client, {
       business: { id: page.businessId, platformFeeBps: settings.platformFeeBps }, jobId: page.jobId, ticketCategoryId: round.id, coupon, online: true,
-      buyer: { ...buyer, access_key: key, buyer_id_encrypted: hideBuyerId(id), buyer_id_fingerprint: idFingerprint, source_fingerprint: source }
+      buyer: { ...buyer, access_key: key, buyer_id_encrypted: hideBuyerId(id), buyer_id_fingerprint: idFingerprint, source_fingerprint: source, ...(link ? { link_id: link.id, ...(link.staffId ? { sold_by_staff_id: link.staffId } : {}) } : {}) }
     });
   });
   res.status(200).json({ key });
@@ -232,6 +236,13 @@ async function answering(res, fn) {
 
 async function handlePublic(req, res) {
   const { resource } = req.query;
+  if (resource === 'event-visits') {
+    if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed' }); return; }
+    // Someone who's signed in to the app is from the team, trying the link.
+    if (!getUserIdFromRequest(req)) await countVisit(req.body?.slug, req.body?.via);
+    res.status(204).end(); // the same answer whether there's such a link or not
+    return;
+  }
   if (resource !== 'event-orders') {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.status(405).json({ error: 'Method not allowed' }); return; }
     await (resource === 'event-site' ? handleSite(req, res) : handleImage(req, res));
@@ -415,6 +426,7 @@ async function handleFlyer(req, res, business) {
 
 async function handleTeam(req, res, business) {
   await answering(res, async () => {
+    if (req.query.resource === 'event-links') { await handleLinks(req, res, business); return; }
     if (req.query.resource === 'flyer-reader') { await handleFlyer(req, res, business); return; }
     if (req.query.resource === 'page-assistant') { await handleAssistant(req, res, business); return; }
     if (req.method === 'POST') { await createEvent(req, res, business); return; }

@@ -63,6 +63,8 @@ project is; this file covers the rules that aren't obvious from the code.
   (`api/_lib/template-camera.js`). There Claude passes, fixes (once) or rejects. The workflow has no secret: the token that GitHub signs for it is checked, down to the repository, branch and file, so renaming
   the workflow or the repository means changing it there too. What Claude thinks is never learned from as if it were the admin's opinion. A template is held back from grading only while the workflow keeps coming, and for a day at most.
 - `page_templates.look` is Claude's verdict. It's sent to the browser as `seen`, because `look` in a kit is a finished page's styles.
+- The editor saves a draft by itself (`saveSoon()`), never a page that's on the air, and never a new picture, because saving one clears the undo steps. Controls that are needed less
+  often go in a `fold()`. Each thing is in one place only: colors, backgrounds, titles and fonts under "עיצוב", whole styles and the page's structure under "תבנית".
 - Comparing two templates (`js/admin-duel.js`, `template_duels`) rates neither. `learn()` takes from it only what's different between the two.
 - The admin's reference pictures (`template_references`) are other people's work: they're shown to the admin and to Claude and never go into a template or a page.
 - Widths (`wide` of a section, spot, block or button) go through `wideLook()`, which leaves everything at least 340px or the whole screen. A title's width is its size. In `css/event-art.css` every size of a title or a name is multiplied by `var(--own, 1)`, or the editor's size buttons do nothing.
@@ -77,6 +79,8 @@ project is; this file covers the rules that aren't obvious from the code.
 - Every request to Claude goes through `askClaude()` in `api/_lib/claude.js` with a `use`, which counts it and its price in `ai_calls` and stops at the admin's monthly budget.
   Never store prompts or answers there. A new model needs its price in `PRICES` (`api/_lib/ai-usage.js`).
 - Buyers' routes (`PUBLIC_RESOURCES` in `api/_lib/event-pages.js`) have no session. A draft answers 404 to everyone outside the business.
+- Tracking links (`event_links`, `api/_lib/event-links.js`, `js/event-links.js`) are the page's address with `?via=<code>`. The code is random: a staff member's name never goes
+  into an address. An unknown or deleted link never stops an order. A staff member's link also fills `sold_by_staff_id`. Visits are only a number, with nothing about who visited.
 - The buyer's ticket key travels only in the link's `#fragment` and the `X-Ticket-Key` header, never in a path or query.
 - `ticket_orders.gross_amount_cents` is the producer's income. `platform_fee_cents` is the online fee, which the buyer pays on top of it
   (`onlineFee()` in `api/_lib/billing.js`). What a buyer owes is the two together. Orders entered by the team have no fee.

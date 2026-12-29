@@ -393,6 +393,14 @@ async function handleOrders(req, res, business) {
   res.status(405).json({ error: 'Method not allowed' });
 }
 
+// The link that an order came through (api/_lib/event-links.js): its name, or its staff member's.
+async function linkNameOf(orderId) {
+  try {
+    const { rows } = await query(`select coalesce(s.name, l.name) as name from ticket_orders o join event_links l on l.id = o.link_id left join staff s on s.id = l.staff_id where o.id = $1`, [orderId]);
+    return rows[0]?.name || null;
+  } catch (err) { if (err.code === '42P01' || err.code === '42703') return null; throw err; } // before the migration
+}
+
 async function handleOrderItem(req, res, business, id) {
   if (!hasFullAccess(business)) { res.status(403).json({ error: 'Not allowed to manage tickets' }); return; }
 
@@ -411,6 +419,7 @@ async function handleOrderItem(req, res, business, id) {
     const { idEncrypted, accessKey, slug, ...order } = rows[0];
     order.buyerIdNumber = revealBuyerId(idEncrypted);
     order.ticketPath = ticketLinkFor(slug, accessKey);
+    order.cameFrom = await linkNameOf(id);
     if (order.buyerIdNumber) securityEvent(req, 'order.id_viewed', { 'app.order.id': String(id) });
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({ order });
