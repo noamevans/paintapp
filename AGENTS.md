@@ -63,6 +63,8 @@ project is; this file covers the rules that aren't obvious from the code.
   (`api/_lib/template-camera.js`). There Claude passes, fixes (once) or rejects. The workflow has no secret: the token that GitHub signs for it is checked, down to the repository, branch and file, so renaming
   the workflow or the repository means changing it there too. What Claude thinks is never learned from as if it were the admin's opinion. A template is held back from grading only while the workflow keeps coming, and for a day at most.
 - `page_templates.look` is Claude's verdict. It's sent to the browser as `seen`, because `look` in a kit is a finished page's styles.
+- The editor saves a draft by itself (`saveSoon()`), never a page that's on the air, and never a new picture, because saving one clears the undo steps. Controls that are needed less
+  often go in a `fold()`. Each thing is in one place only: colors, backgrounds, titles and fonts under "עיצוב", whole styles and the page's structure under "תבנית".
 - Comparing two templates (`js/admin-duel.js`, `template_duels`) rates neither. `learn()` takes from it only what's different between the two.
 - The admin's reference pictures (`template_references`) are other people's work: they're shown to the admin and to Claude and never go into a template or a page.
 - Widths (`wide` of a section, spot, block or button) go through `wideLook()`, which leaves everything at least 340px or the whole screen. A title's width is its size. In `css/event-art.css` every size of a title or a name is multiplied by `var(--own, 1)`, or the editor's size buttons do nothing.

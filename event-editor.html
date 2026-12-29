@@ -19,7 +19,7 @@
 <body class="editor">
 <header class="editor-top">
   <a class="editor-back" href="dashboard.html" aria-label="חזרה לאפליקציה" title="חזרה לאפליקציה"></a>
-  <div class="editor-name"><h1 id="editorTitle">עיצוב הדף</h1><span id="editorStatus" role="status"></span></div>
+  <div class="editor-name"><h1 id="editorTitle" dir="auto">עיצוב הדף</h1><span id="editorStatus" role="status"></span></div>
   <div class="segmented" id="editorView" role="group" aria-label="גודל התצוגה">
     <button type="button" data-view="pc" aria-pressed="true">מחשב</button>
     <button type="button" data-view="phone" aria-pressed="false">טלפון</button>
@@ -29,8 +29,8 @@
     <button type="button" class="icon-btn" id="editorRedo" aria-label="ביצוע מחדש" title="ביצוע מחדש (Ctrl+Shift+Z)" disabled></button>
   </div>
   <a class="btn btn-ghost btn-sm" id="editorOpen" target="_blank" rel="noopener">צפייה</a>
-  <button type="button" class="btn btn-primary btn-sm" id="editorSave" disabled>שמירה</button>
-  <button type="button" class="btn btn-ghost btn-sm" id="editorPublish" hidden>פרסום</button>
+  <button type="button" class="btn btn-sm" id="editorSave" disabled>שמירה</button>
+  <button type="button" class="btn btn-primary btn-sm" id="editorPublish" hidden>פרסום</button>
 </header>
 <p class="editor-message" id="editorMessage">טוענים את הדף</p>
 <main class="editor-main" id="editorMain" hidden>
@@ -38,12 +38,16 @@
   <form class="editor-panel" id="editorPanel" aria-labelledby="panelTitle" novalidate></form>
   <div class="editor-stage" id="editorStage">
     <iframe id="editorPreview" title="הדף עצמו. לחצו על טקסט או על חלק כדי לערוך אותו"></iframe>
+    <p class="editor-tip" id="editorTip" hidden>לחצו על כל דבר בדף כדי לערוך אותו</p>
     <div class="editor-bar" id="editorBar" role="toolbar" aria-label="עריכת מה שנבחר" hidden></div>
   </div>
 </main>
 <input type="file" accept="image/*" id="editorFile" hidden>
 <dialog class="editor-dialog" id="editorDialog"><form method="dialog"><h2>לפרסם את הדף?</h2><p id="editorDialogText"></p>
   <div class="button-pair"><button class="btn btn-ghost btn-sm" value="">עוד לא</button><button class="btn btn-primary btn-sm" value="yes">פרסום</button></div></form></dialog>
+<dialog class="editor-dialog" id="liveDialog" aria-labelledby="liveTitle"><form method="dialog"><h2 id="liveTitle">הדף באוויר</h2><p>זה הקישור למכירת כרטיסים. קישורים נפרדים לאנשי צוות ולפרסום יוצרים בעמוד האירוע, תחת "קישורים למעקב".</p>
+  <a class="live-link" id="liveLink" target="_blank" rel="noopener" dir="ltr"></a>
+  <div class="button-pair"><button class="btn btn-ghost btn-sm" value="">סגירה</button><button type="button" class="btn btn-primary btn-sm" id="liveShare">שיתוף הקישור</button></div></form></dialog>
 <dialog class="design-dialog" id="designDialog" aria-labelledby="designTitle"><header><h2 id="designTitle"></h2><button type="button" class="btn btn-ghost btn-sm" data-designs-close>סגירה</button></header><div class="design-list" id="designList"></div></dialog>
 <script src="js/event-drawing.js" defer></script>
 <script src="js/event-render.js" defer></script>

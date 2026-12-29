@@ -984,6 +984,17 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(page.locator('#confirmMessage')).toContainText('דוכנים');
   await page.locator('#confirmOkBtn').click();
   await expect(box.locator('[data-page-action="unpublish"]')).toBeVisible();
+  // A link with a name of its own. Whoever came through it is counted, also when they order after coming back without it.
+  const links = page.locator('#eventLinksModal');
+  await box.locator('[data-page-action="links"]').click();
+  await links.locator('[data-kind="name"]').click();
+  await links.locator('[name="name"]').fill('Story');
+  await links.locator('#linkNameForm button').click();
+  await expect(links.locator('.link-row').first()).toContainText('Story');
+  expect(await severeA11yViolations(page, 'tracking links', { only: '#eventLinksModal' })).toEqual([]);
+  const { links: [made] } = await (await page.request.get(`/api/event-links?jobId=${await page.evaluate(() => projectPageId)}`)).json();
+  await links.locator('[data-close]').click();
+  await Promise.all([buyer.waitForResponse('**/api/event-visits'), buyer.goto(`${url}?via=${made.code}`)]);
   expect((await buyer.goto(url)).status()).toBe(200);
   await expect(buyer.locator('h1')).toHaveText(title);
   await expect(buyer.locator('.artist-note')).toHaveText('Label');
@@ -1034,6 +1045,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await page.evaluate(id => document.dispatchEvent(new CustomEvent('order:open', { detail: { id } })), orders[0].id);
   await expect(page.locator('#orderDetailBody')).toContainText('123456782');
   await expect(page.locator('#orderDetailBody')).toContainText('דמי רכישה אונליין');
+  await expect(page.locator('#orderDetailBody')).toContainText('Story');
   expect((await page.request.patch(`/api/ticket-orders/${orders[0].id}`, { data: { status: 'confirmed' } })).ok()).toBe(true);
   await buyer.reload();
   await expect(buyer.locator('.qr img')).toBeVisible();
@@ -1298,6 +1310,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await category('style');
   await panel.locator('[data-kit="liquid"]').click();
   await expect(preview.locator('.scene canvas')).toHaveCount(1);
+  await tool('design');
   await category('back');
   await panel.locator('[data-set="design.scene"][data-value="lava"]').click();
   await expect(preview.locator('.scene.s-lava canvas')).toHaveCount(1);
@@ -1323,6 +1336,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await panel.locator('[data-jump="section"]').selectOption('intro');
   await panel.locator('[data-jump="element"]').selectOption('style:tagline');
   await expect(preview.locator('.tagline')).toHaveClass(/is-picked/);
+  await panel.locator('[data-fold="spot"] summary:visible').last().click();
   await panel.locator('[data-set="spot.tagline:align"][data-value="left"]').click();
   await expect(preview.locator('.tagline')).toHaveCSS('text-align', 'left');
   await panel.locator('[data-jump="element"]').selectOption('button:heroBuy');
