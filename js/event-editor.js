@@ -625,7 +625,7 @@
       <p class="hint">הטקסט מתאים את עצמו לצבע שבחרתם.${P.ITEMS.includes(key) || (key === 'lineup' && s.layout === 'cards') ? ' לכל כרטיס אפשר לבחור צבע משלו ברשימה, תחת "תוכן".' : ''}</p>`));
     html += inCat('place', group('מיקום ורווח', segments(`section.${key}.align`, { '': 'כמו בדף', ...P.ALIGNS }, 'יישור') + slider(`section.${key}.space`, 'רווח מעל החלק', 0, 240, 4, '', s.space ?? page.design.gap) + (s.on ? wideTools({ section: key }, `section.${key}.wide`, s.wide) : '') + (narrow.matches ? '' : '<p class="hint">אפשר גם לגרור בדף את הידיות שבצדדים של מה שבחרתם: כותרת, טקסט, רשימה, כפתור או חלק שלם.</p>'))
       + group('', `<button type="button" class="btn btn-ghost btn-sm" data-toggle="${key}">${s.on ? 'הסתרת החלק מהדף' : 'הצגת החלק בדף'}</button>${isAdded(key) ? `<button type="button" class="link-btn is-bad" data-delete="${key}">מחיקת החלק</button>` : ''}${key === 'rules' && s.on ? '<p class="hint">גם כשהתקנון מוסתר, הקונים קוראים ומאשרים אותו בטופס ההזמנה.</p>' : ''}`));
-    return [name(key), html];
+    return html;
   }
   // The color of one card, beside its name in the list.
   const cardPicker = (path, chosen, s, i) => fillPicker(path, chosen, P.cardColor(page.design, s, i, chosen), 'צבע הכרטיס', 'כמו השאר');
@@ -645,7 +645,7 @@
   function showPanel() {
     if (!Object.hasOwn(PANELS, tab) && !isSection(tab)) tab = 'sections'; // it was just deleted, or undone
     const inSection = isSection(tab);
-    const [title, html] = inSection ? sectionPanel(tab) : PANELS[tab]();
+    const plainPanel = inSection ? null : PANELS[tab](), title = inSection ? name(tab) : plainPanel[0], html = inSection ? sectionPanel(tab) : plainPanel[1];
     const at = shown === tab ? panel.scrollTop : 0, fonts = [...panel.querySelectorAll('.fonts')].map(el => el.scrollTop);
     // Focus stays on the same control when the panel is drawn again around it.
     const f = panel.contains(document.activeElement) ? document.activeElement : null;
@@ -690,14 +690,14 @@
     if (e.target.dataset.fill) {
       const inputs = [...e.target.closest('.fill-picker').querySelectorAll('[data-fill]')];
       writing?.blur();
-      set(e.target.dataset.fill, inputs.map(input => input.value).join(','));
+      set(word(e.target.dataset.fill), inputs.map(input => word(input.value)).join(','));
       return;
     }
     if (e.target.matches('[data-jump]')) { jump(e.target); return; }
     if (!el || el.tagName === 'BUTTON') return;
     writing?.blur();
     const path = el.dataset.set;
-    let value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
+    let value = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : ['color', 'select-one'].includes(el.type) ? word(el.value) : el.value;
     if (path === 'event.minAge') value = Number(value) || null;
     if (NAMES[path] && !value.trim()) return; // a name is never empty
     if (path === 'page.slug') value = value.trim();
@@ -710,10 +710,13 @@
   }
   const settle = e => { if (e.target.matches('input[type="color"], input[type="range"]')) showPanel(); };
 
+  // What a button says it does: names, numbers and colors only. They go on into the page's design and from there into HTML.
+  const word = value => value.replace(/[^\w .,#:%•✓–-]/g, '');
+  const plain = data => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, word(value)]));
   function act(e) {
     const el = e.target.closest('button');
     if (!el) return;
-    const d = el.dataset;
+    const d = plain(el.dataset);
     if (d.list) { makeList(d.path, d.list); return; }
     if (d.use) {
       remember('');
