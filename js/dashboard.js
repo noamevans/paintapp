@@ -3841,12 +3841,15 @@ function renderTicketsLists() {
   renderTicketSearchResults();
 }
 
-function openTicketQrModal(tickets) {
-  document.getElementById('ticketQrList').innerHTML = tickets.map(tkt => `
-    <div class="done-job-row">
-      <img src="${escapeHtml(tkt.qrDataUrl)}" alt="QR" style="width:120px;height:120px">
-      <span class="done-job-title">${escapeHtml(tkt.code)}</span>
-    </div>`).join('');
+// The ticket as the buyer sees it, in the style of the event's page (js/event-ticket.js).
+async function openTicketQrModal(orderId) {
+  const res = await fetch(`/api/tickets?orderId=${orderId}`).catch(() => null);
+  const data = res?.ok ? await res.json() : null;
+  if (!data?.event || !data.tickets.length) { alert('הכרטיס לא נטען. בדקו את החיבור ונסו שוב.'); return; }
+  const { look } = data.event;
+  if (![...document.querySelectorAll('link')].some(link => link.href === look.href)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: look.href }));
+  modals.ticketQr.style.cssText = EventTicket.colors(look);
+  document.getElementById('ticketQrList').innerHTML = EventTicket.ticketsHtml(data.event, data.tickets.map(t => ({ ...t, checkedIn: !!t.checkedInAt })));
   openModal('ticketQr');
 }
 
@@ -3868,7 +3871,7 @@ const handleTicketOrderClick = async (e) => {
     const data = await res.json();
     if (!res.ok) { alert(errorText(data, 'לא ניתן היה לאשר את הכרטיס.')); return; }
     await refreshTicketsPage();
-    if (data.tickets && data.tickets.length) openTicketQrModal(data.tickets);
+    if (data.tickets && data.tickets.length) openTicketQrModal(id);
     return;
   }
   if (e.target.closest('[data-action="deny-order"]')) {
@@ -3883,9 +3886,7 @@ const handleTicketOrderClick = async (e) => {
     return;
   }
   if (e.target.closest('[data-action="view-codes"]')) {
-    const res = await fetch(`/api/tickets?orderId=${id}`);
-    const data = await res.json();
-    openTicketQrModal(data.tickets || []);
+    openTicketQrModal(id);
     return;
   }
 };
@@ -3930,7 +3931,8 @@ document.getElementById('ticketOrderForm').addEventListener('submit', async (e) 
       ticketCategoryId: fd.get('ticketCategoryId'),
       quantity: 1,
       buyerName: fd.get('buyerName'),
-      buyerAge: fd.get('buyerAge'),
+      buyerBirthDate: fd.get('buyerBirthDate') || null,
+      idNumber: fd.get('idNumber'),
       buyerGender: fd.get('buyerGender'),
       buyerPhone: fd.get('buyerPhone'),
       buyerInstagram: fd.get('buyerInstagram'),
@@ -4377,7 +4379,8 @@ function stopScanStream() {
 async function openScanModal() {
   openModal('scan');
   const banner = document.getElementById('scanResultBanner');
-  banner.textContent = 'כוונו את המצלמה לקוד ה-QR שבכרטיס';
+  closeScanResult(); // js/ticket-scan.js
+  banner.textContent = 'כוונו את המצלמה לקוד שבכרטיס';
   banner.className = 'scan-result-banner';
   lastScannedCode = null;
   try {
@@ -4394,6 +4397,7 @@ async function openScanModal() {
 
 function scanLoop() {
   if (!scanLoopActive) return;
+  if (!document.getElementById('scanResult').hidden) { requestAnimationFrame(scanLoop); return; } // an answer is waiting for the person at the door
   const video = document.getElementById('scanVideo');
   if (video.readyState === video.HAVE_ENOUGH_DATA) {
     scanCanvas.width = video.videoWidth;
@@ -4405,40 +4409,11 @@ function scanLoop() {
     if (result && result.data && (result.data !== lastScannedCode || Date.now() - lastScanTime > 3000)) {
       lastScannedCode = result.data;
       lastScanTime = Date.now();
-      handleScannedCode(result.data);
+      handleScannedCode(result.data); // js/ticket-scan.js
     }
   }
   requestAnimationFrame(scanLoop);
 }
-
-async function handleScannedCode(code) {
-  const banner = document.getElementById('scanResultBanner');
-  banner.textContent = 'בודק...';
-  banner.className = 'scan-result-banner';
-  try {
-    const res = await fetch('/api/tickets?action=checkin', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code })
-    });
-    const data = await res.json();
-    if (res.ok) {
-      banner.textContent = `✓ כניסה אושרה: ${data.ticket.categoryName}${data.ticket.buyerName ? ', ' + data.ticket.buyerName : ''}`;
-      banner.className = 'scan-result-banner scan-result-success';
-      refreshTicketsPage();
-    } else if (res.status === 409) {
-      banner.textContent = '✕ הכרטיס כבר נוצל בעבר.';
-      banner.className = 'scan-result-banner scan-result-error';
-    } else {
-      banner.textContent = `✕ ${data.error || 'קוד לא תקין.'}`;
-      banner.className = 'scan-result-banner scan-result-error';
-    }
-  } catch (err) {
-    banner.textContent = '✕ שגיאת רשת באימות הכרטיס.';
-    banner.className = 'scan-result-banner scan-result-error';
-  }
-}
-
 
 // ---------- Render all ----------
 // Each view renders on its own (renderEach() in js/render-each.js): one that throws must

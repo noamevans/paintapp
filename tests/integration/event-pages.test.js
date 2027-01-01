@@ -60,7 +60,7 @@ const event = (over = {}) => ({
   artists: [{ name: 'Shimshi', note: 'Sycho family' }], details: { endDate: '2099-09-05', minAge: 18, rules: 'Bring ID' }, ...over
 });
 const buyer = (slug, round, over = {}) => ({
-  slug, ticketCategoryId: round, buyerName: 'Dana Levi', buyerPhone: '052-1234567', buyerEmail: 'dana@example.com', buyerAge: '27',
+  slug, ticketCategoryId: round, buyerName: 'Dana Levi', buyerPhone: '052-1234567', buyerEmail: 'dana@example.com', buyerBirthDate: '1999-05-20',
   buyerInstagram: '@dana', buyerGender: 'female', idNumber: '123456782', rulesAccepted: true, website: '', ...over
 });
 async function newEvent({ publish = true, ...over } = {}) {
@@ -187,7 +187,7 @@ describe('event pages with Postgres', () => {
     const page = await newEvent();
     const [open, closed] = page.rounds;
     const send = (over, round = open.id) => call('event-orders', { method: 'POST', body: buyer(page.slug, round, over) });
-    for (const wrong of [{ idNumber: '123456789' }, { buyerAge: '17' }, { buyerAge: 'x' }, { buyerEmail: 'dana' }, { buyerPhone: '12' }, { buyerGender: 'x' }, { buyerInstagram: 'https://evil.test/x' }, { rulesAccepted: false }, { website: 'spam' }, { couponCode: 'NOPE' }, { buyerName: { a: 1 } }]) {
+    for (const wrong of [{ idNumber: '123456789' }, { buyerBirthDate: 'x' }, { buyerBirthDate: '2000-02-31' }, { buyerEmail: 'dana' }, { buyerPhone: '12' }, { buyerGender: 'x' }, { buyerInstagram: 'https://evil.test/x' }, { rulesAccepted: false }, { website: 'spam' }, { couponCode: 'NOPE' }, { buyerName: { a: 1 } }]) {
       expect((await send(wrong)).statusCode).toBe(400);
     }
     expect((await send({}, closed.id)).statusCode).toBe(409);
@@ -200,6 +200,16 @@ describe('event pages with Postgres', () => {
     const last = await Promise.all([send({ idNumber: 'AB12345', passport: true }), send({ idNumber: 'CD12345', passport: true })]);
     expect(last.map(r => r.statusCode).sort()).toEqual([200, 409]);
     expect(await orders(page.jobId)).toHaveLength(2);
+  });
+
+  it('asks for the age that the buyer will have on the day of the event', async () => {
+    const soon = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), years = Number(soon.slice(0, 4)) - 18;
+    const page = await newEvent({ date: soon, details: { minAge: 18 } });
+    const order = (buyerBirthDate, over = {}) => call('event-orders', { method: 'POST', body: buyer(page.slug, page.rounds[0].id, { buyerBirthDate, ...over }) });
+    const dayAfter = new Date(Date.parse(soon) + 864e5).toISOString().slice(5, 10);
+    expect((await order(dayAfter === '01-01' ? `${years + 1}-01-01` : `${years}-${dayAfter}`)).statusCode).toBe(400);
+    expect((await order(soon.slice(5) === '02-29' ? `${years}-02-28` : `${years}-${soon.slice(5)}`)).statusCode).toBe(200);
+    expect((await orders(page.jobId))[0].buyer_age).toBe(18);
   });
 
   it('counts what comes through a link, and credits its staff member', async () => {

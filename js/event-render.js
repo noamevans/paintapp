@@ -949,6 +949,13 @@
   }
   // How wide something is, in percents of its place. On a phone nothing is squeezed into a narrow strip.
   const wideLook = wide => `width:100%;max-width:max(${wide}%,min(100%,340px)) !important;box-sizing:border-box`;
+  // What the ticket (js/event-ticket.js) takes from the page: its background, its strongest color as the ticket, and the lettering of its name.
+  function ticketLook(design, title) {
+    const c = colorsFor(design), font = FONTS[design.font], words = flat(title).split(/\s+/).filter(Boolean);
+    const room = 290, longest = Math.max(1, ...words.map(word => widthOf(font, word))), all = Math.max(1, widthOf(font, words.join(' ')));
+    return { bg: c.bg, text: c.text, card: c.go, ink: c.onGo, font: family(font).replace(/'/g, ''), weight: font.weights.at(-1), href: fontHref(design),
+      size: Math.round(Math.max(20, Math.min(64, room / longest, (room * 2.6) / all))) };
+  }
   function fontHref(design) {
     const wanted = new Map(); // font name -> weights
     const want = (name, weights) => wanted.set(name, [...new Set([...(wanted.get(name) || []), ...weights])]);
@@ -1417,9 +1424,9 @@ ${data.published ? '' : '<meta name="robots" content="noindex">'}
 ${data.logoUrl ? `<link rel="icon" href="${esc(data.logoUrl)}">` : '<link rel="icon" href="/assets/dashboard-favicon-32.png">'}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="event-font" rel="stylesheet" href="${esc(fontHref(design))}"><link rel="stylesheet" href="/css/event.css"><link rel="stylesheet" href="/css/event-looks.css"><link rel="stylesheet" href="/css/event-plans.css">${edit || design.art || Object.hasOwn(ART, design.hero) || design.sections.some(s => s.on && s.skin) ? '<link rel="stylesheet" href="/css/event-art.css">' : ''}${edit ? '<link rel="stylesheet" href="/css/event-canvas.css">' : ''}
-<script src="/js/event-motion.js"></script><script src="/js/event-scene.js" defer></script>${live ? `<script id="event-data" type="application/json">${JSON.stringify(payload).replace(/</g, '\\u003c')}</script><script src="/js/event-page.js" defer></script>` : ''}</head>
+<script src="/js/event-motion.js"></script><script src="/js/event-scene.js" defer></script>${live ? `<script id="event-data" type="application/json">${JSON.stringify(payload).replace(/</g, '\\u003c')}</script><script src="/js/event-ticket.js" defer></script><script src="/js/event-page.js" defer></script>` : ''}</head>
 ${notice ? bodyHtml(data).replace(/<(header|div) class="(no-)?top/, top => `<p class="draft-note">${esc(notice)}</p>\n${top}`) : bodyHtml(data, { edit })}</html>`;
   }
 
-  return { ART, ENDLESS, openWith, dressSection, PICTURES, PLANS, planOf, ORDERS, kitOf, lookOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, WIDENED, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, bodyHtml, documentHtml, pieceHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
+  return { ART, ENDLESS, openWith, dressSection, PICTURES, PLANS, planOf, ORDERS, kitOf, lookOf, inkFor, FOOTERS, MAX_LINKS, LEGAL, footerOf, typedLink, SPOTS, WIDENED, PULLS, TURNS, stops, paintOf, sectionColors, cardColor, arrange, inkOf, kitFromWords, cleanWords, starter, nameLines, widthOf, wearKit, blurb, RULES, SAMPLES, ITEMS, MAX_ITEMS, KITS, HEROES, TITLES, MOTIFS, SCENES, EDGES, sceneColors, cleanDesign, colorsFor, contrast, worst, readableUnder, backgroundCss, ticketLook, bodyHtml, documentHtml, pieceHtml, fontHref, longDate, eventDates, startsBold, headerOf, restyle, follow, partsIn, stripColors, startColor, written, lettering, lined, flat, FONTS, COST, LEFT, FEW, BLOCKS, LEANS, LISTED, BUTTONS, STRIPS, FILLS, HEADER_PLACES, DATE_FORMATS, PLACES, SIDES, TEMPLATES, LAYOUTS, BACKGROUNDS, ALIGNS, SHAPES, PHOTOS, BRANDS, ELEMENTS, SECTIONS, ADDED, layoutsOf, HEADINGS, PALETTE, STYLES };
 });

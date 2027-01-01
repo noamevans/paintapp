@@ -282,7 +282,12 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 .trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pass { display: grid; gap: 14px; justify-items: center; padding-top: 10px; text-align: center; }
 .pass strong { font-size: 1.3rem; }
-.pass .qr { padding: 12px; border-radius: 12px; background: #fff; }
-.pass .qr img { width: 220px; height: 220px; image-rendering: pixelated; }
 @media (max-width: 560px) { dialog { width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0; border-inline: 0; border-bottom: 0; padding-bottom: calc(24px + var(--safe-end)); } }
+/* The ticket has the whole screen, in the page's own colors. */
+dialog.is-ticket { width: 100%; height: 100dvh; max-height: none; margin: 0; padding-bottom: calc(28px + var(--safe-end)); border: 0; border-radius: 0; background: var(--t-bg); color: var(--t-text); }
+.is-ticket .sheet-head { background: var(--t-bg); }
+.sheet-head h2:focus { outline: none; } /* only read out when a sheet opens */
+.is-ticket .pass { max-width: 360px; margin: 0 auto; gap: 20px; color: inherit; }
+.is-ticket .pass > p { font-size: 1.05rem; }
+.is-ticket .pass .buy { border: 2px solid currentColor; background: none; color: inherit; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }

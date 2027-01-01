@@ -7,8 +7,9 @@ const { canEditBusiness, hasFullAccess } = require('./permissions');
 const { checkImage, isUuid, isIsoDate, RASTER_IMAGE_TYPES } = require('./validate');
 const { securityEvent } = require('./telemetry');
 const { HttpError, findActiveCoupon, reserveOrder } = require('./ticket-orders');
-const { isIsraeliId, hideBuyerId, fingerprint } = require('./buyer-data');
+const { isIsraeliId, hideBuyerId, fingerprint, birthDate, ageOn } = require('./buyer-data');
 const { qrDataUrl } = require('./qr');
+const { ticketEvent } = require('./event-ticket');
 const { readFlyer } = require('./flyer-reader');
 const { assist } = require('./page-assistant');
 const { isConfigured } = require('./claude');
@@ -64,6 +65,13 @@ const PAGE_SELECT = `p.slug, p.published, p.producer_name as "producerName", p.d
   (extract(epoch from p.updated_at) * 1000)::bigint::text as version`;
 const JOB_SELECT = `j.id as "jobId", j.business_id as "businessId", j.title, j.description, j.date, j.time, j.location, j.status,
   (select b.platform_fee_bps from businesses b where b.id = j.business_id) as "platformFeeBps"`;
+
+// Whether an event is on today. The scanner points it out when it isn't.
+function eventDay(job) {
+  const now = israelNow();
+  if (!isIsoDate(job.date)) return 'today';
+  return isOver({ ...job, status: '' }, now) ? 'past' : job.date > now.day ? 'ahead' : 'today';
+}
 
 async function pageData(row) {
   const [{ rows: rounds }, { rows: artists }] = await Promise.all([
@@ -146,15 +154,16 @@ async function handleImage(req, res) {
   res.status(200).send(Buffer.from(match[2], 'base64'));
 }
 
-function readBuyer(body, minAge) {
+function readBuyer(body, minAge, eventDay) {
+  const born = birthDate(body.buyerBirthDate);
   const buyer = {
     buyer_name: text(body.buyerName, 100), buyer_phone: text(body.buyerPhone, 30), buyer_email: text(body.buyerEmail, 160),
-    buyer_instagram: text(body.buyerInstagram, 100), buyer_age: Number(body.buyerAge), buyer_gender: body.buyerGender
+    buyer_instagram: text(body.buyerInstagram, 100), buyer_birth_date: born, buyer_age: born ? ageOn(born, isIsoDate(eventDay) ? eventDay : israelNow().day) : 0, buyer_gender: body.buyerGender
   };
   if (buyer.buyer_name.length < 2) throw new HttpError(400, 'חסר שם מלא.');
   if (!/^[\d\s()+-]{9,30}$/.test(buyer.buyer_phone) || buyer.buyer_phone.replace(/\D/g, '').length < 9) throw new HttpError(400, 'מספר הטלפון לא תקין.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.buyer_email)) throw new HttpError(400, 'כתובת האימייל לא תקינה.');
-  if (!Number.isInteger(buyer.buyer_age) || buyer.buyer_age < 1 || buyer.buyer_age > 120) throw new HttpError(400, 'הגיל לא תקין.');
+  if (!born) throw new HttpError(400, 'תאריך הלידה לא תקין.');
   if (minAge && buyer.buyer_age < minAge) throw new HttpError(400, `הכניסה לאירוע מגיל ${minAge}.`);
   if (buyer.buyer_gender !== 'male' && buyer.buyer_gender !== 'female') throw new HttpError(400, 'יש לבחור מגדר.');
   if (!buyer.buyer_instagram) throw new HttpError(400, 'חסר שם משתמש באינסטגרם.');
@@ -180,7 +189,7 @@ async function createOrder(req, res) {
   if (round.state === 'soldout') throw new HttpError(409, 'הכרטיסים בסבב הזה אזלו.');
   if (round.state !== 'open') throw new HttpError(409, 'המכירה של הסבב הזה סגורה.');
   if (data.event.rules && body.rulesAccepted !== true) throw new HttpError(400, 'כדי להזמין צריך לאשר את תקנון האירוע.');
-  const { buyer, id } = readBuyer(body, data.event.minAge);
+  const { buyer, id } = readBuyer(body, data.event.minAge, data.event.date);
   const coupon = await findActiveCoupon(page.jobId, body.couponCode);
   if (text(body.couponCode, 50) && !coupon) throw new HttpError(400, 'קוד ההנחה לא תקין.');
 
@@ -215,13 +224,14 @@ async function showOrder(req, res) {
   const key = req.headers['x-ticket-key'];
   if (typeof key !== 'string' || !/^[\w-]{20,64}$/.test(key)) throw new HttpError(404, 'Not found');
   const { rows: [order] } = await query(
-    `select o.id, o.status, o.buyer_name as "buyerName", o.gross_amount_cents as "grossAmountCents", o.platform_fee_cents as "feeCents", c.name as "categoryName"
+    `select o.id, o.job_id as "jobId", o.business_id as "businessId", o.status, o.buyer_name as "buyerName", o.gross_amount_cents as "grossAmountCents", o.platform_fee_cents as "feeCents", c.name as "categoryName"
      from ticket_orders o left join ticket_categories c on c.id = o.ticket_category_id where o.access_key = $1`, [key]);
   if (!order) throw new HttpError(404, 'Not found');
-  const { id, ...shown } = order;
+  const { id, jobId, businessId, ...shown } = order;
   const { rows } = await query('select code, checked_in_at from tickets where order_id = $1 order by created_at', [id]);
   shown.tickets = order.status === 'confirmed'
     ? await Promise.all(rows.map(async t => ({ qrDataUrl: await qrDataUrl(t.code), checkedIn: !!t.checked_in_at }))) : [];
+  if (shown.tickets.length) shown.event = await ticketEvent(jobId, businessId);
   res.status(200).json({ order: shown });
 }
 
@@ -446,4 +456,4 @@ async function handleTeam(req, res, business) {
   });
 }
 
-module.exports = { AI_USES_A_DAY, handlePublic, handleTeam, PUBLIC_RESOURCES, TEAM_RESOURCES, isOver, roundState };
+module.exports = { AI_USES_A_DAY, handlePublic, handleTeam, PUBLIC_RESOURCES, TEAM_RESOURCES, isOver, roundState, eventDay };

@@ -534,6 +534,11 @@ describe('jobs API with Postgres', () => {
       }),
       'coupons DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'coupons', id: other.couponId } }),
       'guests DELETE': invokeStaff({ method: 'DELETE', query: { resource: 'guests', id: other.guestId } }),
+      'tickets scan': invokeStaff({
+        method: 'PATCH',
+        query: { resource: 'tickets', action: 'scan' },
+        body: { code: 'OTHER-BUSINESS-TICKET' }
+      }),
       'tickets check-in': invokeStaff({
         method: 'PATCH',
         query: { resource: 'tickets', action: 'checkin' },

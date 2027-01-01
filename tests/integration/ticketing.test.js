@@ -149,6 +149,15 @@ describe('ticketing integrity with Postgres', () => {
     const issued = await pool.query('select id, code from tickets where order_id = $1', [orderId]);
     expect(issued.rowCount).toBe(2);
 
+    // Scanning only reads the ticket, as often as needed. It says who the buyer is, and that the event isn't today.
+    const scan = code => ticketResource('tickets', { method: 'PATCH', query: { action: 'scan' }, body: { code } });
+    for (let i = 0; i < 2; i++) expect((await scan(issued.rows[0].code)).statusCode).toBe(200);
+    for (const code of ['nope', undefined, { a: 1 }, 'x'.repeat(5000)]) expect((await scan(code)).statusCode).toBe(404);
+    expect((await pool.query('select count(*)::int as n from tickets where order_id = $1 and checked_in_at is not null', [orderId])).rows[0].n).toBe(0);
+    const { hideBuyerId } = require('../../api/_lib/buyer-data');
+    await pool.query("update ticket_orders set buyer_birth_date = '1999-05-20', buyer_id_encrypted = $2 where id = $1", [orderId, hideBuyerId('123456782')]);
+    const read = (await scan(issued.rows[0].code)).body.ticket;
+    expect([read.idNumber, read.birthDate, read.id]).toEqual(['123456782', '1999-05-20', issued.rows[0].id]);
     // Two door scanners read the same ticket at once: exactly one check-in may succeed.
     const checkIn = () => ticketResource('tickets', {
       method: 'PATCH',
@@ -157,6 +166,8 @@ describe('ticketing integrity with Postgres', () => {
     });
     const checkIns = await Promise.all([checkIn(), checkIn()]);
     expect(checkIns.map(result => result.statusCode).sort()).toEqual([200, 409]);
+    const again = await scan(issued.rows[0].code);
+    expect([again.statusCode, again.body.ticket.idNumber, !!again.body.ticket.checkedInAt]).toEqual([409, undefined, true]);
   });
 
   it('removes ticketing rows atomically when an event is deleted', async () => {

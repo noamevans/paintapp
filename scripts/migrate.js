@@ -376,6 +376,7 @@ alter table event_pages enable row level security;
 alter table ticket_orders add column if not exists access_key text;
 alter table ticket_orders add column if not exists buyer_id_encrypted text;
 alter table ticket_orders add column if not exists buyer_id_fingerprint text;
+alter table ticket_orders add column if not exists buyer_birth_date date; -- forgotten together with the ID number
 alter table ticket_orders add column if not exists source_fingerprint text;
 create unique index if not exists ticket_orders_access_key_idx on ticket_orders(access_key);
 create index if not exists ticket_orders_source_idx on ticket_orders(source_fingerprint, created_at);

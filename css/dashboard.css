@@ -832,7 +832,6 @@ button.job-card-title { cursor: pointer; }
   margin-top: 12px; padding: 12px; border-radius: var(--radius-md);
   background: var(--sand); font-weight: 700; text-align: center; min-height: 1.3em;
 }
-.scan-result-success { background: rgba(37, 211, 102, 0.15); color: var(--good); }
 .scan-result-error { background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad); }
 
 /* Printable quote document, rendered off-screen for PDF/share generation */
@@ -1088,7 +1087,7 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
   position: absolute;
   width: 28px;
   height: 28px;
-  border: 3px solid var(--white);
+  border: 3px solid #fff; /* over the camera, in both themes */
   opacity: 0.9;
 }
 .scan-frame-corner-tl { top: 0; right: 0; border-bottom: none; border-left: none; border-radius: 10px 0 0 0; }
@@ -1107,6 +1106,41 @@ body.no-task-toggle .home-task-checkbox { display: none !important; }
   0%, 100% { top: 4%; }
   50% { top: 94%; }
 }
+/* What a scan found. The whole screen takes the color of the answer, and the buttons are under the thumb. */
+.modal-scan .scan-result-banner { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.modal-scan .scan-result-error { background: #c4253c; }
+.scan-result { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; overflow-y: auto; padding: calc(28px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--s-bg); color: var(--s-ink); animation: scan-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.scan-result.is-go { --s-bg: #0c0f2d; --s-ink: #fff; --s-mark: #4ce0a0; }
+.scan-result.is-done { --s-bg: #0a7550; --s-ink: #fff; --s-mark: #fff; }
+.scan-result.is-warn { --s-bg: #ffb52e; --s-ink: #1d1400; --s-mark: #1d1400; }
+.scan-result.is-stop { --s-bg: #b81d35; --s-ink: #fff; --s-mark: #fff; }
+.scan-result-top, .scan-result-actions { width: min(100%, 460px); margin-inline: auto; }
+.scan-result-state { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--s-mark); font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+.scan-result-state svg { flex-shrink: 0; width: 40px; height: 40px; }
+.scan-result-state span:focus { outline: none; }
+.scan-result h4 { margin: 26px 0 0; color: inherit; font-size: clamp(2rem, 10vw, 2.9rem); font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.scan-result dl { display: grid; gap: 18px; margin: 26px 0 0; }
+.scan-result dt { font-size: 1rem; opacity: 0.85; }
+.scan-result dd { margin: 0; font-size: 1.75rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.scan-result-text { margin: 18px 0 0; font-size: 1.2rem; line-height: 1.5; }
+.scan-result-event { margin: 26px 0 0; font-size: 1.02rem; opacity: 0.9; }
+.scan-result-actions { display: grid; gap: 10px; }
+.scan-result-actions button { min-height: 62px; border: 2px solid transparent; border-radius: 99px; background: var(--s-ink); color: var(--s-bg); font: inherit; font-size: 1.2rem; font-weight: 800; cursor: pointer; }
+.is-go .scan-result-actions button:first-child { background: #4ce0a0; color: #06251a; }
+.scan-result-actions button.is-second { border-color: color-mix(in srgb, var(--s-ink) 55%, transparent); background: none; color: inherit; }
+.scan-result-actions button:disabled { opacity: 0.6; }
+.scan-result-actions button:focus-visible { outline: 3px solid var(--s-ink); outline-offset: 3px; }
+.is-done .scan-result-top { margin-block: auto; text-align: center; }
+.is-done .scan-result-state { flex-direction: column; font-size: 1.9rem; }
+.is-done .scan-result-state svg { width: 92px; height: 92px; }
+@keyframes scan-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* ---------- The ticket, on its event's own background (js/event-ticket.js, css/ticket.css) ---------- */
+.modal-ticket { background: var(--t-bg); color: var(--t-text); }
+.modal-ticket > .modal-head { background: none; }
+.modal-ticket > .modal-head h3 { color: inherit; }
+.modal-ticket .modal-close { background: color-mix(in srgb, var(--t-text) 16%, transparent); color: inherit; }
+.modal-ticket .tickets-shown { padding: 10px 0 18px; }
 
 .inbox { --inbox-height: calc(100dvh - 65px - env(safe-area-inset-top, 0px) - 20px - 78px - env(safe-area-inset-bottom, 0px)); }
 .inbox-side, .inbox-chat { margin: 0; }

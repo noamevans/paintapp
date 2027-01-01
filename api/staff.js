@@ -4,7 +4,8 @@ const { getBusinessForUser } = require('./_lib/business');
 const { isAdmin, canManageShifts, hasFullAccess, canEditBusiness } = require('./_lib/permissions');
 const { generateTicketCode, qrDataUrl } = require('./_lib/qr');
 const { HttpError, findActiveCoupon, reserveOrder } = require('./_lib/ticket-orders');
-const { ticketLinkFor, revealBuyerId } = require('./_lib/buyer-data');
+const { ticketLinkFor, revealBuyerId, hideBuyerId, isIsraeliId, birthDate, ageOn } = require('./_lib/buyer-data');
+const { ticketEvent, readTicket } = require('./_lib/event-ticket');
 const eventPages = require('./_lib/event-pages');
 const { withTracing, setRequestIdentity, securityEvent } = require('./_lib/telemetry');
 const { checkImage, isUuid } = require('./_lib/validate');
@@ -353,6 +354,11 @@ async function handleOrders(req, res, business) {
       res.status(400).json({ error: photoError });
       return;
     }
+    // Both may be left out here. When they're given, the scanner shows them at the door.
+    const born = req.body.buyerBirthDate ? birthDate(req.body.buyerBirthDate) : null;
+    if (req.body.buyerBirthDate && !born) { res.status(400).json({ error: 'תאריך הלידה לא תקין.' }); return; }
+    const idTyped = typeof req.body.idNumber === 'string' ? req.body.idNumber.replace(/[\s-]/g, '').toUpperCase() : '';
+    if (idTyped && !(/^\d+$/.test(idTyped) ? isIsraeliId(idTyped) : /^[A-Z0-9]{5,15}$/.test(idTyped))) { res.status(400).json({ error: 'מספר תעודת הזהות או הדרכון לא תקין.' }); return; }
     const coupon = await findActiveCoupon(jobId, couponCode);
     if (couponCode && couponCode.trim() && !coupon) {
       securityEvent(req, 'coupon.rejected', { 'app.reason': 'invalid_code' }, 'WARN');
@@ -375,7 +381,8 @@ async function handleOrders(req, res, business) {
           business, ticketCategoryId, quantity, coupon,
           buyer: {
             buyer_name: (buyerName || '').trim(), buyer_email: (buyerEmail || '').trim(), buyer_phone: (buyerPhone || '').trim(),
-            buyer_instagram: (buyerInstagram || '').trim() || null, buyer_age: buyerAge ? Math.round(Number(buyerAge)) : null,
+            buyer_instagram: (buyerInstagram || '').trim() || null, buyer_age: born ? ageOn(born, new Date().toISOString().slice(0, 10)) : buyerAge ? Math.round(Number(buyerAge)) : null,
+            ...(born ? { buyer_birth_date: born } : {}), ...(idTyped ? { buyer_id_encrypted: hideBuyerId(/^\d+$/.test(idTyped) ? idTyped.padStart(9, '0') : `P${idTyped}`) } : {}),
             buyer_gender: buyerGender, buyer_photo_data_url: buyerPhotoDataUrl || null, sold_by_staff_id: soldByStaffIdValue
           }
         });
@@ -408,7 +415,7 @@ async function handleOrderItem(req, res, business, id) {
   // the buyer's own link to the ticket.
   if (req.method === 'GET') {
     const { rows } = await query(
-      `select ${ORDER_SELECT}, c.name as "categoryName", o.buyer_id_encrypted as "idEncrypted", o.access_key as "accessKey", p.slug
+      `select ${ORDER_SELECT}, c.name as "categoryName", to_char(o.buyer_birth_date, 'YYYY-MM-DD') as "buyerBirthDate", o.buyer_id_encrypted as "idEncrypted", o.access_key as "accessKey", p.slug
        from ticket_orders o
        left join ticket_categories c on c.id = o.ticket_category_id
        left join event_pages p on p.job_id = o.job_id
@@ -546,7 +553,16 @@ async function handleTickets(req, res, business) {
     const tickets = orderId
       ? await Promise.all(rows.map(async (tkt) => ({ ...tkt, qrDataUrl: await qrDataUrl(tkt.code) })))
       : rows;
-    res.status(200).json({ tickets });
+    // One order's tickets are shown as the buyer sees them.
+    const { rows: [order] } = orderId ? await query('select job_id as "jobId" from ticket_orders where id = $1 and business_id = $2', [orderId, business.id]) : { rows: [] };
+    res.status(200).json({ tickets, ...(order ? { event: await ticketEvent(order.jobId, business.id) } : {}) });
+    return;
+  }
+
+  if (req.method === 'PATCH' && req.query.action === 'scan') {
+    const { status, body } = await readTicket(req, business, req.body?.code, eventPages.eventDay);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(status).json(body);
     return;
   }
 
@@ -557,12 +573,13 @@ async function handleTickets(req, res, business) {
     if (!code) { res.status(400).json({ error: 'code is required' }); return; }
     const userId = getUserIdFromRequest(req);
     const { rows } = await query(
-      `select t.id, t.code, t.checked_in_at as "checkedInAt", c.name as "categoryName", o.buyer_name as "buyerName"
+      `select t.id, t.code, t.checked_in_at as "checkedInAt", t.checked_in_by = $3 as "byMe", c.name as "categoryName", o.buyer_name as "buyerName", j.title as "eventTitle"
        from tickets t
        join ticket_categories c on c.id = t.ticket_category_id
        join ticket_orders o on o.id = t.order_id
+       join jobs j on j.id = o.job_id
        where t.code = $1 and c.business_id = $2`,
-      [code, business.id]
+      [code, business.id, userId]
     );
     const ticket = rows[0];
     if (!ticket) {

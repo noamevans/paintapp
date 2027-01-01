@@ -17,6 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/ticket.css">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="no-money no-edit no-task-toggle">
@@ -1095,7 +1096,7 @@
       </label>
       <label>שם מלא <input type="text" name="buyerName" placeholder="שם מלא" required></label>
       <div class="form-row">
-        <label>גיל <input type="number" name="buyerAge" min="0" step="1" placeholder="25"></label>
+        <label>תאריך לידה <input type="date" name="buyerBirthDate" min="1900-01-01"></label>
         <label>מגדר
           <select name="buyerGender" required>
             <option value="" disabled selected>בחרו</option>
@@ -1108,6 +1109,7 @@
         <label>טלפון <input type="tel" name="buyerPhone" placeholder="050-0000000" dir="ltr"></label>
         <label>אינסטגרם (לא חובה) <input type="text" name="buyerInstagram" placeholder="@username"></label>
       </div>
+      <label>תעודת זהות או דרכון (לא חובה) <input type="text" name="idNumber" maxlength="20" autocomplete="off" dir="ltr"></label>
       <div class="form-row">
         <label>קוד קופון (לא חובה) <input type="text" name="couponCode" placeholder="לדוגמה: EARLY10"></label>
         <label>נמכר על ידי (לא חובה)
@@ -1130,12 +1132,12 @@
     </form>
   </div>
 
-  <div class="modal" id="ticketQrModal">
+  <div class="modal modal-ticket" id="ticketQrModal">
     <div class="modal-head">
-      <h3>קודי כרטיסים</h3>
+      <h3>הכרטיס של הקונה</h3>
       <button class="modal-close" data-close aria-label="סגירה">✕</button>
     </div>
-    <div class="contact-form" id="ticketQrList"></div>
+    <div id="ticketQrList"></div>
   </div>
 
   <div class="modal" id="ticketSearchModal">
@@ -1181,7 +1183,9 @@
         <span class="scan-frame-beam"></span>
       </div>
     </div>
-    <p class="scan-result-banner" id="scanResultBanner">מכוונים את המצלמה לקוד ה-QR שבכרטיס</p>
+    <p class="scan-result-banner" id="scanResultBanner" role="status">כוונו את המצלמה לקוד שבכרטיס</p>
+    <!-- What the scan found, over the whole screen (js/ticket-scan.js). -->
+    <section class="scan-result" id="scanResult" aria-labelledby="scanResultTitle" hidden></section>
   </div>
 
 </div>
@@ -1218,6 +1222,8 @@
 <script src="js/flyer.js" defer></script>
 <script src="js/event-wizard.js" defer></script>
 <script src="js/event-links.js" defer></script>
+<script src="js/event-ticket.js" defer></script>
+<script src="js/ticket-scan.js" defer></script>
 <script src="js/gestures.js" defer></script>
 </body>
 </html>

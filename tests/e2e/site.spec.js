@@ -1023,7 +1023,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   // Nothing in the form reaches outside of it, to either side.
   expect(await buyer.locator('dialog[open]').evaluate(el => { el.scrollLeft = -500; const x = el.scrollLeft; el.scrollLeft = 0; return [el.scrollWidth <= el.clientWidth, x]; })).toEqual([true, 0]);
   const form = buyer.locator('.order-form');
-  for (const [name, value] of Object.entries({ buyerName: 'E2E Dana', buyerPhone: '0521234567', buyerAge: '27', buyerEmail: 'dana@example.com', buyerInstagram: '@dana', idNumber: '123456789' })) {
+  for (const [name, value] of Object.entries({ buyerName: 'E2E Dana', buyerPhone: '0521234567', buyerBirthDate: '1999-05-20', buyerEmail: 'dana@example.com', buyerInstagram: '@dana', idNumber: '123456789' })) {
     await form.locator(`[name="${name}"]`).fill(value);
   }
   await form.locator('[name="buyerGender"][value="female"]').check();
@@ -1037,7 +1037,7 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await form.locator('[type="submit"]').click();
   await expect(buyer.locator('.pass')).toContainText('מחכה לאישור');
   await expect(buyer.locator('.pass')).toContainText('126 ₪');
-  await expect(buyer.locator('.qr')).toHaveCount(0);
+  await expect(buyer.locator('.entry-code')).toHaveCount(0);
 
   // The producer sees everything that was filled in, and approves.
   const jobId = new URL(await box.locator('a[href*="event-editor"]').getAttribute('href'), baseURL).searchParams.get('event');
@@ -1048,7 +1048,34 @@ test('an event gets its own page, where tickets are ordered, approved and shown'
   await expect(page.locator('#orderDetailBody')).toContainText('Story');
   expect((await page.request.patch(`/api/ticket-orders/${orders[0].id}`, { data: { status: 'confirmed' } })).ok()).toBe(true);
   await buyer.reload();
-  await expect(buyer.locator('.qr img')).toBeVisible();
+  await expect(buyer.locator('.entry-code img')).toBeVisible();
+  await expect(buyer.locator('.entry-pass h3')).toHaveText(title);
+  expect(await severeA11yViolations(buyer, 'ticket')).toEqual([]);
+
+  // At the door: a scan shows who it is, and the ticket is used only once the entry is approved.
+  const { tickets: [{ code }] } = await (await page.request.get(`/api/tickets?orderId=${orders[0].id}`)).json();
+  const found = page.locator('#scanResult'), scan = value => page.evaluate(v => handleScannedCode(v), value);
+  await page.evaluate(() => { closeModals(); openModal('scan'); });
+  await scan(code);
+  for (const words of ['E2E Dana', '123456782', '20.5.1999']) await expect(found).toContainText(words);
+  expect(await severeA11yViolations(page, 'scan result', { only: '#scanResult' })).toEqual([]);
+  await found.locator('[data-scan="cancel"]').click();
+  await expect(found).toBeHidden();
+  await scan(code);
+  await found.locator('[data-scan="approve"]').click();
+  await expect(found).toContainText('הכניסה אושרה');
+  await expect(found).toBeHidden();
+  await scan(code);
+  await expect(found).toContainText('כבר נסרק');
+  await expect(found).not.toContainText('123456782');
+  await found.locator('[data-scan="next"]').click();
+  await scan('nothing');
+  await expect(found).toContainText('לא קיים');
+  expect(await severeA11yViolations(page, 'scan refused', { only: '#scanResult' })).toEqual([]);
+  // The ticket icon shows the same ticket that the buyer has.
+  await page.evaluate(id => { closeModals(); return openTicketQrModal(id); }, orders[0].id);
+  await expect(page.locator('#ticketQrModal .entry-pass')).toContainText('נסרק בכניסה');
+  await expect(page.locator('#ticketQrModal .entry-pass h3')).toHaveText(title);
 
   // The editor: what's clicked on the page is changed there, and every change shows at once.
   page.on('pageerror', error => errors.push(error.message));

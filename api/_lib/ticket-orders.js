@@ -29,7 +29,7 @@ function applyCouponDiscount(grossCents, coupon) {
 }
 
 // What an order may say about its buyer. Only these names ever reach the SQL text.
-const BUYER_COLUMNS = ['buyer_name', 'buyer_email', 'buyer_phone', 'buyer_instagram', 'buyer_age', 'buyer_gender',
+const BUYER_COLUMNS = ['buyer_name', 'buyer_email', 'buyer_phone', 'buyer_instagram', 'buyer_age', 'buyer_birth_date', 'buyer_gender',
   'buyer_photo_data_url', 'sold_by_staff_id', 'link_id', 'access_key', 'buyer_id_encrypted', 'buyer_id_fingerprint', 'source_fingerprint'];
 
 // Inside a transaction: locks the round, checks there's room and adds a pending order. Returns its id.

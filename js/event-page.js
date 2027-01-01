@@ -87,7 +87,7 @@
         <label>שם מלא <input name="buyerName" autocomplete="name" required></label>
         <div class="pair">
           <label>טלפון <input name="buyerPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required></label>
-          <label>גיל <input name="buyerAge" type="number" inputmode="numeric" min="${esc(page.minAge || 1)}" max="120" required></label>
+          <label>תאריך לידה <input name="buyerBirthDate" type="date" autocomplete="bday" min="1900-01-01" max="${new Date().toISOString().slice(0, 10)}" required></label>
         </div>
         <label>אימייל <input name="buyerEmail" type="email" autocomplete="email" dir="ltr" required></label>
         <label>אינסטגרם <input name="buyerInstagram" autocapitalize="none" autocomplete="off" dir="ltr" placeholder="@" required></label>
@@ -98,7 +98,7 @@
           <label class="check"><input type="checkbox" name="passport"> אין לי תעודת זהות ישראלית, אזין מספר דרכון</label></div>
         <label>קוד הנחה (לא חובה) <input name="couponCode" autocapitalize="characters" autocomplete="off" dir="ltr"></label>
         <label class="trap" aria-hidden="true">אתר <input name="website" tabindex="-1" autocomplete="off"></label>
-        <p class="small">הפרטים מועברים אל ${esc(page.producerName)} לצורך אישור ההזמנה והכניסה לאירוע. מספר הזהות נשמר מוצפן ונמחק 30 יום אחרי האירוע.</p>
+        <p class="small">הפרטים מועברים אל ${esc(page.producerName)} לצורך אישור ההזמנה והכניסה לאירוע. מספר הזהות נשמר מוצפן, והוא ותאריך הלידה נמחקים 30 יום אחרי האירוע.</p>
         ${page.hasRules ? '<label class="check"><input type="checkbox" name="rules"> <span>קראתי את <a href="#rules" data-rules>תקנון האירוע</a> ואני מסכים לו</span></label>' : ''}
         ${round.priceCents ? `<p class="small">לא תחויבו עכשיו. אחרי שההזמנה תאושר, ${esc(page.producerName)} יסדירו איתכם את התשלום.</p>` : ''}
         <p class="form-error" role="alert" hidden></p>
@@ -129,10 +129,10 @@
       event.preventDefault();
       errorBox.hidden = true;
       const text = name => form.elements[name].value.trim();
-      const missing = [['buyerName', 'שם מלא'], ['buyerPhone', 'טלפון'], ['buyerAge', 'גיל'], ['buyerEmail', 'אימייל'], ['buyerInstagram', 'אינסטגרם']].find(([name]) => !text(name));
+      const missing = [['buyerName', 'שם מלא'], ['buyerPhone', 'טלפון'], ['buyerBirthDate', 'תאריך לידה'], ['buyerEmail', 'אימייל'], ['buyerInstagram', 'אינסטגרם']].find(([name]) => !text(name));
       if (missing) return fail(`חסר: ${missing[1]}.`, form.elements[missing[0]]);
       if (text('buyerPhone').replace(/\D/g, '').length < 9) return fail('מספר הטלפון לא מלא.', form.buyerPhone);
-      if (page.minAge && Number(text('buyerAge')) < page.minAge) return fail(`הכניסה לאירוע מגיל ${page.minAge}.`, form.buyerAge);
+      if (!form.buyerBirthDate.checkValidity()) return fail('תאריך הלידה לא תקין.', form.buyerBirthDate); // the age itself is checked by the server
       if (!form.buyerEmail.checkValidity()) return fail('כתובת האימייל לא תקינה.', form.buyerEmail);
       if (!form.elements.buyerGender.value) return fail('יש לבחור מגדר.', form.querySelector('[name="buyerGender"]'));
       if (!text('idNumber')) return fail(form.passport.checked ? 'חסר מספר דרכון.' : 'חסר מספר תעודת זהות.', form.idNumber);
@@ -146,7 +146,7 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             slug: page.slug, ticketCategoryId: round.id, passport: form.passport.checked, rulesAccepted: !!form.elements.rules?.checked, buyerGender: form.elements.buyerGender.value,
-            ...Object.fromEntries(['buyerName', 'buyerPhone', 'buyerAge', 'buyerEmail', 'buyerInstagram', 'idNumber', 'couponCode', 'website'].map(name => [name, text(name)])),
+            ...Object.fromEntries(['buyerName', 'buyerPhone', 'buyerBirthDate', 'buyerEmail', 'buyerInstagram', 'idNumber', 'couponCode', 'website'].map(name => [name, text(name)])),
             via: came.code
           })
         });
@@ -181,12 +181,13 @@
       openSheet('הכרטיס לא נטען', '<p>בדקו את החיבור לאינטרנט ופתחו את הקישור שוב.</p>');
       return;
     }
-    const [title, text] = STATES[data.status] || STATES.pending;
-    const dialog = openSheet(title, `<div class="pass">
+    const [title, text] = STATES[data.status] || STATES.pending, ready = data.tickets.length && data.event;
+    if (ready && !document.querySelector('link[href="/css/ticket.css"]')) document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/ticket.css">');
+    const dialog = openSheet(title, ready ? `<div class="pass">${EventTicket.ticketsHtml(data.event, data.tickets.map(t => ({ ...t, buyerName: data.buyerName, categoryName: data.categoryName })))}<p>${text}</p><button type="button" class="buy" data-keep>שמירת הקישור לכרטיס</button></div>` : `<div class="pass">
       <strong>${esc(data.buyerName)}</strong><p>${esc(page.title)}, ${esc(data.categoryName)}, ${price(data.grossAmountCents + data.feeCents)}</p>${data.feeCents ? `<p class="small">${cost(data.grossAmountCents, data.feeCents)}</p>` : ''}
-      ${data.tickets.map(t => `<div class="qr"><img src="${esc(t.qrDataUrl)}" alt="קוד כניסה"></div>${t.checkedIn ? '<p>הכרטיס כבר נסרק בכניסה.</p>' : ''}`).join('')}
       <p>${text}</p>
-      ${['pending', 'confirmed'].includes(data.status) ? '<button type="button" class="buy" data-keep>שמירת הקישור לכרטיס</button>' : ''}</div>`);
+      ${data.status === 'pending' ? '<button type="button" class="buy" data-keep>שמירת הקישור לכרטיס</button>' : ''}</div>`);
+    if (ready) { dialog.classList.add('is-ticket'); dialog.style.cssText = EventTicket.colors(data.event.look); }
     dialog.querySelector('[data-keep]')?.addEventListener('click', async event => {
       const url = ticketUrl(key);
       const button = event.currentTarget;

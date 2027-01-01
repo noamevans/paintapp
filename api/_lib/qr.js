@@ -8,7 +8,7 @@ function generateTicketCode() {
 }
 
 function qrDataUrl(code) {
-  return QRCode.toDataURL(code, { margin: 1, width: 240 });
+  return QRCode.toDataURL(code, { margin: 1, width: 480 });
 }
 
 module.exports = { generateTicketCode, qrDataUrl };
